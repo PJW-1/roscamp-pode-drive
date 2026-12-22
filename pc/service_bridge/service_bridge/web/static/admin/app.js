@@ -3,6 +3,7 @@ import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
   ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT,
   TEST_SCREEN_TEXT, TEST_ERROR_TEXT, LEDGER_TEXT, forceValueText, forceKeyText, ESTOP_TEXT, REINSTATE_HOLD_NOTE } from "../common/words.js";
+import { resolveAdminPage, adminAlertBadge, resetLedgerRead } from "./state.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck, COMMAND_WAIT_MS, sendWithSlowMark, dialogSlowText,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
@@ -27,7 +28,20 @@ let s = initialState();
 let gotState = false;
 // 재고 이력: fresh = 지금 연결에서 첫 스냅샷을 받았는가(연결이 끊기면 false)
 let fresh = false;
-let connOpen = false;   // 연결이 열려 있는 동안만 스냅샷이 fresh를 켬(끊긴 중 reloadSnapshot 제외)
+let connectionId = null, modeEpoch = 0;
+let needLedger = true;
+const commandTimers = new Set();
+function commandTimeout(fn, delay) {
+  const timer = setTimeout(() => {
+    commandTimers.delete(timer);
+    fn();
+  }, delay);
+  commandTimers.add(timer);
+}
+const commandClock = { setTimeout: commandTimeout };
+function scheduleCheck(key, requestId) {
+  commandTimeout(() => checkCommand(key, requestId), COMMAND_WAIT_MS);
+}
 let lg = { productId: null, seq: 0, items: [], nextBefore: null, error: "", loading: false };
 let connText = "연결 중", connTone = "wait";
 let source = null;
@@ -167,7 +181,10 @@ function refreshDialog() {
 async function checkCommand(key, requestId) {
   const c = s.commands[key];
   if (!c || c.phase !== "waiting" || c.requestId !== requestId) return;
+  const epoch = modeEpoch;
   const g = await source.getCommand(requestId);
+  const current = s.commands[key];
+  if (epoch !== modeEpoch || current?.phase !== "waiting" || current.requestId !== requestId) return;
   setState(applyCommandCheck(s, key, g.status === 200 ? g.body : null));
 }
 
@@ -175,6 +192,12 @@ async function checkCommand(key, requestId) {
 function setState(next) {
   const prev = s;
   s = next;
+  if (prev.close?.close_id !== s.close?.close_id || prev.close?.phase !== s.close?.phase) {
+    // WS가 확정 POST보다 앞서면 같은 요청의 성공 내역만 나중에 받을 수 있게 둔다.
+    const confirmed = prev.close?.phase === "COUNTING" && s.close?.phase === "CONFIRMED" &&
+      prev.close.close_id === s.close.close_id && cl.confirming?.request === cl.key && cl.busy;
+    invalidateClose(confirmed);
+  }
   // 마감 중이면 대기열을 먼저 비우고(closeOutbound가 다음 창을 열지 않게) 열린 창을 닫음
   if (!outboundAllowed(s)) { obQueue.length = 0; if (ob) closeOutbound(); }
   render();
@@ -204,8 +227,10 @@ async function sendCommand() {
   $("dlg-error").hidden = true;
   s = startCommand(s, key, command, requestId, kind === "mark_missing" ? "mark_missing" : d.sent.variant || null, d.sent.sentMissing);
   render();
-  const res = await sendWithSlowMark({ get: () => s, key, requestId, post: () => source.postCommand(command, body, requestId),
+  const epoch = modeEpoch;
+  const res = await sendWithSlowMark({ clock: commandClock, get: () => s, key, requestId, post: () => source.postCommand(command, body, requestId),
     onSlow: (n) => { s = n; render(); } });
+  if (epoch !== modeEpoch || s.commands[key]?.requestId !== requestId) return;
   d.sending = false;
   s = applyCommandReply(s, key, res.status, res.body);
   render();
@@ -217,7 +242,7 @@ async function sendCommand() {
     return;
   }
   if (dlg === d) closeConfirm();
-  if (res.status === 202) setTimeout(() => checkCommand(key, requestId), COMMAND_WAIT_MS);
+  if (res.status === 202) scheduleCheck(key, requestId);
 }
 
 // ---- 재고 반출 창 (C-03 설계 4-5 · R4, PR ②). 판단은 state.js(outboundForm · outboundResult · outboundKey) ----
@@ -337,6 +362,7 @@ async function readAvailable(ids) {
   let failed = false;
   for (const id of ids) {
     const g = await source.getAvailable(id);
+    if (ob !== o) return;
     if (g.status === 200 && g.body && Number.isInteger(g.body.available_qty)) o.available[id] = g.body.available_qty;
     else failed = true;
   }
@@ -376,6 +402,7 @@ async function sendOutbound() {
     const k = outboundKey(o.keys[it.index], body, () => makeUuid(globalThis.crypto));
     o.keys[it.index] = k;
     const res = await source.postOutbound(body, k.key);
+    if (ob !== o) return;
     const r = outboundResult(res.status, res.body);
     o.results[it.index] = r;
     o.done[it.index] = r.done;
@@ -401,7 +428,9 @@ async function onRunModeClick() {
   if (!req) return;
   runModeSending = true;
   render();
+  const epoch = modeEpoch;
   const res = await source.postRunMode({ account_id: accountId, mode: req.mode }, makeUuid(globalThis.crypto));
+  if (epoch !== modeEpoch) return;
   runModeSending = false;
   s = applyRunModeReply(s, res.status, res.body);
   render();
@@ -416,7 +445,9 @@ async function onModeSwitchClick(to) {
   if (!req) return;
   switchSending = true;
   render();
+  const epoch = modeEpoch;
   const res = await source.postSystemMode({ account_id: accountId, mode: req.mode }, makeUuid(globalThis.crypto));
+  if (epoch !== modeEpoch) return;
   switchSending = false;
   s = applySystemModeReply(s, res.status, res.body);
   render();
@@ -431,24 +462,38 @@ async function onSwitchCancelClick() {
   if (!cancelRequest(s, (text) => window.confirm(text))) return;
   cancelSending = true;
   render();
+  const epoch = modeEpoch;
   const res = await source.cancelSystemMode({ account_id: accountId }, makeUuid(globalThis.crypto));
+  if (epoch !== modeEpoch) return;
   cancelSending = false;
   s = applyCancelReply(s, res.status, res.body);
   render();
   if (res.status === 202 || res.status === 409) source.reloadSnapshot();
 }
 
-// 역할 읽기: 열 때와 WS가 다시 붙을 때마다 한 번(관리자 WS는 계정을 보지 않아, 전환으로 DB가 바뀌어도
-// 지금 DB의 역할을 다시 읽음). 망 오류면 지난 역할 그대로(다음 연결 때 다시 읽음). 늦게 온 앞 읽기는 버림
-let roleSeq = 0;
+// 역할과 WS 스냅숏은 어느 쪽이 먼저 도착해도 같은 연결과 모드에서만 합친다.
+let roleSeq = 0, roleReply = null, rolePending = accountId !== null;
+function invalidateRole() {
+  roleSeq++;
+  roleReply = null;
+  rolePending = accountId !== null;
+  s = applyRole(s, null);
+  lg = resetLedgerRead(lg);
+  needLedger = true;
+}
+function withRole(next) {
+  if (!fresh || !roleReply) return applyRole(next, null);
+  rolePending = false;
+  return applyRole(next, roleReply.work_state?.system_mode === next.mode ? roleReply.role : null);
+}
 async function readRole() {
-  if (!source) return;
-  const seq = ++roleSeq;
-  if (accountId === null) { s = applyRole(s, null); render(); return; }
-  const r = await source.getSnapshot();
-  if (seq !== roleSeq) return;
-  if (r.status === 200 && r.body) s = applyRole(s, r.body.role);
-  else if (r.status === 404) s = applyRole(s, null);
+  if (accountId === null) return;
+  const id = connectionId, seq = ++roleSeq;
+  const r = await source.getSnapshot({ timeoutMs: 10000 });
+  if (seq !== roleSeq || id !== connectionId) return;
+  roleReply = r.status === 200 && r.body ? { role: r.body.role, work_state: r.body.work_state } : null;
+  if (!roleReply?.work_state?.system_mode) rolePending = false;
+  s = withRole(s);
   render();
 }
 
@@ -491,8 +536,10 @@ async function sendAbort() {
   $("ab-error").hidden = true;
   s = startCommand(s, d.key, "abort_trip", d.requestId);
   render();
-  const res = await sendWithSlowMark({ get: () => s, key: d.key, requestId: d.requestId,
+  const epoch = modeEpoch;
+  const res = await sendWithSlowMark({ clock: commandClock, get: () => s, key: d.key, requestId: d.requestId,
     post: () => source.postCommand("abort_trip", p, d.requestId), onSlow: (n) => { s = n; render(); } });
+  if (epoch !== modeEpoch || s.commands[d.key]?.requestId !== d.requestId) return;
   d.sending = false;
   s = applyCommandReply(s, d.key, res.status, res.body);
   render();
@@ -504,12 +551,12 @@ async function sendAbort() {
     return;
   }
   if (ab === d) closeAbort();
-  if (res.status === 202) setTimeout(() => checkCommand(d.key, d.requestId), COMMAND_WAIT_MS);
+  if (res.status === 202) scheduleCheck(d.key, d.requestId);
 }
 $("ab-cancel").onclick = closeAbort;
 $("ab-send").onclick = sendAbort;
 
-function renderModeSwitch() {
+function renderModeHeader() {
   const tb = testBanner(s);
   $("test-banner").hidden = tb === null;
   $("test-banner").textContent = tb ? tb.text : "";
@@ -522,6 +569,9 @@ function renderModeSwitch() {
   }));
   $("mode-switch-error").hidden = !s.switchError;
   $("mode-switch-error").textContent = s.switchError;
+}
+
+function renderModeSwitch() {
   // 전환 중 칸: 단계 글 · 막는 운반 건 줄 · 빠진 것과 할 일(60초 뒤 · ④에서 멈춤)
   const v = switchView(s);
   $("switch-box").hidden = v === null;
@@ -552,7 +602,6 @@ function renderModeSwitch() {
 }
 
 // ---- 시험 화면 (7회차 C-15 TM-13, 설계 3-6). 판단은 state.js(testRows · forceConfirm · forcePayload · testResultText) ----
-// page: "status"(현황) · "test"(시험). 시험 메뉴가 사라지면(정상 운영 · 전환 · 역할) 현황으로 돌아감
 let page = "status";
 // 열린 확인 창: {robotId, kind(CONDITION · STATE · CLEAR · CHARGE_END), label, requestId(창을 열 때 만든 UUID),
 //   sending, sent(처음 보낸 {path, body}: 같은 창에서 다시 보낼 때 그대로 씀)}
@@ -560,10 +609,36 @@ let tf = null;
 let testSig = "";   // 지금 그려 둔 로봇 줄의 값(같으면 다시 그리지 않음)
 const rowOf = (robotId) => testRows(s).find(r => r.robotId === robotId);
 
-function showPage(next) {
-  page = next === "test" && testMenuVisible(s) ? "test" : "status";
-  render();
+function renderNavigation() {
+  const visible = testMenuVisible(s);
+  const access = visible ? "allowed" : rolePending && page !== "test" ? "pending" : "denied";
+  const { page: next, replaceHash } = resolveAdminPage(location.hash, access);
+  if (replaceHash) history.replaceState(history.state, "", replaceHash);
+  const focus = document.activeElement;
+  const lostFocus = !visible && ($("test-view").contains(focus) || focus === $("m-test") ||
+    (tf && !tf.sending && $("tf").contains(focus)));
+  if (!visible && tf && !tf.sending) closeTest();
+  $("m-test").hidden = !visible;
+  $("m-test").textContent = TEST_SCREEN_TEXT.menu;
+  for (const name of ["status", "orders", "robots", "stock", "test"]) {
+    $(name + "-view").hidden = name !== next;
+    const link = $("m-" + name);
+    if (name === next) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  const { count, hasError } = adminAlertBadge(s.alerts);
+  const badge = $("alert-badge");
+  badge.hidden = next === "status" || !count;
+  badge.textContent = count;
+  badge.classList.toggle("bad", hasError);
+  badge.setAttribute("aria-label", `열린 알림 ${count}건${hasError ? ", 장애 포함" : ""}`);
+  $("closing").hidden = outboundAllowed(s);
+  $("to-status").hidden = next === "status" || !(estopPanel(s) || switchView(s));
+  const moved = page !== next && !(page === "test" && replaceHash);
+  page = next;
+  if ((moved || lostFocus) && !document.querySelector("dialog[open]")) $(page + "-title").focus({ preventScroll: true });
 }
+window.addEventListener("hashchange", () => render());
 
 function openTest(robotId, kind, label) {
   const row = rowOf(robotId);
@@ -636,8 +711,17 @@ async function sendTest() {
   refreshTest();
   s = startCommand(s, key, d.sent.command, d.requestId);
   render();
-  const res = await sendWithSlowMark({ get: () => s, key, requestId: d.requestId,
+  const epoch = modeEpoch;
+  const res = await sendWithSlowMark({ clock: commandClock, get: () => s, key, requestId: d.requestId,
     post: () => source.postTest(d.sent.path, d.sent.body, d.requestId), onSlow: (n) => { s = n; render(); } });
+  if (epoch !== modeEpoch) {
+    if (tf === d) {
+      closeTest();
+      if (page === "status") $("status-title").focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (s.commands[key]?.requestId !== d.requestId) return;
   d.sending = false;
   s = applyCommandReply(s, key, res.status, res.body);
   render();
@@ -649,7 +733,7 @@ async function sendTest() {
     return;
   }
   if (tf === d) closeTest();
-  if (res.status === 202) setTimeout(() => checkCommand(key, d.requestId), COMMAND_WAIT_MS);
+  if (res.status === 202) scheduleCheck(key, d.requestId);
 }
 $("tf-key").onchange = () => { if (tf) buildTestValue(); };
 $("tf-value").oninput = refreshTest;
@@ -657,20 +741,8 @@ $("tf-value-pick").onchange = refreshTest;
 $("tf-cancel").onclick = closeTest;
 $("tf-send").onclick = sendTest;
 $("tf").addEventListener("cancel", () => { tf = null; });   // Esc
-$("m-status").onclick = () => showPage("status");
-$("m-test").onclick = () => showPage("test");
 
 function renderTest() {
-  const visible = testMenuVisible(s);
-  if (!visible && page === "test") page = "status";
-  if (!visible && tf && !tf.sending) closeTest();   // 시험 모드가 끝나거나 전환이 시작되면 창을 닫음(서버도 막음)
-  $("m-test").hidden = !visible;
-  $("m-test").textContent = TEST_SCREEN_TEXT.menu;
-  $("m-status").className = page === "status" ? "m-on" : "m-off m-tab";
-  $("m-test").className = page === "test" ? "m-on" : "m-off m-tab";
-  $("status-view").hidden = page !== "status";
-  $("test-view").hidden = page !== "test";
-  if (page !== "test") return;
   $("test-title").textContent = TEST_SCREEN_TEXT.title;
   $("test-cols").replaceChildren(...TEST_SCREEN_TEXT.cols.map(c => h("th", null, c)));
   // 로봇 줄은 초당 여러 번 오므로(배터리 · 위치), 보이는 값이 바뀔 때만 다시 그림(그리는 사이 누른 버튼이 사라지지 않게)
@@ -704,7 +776,7 @@ function renderTest() {
 //   confirming(확정 절차가 도는 중: 실사를 다시 읽고 확인 창을 거쳐 보내는 동안. 이 사이 [확정] · [저장]을 막음),
 //   tableKey(입력 표를 만든 때의 열 구성 서명), tableClose(입력 표가 속한 마감 번호. 바뀌면 앞 마감 입력을 버림),
 //   refilledFor(저장된 수량을 입력 칸에 다시 채운 마감 번호. 같은 마감은 한 번만 채움)}
-const cl = { drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, confirming: false, tableKey: "", tableClose: null, refilledFor: null };
+const cl = { alertContext: null, drafts: {}, error: "", result: null, alertRows: null, key: null, busy: false, confirming: false, tableKey: "", tableClose: null, refilledFor: null };
 const clBtn = (id, text, onclick) => { const b = h("button", "cl-btn", text); b.id = id; b.type = "button"; b.onclick = onclick; return b; };
 
 // 상품 번호 → 화면 이름 (확정이 막힌 까닭에 상품 이름을 붙일 때)
@@ -733,11 +805,7 @@ function buildClosePanel() {
   const err = h("p", "cl-error"); err.id = "cl-error";
   box.append(btns, count, result, err);
   $("cl-alert-cancel").onclick = () => { $("cl-alerts").close(); };
-  $("cl-alert-send").onclick = () => {
-    const rows = cl.alertRows;
-    $("cl-alerts").close();
-    confirmFlow(rows.map(r => ({ alert_id: r.alert_id, resolution: r.resolution })));
-  };
+  $("cl-alert-send").onclick = sendAlertResolutions;
 }
 
 // 요청 키: 같은 요청(sig)이 망 오류 · 503으로 끝났으면 같은 키로 다시, 그 밖은 새 키
@@ -746,13 +814,44 @@ function closeKey(sig) {
   return cl.key;
 }
 
-// 마감 요청 하나를 보내고 결과를 돌려줌. 오류면 글을 남기고 null
-async function closeRequest(method, path, body, sig) {
+// 실사 확정과 알림 처리 입력은 시작한 모드와 마감에만 적용한다.
+function countingContext() {
+  return { epoch: modeEpoch, closeId: s.close?.close_id, phase: s.close?.phase };
+}
+function currentCount(ctx) {
+  return fresh && ctx && ctx.epoch === modeEpoch && ctx.closeId != null && ctx.closeId === s.close?.close_id &&
+    ctx.phase === "COUNTING" && s.close.phase === ctx.phase;
+}
+function invalidateClose(confirmed = false) {
+  cl.busy = false;
+  if (!confirmed) {
+    cl.confirming = false;
+    cl.key = null;
+  }
+  cl.alertRows = cl.alertContext = null;
+  cl.error = "";
+  if ($("cl-alerts").open) $("cl-alerts").close();
+}
+function sendAlertResolutions() {
+  const ctx = cl.alertContext;
+  $("cl-alerts").close();
+  if (!currentCount(ctx)) return;
+  confirmFlow(cl.alertRows.map(r => ({ alert_id: r.alert_id, resolution: r.resolution })), ctx);
+}
+
+async function closeRequest(method, path, body, sig, ctx = null) {
   if (!source || cl.busy) return null;
   cl.busy = true; cl.error = ""; renderClose();
-  const k = closeKey(sig);
+  const k = closeKey(JSON.stringify([method, path, sig]));
+  if (ctx) ctx.request = k;
   const res = await source.closeCall(method, path, { account_id: accountId, ...body }, k.key);
+  if (k !== cl.key) return null;
   cl.busy = false;
+  if (ctx && !currentCount(ctx)) {
+    if (fresh && ctx.epoch === modeEpoch && ctx.closeId === s.close?.close_id &&
+        s.close.phase === "CONFIRMED" && res.status === 202) return { ok: res.body };
+    return null;
+  }
   k.retry = res.status === 0 || res.status === 503;
   if (res.status !== 202) { cl.error = closeErrorText(res.status, res.body, productNames()); renderClose(); return { fail: res }; }
   cl.error = "";
@@ -798,32 +897,42 @@ function mergeCounts(old, items) {
 }
 // [확정] 버튼(alerts = null)과 알림 처리 창의 [보내기]가 함께 쓰는 절차. 누른 때의 마감 번호를 잡고,
 // 실사를 다시 읽어 확인 창에 센 수량을 보여 준 뒤, 잡아 둔 번호로 보냄. 열린 알림에 막히면 처리 사유를 고르는 창을 열고 새 키로 다시 보냄
-async function confirmFlow(alerts) {
-  if (cl.busy || cl.confirming || !s.close) return;
-  const closeId = s.close.close_id;
-  cl.confirming = true;
+async function confirmFlow(alerts, ctx = countingContext()) {
+  if (cl.busy || cl.confirming || !currentCount(ctx)) return;
+  const { closeId } = ctx;
+  cl.confirming = ctx;
   try {
     renderClose();
     const r = source ? await source.getSnapshot() : null;
+    if (cl.confirming !== ctx || !currentCount(ctx)) return;
+    if (r?.body?.work_state?.system_mode && r.body.work_state.system_mode !== s.mode) return;
     const got = confirmCountsOf(r && r.status === 200 ? r.body : null, closeId);
     if (got.error) {
-      cl.error = got.error;   // 이 글은 다음 마감 요청 때 지워짐. 그 사이 다른 탭이 확정해도 남아 있음(이 PR 전부터 같은 동작, 두고 씀)
+      cl.error = got.error;
       if (source) source.reloadSnapshot();   // 번호 · 단계가 어긋났거나 읽기 실패: 화면을 새로 읽음(문구에 기대지 않음)
       return;
     }
     const unsaved = unsavedRows(cl.drafts);
     if (!window.confirm(closeConfirmText(got.counts, productNames(), unsaved))) return;
-    const res = await closeRequest("POST", `/${closeId}/confirm`, { alerts: alerts || [] }, `confirm:${JSON.stringify(alerts || [])}`);
-    if (!res) return;
-    if (res.ok) { cl.result = { close_id: closeId, ...res.ok }; return; }
+    if (cl.confirming !== ctx || !currentCount(ctx)) return;
+    const res = await closeRequest("POST", `/${closeId}/confirm`, { alerts: alerts || [] }, `confirm:${JSON.stringify(alerts || [])}`, ctx);
+    if (!res || cl.confirming !== ctx || ctx.request !== cl.key) return;
+    if (res.ok) {
+      if (res.ok.close_id == null || res.ok.close_id === closeId) cl.result = { ...res.ok, close_id: closeId };
+      return;
+    }
+    if (!currentCount(ctx)) return;
+    if (!res.fail) return;
     const rows = confirmAlertRows(res.fail.body);
-    if (res.fail.status === 409 && rows.length) { cl.error = closeErrorText(res.fail.status, res.fail.body, productNames()); openAlertDialog(rows); }
+    if (res.fail.status === 409 && rows.length) { cl.error = closeErrorText(res.fail.status, res.fail.body, productNames()); openAlertDialog(rows, ctx); }
   } finally {
-    cl.confirming = false;
+    if (cl.confirming === ctx) cl.confirming = false;
     renderClose();
   }
 }
-function openAlertDialog(rows) {
+function openAlertDialog(rows, ctx) {
+  if (!currentCount(ctx)) return;
+  cl.alertContext = ctx;
   cl.alertRows = rows;
   const refresh = () => { $("cl-alert-send").disabled = rows.some(r => !r.resolution); };
   $("cl-alert-rows").replaceChildren(...rows.map(r => {
@@ -903,8 +1012,8 @@ function renderClose() {
       tr.querySelector(".cl-row-state").textContent = countRowState(row);
     }
     $("cl-warn").hidden = !recountWarning(savedNow);
-    $("cl-save").disabled = !v.canConfirm || noAcct || cl.confirming;
-    $("cl-confirm").disabled = !v.canConfirm || noAcct || cl.confirming;
+    $("cl-save").disabled = !fresh || !v.canConfirm || noAcct || cl.confirming;
+    $("cl-confirm").disabled = !fresh || !v.canConfirm || noAcct || cl.confirming;
   }
   const res = $("cl-result");
   const r = cl.result;
@@ -921,9 +1030,9 @@ function renderClose() {
 
 // ---- 재고 이력 (AW-07) ----
 const LEDGER_HEADS = ["시각", "종류", "변화량", "남은 수량", "사유", "처리자", "운반 건", "마감 번호"];
-function ledgerShown() { return ledgerVisible(s) && accountId !== null; }
+function ledgerShown() { return fresh && ledgerVisible(s) && accountId !== null; }
 function ledgerRead(before) {
-  if (lg.productId === null || !source) return;
+  if (!ledgerShown() || page !== "stock" || lg.productId === null || !source) return;
   const seq = lg.seq;
   lg = { ...lg, loading: true };
   renderLedger();
@@ -933,9 +1042,9 @@ function ledgerRead(before) {
   });
 }
 function ledgerReload() {   // 첫 쪽부터 다시 읽기
-  lg = { ...lg, seq: lg.seq + 1, items: [], nextBefore: null, error: "", loading: false };
-  if (lg.productId === null) { renderLedger(); return; }
-  ledgerRead(null);
+  lg = resetLedgerRead(lg);
+  needLedger = true;
+  renderLedger();
 }
 function buildLedger() {
   const root = $("ledger-panel");
@@ -956,7 +1065,7 @@ function buildLedger() {
 }
 function renderLedger() {
   const shown = ledgerShown();
-  const wasHidden = $("ledger-box").hidden;
+  if (page !== "stock") return;
   $("ledger-box").hidden = !shown;
   if (!shown) return;
   const pick = $("ledger-pick");
@@ -977,8 +1086,10 @@ function renderLedger() {
   $("ledger-more").hidden = lg.nextBefore == null;
   $("ledger-more").disabled = lg.loading;
   $("ledger-reload").disabled = lg.loading;
-  // 칸이 숨김 → 보임으로 바뀐 순간(역할이 늦게 채워지거나 되찾음): 상품이 골라져 있으면 첫 쪽부터 다시 읽음
-  if (wasHidden && lg.productId !== null && !lg.loading) ledgerReload();
+  if (needLedger && lg.productId !== null && ids.includes(lg.productId)) {
+    needLedger = false;
+    ledgerRead(null);
+  }
 }
 
 // ---- 그리기 ----
@@ -1025,13 +1136,15 @@ async function onEstopReleaseClick() {
   const requestId = makeUuid(globalThis.crypto);
   s = startRelease(s, requestId);
   render();
-  const res = await sendWithSlowMark({ get: () => s, key: ESTOP_KEY, requestId,
+  const epoch = modeEpoch;
+  const res = await sendWithSlowMark({ clock: commandClock, get: () => s, key: ESTOP_KEY, requestId,
     post: () => source.postCommand("estop_release", { account_id: accountId }, requestId), onSlow: (n) => { s = n; render(); } });
+  if (epoch !== modeEpoch || s.commands[ESTOP_KEY]?.requestId !== requestId) return;
   s = applyCommandReply(s, ESTOP_KEY, res.status, res.body);
   render();
-  if (res.status === 202) setTimeout(() => checkCommand(ESTOP_KEY, requestId), COMMAND_WAIT_MS);
+  if (res.status === 202) scheduleCheck(ESTOP_KEY, requestId);
 }
-function renderEstop() {
+function renderEstopHeader() {
   const press = estopPressView(s);
   $("estop-msg").hidden = !press;
   $("estop-msg").textContent = press ? press.text : "";
@@ -1041,6 +1154,9 @@ function renderEstop() {
   $("estop-release-msg").textContent = rel || "";
   $("estop-notice").hidden = !s.estopNotice;
   $("estop-notice").textContent = s.estopNotice ? ESTOP_TEXT.released : "";
+}
+
+function renderEstop() {
   const p = estopPanel(s);
   $("estop-box").hidden = p === null;
   if (!p) return;
@@ -1084,6 +1200,17 @@ function render() {
   $("run-mode-error").hidden = !rmNote;
   $("run-mode-error").textContent = rmNote;
 
+  renderModeHeader();
+  renderEstopHeader();
+  renderNavigation();
+  ({ status: renderStatus, orders: renderOrders, robots: renderRobots, stock: renderStock, test: renderTest })[page]();
+  if (ab) showSlow("ab-slow", dialogSlowText(s, ab.key, ab.requestId));
+  refreshTest();
+  refreshDialog();
+  refreshOutbound();
+}
+
+function renderRobots() {
   const rb = $("robots");
   rb.replaceChildren();
   for (const r of robotCards(s)) {
@@ -1096,7 +1223,9 @@ function render() {
     if (cb2) c.append(cb2);
     rb.append(c);
   }
+}
 
+function renderOrders() {
   const cols = columns(s);
   const box = $("cols");
   box.replaceChildren();
@@ -1111,7 +1240,27 @@ function render() {
     }
     box.append(col);
   }
+}
 
+function renderStatus() {
+  renderEstop();
+  renderModeSwitch();
+  $("robot-summary").replaceChildren(...robotCards(s).map(r => {
+    const card = h("div", "robot " + r.tone);
+    card.append(h("div", "r-bar"), h("div", "r-name", r.robotId), h("div", "r-state", r.text),
+      h("div", "r-sub", r.sub));
+    if (r.note) card.append(h("div", "r-sub", r.note));
+    return card;
+  }));
+  const groups = columns(s);
+  $("order-summary").replaceChildren(...COLS.map(([key, title, cls]) => {
+    const col = h("div", "col " + cls);
+    col.append(h("div", "c-head", `${title} ${groups[key].length}`));
+    for (const card of groups[key].slice(0, 3)) {
+      col.append(h("div", "tcard", `${card.tripId || card.orderId} · ${card.headText}`));
+    }
+    return col;
+  }));
   const rawLine = (raw) => { const d = h("div", "a-raw", raw); d.title = raw; return d; };
   const al = $("alerts");
   al.replaceChildren();
@@ -1122,36 +1271,65 @@ function render() {
     e.append(h("div", "a-title", a.title), h("div", "a-text", a.text), rawLine(a.raw), h("div", "a-at", a.at));
     al.append(e);
   }
+}
 
-  renderEstop();
-  if (ab) showSlow("ab-slow", dialogSlowText(s, ab.key, ab.requestId));   // [중단] 창은 갱신 함수가 없어 여기서
-  renderModeSwitch();
-  renderTest();
-  refreshTest();     // 확인 창이 열려 있으면 새 로봇 줄로 지금 값을 다시 셈
-
+function renderStock() {
   $("stock").textContent = stockText(s);
   $("stock-out").hidden = !gotState || !s.products.length || accountId === null || !outboundAllowed(s);
   renderClose();
   renderLedger();
-  refreshDialog();   // 창이 열려 있으면 새 상태로 켜짐 · "보낸 뒤" 글을 다시 셈
-  refreshOutbound(); // 반출 창: trip_changed로 뺀 수가 반영되면 가용을 다시 읽고 등록을 켬(R4)
 }
 
 // ---- 메시지 · 연결 상태 ----
-function onMessage(msg) {
-  const firstSnap = msg.type === "snapshot" && connOpen && !fresh;
-  if (msg.type === "snapshot") { gotState = true; if (connOpen) fresh = true; }
-  setState(applyMessage(s, msg));
-  if (firstSnap && ledgerShown() && lg.productId !== null) ledgerReload();
-  // 재연결 스냅샷 뒤: 타이머 없이 기다리던 항목은 바로 GET으로 확인
-  if (msg.type === "snapshot") for (const c of commandsToCheck(s)) checkCommand(c.key, c.requestId);
+function expireMode() {
+  modeEpoch++;
+  for (const timer of commandTimers) clearTimeout(timer);
+  commandTimers.clear();
+  obQueue.length = 0;
+  if (ob) closeOutbound();
+  if (dlg) closeConfirm();
+  if (ab) closeAbort();
+
+  runModeSending = switchSending = cancelSending = false;
+  invalidateClose();
+  cl.drafts = {};
+  cl.tableKey = "";
+  cl.tableClose = cl.refilledFor = cl.result = null;
 }
-function onState(st) {
-  connOpen = st === "open";
-  if (st !== "open") { fresh = false; lg = { ...lg, seq: lg.seq + 1, loading: false }; }   // 진행 중 읽기 무효
+
+function onMessage(msg, meta) {
+  if (connectionId !== meta.connectionId) return;
+  const snapshot = msg.type === "snapshot" && meta.channel === "ws";
+  const first = snapshot && !fresh;
+  if (!fresh && !snapshot) return;
+  let next = applyMessage(s, msg);
+  if (s.mode && next.mode !== s.mode) {
+    expireMode();
+    next = { ...next, commands: {}, role: null };
+    if (!first) {
+      invalidateRole();
+      fresh = false;
+      readRole();
+    }
+  }
+  if (snapshot) gotState = fresh = true;
+  // 계정 없는 스냅숏으로 권한을 올리지 않는다. 명시적으로 권한이 줄면 즉시 반영한다.
+  if (snapshot && msg.data.role != null && roleReply && roleReply.role !== msg.data.role) {
+    roleReply.role = roleReply.role === "DEV" && msg.data.role === "ADMIN" ? "ADMIN" : null;
+    lg = resetLedgerRead(lg);
+    needLedger = true;
+  }
+  setState(withRole(next));
+  if (snapshot) for (const c of commandsToCheck(s)) checkCommand(c.key, c.requestId);
+}
+function onState(st, meta) {
+  connectionId = st === "open" ? meta.connectionId : null;
+  fresh = false;
+  invalidateRole();
   if (st === "open") { connText = "연결됨"; connTone = "ok"; readRole(); }
   else if (st === "reconnecting") { connText = "다시 연결 중"; connTone = "wait"; }
   else { connText = "연결 중"; connTone = "wait"; }
+  if (cl.confirming || $("cl-alerts").open) invalidateClose();
   render();
 }
 

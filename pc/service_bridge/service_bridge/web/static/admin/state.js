@@ -1345,3 +1345,19 @@ export function ledgerReply(lg, seq, status, body) {
 export function ledgerVisible(s) {
   return s.role === "ADMIN" || s.role === "DEV";
 }
+
+export function resolveAdminPage(hash, testAccess) {
+  if (!hash || (hash === "#test" && testAccess === "pending")) return { page: "status", replaceHash: null };
+  if (["#status", "#orders", "#robots", "#stock"].includes(hash) || (hash === "#test" && testAccess === "allowed")) {
+    return { page: hash.slice(1), replaceHash: null };
+  }
+  return { page: "status", replaceHash: "#status" };
+}
+
+export function adminAlertBadge(alerts) {
+  return { count: alerts.length, hasError: alerts.some(a => a.level === "ERROR") };
+}
+
+export function resetLedgerRead(lg) {
+  return { productId: lg.productId, seq: lg.seq + 1, items: [], nextBefore: null, loading: false, error: "" };
+}

@@ -1,6 +1,6 @@
 // ---- admin/state.js 시험 ----
 import { test, eq, ok } from "./harness.js";
-import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
+import { resolveAdminPage, adminAlertBadge, resetLedgerRead, initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
@@ -2195,4 +2195,27 @@ test("slow: 창의 요청 번호가 칸과 다르면 창 글 없음", () => {
   eq(dialogSlowText(s, "pode1", "R-1"), COMMAND_TEXT.slow);
   eq(dialogSlowText(s, "pode1", "R-2"), null);
   eq(dialogSlowText(s, "pode9", "R-1"), null);          // 칸이 없음
+});
+
+test("관리자 주소와 시험 접근", () => {
+  eq(resolveAdminPage("", "pending"), { page: "status", replaceHash: null });
+  eq(resolveAdminPage("#orders", "denied"), { page: "orders", replaceHash: null });
+  eq(resolveAdminPage("#robots", "denied"), { page: "robots", replaceHash: null });
+  eq(resolveAdminPage("#stock", "denied"), { page: "stock", replaceHash: null });
+  eq(resolveAdminPage("#test", "pending"), { page: "status", replaceHash: null });
+  eq(resolveAdminPage("#test", "allowed"), { page: "test", replaceHash: null });
+  eq(resolveAdminPage("#test", "denied"), { page: "status", replaceHash: "#status" });
+  eq(resolveAdminPage("#history", "allowed"), { page: "status", replaceHash: "#status" });
+  eq(resolveAdminPage("#unknown", "allowed"), { page: "status", replaceHash: "#status" });
+});
+test("열린 알림 수와 장애", () => {
+  eq(adminAlertBadge([]), { count: 0, hasError: false });
+  eq(adminAlertBadge([{ level: "WARN" }, { level: "ERROR" }]), { count: 2, hasError: true });
+});
+test("원장 읽기 무효화", () => {
+  const read = { productId: "7", seq: 4, items: [{ ledger_id: 17 }], nextBefore: 17,
+    loading: true, error: "" };
+  const reset = resetLedgerRead(read);
+  eq(reset, { productId: "7", seq: 5, items: [], nextBefore: null, loading: false, error: "" });
+  eq(ledgerReply(reset, 4, 200, { items: [{ ledger_id: 18 }], next_before: null }), reset);
 });
