@@ -37,7 +37,7 @@ def r3_roots(tmp_path, person, success=None, cands=W.CANDS):
                 pp = person.get((run, k), 0.39) if c == "xcross" else 0.0
                 ps = success.get((run, k, c), 0.5 if c == "xcross" else 0.7)
                 write(ctrl if run == W.CTRL else new, f"{run}_s{k}", c, pp, ps, 10 * i + k,
-                      extra=BAND if run.startswith("rule") else None)
+                      extra=BAND if run.startswith(("rule", "im")) else None)
             if run != W.CTRL and not run.startswith("rule"):
                 os.makedirs(os.path.join(new, f"t_{run}_s{k}"))
                 open(os.path.join(new, f"t_{run}_s{k}", ".done"), "w").close()
@@ -175,6 +175,34 @@ def test_teacher_and_students_must_arrive_more_and_not_wait_out_the_clock(tmp_pa
     assert loose["imA"]["pass"] and loose["imB"]["pass"] and "ppo_next" not in loose["imB"]
     text = W.md_r3(W.judge_r3(new, ctrl, names, strict=True))
     assert "## imB: FAIL" in text and "timeouts" in text and "## ruleR: PASS" in text
+
+
+def watched(root, run, code, hit, inside, known):
+    """--person_band watch 로 남긴 x_cross 평가: 끝난 때 띠 안이었는지, 정책이 사람을 봤는지."""
+    z = np.zeros((len(code), 7))
+    z[:, 0], z[:, 1], z[:, 2] = 1.0, known, inside
+    d = J.eval_dir(root, run, "xcross")
+    write_eval(d, code, hit)
+    f = os.path.join(d, "episodes.npz")
+    old = dict(np.load(f))
+    np.savez_compressed(f, **old, band_end=z, band_names=BAND["band_names"])
+
+
+def test_the_share_of_unseen_collisions_inside_the_strip_pools_the_seeds(tmp_path):
+    root = str(tmp_path)
+    code, hit = np.zeros(N, int), np.zeros(N, int)
+    code[:50], hit[:40] = 1, 2  # 사람 충돌 40, 다른 충돌 10
+    k = np.arange(N)
+    watched(root, "ia_s1", code, hit, k < 30, (k >= 10) & (k < 30))  # 띠 안에서 못 본 사람 충돌 10 (0 ~ 9)
+    code2, hit2 = np.zeros(N, int), np.zeros(N, int)
+    code2[:10], hit2[:10] = 1, 2
+    watched(root, "ia_s2", code2, hit2, np.ones(N), np.zeros(N))  # 10 가운데 10
+    got = W.unseen_inside(root, "ia")
+    assert (got["collisions"], got["unseen_inside"], got["share"], got["memory_next"]) == (50, 20, 0.4, False)
+    watched(root, "ia_s1", code2, hit2, np.ones(N), np.zeros(N))
+    assert W.unseen_inside(root, "ia")["memory_next"]
+    watched(root, "ia_s2", code2, hit2, np.zeros(N), np.zeros(N))
+    assert W.unseen_inside(root, "ia")["share"] == 0.5 and not W.unseen_inside(root, "ia")["memory_next"]  # 절반은 절반 넘게가 아님
 
 
 def test_time_taken_compares_the_scenes_both_finish(tmp_path):

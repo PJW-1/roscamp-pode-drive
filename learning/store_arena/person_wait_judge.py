@@ -96,6 +96,21 @@ def is_rule(cand: str) -> bool:
     return cand.startswith("rule")
 
 
+def unseen_inside(root: str, cand: str) -> dict:
+    """x_cross person collisions of both seeds together: the share that ended inside the strip (true person) while the
+    policy did not see the person (play.py --person_band watch). memory_next: more than half (document, 5)."""
+    n = bad = 0
+    for k in SEEDS:
+        z = np.load(os.path.join(dsj.eval_dir(root, f"{cand}_s{k}", "xcross"), "episodes.npz"))
+        names = [str(x) for x in z["band_names"]]
+        hit = (z["code"] == [str(x) for x in z["keys"]].index("collision")) & (
+            z["hit_kind"] == [str(x) for x in z["hit_kinds"]].index("mover"))
+        inside, known = (z["band_end"][:, names.index(c)] > 0 for c in ("inside", "known"))
+        n, bad = n + int(hit.sum()), bad + int((hit & inside & ~known).sum())
+    share = bad / n if n else 0.0
+    return {"collisions": n, "unseen_inside": bad, "share": share, "memory_next": share > 0.5}
+
+
 def held_s(d: str) -> dict:
     """Seconds per episode that the strip rule held the robot."""
     z = np.load(os.path.join(d, "episodes.npz"))
@@ -142,6 +157,8 @@ def judge_r3(root: str, ctrl_root: str, cands=CANDS, strict: bool = False) -> di
             xcross_ok, others_ok = all((*ok1.values(), *rose.values(), *in_time.values())), all(r["met"] for r in rows)
             c.update(rose_by_seed=rose, timeout_xcross=late, timeout_ok_by_seed=in_time,
                      **{"pass": xcross_ok and others_ok, "ppo_next": xcross_ok and not others_ok and not is_rule(cand)})
+        if strict and not is_rule(cand):
+            c["unseen_inside"] = unseen_inside(root, cand)
         if is_rule(cand):
             c["xcross_success_rose"] = all(rose.values())
             c["held_s"] = {(c, k): held_s(dsj.eval_dir(root, f"{cand}_s{k}", c)) for c in CELLS for k in SEEDS}
@@ -175,6 +192,10 @@ def md_r3(res: dict) -> str:
             lines += [f"- x_cross timeouts seed {k}: {100 * c['timeout_xcross'][k]:.2f} % (<= {100 * TIMEOUT_LIMIT:.0f} %: "
                       f"{'O' if c['timeout_ok_by_seed'][k] else 'X'})" for k in SEEDS]
             lines.append(f"- a policy where only demo1 or aisle failed (go on to PPO): {'yes' if c['ppo_next'] else 'no'}")
+            if "unseen_inside" in c:
+                u = c["unseen_inside"]
+                lines.append(f"- x_cross person collisions inside the strip with the person unseen, both seeds: {u['unseen_inside']} of "
+                             f"{u['collisions']} ({100 * u['share']:.1f} %); more than half: {'yes' if u['memory_next'] else 'no'}")
         elif "held_s" in c:
             lines.append("- x_cross success rose by more than T for both seeds: " + (
                 "O" if c["xcross_success_rose"] else
