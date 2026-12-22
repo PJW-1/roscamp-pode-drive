@@ -25,7 +25,7 @@ cleaner=${CLEANER:-pode2}
 [ "$(tr ' ' '\n' <<< "$names" | sort -u | wc -l)" = "$(wc -w <<< "$names")" ] || die "같은 로봇 이름이 두 번 있다: '$names'"
 [[ " $names " == *" $cleaner "* ]] || die "CLEANER($cleaner)가 로봇 목록($names)에 없다"
 case ${VISION_LINK:-} in ''|0|1) ;; *) die "bad VISION_LINK: $VISION_LINK (0|1)" ;; esac
-case ${VISION_TRACKS:-} in ''|0|1) ;; *) die "bad VISION_TRACKS: $VISION_TRACKS (0|1)" ;; esac
+[ "${VISION_LINK:-}" != 1 ] || [[ ${VISION_TRACKS:-} =~ ^[01]?$ ]] || die "bad VISION_TRACKS: $VISION_TRACKS (0|1)"
 src="$REPO/pc/fleet_core/fleet_core/data/fleet_params.yaml"
 params="$runs/fleet_params_$TAG.yaml"
 # 기본 파일에서 정한 키의 줄만 바꾼 사본을 임시로 만들고 모든 확인을 지난 뒤에만 기록 파일 · params를 만든다

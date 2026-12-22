@@ -12,24 +12,29 @@ import sys
 import time
 from collections import Counter
 
-ENOUGH = 5   # 이만큼 측정한 추적의 속도만 센다(tracks.py min_samples와 같다)
+ENOUGH = 5     # 이만큼 측정한 추적의 속도만 센다(tracks.py min_samples와 같다)
+FRESH_S = 0.5  # 마지막 측정이 이보다 오래된 속도는 세지 않는다(tracks.py max_age_s와 같다)
+
+
+def people_now(snapshot):
+    """지금 재고 있는 사람 추적. 추적의 valid는 보지 않는다: 위치 추정(AMCL)이 없으면 늘 거짓이지만 속도는 맞다."""
+    return [t for t in snapshot["tracks"] if t["kind"] == "person" and t["samples"] >= ENOUGH and 0.0 <= t["age_s"] <= FRESH_S]
 
 
 def summary(detections, snapshots, seconds):
-    """검출마다의 종류 목록들과 추적 사전들 → 적을 줄 목록."""
+    """검출 묶음마다의 종류 목록들과 추적 사전들 → 적을 줄 목록."""
     kinds = Counter(k for d in detections for k in set(d))
     n = len(detections)
-    out = [f"검출 {n}번({n / seconds:.1f} Hz): person {kinds['person']}번, robot {kinds['robot']}, object {kinds['object']}, "
+    out = [f"검출 묶음 {n}번({n / seconds:.1f} Hz). 그 종류가 든 묶음: person {kinds['person']}, robot {kinds['robot']}, object {kinds['object']}, "
            f"unknown {kinds['unknown']}, camera_lost {kinds['camera_lost']}, scan_lost {kinds['scan_lost']}"]
     frames = Counter(s["frame"] for s in snapshots)
     out.append(f"추적 {len(snapshots)}번({len(snapshots) / seconds:.1f} Hz): 틀 {dict(frames)}, 유효 {sum(s['valid'] for s in snapshots)}번")
     people = {}
     for s in snapshots:
-        for t in s["tracks"]:
-            if t["kind"] == "person" and t["samples"] >= ENOUGH:
-                people.setdefault((s["frame"], t["id"]), []).append(t)
+        for t in people_now(s):
+            people.setdefault((s["frame"], t["id"]), []).append(t)
     if not people:
-        out.append(f"사람 추적 없음(측정 {ENOUGH}번을 넘긴 person이 없다)")
+        out.append(f"사람 추적 없음({ENOUGH}번 넘게 잰 person이 없다)")
     for (frame, k), ts in people.items():
         speed = [t["speed"] for t in ts]
         a, b = ts[0], ts[-1]
@@ -43,7 +48,7 @@ def live(kinds, snapshot):
     """지금 보이는 것 한 줄."""
     now = " ".join(f"{k} {v}" for k, v in sorted(Counter(kinds).items())) or "없음"
     people = [f"#{t['id']} {t['speed']:.2f} m/s (vx {t['vx']:+.2f}, vy {t['vy']:+.2f}, 측정 {t['samples']})"
-              for t in (snapshot or {"tracks": []})["tracks"] if t["kind"] == "person"]
+              for t in people_now(snapshot or {"tracks": []})]
     return f"보이는 것: {now} | 사람 속도: {', '.join(people) or '없음'}"
 
 

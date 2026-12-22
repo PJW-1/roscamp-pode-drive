@@ -440,7 +440,7 @@ done
 # 12. VISION_LINK: 없거나 0이면 검출을 띄우지 않고, 1이면 로봇마다 하나 띄웠다가 관제가 끝나면 끝낸다
 V=$root/argv.vision
 for kv in VISION_LINK= VISION_LINK=0; do
-  rm -f "$V"; go plain "$kv" VISION_PYTHON="$root/bin/vpy"; sleep 0.3
+  rm -f "$V"; go plain "$kv" VISION_TRACKS=yes VISION_PYTHON="$root/bin/vpy"; sleep 0.3   # 꺼져 있으면 VISION_TRACKS는 보지 않는다
   check "$kv 이면 검출을 안 띄운다(rc $rc)" "$(started && [ ! -e "$V" ] && echo 0 || echo 1)"
 done
 rm -f "$V"; go plain VISION_LINK=1 VISION_PYTHON="$root/bin/vpy" FAKE_FLEET_S=2
