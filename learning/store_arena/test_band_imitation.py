@@ -121,6 +121,9 @@ def test_the_wiring_check_wants_stops_finite_losses_and_learning():
     assert bi.wiring_problems([dict(x, hold_share=0.0) for x in good])
     assert bi.wiring_problems([*good[:-1], dict(good[-1], value=float("nan"))])
     assert bi.wiring_problems(good[::-1]) and bi.wiring_problems([])
+    none = {"imitate_hold": 0.0, "imitate_free": 0.01, "value": 1.0, "hold_share": 0.0}  # 세우는 스텝이 없는 반복의 0 은 오차가 아님
+    assert bi.wiring_problems([none, none, *good, *good[2:]]) == []
+    assert bi.wiring_problems([good[0], good[0], good[0], good[0], good[0], none, none, none])
 
 
 def test_the_teacher_never_learns_and_the_critic_does():

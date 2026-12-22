@@ -44,8 +44,11 @@ def wiring_problems(log: list[dict]) -> list[str]:
         found.append("a loss is not finite")
     if not any(row["hold_share"] > 0 for row in log):
         found.append("the rule never stops the robot")
-    k = len(log) // 4
-    first, last = (sum(row["imitate_hold"] for row in part) / k for part in (log[:k], log[-k:]))
+    seen = [row for row in log if row["hold_share"] > 0]  # 세우는 스텝이 없던 반복에는 잴 오차가 없음
+    k = len(seen) // 4
+    if not k:
+        return [*found, "fewer than 4 iterations with a stop"]
+    first, last = (sum(row["imitate_hold"] for row in part) / k for part in (seen[:k], seen[-k:]))
     if not last < first:
         found.append(f"the error where the rule stops did not fall: {first:.4f} -> {last:.4f}")
     return found

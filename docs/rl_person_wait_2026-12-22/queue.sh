@@ -183,7 +183,8 @@ case "$STAGE" in
       --num_envs 256 --episodes 1 --seed 11 $CELL_xcross $SEES --person_band "watch,$TEACHER" || exit 1
     "$PY" "$S/band_imitation.py" "$R/chk_ia/run.json" && touch "$R/ok" || exit 1 ;;
   imit)
-    grep -q '"pass": true' "$ROOT/teach/runs/teach.json" || { echo "the teacher ruleR has not passed"; exit 2; }
+    "$PY" -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(not (d["complete"] and d["candidates"]["ruleR"]["pass"]))' \
+      "$ROOT/teach/runs/teach.json" || { echo "the teacher ruleR has not passed"; exit 2; }
     [ -f "$ROOT/smoke_${SHA:0:12}/ok" ] || { echo "run imit_smoke from this copy first"; exit 2; }
     for run in ${*:-ia_s1 ia_s2}; do
       case "$run" in ia_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
