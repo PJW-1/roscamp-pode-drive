@@ -105,8 +105,8 @@ def unseen_inside(root: str, cand: str) -> dict:
         names = [str(x) for x in z["band_names"]]
         hit = (z["code"] == [str(x) for x in z["keys"]].index("collision")) & (
             z["hit_kind"] == [str(x) for x in z["hit_kinds"]].index("mover"))
-        inside, known = (z["band_end"][:, names.index(c)] > 0 for c in ("inside", "known"))
-        n, bad = n + int(hit.sum()), bad + int((hit & inside & ~known).sum())
+        has, inside, known = (z["band_end"][:, names.index(c)] > 0 for c in ("has", "inside", "known"))  # no walker, no strip
+        n, bad = n + int(hit.sum()), bad + int((hit & has & inside & ~known).sum())
     share = bad / n if n else 0.0
     return {"collisions": n, "unseen_inside": bad, "share": share, "memory_next": share > 0.5}
 
@@ -158,7 +158,8 @@ def judge_r3(root: str, ctrl_root: str, cands=CANDS, strict: bool = False) -> di
             c.update(rose_by_seed=rose, timeout_xcross=late, timeout_ok_by_seed=in_time,
                      **{"pass": xcross_ok and others_ok, "ppo_next": xcross_ok and not others_ok and not is_rule(cand)})
         if strict and not is_rule(cand):
-            c["unseen_inside"] = unseen_inside(root, cand)
+            c["unseen_inside"] = u = unseen_inside(root, cand)
+            u["memory_next"] &= not (c["pass"] or c["ppo_next"])  # 5: only a failed policy, after the PPO step if that applies
         if is_rule(cand):
             c["xcross_success_rose"] = all(rose.values())
             c["held_s"] = {(c, k): held_s(dsj.eval_dir(root, f"{cand}_s{k}", c)) for c in CELLS for k in SEEDS}
@@ -195,7 +196,7 @@ def md_r3(res: dict) -> str:
             if "unseen_inside" in c:
                 u = c["unseen_inside"]
                 lines.append(f"- x_cross person collisions inside the strip with the person unseen, both seeds: {u['unseen_inside']} of "
-                             f"{u['collisions']} ({100 * u['share']:.1f} %); more than half: {'yes' if u['memory_next'] else 'no'}")
+                             f"{u['collisions']} ({100 * u['share']:.1f} %); go on to the memory step: {'yes' if u['memory_next'] else 'no'}")
         elif "held_s" in c:
             lines.append("- x_cross success rose by more than T for both seeds: " + (
                 "O" if c["xcross_success_rose"] else

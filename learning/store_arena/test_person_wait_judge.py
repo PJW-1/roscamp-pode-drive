@@ -171,16 +171,17 @@ def test_teacher_and_students_must_arrive_more_and_not_wait_out_the_clock(tmp_pa
     assert not res["imB"]["pass"] and res["imB"]["timeout_ok_by_seed"] == {1: True, 2: False} and not res["imB"]["ppo_next"]
     assert not res["imC"]["pass"] and res["imC"]["ppo_next"]  # x_cross 셋은 맞고 aisle 만 틀림: 3번으로 감
     assert not res["ruleQ"]["pass"] and not res["ruleQ"]["ppo_next"]  # 선생이 떨어지면 학습은 없음
+    assert "unseen_inside" in res["imB"] and "unseen_inside" not in res["ruleR"]
     loose = W.judge_r3(new, ctrl, names)["candidates"]
     assert loose["imA"]["pass"] and loose["imB"]["pass"] and "ppo_next" not in loose["imB"]
     text = W.md_r3(W.judge_r3(new, ctrl, names, strict=True))
     assert "## imB: FAIL" in text and "timeouts" in text and "## ruleR: PASS" in text
 
 
-def watched(root, run, code, hit, inside, known):
+def watched(root, run, code, hit, inside, known, has=1.0):
     """--person_band watch 로 남긴 x_cross 평가: 끝난 때 띠 안이었는지, 정책이 사람을 봤는지."""
     z = np.zeros((len(code), 7))
-    z[:, 0], z[:, 1], z[:, 2] = 1.0, known, inside
+    z[:, 0], z[:, 1], z[:, 2] = has, known, inside
     d = J.eval_dir(root, run, "xcross")
     write_eval(d, code, hit)
     f = os.path.join(d, "episodes.npz")
@@ -201,8 +202,18 @@ def test_the_share_of_unseen_collisions_inside_the_strip_pools_the_seeds(tmp_pat
     assert (got["collisions"], got["unseen_inside"], got["share"], got["memory_next"]) == (50, 20, 0.4, False)
     watched(root, "ia_s1", code2, hit2, np.ones(N), np.zeros(N))
     assert W.unseen_inside(root, "ia")["memory_next"]
+    watched(root, "ia_s2", code2, hit2, np.ones(N), np.zeros(N), has=0.0)  # 걷는 사람을 모르면 띠도 없음
+    assert W.unseen_inside(root, "ia")["share"] == 0.5
     watched(root, "ia_s2", code2, hit2, np.zeros(N), np.zeros(N))
     assert W.unseen_inside(root, "ia")["share"] == 0.5 and not W.unseen_inside(root, "ia")["memory_next"]  # 절반은 절반 넘게가 아님
+
+
+@pytest.mark.parametrize("aisle, rose, ppo, memory", [(0.7, 0.88, False, False), (0.55, 0.88, True, False), (0.7, 0.5, False, True)])
+def test_the_memory_step_is_only_for_a_failed_policy_without_a_ppo_step(tmp_path, monkeypatch, aisle, rose, ppo, memory):
+    monkeypatch.setattr(W, "unseen_inside", lambda *a: {"collisions": 9, "unseen_inside": 8, "share": 0.9, "memory_next": True})
+    ok = {("im", k, c): v for k in W.SEEDS for c, v in (("aisle", aisle), ("xcross", rose))}
+    c = W.judge_r3(*r3_roots(tmp_path, {("im", k): 0.1 for k in W.SEEDS}, ok, cands=("im",)), ("im",), strict=True)["candidates"]["im"]
+    assert (c["ppo_next"], c["unseen_inside"]["memory_next"]) == (ppo, memory)
 
 
 def test_time_taken_compares_the_scenes_both_finish(tmp_path):
