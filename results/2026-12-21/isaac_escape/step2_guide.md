@@ -37,7 +37,15 @@ D:\isaac\IsaacLab\.venv\Scripts\python.exe C:\Users\pjw\ros2camp\wt\isaac-escape
 - 보여 주려고 **차이가 나는 자세를 골랐다**. 처음 보는 갇힌 자세 781개 가운데 "기존 정책은 충돌, E1 두 seed는 성공"인 77개에서 뽑은 것이라 평소의 성공률을
   말해 주지 않는다. 전체로는 기존 정책도 781개 가운데 68.2 %를 성공한다(README 3단계).
 - 창(`--viz newton_gl`)은 사용자가 12-22 17:55(기존) · 17:57(E1)에 띄워 다 봤다. 결과는 위 표와 같다(`esc21/step2_window_*`).
-- **창만으로는 성공과 실패를 알아볼 수 없었다**(사용자). 끝나는 순간 로봇이 다음 자세로 옮겨지고 결과가 화면에 나오지 않는다. 그래서 비교 영상을 따로 만든다.
+- **창만으로는 성공과 실패를 알아볼 수 없었다**(사용자). 끝나는 순간 로봇이 다음 자세로 옮겨지고 결과가 화면에 나오지 않는다. 그래서 비교 영상을 따로 만들었다(`esc21/step2_compare.mp4`, 52초).
+  왼쪽 기존 정책과 오른쪽 E1이 같은 자세에서 동시에 출발하고, 끝나면 멈춰서 결과를 크게 적고 스친 곳을 확대한다. 마지막 장에 781개 전체의 결과가 있다.
+  저장된 자세를 위에서 본 그림으로 다시 그린 것이고 Isaac 카메라 영상이 아니다. 스친 세 번의 마지막 틈은 4.32 · 4.26 · 4.05 mm다(5 mm 안이면 실패).
+
+```bash
+R=D:/isaac/runs/store_arena/esc21
+python learning/store_arena/compare_video.py --left $R/step2_video_old --right $R/step2_video_E1 --all_left $R/runs/e_old_held \
+  --all_right $R/runs/e_E1_s1_held --all_other $R/runs/e_E1_s2_held --out $R/step2_compare.mp4
+```
 
 ## 코드에서 짚을 곳(지금 가지 `feat/isaac-escape`, 줄 번호는 5a31cc2b9 기준)
 
