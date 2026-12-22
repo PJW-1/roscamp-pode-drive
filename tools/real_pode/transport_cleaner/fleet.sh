@@ -3,7 +3,7 @@
 # 도킹은 PC 대역이 세 대 모두 받는다(로봇은 모두 DOCK_STUB=1. 청소 로봇도 도킹 서버가 보여야 관제가 보고를 받는다)
 #   TAG=1204_tc_1 fleet.sh      # robots.sh start로 로봇 셋이 뜬 뒤. Ctrl+C로 끝낸다
 # 설정(conf.sh가 읽는다): HOSTS 또는 ROBOTS(로봇 셋 또는 둘), CLEANER(기본 pode2), CLEAN_MAX_LAPS(기본 1), OUT, NAV2FLEET_WS_SETUP
-#   VISION_LINK=1이면 로봇마다 카메라 받기 + 검출 노드도 띄운다(vision.sh, 기록 vision_<TAG>.log). 관제가 끝나면 같이 끝난다
+#   VISION_LINK=1이면 로봇마다 카메라 받기 + 검출 노드 + 사람 속도 계산도 띄운다(vision.sh, 기록 vision_<TAG>.log). 관제가 끝나면 같이 끝난다. VISION_TRACKS=0이면 속도 계산만 뺀다
 #   시연 스위치(비면 지금 동작, 뜻은 fleet_params.sh): DOCK_FRONT, DOCK_MODE, ALLOW_DOCK_NODE, CLEAN_CORNER_R, FAKE_ARMS
 set -o pipefail
 here=$(dirname "$(readlink -f "$0")")
@@ -25,6 +25,7 @@ cleaner=${CLEANER:-pode2}
 [ "$(tr ' ' '\n' <<< "$names" | sort -u | wc -l)" = "$(wc -w <<< "$names")" ] || die "같은 로봇 이름이 두 번 있다: '$names'"
 [[ " $names " == *" $cleaner "* ]] || die "CLEANER($cleaner)가 로봇 목록($names)에 없다"
 case ${VISION_LINK:-} in ''|0|1) ;; *) die "bad VISION_LINK: $VISION_LINK (0|1)" ;; esac
+case ${VISION_TRACKS:-} in ''|0|1) ;; *) die "bad VISION_TRACKS: $VISION_TRACKS (0|1)" ;; esac
 src="$REPO/pc/fleet_core/fleet_core/data/fleet_params.yaml"
 params="$runs/fleet_params_$TAG.yaml"
 # 기본 파일에서 정한 키의 줄만 바꾼 사본을 임시로 만들고 모든 확인을 지난 뒤에만 기록 파일 · params를 만든다
@@ -33,7 +34,7 @@ tmp=$(mktemp "$runs/.fleet_params_$TAG.XXXXXX") || die "임시 파일을 못 만
 make_params "$src" "$tmp" || { rm -f "$tmp"; die "params 거절 또는 만들기 실패(위 이유)"; }
 source "$REPO/tools/real_pode/pc_env.sh" || { rm -f "$tmp"; die "pc_env.sh"; }
 if [ "${VISION_LINK:-}" = 1 ]; then
-  export VISION_PYTHON   # 설정 파일에서 읽은 값도 vision.sh에 넘긴다
+  export VISION_PYTHON VISION_TRACKS   # 설정 파일에서 읽은 값도 vision.sh에 넘긴다
   "$here/vision.sh" check $names || { rm -f "$tmp"; die "VISION_LINK=1인데 검출을 띄울 수 없다(위 이유)"; }
 fi
 # 읽어서 확인: 팀 기본값과 다른 키는 바꾼 키뿐이고, 바꾼 키는 요청한 값이다

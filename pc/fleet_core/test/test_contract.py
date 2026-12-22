@@ -113,10 +113,19 @@ def test_order_report_keeps_the_team_0_6_text():
 
 
 # ---- 계약 0.9: 인터페이스 명세 v0.2 ----
-def test_the_contract_is_version_1_10():
+def test_the_contract_is_version_1_11():
     import yaml
-    # 따옴표로 써야 글자 "1.10"으로 읽힌다(없으면 수 1.1)
-    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.10"
+    # 따옴표로 써야 글자 "1.11"로 읽힌다(1.10은 따옴표가 없으면 수 1.1)
+    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.11"
+
+
+# ---- 계약 1.11: 로봇마다 물체 추적(사람 속도). 가짜 묶음에는 없음 ----
+def test_contract_1_11_adds_vision_tracks_left_out_of_the_fake_check(contract):
+    fake = {e.name for e in contract.expanded(include_real_only=False)}
+    real = {e.name for e in contract.expanded(include_real_only=True)}
+    names = {f"/{p}/vision/tracks" for p in ("pode1", "pode2", "pode3")}
+    assert names <= real and not names & fake
+    assert not {n for n in real if n.endswith("/request_nomotion_update")}  # 에이전트 가지에만 있다
 
 
 # ---- 계약 1.7: 개발자 강제 종료 · 수동 출고 완료 명령, 사건 코드 ----

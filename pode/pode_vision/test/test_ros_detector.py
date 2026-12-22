@@ -11,6 +11,7 @@ os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")
 rclpy = pytest.importorskip("rclpy")
 pytest.importorskip("vision_msgs")
 
+from builtin_interfaces.msg import Time  # noqa: E402
 from pode_vision import detector as D  # noqa: E402
 from pode_vision.matching import PixelBox  # noqa: E402
 from rclpy.context import Context  # noqa: E402
@@ -30,7 +31,7 @@ class Rig:
         rclpy.init(context=self.ctx, domain_id=DOMAIN)
         self.node = D.DetectorNode(yolo=yolo, context=self.ctx, namespace="pode1")
         self.peer = Node("peer", context=self.ctx, namespace="pode1")
-        self.dets, self.boxes, self.image_stamps = [], [], []
+        self.dets, self.boxes, self.image_stamps, self.scan_stamps = [], [], [], []
         self.peer.create_subscription(Detection3DArray, "/pode1/vision/detections",
                                       lambda m: self.dets.append((time.monotonic(), m)), D.OUT_QOS)
         self.peer.create_subscription(Detection2DArray, "/pode1/vision/boxes", self.boxes.append, D.OUT_QOS)
@@ -50,6 +51,7 @@ class Rig:
             return
         m = LaserScan(angle_min=-math.pi, angle_increment=2 * math.pi / 720, range_min=0.05, range_max=40.0)
         m.header.stamp = self.peer.get_clock().now().to_msg()
+        self.scan_stamps.append((m.header.stamp.sec, m.header.stamp.nanosec))
         m.ranges = [2.5] * 720
         for i in range(-4, 5):       # 로봇 정면
             m.ranges[i] = 0.5
@@ -113,6 +115,8 @@ def test_detections_format_and_rate(rig):
     d, = m.detections
     assert m.header.frame_id == d.header.frame_id == "base_footprint"
     assert (m.header.stamp.sec, m.header.stamp.nanosec) in r.image_stamps
+    # 자리는 스캔에서 나오므로 검출마다의 시각은 스캔 시각이다(묶음 시각은 영상 시각 그대로)
+    assert (d.header.stamp.sec, d.header.stamp.nanosec) in r.scan_stamps
     assert d.results[0].hypothesis.score == pytest.approx(0.75)
     assert d.bbox.center.position.x == pytest.approx(0.5, abs=1e-3)
     assert abs(d.bbox.center.position.y) < 0.02
@@ -172,6 +176,17 @@ def test_main_exits_1_when_yolo_fails(monkeypatch):
     with pytest.raises(SystemExit) as end:
         D.main([])
     assert end.value.code == 1
+
+
+def test_detections_msg_stamps():
+    image, scan = Time(sec=10, nanosec=500), Time(sec=9, nanosec=900_000_000)
+    m = D.detections_msg(image, [D.M.Detection("person", 0.9, 0.5, 0.1),
+                                 D.M.Detection("unknown", 0.0, 0.7, -0.2)], scan)
+    assert m.header.stamp == image and m.header.frame_id == "base_footprint"
+    assert all(d.header.stamp == scan and d.header.frame_id == "base_footprint"
+               for d in m.detections)
+    old = D.detections_msg(image, [D.M.Detection("person", 0.9, 0.5, 0.1)])
+    assert old.detections[0].header.stamp == image   # 스캔 시각이 없으면 예전처럼 영상 시각
 
 
 def test_bgr_reads_row_padding_and_rgb():

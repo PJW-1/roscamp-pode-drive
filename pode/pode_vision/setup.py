@@ -22,5 +22,6 @@ setup(
     entry_points={"console_scripts": [
         f"camera_rx = {PACKAGE}.camera_rx:main",
         f"detector = {PACKAGE}.detector:main",
+        f"track_node = {PACKAGE}.track_node:main",
     ]},
 )

@@ -23,10 +23,13 @@ cat > "$root/bin/ros2" <<'EOF'
 if [ "$2" = pode_vision ]; then
   trap 'echo "end $$" >> "$FAKE_ARGV.vision"; exit 0' INT   # 진짜 launch처럼 INT로 끝난다(무시한 채 시작했으면 안 끝난다)
   echo "$*" >> "$FAKE_ARGV.vision"
+  [ -n "${FAKE_TRACKS_DIE:-}" ] && [[ $* == *tracks:=true* ]] && exit 1
   while :; do sleep 0.1; done
 fi
 printf "%s\n" "$@" > "$FAKE_ARGV"
 sleep "${FAKE_FLEET_S:-0}"
+[ -z "${FAKE_TRACKS_DIE:-}" ] || grep -c '^end' "$FAKE_ARGV.vision" > "$FAKE_ARGV.ends"   # 관제가 끝나는 순간 이미 끝난 검출 수
+exit 0
 EOF
 # 가짜 YOLO 파이썬: 확인(-)은 FAKE_VPY_RC로 끝나고, 포트 물음(-c)에는 4000을 답한다
 cat > "$root/bin/vpy" <<'EOF'
@@ -35,6 +38,9 @@ cat > "$root/bin/vpy" <<'EOF'
 echo 4000
 EOF
 chmod +x "$root/bin/ros2" "$root/bin/vpy"
+# 가짜 추적 노드: vision.sh가 import로 있는지 본다. FAKE_NO_TRACKS면 새로 빌드하지 않은 PC처럼 없다
+mkdir -p "$root/py/pode_vision"; : > "$root/py/pode_vision/__init__.py"
+printf 'import os\nif os.environ.get("FAKE_NO_TRACKS"):\n    raise ImportError("no track_node")\n' > "$root/py/pode_vision/track_node.py"
 # 가짜 fleet_core: "키: 값" 줄만 읽는다(기본 파일은 FAKE_PARAMS_DEFAULT)
 : > "$root/py/fleet_core/__init__.py"; : > "$root/py/fleet_core/common/__init__.py"
 cat > "$root/py/fleet_core/common/params.py" <<'EOF'
@@ -97,7 +103,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u VISION_TRACKS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -439,8 +445,21 @@ for kv in VISION_LINK= VISION_LINK=0; do
 done
 rm -f "$V"; go plain VISION_LINK=1 VISION_PYTHON="$root/bin/vpy" FAKE_FLEET_S=2
 check "VISION_LINK=1이면 로봇마다 검출 하나(rc $rc)" "$(started && [ "$(grep -c 'vision.launch.py robot:=pode[123] .*detector:=true' "$V")" = 3 ] && echo 0 || echo 1)"
-for _ in $(seq 150); do [ "$(grep -c '^end' "$V")" = 3 ] && break; sleep 0.1; done
-check "관제가 끝나면 검출도 모두 끝난다" "$([ "$(grep -c '^end' "$V")" = 3 ] && echo 0 || echo 1)"
+nv() { grep -c "$1" "$V" 2>/dev/null; }   # 검출 기록에서 맞는 줄 수
+ended() { for _ in $(seq 150); do [ "$(nv '^end')" = "$1" ] && return 0; sleep 0.1; done; return 1; }
+check "속도 계산은 로봇마다 검출과 다른 launch로 하나" "$([ "$(nv 'robot:=pode[123] .*camera:=false tracks:=true')" = 3 ] && [ "$(nv 'detector:=true.*tracks:=true')" = 0 ] && echo 0 || echo 1)"
+check "관제가 끝나면 검출 · 속도 계산이 모두 끝난다" "$(ended 6 && echo 0 || echo 1)"
+rm -f "$V"; go plain VISION_LINK=1 VISION_TRACKS=0 VISION_PYTHON="$root/bin/vpy" FAKE_FLEET_S=1
+check "VISION_TRACKS=0이면 검출만(rc $rc)" "$(started && [ "$(nv 'detector:=true')" = 3 ] && [ "$(nv 'tracks:=true')" = 0 ] && ended 3 && echo 0 || echo 1)"
+rm -f "$V"; go plain VISION_LINK=1 VISION_PYTHON="$root/bin/vpy" FAKE_NO_TRACKS=1 FAKE_FLEET_S=1
+check "track_node가 없으면 알리고 검출만(rc $rc)" "$(started && grep -q '속도 계산(track_node)은 빼고' <<< "$O" && [ "$(nv 'detector:=true')" = 3 ] && [ "$(nv 'tracks:=true')" = 0 ] && ended 3 && echo 0 || echo 1)"
+rm -f "$V"; go plain VISION_LINK=1 VISION_PYTHON="$root/bin/vpy" FAKE_TRACKS_DIE=1 FAKE_FLEET_S=3
+check "속도 계산이 바로 죽어도 검출 셋은 관제가 끝날 때까지 돈다(rc $rc)" "$(started && [ "$(nv 'tracks:=true')" = 3 ] && [ "$(cat "$root/argv.ends")" = 0 ] && ended 3 && echo 0 || echo 1)"
+printf 'VISION_LINK=1\nVISION_TRACKS=0\n' > "$root/vision0.conf"
+rm -f "$V"; go plain CONF="$root/vision0.conf" VISION_PYTHON="$root/bin/vpy" FAKE_FLEET_S=1
+check "설정 파일의 VISION_TRACKS=0도 쓴다(rc $rc)" "$(started && [ "$(nv 'detector:=true')" = 3 ] && [ "$(nv 'tracks:=true')" = 0 ] && ended 3 && echo 0 || echo 1)"
+go plain VISION_LINK=1 VISION_TRACKS=yes VISION_PYTHON="$root/bin/vpy"
+check "거절: VISION_TRACKS=yes" "$(refused plain && echo 0 || echo 1)"
 rm -f "$V"; go plain VISION_LINK=1 VISION_PYTHON="$root/bin/vpy" FAKE_VPY_RC=1
 check "검출을 띄울 수 없으면 거절" "$(refused plain && [ ! -e "$V" ] && echo 0 || echo 1)"
 printf 'VISION_LINK=1\nVISION_PYTHON=%s\n' "$root/bin/vpy" > "$root/vision.conf"
