@@ -2,14 +2,17 @@
 # Runs of docs/rl_person_wait_2026-12-22.md. No lock here: wrap it with the GPU lock holder, from a copy of the
 # scripts on drive C (gpu_run.sh cannot find wsl_hold.sh on drive D):
 #   bash <copy>/gpu_run.sh "<owner>" bash <copy>/queue.sh <SRC> smoke|diag|r3 [r3a_s1 r3b_s1 ...]
+#   ... queue.sh <SRC> more r3b600_s1 [r3b600_s2 r3b900_s1 r3b900_s2]
 # SRC = frozen copy: PV21=/d/isaac/runs/store_arena/r3_1222 bash docs/rl_person_velocity_2026-12-21/freeze.sh
 # smoke: 20 iterations with 256 envs per candidate. diag: x_cross evaluations of the two 12-22 speed policies.
 # r3: 300 iterations per run, then x_cross, demo1, aisle; arguments, start checkpoint and seeds of pv21.
+# more: 300 more iterations with the same arguments and seed, resumed (weights and optimizer) from the last model of
+# the chunk before (r3b -> r3b600 -> r3b900), then the same three evaluations. docs/rl_person_band_2026-12-22.md 1.
 # A finished step is skipped. A folder that exists without a finished step is never reused: the queue stops, and the
 # run needs another result folder (ROOT=...) - user, 2026-12-22.
 set -u
 SRC=${1:?frozen source dir (freeze.sh)}
-STAGE=${2:?smoke, diag or r3}
+STAGE=${2:?smoke, diag, r3 or more}
 shift 2
 SRC=$(cd "$SRC" && pwd) || exit 2
 [ -f "$SRC/SOURCE_SHA" ] && [ -f "$SRC/BASE_SHA" ] || { echo "$SRC: make it with freeze.sh"; exit 2; }
@@ -54,8 +57,8 @@ last_model() { ls -1v "$1"/model_*.pt 2>/dev/null | tail -1; }
 case "$STAGE" in
   smoke) R=$ROOT/smoke_${SHA:0:12} ;;
   diag) R=$ROOT/diag ;;
-  r3) R=$ROOT/runs ;;
-  *) echo "smoke, diag or r3"; exit 2 ;;
+  r3 | more) R=$ROOT/runs ;;
+  *) echo "smoke, diag, r3 or more"; exit 2 ;;
 esac
 mkdir -p "$R"
 if [ -f "$R/SOURCE_SHA" ] && [ "$(cat "$R/SOURCE_SHA")" != "$SHA" ]; then
@@ -88,6 +91,15 @@ train() {  # tag, seed, envs, iterations, candidate
   step "$tag" "model_*.pt" "$PY" "$S/train.py" --out "$R/$tag" --viz none --num_envs "$envs" --max_iterations "$iters" \
     --seed "$seed" --init "$INIT" --init_std 0.3 --symmetry aug $BASE $sets
 }
+evals() {  # run name: the three evaluations of its last model
+  local cell cargs rc=0
+  for cell in xcross demo1 aisle; do
+    eval "cargs=\$CELL_$cell"
+    # shellcheck disable=SC2086
+    play "e_$1_$cell" "$(last_model "$R/t_$1")" $cargs $SEES || rc=1
+  done
+  return $rc
+}
 cd /d/isaac/IsaacLab || exit 2
 case "$STAGE" in
   smoke)
@@ -111,12 +123,22 @@ case "$STAGE" in
     for run in ${*:-r3a_s1 r3b_s1 r3a_s2 r3b_s2}; do
       case "$run" in r3[ab]_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
       train "t_$run" "${run##*_s}" 4096 300 "${run%%_*}" || { echo "t_$run failed; next run"; FAIL=1; continue; }
-      for cell in xcross demo1 aisle; do
-        eval "cargs=\$CELL_$cell"
-        # shellcheck disable=SC2086
-        play "e_${run}_$cell" "$(last_model "$R/t_$run")" $cargs $SEES || FAIL=1
-      done
+      evals "$run" || FAIL=1
     done
     "$PY" "$S/person_wait_judge.py" r3 "$R" "$PV21" "$R/r3.json" "$R/r3.md" || FAIL=1
     exit $FAIL ;;
+  more)
+    [ $# -gt 0 ] || { echo "more needs run names"; exit 2; }
+    for run in "$@"; do
+      case "$run" in
+        r3b600_s[12]) from=r3b_${run##*_} ;;
+        r3b900_s[12]) from=r3b600_${run##*_} ;;
+        *) echo "unknown run $run"; exit 2 ;;
+      esac
+      [ -f "$R/t_$from/.done" ] || { echo "t_$run needs the finished t_$from"; exit 2; }
+      # shellcheck disable=SC2086,SC2046
+      step "t_$run" "model_*.pt" "$PY" "$S/train.py" --out "$R/t_$run" --viz none --num_envs 4096 --max_iterations 300 \
+        --seed "${run##*_s}" --resume "$(last_model "$R/t_$from")" --symmetry aug $BASE $(cand_sets r3b) || exit 1
+      evals "$run" || exit 1
+    done ;;
 esac

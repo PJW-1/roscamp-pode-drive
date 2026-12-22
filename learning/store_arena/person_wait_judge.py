@@ -7,7 +7,8 @@ R3 pass, each candidate alone, both training seeds k:
      T_k = max(2 SE_k, |r0vp_1 - r0vp_2|), SE from d_stage_judge (paired when the scenes match)
 Everything else (x_cross success, person collision difference, timeouts, w sign flips) is a record.
 
-Use: python person_wait_judge.py r3   <R3 result dir> <pv21 dir> <out.json> <out.md>
+Use: python person_wait_judge.py r3   <result dir> <pv21 dir> <out.json> <out.md> [candidate ...]
+     (default r3a r3b; other candidates, e.g. r3b600 r3b900, are judged by the same criteria)
      python person_wait_judge.py diag <diag result dir> <pv21 dir> <out.json> <out.md>
 """
 
@@ -57,7 +58,7 @@ def row(data: dict, cand: str, k: int, metric: str, cell: str) -> dict:
 # ---- R3 ----
 def choose(candidates: dict) -> dict | None:
     """The passing candidate and seed to export (section 5): the lower mean x_cross person collision rate; means
-    closer than the larger seed spread count as equal, then r3a (the smaller change). Seed: the lower rate."""
+    closer than the larger seed spread count as equal, then the first name (the smaller change). Seed: the lower rate."""
     rates = {n: c["person_collision_xcross"] for n, c in candidates.items() if c["pass"]}
     if not rates:
         return None
@@ -65,18 +66,28 @@ def choose(candidates: dict) -> dict | None:
     best = min(mean, key=mean.get)
     if len(rates) == 2:
         spread = max(abs(r[SEEDS[0]] - r[SEEDS[1]]) for r in rates.values())
-        if abs(mean["r3a"] - mean["r3b"]) < spread:
-            best = "r3a"
+        first, second = mean
+        if abs(mean[first] - mean[second]) < spread:
+            best = first
     return {"candidate": best, "seed": min(rates[best], key=rates[best].get)}
 
 
-def judge_r3(root: str, ctrl_root: str) -> dict:
+def time_taken(x: dict, c: dict) -> dict:
+    """Seconds to the goal in the scenes that both runs finish (paired by env)."""
+    both = (x["success"] > 0) & (c["success"] > 0)
+    a, b = x["length_s"][both], c["length_s"][both]
+    q = lambda v, p: float(np.percentile(v, p)) if len(v) else float("nan")  # noqa: E731
+    return {"both": int(both.sum()), "median": q(a, 50), "ctrl_median": q(b, 50), "diff_median": q(a - b, 50),
+            "diff_p90": q(a - b, 90), "share_over_2s": float((a - b > 2.0).mean()) if len(a) else float("nan")}
+
+
+def judge_r3(root: str, ctrl_root: str, cands=CANDS) -> dict:
     gone = missing(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS], done=False)
     if gone:
         return {"complete": False, "missing": gone, "candidates": {}, "chosen": None}
     data = load_all(ctrl_root, [f"{CTRL}_s{k}" for k in SEEDS])
     out = {"complete": True, "missing": [], "candidates": {}}
-    for cand in CANDS:
+    for cand in cands:
         runs = [f"{cand}_s{k}" for k in SEEDS]
         gone = missing(root, runs)
         if gone:
@@ -95,6 +106,8 @@ def judge_r3(root: str, ctrl_root: str) -> dict:
             "pass": all(ok1.values()) and all(r["met"] for r in rows),
             "person_collision_xcross": rates, "cond1_by_seed": ok1, "rows": rows,
             "record": [row(data, cand, k, m, c) for m, c in RECORD for k in SEEDS],
+            "time": [{"cell": c, "seed": k, **time_taken(data[(f"{cand}_s{k}", c)], data[(f"{CTRL}_s{k}", c)])}
+                     for c in CELLS for k in SEEDS if dsj.same_episodes(data[(f"{cand}_s{k}", c)], data[(f"{CTRL}_s{k}", c)])],
         }
     out["chosen"] = choose(out["candidates"]) if out["complete"] else None  # both candidates judged
     return out
@@ -121,6 +134,11 @@ def md_r3(res: dict) -> str:
             lines.append(f"- x_cross person collision seed {k}: {100 * c['person_collision_xcross'][k]:.2f} % "
                          f"(< {100 * LIMIT:.0f} %: {'O' if c['cond1_by_seed'][k] else 'X'})")
         lines += ["", *md_rows(c["rows"], True), "", "Record only:", "", *md_rows(c["record"], False)]
+        lines += ["", "Time taken in the scenes both finish (s):", "",
+                  "| cell | seed | scenes | candidate median | r0vp median | median difference | p90 difference | share > 2 s longer |",
+                  "|" + "---|" * 8]
+        lines += [f"| {t['cell']} | {t['seed']} | {t['both']} | {t['median']:.1f} | {t['ctrl_median']:.1f} | {t['diff_median']:+.2f} | "
+                  f"{t['diff_p90']:+.2f} | {100 * t['share_over_2s']:.1f} % |" for t in c["time"]]
     if res["chosen"]:
         lines += ["", f"Chosen (section 5): {res['chosen']['candidate']} seed {res['chosen']['seed']}"]
     if res["missing"]:
@@ -190,10 +208,10 @@ def md_diag(res: dict) -> str:
 
 
 def main(argv):
-    if len(argv) != 6 or argv[1] not in ("r3", "diag"):
+    if len(argv) < 6 or argv[1] not in ("r3", "diag") or (argv[1] == "diag" and len(argv) != 6):
         raise SystemExit(__doc__)
-    judge, md = (judge_r3, md_r3) if argv[1] == "r3" else (judge_diag, md_diag)
-    res = judge(argv[2], argv[3])
+    md = md_r3 if argv[1] == "r3" else md_diag
+    res = judge_r3(argv[2], argv[3], tuple(argv[6:]) or CANDS) if argv[1] == "r3" else judge_diag(argv[2], argv[3])
     with open(argv[4], "w", encoding="utf-8") as f:
         json.dump(res, f, indent=1, ensure_ascii=False, default=bool)
     with open(argv[5], "w", encoding="utf-8") as f:

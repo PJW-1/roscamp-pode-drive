@@ -23,11 +23,11 @@ def write(root, run, cell, person, success, i=0, extra=None, done=True):
         np.savez_compressed(os.path.join(d, "episodes.npz"), **z, **extra)
 
 
-def r3_roots(tmp_path, person, success=None):
+def r3_roots(tmp_path, person, success=None, cands=W.CANDS):
     """person[(cand, seed)] = x_cross person collision probability; the control has 0.39."""
     new, ctrl = str(tmp_path / "new"), str(tmp_path / "pv21")
     success = success or {}
-    for i, run in enumerate((W.CTRL, *W.CANDS)):
+    for i, run in enumerate((W.CTRL, *cands)):
         for k in W.SEEDS:
             for c in W.CELLS:
                 pp = person.get((run, k), 0.39) if c == "xcross" else 0.0
@@ -112,9 +112,34 @@ def test_diagnosis_splits_by_start_distance_and_counts_the_avoided_share(tmp_pat
     assert res["runs"]["same_s1"]["all"]["delta"] == 0.0 and res["runs"]["same_s1"]["all"]["se"] == 0.0
 
 
+def test_other_candidates_by_name_and_a_tie_goes_to_the_first(tmp_path):
+    names = ("r3b600", "r3b900")
+    person = {(n, k): 0.2 for n in names for k in W.SEEDS}
+    new, ctrl = r3_roots(tmp_path, person, cands=names)
+    res = W.judge_r3(new, ctrl, names)
+    assert list(res["candidates"]) == list(names) and all(c["pass"] for c in res["candidates"].values())
+    assert W.choose({n: {"pass": True, "person_collision_xcross": {1: 0.20, 2: 0.30}} for n in names[::-1]})["candidate"] == "r3b900"
+
+
+def test_time_taken_compares_the_scenes_both_finish(tmp_path):
+    new, ctrl = str(tmp_path / "new"), str(tmp_path / "pv21")
+    code = np.zeros(N, dtype=int)
+    code[:4] = 1  # the candidate fails four scenes that the control finishes: not compared
+    write_eval(J.eval_dir(new, "x_s1", "aisle"), code, np.zeros(N, int), length=np.full(N, 33.0))
+    write_eval(J.eval_dir(ctrl, "r0vp_s1", "aisle"), np.zeros(N, int), np.zeros(N, int), length=np.full(N, 30.0))
+    a, b = (J.load(J.eval_dir(r, n, "aisle")) for r, n in ((new, "x_s1"), (ctrl, "r0vp_s1")))
+    t = W.time_taken(a, b)
+    assert (t["both"], t["median"], t["ctrl_median"], t["diff_median"], t["share_over_2s"]) == (N - 4, 33.0, 30.0, 3.0, 1.0)
+
+
 def test_command_line(tmp_path):
     new, ctrl = diag_roots(tmp_path)
     js, md = str(tmp_path / "j.json"), str(tmp_path / "j.md")
     assert W.main(["x", "diag", new, ctrl, js, md]) == 0
     assert "avoided share" in open(md, encoding="utf-8").read()
     assert W.main(["x", "r3", str(tmp_path / "none"), ctrl, js, md]) == 1
+    names = ("ruleT", "ruleN")
+    new, ctrl = r3_roots(tmp_path / "r", {}, cands=names)
+    assert W.main(["x", "r3", new, ctrl, js, md, *names]) == 0
+    text = open(md, encoding="utf-8").read()
+    assert "## ruleT: FAIL" in text and "Time taken" in text
