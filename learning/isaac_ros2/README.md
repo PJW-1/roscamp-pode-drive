@@ -31,8 +31,55 @@ bash learning/gpu_run.sh "ros2 link check" /d/isaac/IsaacLab/.venv/Scripts/pytho
 ```
 
 - Isaac 쪽은 `ROS_DISTRO=jazzy`, `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`, Fast DDS 설정 파일, `isaacsim.ros2.core/jazzy/lib`를 PATH에 넣은 뒤
-  `SimulationApp`을 띄운다(`link_check.py`의 `ros_env`). 창으로 띄우는 Isaac Sim(`isaacsim.exe`)에서 브리지를 쓸 때도 같은 환경 변수를 먼저 넣는다.
+  `SimulationApp`을 띄운다(`ros_link.py`의 `ros_env`). 창으로 띄우는 Isaac Sim(`isaacsim.exe`)에서 브리지를 쓸 때도 같은 환경 변수를 먼저 넣는다.
 - WSL 쪽 스크립트에 `set -u`를 쓰지 않는다. `/opt/ros/jazzy/setup.bash`가 정의 안 된 변수를 읽어 바로 끝난다.
+
+## 핑키 한 대 잇기 (2026-12-22)
+
+`robot_bridge.py`가 임시 경기장(안쪽 1.98 x 0.98 m, 벽 넷, 상자 둘)이나 `--arena`로 준 USD에 핑키 한 대를 놓고 아래 주제를 잇는다.
+이름 · 틀 · 주기는 Gazebo 경로(`sim/fleet_gz_sim`)와 같다. `--ns pode1`을 주면 `/pode1/odom`처럼 바뀌고 `/clock`만 그대로다.
+
+| 주제 | 방향 | 형식 | 주기(시뮬 시각) | 내용 |
+|---|---|---|---|---|
+| `cmd_vel` | WSL → Isaac | Twist | - | 바퀴 속도 목표. 가속은 2.0 m/s² · 2.0 rad/s²로 막음(Gazebo와 같음) |
+| `/clock` | Isaac → WSL | Clock | 100 Hz | 시뮬 시각 |
+| `odom`, `tf`(odom → base_footprint) | Isaac → WSL | Odometry, TFMessage | 33 Hz | 바퀴 각도로 잰 자세. 시작 자리가 0 |
+| `tf_static` | Isaac → WSL | TFMessage | 한 번(늦게 붙어도 받음) | base_footprint → base_link → rplidar_mount → rplidar_link(180도) |
+| `joint_states` | Isaac → WSL | JointState | 33 Hz | 바퀴 둘과 캐스터 둘 |
+| `scan` | Isaac → WSL | LaserScan | 10 Hz | rplidar_link, -180 ~ 179도 360개, 0.05 ~ 12 m, 잡음 없음 |
+| `sim/truth` | Isaac → WSL | Odometry | 33 Hz | 물리 엔진의 참 자세(경기장 좌표, 틀 이름 map). TF로는 안 낸다 |
+
+- 라이다는 PhysX 레이캐스트다. RTX 라이다는 광선 추적 렌더링을 켜야 해 10 GB GPU에 부담이 크고, 여기서는 충돌 모양과의 거리만 있으면 된다.
+  그래서 **충돌을 켠 물체만 보인다**. 사용자가 만드는 경기장도 벽 · 상자 · 진열대에 충돌(Collider)이 있어야 한다.
+- 물리는 PhysX(CPU) 200 Hz이고 실제 시각에 맞춰 돈다.
+
+### 판정 기준 (판 전에 정함)
+
+`drive_check.py`가 시뮬 시각으로 정지 3 s, 앞 0.10 m/s 5 s, 정지 2 s, 왼쪽 0.5 rad/s 6 s, 정지 2 s를 시키고 정지 끝 0.5 s의 평균 자세로 잰다.
+명령 거리 · 각도는 첫 명령을 보낸 시각의 차이에 속도를 곱한 값이다.
+
+| 무엇 | 기준 | 까닭 |
+|---|---|---|
+| 앞: 참 - 명령 | 15 mm 이하 | 500 mm의 3 % |
+| 앞: 오도메트리 - 참 | 10 mm 이하 | 2 % |
+| 앞: 옆으로 · 방향 틀어짐 | 10 mm · 2도 이하 | |
+| 회전: 참 - 명령 | 5도 이하 | 바퀴 공이 닿는 간격 97.1 mm와 계산에 쓰는 96.1 mm가 달라 172도에서 1.8도가 저절로 모자란다. 나머지는 명령이 늦게 닿는 몫 |
+| 회전: 오도메트리 - 참 | 4도 이하 | 위와 같은 1.8도 + 미끄러짐 |
+| 회전: 자리 옮김 | 10 mm 이하 | |
+| 시작 자리에서 네 벽을 똑바로 보는 레이 | 저마다 10 mm 이하 | |
+| 정지 자세 셋의 레이 360개(벽 · 상자, 참 자세로 계산) | 가운데값 10 mm, 95 %값 30 mm 이하 | 상자 모서리에서는 자세가 조금만 달라도 크게 다르다 |
+| 받은 주기(실제 시각) | clock 80, odom · tf · joint_states · truth 25, scan 9 Hz 이상 | |
+| TF | odom → base_footprint → base_link → rplidar_mount → rplidar_link가 이어지고, 이은 라이다 자리가 1 mm 안 | |
+
+### 돌리는 법 (Git Bash)
+
+```bash
+# 주행 확인 한 판(WSL 쪽까지 같이 띄움, 2분쯤). 결과: verdict.json, scans.json, received.csv, truth.csv, bag/
+bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge" \
+  bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름>
+# Isaac 없이 도는 시험
+python -m pytest learning/isaac_ros2 -p no:cacheprovider
+```
 
 ## 다음(6단계)
 
