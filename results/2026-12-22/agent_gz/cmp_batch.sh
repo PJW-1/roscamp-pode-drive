@@ -11,7 +11,7 @@ for base in ${*:-A1 B1 A2 B2 A3 B3}; do
   for again in "" b c; do
     name=$P$base$again
     CMP=$CMP bash "$HERE/run.sh" "$name" "${base:0:1}" "${base:1:1}" "$ARM" || { echo "$name: run.sh failed"; exit 1; }
-    said=$(python3 "$HERE/compare.py" --why "$GZ_OUT" "$name"); echo "== $name ${said:-ok} $(date +%T)"
+    said=$(python3 "$HERE/compare.py" --why "$GZ_OUT" "$name") || said="the judge failed"; echo "== $name ${said:-ok} $(date +%T)"
     [ -n "$said" ] || { last=; break; }
     said=$(echo "$said" | sed 's/[-0-9.][-0-9.]*/#/g')  # 숫자를 지워 같은 까닭끼리 같게
     [ "$said" != "$last" ] || { echo "same invalid reason twice in a row: stopped"; exit 0; }

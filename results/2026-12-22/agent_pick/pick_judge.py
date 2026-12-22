@@ -36,6 +36,16 @@ def holds(events, robot, t0, t1):
     return [(max(a, t0), min(b, t1)) for a, b in out if b >= t0 and a <= t1]
 
 
+def held_touches(tracks, objects, layout, events, robot, t0, t1):
+    """에이전트가 robot을 맡은 동안의 접촉: (새로 닿은 것, 맡을 때 이미 닿아 있던 것). 각각 [무엇, 시작 시각]."""
+    held = holds(events, robot, t0, t1)
+    if not held:
+        return [], []
+    spans = [(k, s, e) for k, got in fj.touch_spans(tracks, objects, layout, robot, t0, t1).items() for s, e in got]
+    return (sorted([k, round(s, 2)] for k, s, _ in spans if any(a < s <= b for a, b in held)),
+            sorted([k, round(s, 2)] for k, s, e in spans if any(s <= a < e for a, _ in held)))
+
+
 def judge(folder):
     recs = [json.loads(line) for line in (folder / "faults.jsonl").read_text(encoding="utf-8").splitlines()]
     tracks, goals, objects = fj.tracks_of(folder), fj.goals_of(folder), fj.objects_of(folder)
@@ -47,6 +57,8 @@ def judge(folder):
     for fid, w in by.items():
         inj, end = w.get("injected"), w.get("cleared")
         row = {"id": fid, "kind": fid.split("-")[0], "outcome": end["outcome"] if end else "cut", "why": (end or {}).get("why", "")}
+        if inj and not end:
+            row["cut_after_injection"] = True
         rows.append(row)
         if not inj or not end:
             continue
@@ -58,9 +70,7 @@ def judge(folder):
         held = holds(events, robot, t0, t1)
         row["held_s"] = round(sum(b - a for a, b in held), 1)
         # 맡은 동안 새로 닿은 것과, 맡을 때 이미 닿아 있던 것을 나눈다(README 1절)
-        spans = [(k, s, e) for k, got in fj.touch_spans(tracks, objects, layout, robot, t0, t1).items() for s, e in got]
-        row["held_contacts"] = sorted({k for a, b in held for k, s, _ in spans if a < s <= b})
-        row["held_before"] = sorted({k for a, _ in held for k, s, e in spans if s <= a < e})
+        row["held_contacts"], row["held_before"] = [sorted({k for k, _ in got}) for got in held_touches(tracks, objects, layout, events, robot, t0, t1)]
         later = [float(e["t"]) - t1 for e in events if e["source"] == robot and e["code"] == "ROBOT_ISOLATED" and t1 < float(e["t"]) <= t1 + 60.0]
         if row["outcome"] == "solved" and later:  # 풀린 뒤 60 s 안에 격리됨(적기만 한다)
             row["isolated_after_s"] = round(later[0], 1)
@@ -86,18 +96,25 @@ def judge(folder):
     # 판 전체의 접촉: 닿은 두 물체의 짝마다 처음 시각(고장 창 밖과 청소 로봇도 든다). 로봇을 옮긴 순간은 잇지 않는다
     ends = [tr[k][0] for tr in tracks.values() if tr for k in (0, -1)]
     whole = fj.contacts(tracks, objects, layout, min(ends), max(ends)) if ends else {}
+    # 맡은 동안의 접촉은 고장 창 밖까지 판 전체에서도 센다(비교 판은 이것을 쓴다)
+    new, before = {}, {}
+    for r in sorted(tracks) if ends else []:
+        got = held_touches(tracks, objects, layout, events, r, min(ends), max(ends))
+        new.update({r: got[0]} if got[0] else {})
+        before.update({r: got[1]} if got[1] else {})
+    said = [e["detail"].split(" ", 1)[0] for e in events if e["code"] == "AGENT_DECISION"]
     # 잘렸거나 넣지 못했거나 시작도 못 한 고장을 적는다(모자란 만큼 다시 넣는다)
     ran = [r["kind"] for r in rows if r["outcome"] not in NOT_RUN]
     short = list(next((r["plan"] for r in recs if r["what"] == "plan"), []))
     for kind in ran:
         if kind in short:
             short.remove(kind)
-    return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "short": short, "run_contacts": whole,
-            "usage": fj.usage_at(events, float("inf")), "notes": ops, "faults": rows}
+    return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "short": short, "run_contacts": whole, "run_held": new, "run_held_before": before,
+            "decisions": {s: said.count(s) for s in sorted(set(said))}, "usage": fj.usage_at(events, float("inf")), "notes": ops, "faults": rows}
 
 
 def show(res):
-    print(f"   whole-run contacts {res['run_contacts']} usage {res['usage']}")
+    print(f"   whole-run contacts {res['run_contacts']} held new {res['run_held']} before {res['run_held_before']} decisions {res['decisions']} usage {res['usage']}")
     print(f"== {res['run']} arm {res['arm']} rtf {res['rtf']} sim {res['sim_s']} s valid {not res['bad']} {res['bad'] or ''} {'not run: ' + ' '.join(res['short']) if res['short'] else ''}")
     for r in res["faults"]:
         print("  ", json.dumps({k: v for k, v in r.items() if k != "kind"}, ensure_ascii=False)[:620])

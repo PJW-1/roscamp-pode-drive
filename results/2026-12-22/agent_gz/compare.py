@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 COUNTED = ("solved", "fail")
+SPOILED = ("partial", "remove_failed", "plan_stopped", "put_aside_failed", "operator_gave_up")  # 고장을 다 넣지 못했거나 치우지 못한 판: 뒤 고장의 조건이 달라진다
 META = re.compile(r"^(\S+) kind (\w) layout (\d) arm (\w+) .*?built (\S+) script (\S+) pick (\S+) cmp (\S+) start")
 CELLS = {(k, n) for k in "AB" for n in "123"}
 
@@ -21,10 +22,12 @@ def load(folder):
     m = META.search((folder / "meta.txt").read_text(encoding="utf-8"))
     if not m:
         raise SystemExit(f"{folder.name}: meta.txt is not from a comparison run")
-    return {"name": folder.name, "cell": (m[2], m[3]), "arm": m[4], "same": m.groups()[4:7], "plan": m[8], "bad": [*pick["bad"], *([] if verdict["valid"] else verdict["why"] or ["not valid"])],
+    bad = [*pick["bad"], *([] if verdict["valid"] else verdict["why"] or ["not valid"])]
+    bad += sorted({n["what"] for n in pick["notes"] if n["what"] in SPOILED}) + [f"{f['id']} cut after it was put in" for f in pick["faults"] if f.get("cut_after_injection")]
+    return {"name": folder.name, "cell": (m[2], m[3]), "arm": m[4], "same": m.groups()[4:7], "plan": m[8], "bad": bad,
             "faults": [f for f in pick["faults"] if f["outcome"] in COUNTED], "others": [f"{f['id']} {f['outcome']}" for f in pick["faults"] if f["outcome"] not in COUNTED] + pick["short"],
-            "contacts": pick["run_contacts"], "held": sorted((f["id"], c) for f in pick["faults"] for c in f.get("held_contacts") or []),
-            "before": sorted((f["id"], c) for f in pick["faults"] for c in f.get("held_before") or []), "usage": pick["usage"], "shipped": verdict.get("shipped"), "isolated": verdict.get("isolated")}
+            "contacts": pick["run_contacts"], "held": sorted((r, *c) for r, got in pick["run_held"].items() for c in got),
+            "before": sorted((r, *c) for r, got in pick["run_held_before"].items() for c in got), "decisions": pick["decisions"], "usage": pick["usage"], "shipped": verdict.get("shipped"), "isolated": verdict.get("isolated")}
 
 
 def problems(rule, agent):
@@ -38,9 +41,8 @@ def problems(rule, agent):
         out.append("the runs differ in build or tools: " + str(sorted({r["same"] for r in rule + agent})))
     plans = {r["cell"]: r["plan"] for r in rule}
     out += [f"{r['name']}: faults {r['plan']}, the rule run had {plans.get(r['cell'])}" for r in agent if r["plan"] != plans.get(r["cell"])]
-    # 가짜 응답이 섞인 판은 에이전트의 성능이 아니다(사용자 지시 12-22). 부른 기록이 없으면 진짜로 물었는지 알 수 없다
-    out += [f"{r['name']}: fake answers {int(r['usage'].get('fake_calls', 0))}" for r in agent if r["usage"].get("fake_calls", 0)]
-    out += [f"{r['name']}: no LLM usage record" for r in agent if not r["usage"] and any(f["held_s"] for f in r["faults"])]
+    # 가짜 응답이 섞인 판은 에이전트의 성능이 아니다(사용자 지시 12-22)
+    out += [f"{r['name']}: fake answers {r['decisions']}" for r in agent if r["decisions"].get("fake") or r["usage"].get("fake_calls", 0)]
     return out
 
 
@@ -67,7 +69,7 @@ def show(runs):
         print(f"{r['name']:6} {r['arm']:5} {''.join(r['cell'])} solved {sum(f['outcome'] == 'solved' for f in r['faults'])}/{len(r['faults'])} "
               + " ".join(f"{f['id']}={f['took_s'] if f['outcome'] == 'solved' else 'fail:' + f['why']}" for f in r["faults"])
               + f" | whole {r['contacts']} held {r['held']} before {r['before']} | shipped {r['shipped']} isolated {r['isolated']} | not counted {r['others']}"
-              + f" | llm {int(u.get('calls', 0))} fake {int(u.get('fake_calls', 0))} usd {u.get('cost_usd', 0)}")
+              + f" | decisions {r['decisions']} llm {int(u.get('calls', 0))} fake {int(u.get('fake_calls', 0))} usd {u.get('cost_usd', 0)}")
     took = [f["took_s"] if f["outcome"] == "solved" else 120.0 for r in runs for f in r["faults"]]
     print(f"  time only recorded: median {round(statistics.median(took), 1) if took else '-'} s")
 

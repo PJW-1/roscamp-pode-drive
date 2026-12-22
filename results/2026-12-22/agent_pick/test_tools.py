@@ -1,4 +1,5 @@
 """판 도구의 셈 시험(ROS 없음): python -m pytest results/2026-12-22/agent_pick/test_tools.py"""
+import json
 import math
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ import compare  # noqa: E402
 import fault_judge as fj  # noqa: E402
 import faultlib as fl  # noqa: E402
 import layout as boxes_of  # noqa: E402
+import pick_judge  # noqa: E402
 
 BOX = [(0.10, -0.1), (0.2, -0.1), (0.2, 0.1), (0.10, 0.1)]  # 로봇(앞 4 cm) 앞의 상자
 
@@ -94,7 +96,7 @@ def six(arm, solved, contacts=(), held=(), change=None):
     for n, cell in enumerate(sorted(compare.CELLS)):
         faults = [{"id": f"P{k}-1", "outcome": "solved" if 2 * n + k < solved else "fail", "took_s": 9.0, "why": "time", "held_s": 1.0} for k in (0, 1)]
         out.append({"name": f"{arm}{n}", "cell": cell, "arm": arm, "same": ("b", "s", "p"), "plan": "P0+P1", "bad": [], "faults": faults, "others": [],
-                    "contacts": list(contacts) if n == 0 else [], "held": list(held) if n == 0 else [], "before": [],
+                    "contacts": list(contacts) if n == 0 else [], "held": list(held) if n == 0 else [], "before": [], "decisions": {"llm": 3} if arm == "agent" else {},
                     "usage": {"calls": 3.0, "fake_calls": 0.0} if arm == "agent" else {}, "shipped": 6, "isolated": 0})
     out[0].update(change or {})
     return out
@@ -111,12 +113,35 @@ def test_a_contact_fails_a_better_agent():
     rule = six("rule", 0, contacts=["pode1:walls"])
     assert compare.verdict(rule, six("agent", 12, contacts=["pode2:walls"]))["pass"]  # 판 전체는 룰과 같은 수까지
     assert not compare.verdict(rule, six("agent", 12, contacts=["pode1:walls", "pode2:walls"]))["pass"]
-    assert not compare.verdict(rule, six("agent", 12, held=[("P0-1", "walls")]))["pass"]
+    assert not compare.verdict(rule, six("agent", 12, held=[("pode1", "walls", 9.0)]))["pass"]
 
 
 @pytest.mark.parametrize("change, said", [({}, None), ({"bad": ["rtf 0.8"]}, "rtf"), ({"arm": "fake"}, "is arm fake"), ({"cell": ("B", "3")}, "one valid run for each"),
                                           ({"same": ("b2", "s", "p")}, "differ"), ({"plan": "P1+P0"}, "faults P1+P0"), ({"usage": {"calls": 3.0, "fake_calls": 1.0}}, "fake answers"),
-                                          ({"usage": {}}, "no LLM usage")])
+                                          ({"decisions": {"fake": 1, "llm": 2}}, "fake answers"), ({"usage": {}, "decisions": {"memory": 3}}, None)])
 def test_only_like_runs_are_compared(change, said):
     why = compare.problems(six("rule", 2), six("agent", 9, change=change))
     assert (why == []) if said is None else any(said in w for w in why)
+
+
+def test_a_touch_while_the_agent_holds_the_robot_counts_outside_the_fault_too():
+    # 2 s에 닿았다가 떨어지고(맡기 전), 6 s에 다시 닿는다(맡은 동안). 에이전트는 5 ~ 8 s에 맡는다
+    tr = {"pode1": track([(0, 0.0), (2, 0.06), (3, 0.06), (4, 0.0), (6, 0.06), (9, 0.06)])}
+    events = [{"t": "5.0", "source": "pode1", "code": "AGENT_TRIGGER"}, {"t": "8.0", "source": "pode1", "code": "AGENT_RELEASED"}]
+    new, before = pick_judge.held_touches(tr, {}, {"box": BOX}, events, "pode1", 0.0, 9.0)
+    assert [k for k, _ in new] == ["box"] and new[0][1] == pytest.approx(6.0, abs=0.05) and before == []
+    events[0]["t"] = "7.0"  # 닿은 뒤에 맡으면 맡기 전부터 닿아 있던 것
+    new, before = pick_judge.held_touches(tr, {}, {"box": BOX}, events, "pode1", 0.0, 9.0)
+    assert new == [] and [k for k, _ in before] == ["box"]
+
+
+@pytest.mark.parametrize("notes, faults, said", [([], [], []), ([{"what": "teleport_failed"}], [], []), ([{"what": "partial"}], [], ["partial"]),
+                                                 ([], [{"id": "P1-1", "outcome": "cut"}], []),
+                                                 ([], [{"id": "P1-1", "outcome": "cut", "cut_after_injection": True}], ["P1-1 cut after it was put in"])])
+def test_a_run_whose_faults_went_wrong_is_void(tmp_path, notes, faults, said):
+    pick = {"bad": [], "notes": notes, "faults": faults, "short": [], "run_contacts": {}, "run_held": {}, "run_held_before": {}, "decisions": {}, "usage": {}}
+    (tmp_path / "pick.json").write_text(json.dumps(pick))
+    (tmp_path / "verdict.json").write_text(json.dumps({"valid": True, "why": []}))
+    (tmp_path / "meta.txt").write_text("RA1 kind A layout 1 arm rule gui false built b script s pick p cmp P1+P4 start x\n")
+    got = compare.load(tmp_path)
+    assert got["bad"] == said and got["plan"] == "P1+P4" and got["same"] == ("b", "s", "p")
