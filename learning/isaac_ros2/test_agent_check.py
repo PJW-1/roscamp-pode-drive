@@ -134,6 +134,13 @@ DETOUR = [AGENT[0], out(12.5, "AGENT_ACT", "llm detour {}"), out(12.5, "ZONE_MAR
     ([out(11.5, "GOAL_RETRY"), AGENT[0], MISFIT], "rule"),
     (DETOUR, "agent"),  # detour는 룰의 막힘 표시와 다른 길 찾기를 부른다
     ([*DETOUR, out(14.0, "AGENT_HANDOFF"), out(14.5, "REROUTE")], "rule"),
+    ([out(10.8, "AGENT_TRIGGER"), *DETOUR[1:]], "agent"),  # 막힌 때(11.0)보다 먼저 맡음
+    ([out(10.8, "AGENT_TRIGGER"), out(10.9, "AGENT_HANDOFF"), out(12.6, "REROUTE")], "rule"),
+    ([out(10.5, "GOAL_RETRY")], "robot"),  # 막히기 전에 룰이 한 일은 푼 것이 아니다
+    # 실행하지 못했거나 풀지 못한 시도(AGENT_RETRY)는 다음 호출이 있을 때까지 세지 않는다
+    ([*AGENT, out(12.6, "AGENT_RETRY")], "robot"),
+    ([out(11.5, "GOAL_RETRY"), *AGENT, out(12.6, "AGENT_RETRY")], "rule"),
+    ([*AGENT, out(12.6, "AGENT_RETRY"), out(14.0, "AGENT_ACT", "fake wait {'seconds': 5}")], "agent"),
 ])
 def test_who_solved(events, who):
     assert ac.solver(events, 11.0, 18.5) == who

@@ -82,18 +82,24 @@ def tools(lines) -> list[dict]:
 
 def solver(lines, since: float, until: float) -> str:
     """막힌 때부터 풀린 때까지 마지막으로 로봇을 움직인 쪽: agent, rule, robot(스스로)."""
-    who, held = "robot", False
+    who = before = "robot"  # before: 지금 시도 앞에 손댄 쪽
+    held = False  # 에이전트가 맡고 있는가. 막히기 전부터 따라간다
     for e in events(lines):
-        if not since <= e["t"] <= until:
-            continue
+        if e["t"] > until:
+            break
         code = e["code"]
         if code == "AGENT_TRIGGER":
             held = True
-        elif code == "AGENT_ACT" and tools([e]):
-            who = "agent"
         elif code in ("AGENT_SOLVED", "AGENT_RELEASED", "AGENT_HANDOFF"):
             held = False
-            who = {"AGENT_RELEASED": "robot", "AGENT_HANDOFF": "rule"}.get(code, who)
+        if e["t"] < since:
+            continue
+        if code == "AGENT_ACT" and tools([e]):
+            who, before = "agent", before if who == "agent" else who
+        elif code == "AGENT_RETRY" and who == "agent":  # 실행하지 못했거나 풀지 못한 시도
+            who = before
+        elif code in ("AGENT_RELEASED", "AGENT_HANDOFF"):
+            who = {"AGENT_RELEASED": "robot", "AGENT_HANDOFF": "rule"}[code]
         elif code in RULE_EVENTS and not held:
             who = "rule"
     return who
