@@ -13,6 +13,9 @@ PPO 의 하위 클래스라 모델 파일 형식, play.py, ONNX 내보내기, --
 from __future__ import annotations
 
 import copy
+import json
+import math
+import sys
 
 import task_spec as ts
 import torch
@@ -32,6 +35,22 @@ def imitation_loss(mean, answer, hold):
     return (0.5 * (held + free) if both else held + free), held, free
 
 
+def wiring_problems(log: list[dict]) -> list[str]:
+    """짧은 시험 학습의 기록 (반복마다 update() 의 값) 에서 본 판을 막을 까닭들. 비어 있으면 된다."""
+    if len(log) < 4:
+        return ["fewer than 4 iterations"]
+    found = []
+    if not all(math.isfinite(v) for row in log for v in row.values()):
+        found.append("a loss is not finite")
+    if not any(row["hold_share"] > 0 for row in log):
+        found.append("the rule never stops the robot")
+    k = len(log) // 4
+    first, last = (sum(row["imitate_hold"] for row in part) / k for part in (log[:k], log[-k:]))
+    if not last < first:
+        found.append(f"the error where the rule stops did not fall: {first:.4f} -> {last:.4f}")
+    return found
+
+
 class BandImitation(PPO):
     def __init__(self, actor, critic, storage, **kwargs) -> None:
         if kwargs.get("symmetry_cfg") or kwargs.get("rnd_cfg") or actor.is_recurrent:
@@ -43,6 +62,7 @@ class BandImitation(PPO):
         """시작 체크포인트를 불러온 뒤 한 번: 지금 정책을 선생의 "세우지 않을 때의 답" 으로 고정.
         env 는 person_band "watch" 가 켜진 StoreArenaEnv."""
         self.env, self.iterations, self.done_iterations = env, iterations, 0
+        self.log = []
         self.teacher = copy.deepcopy(self._raw_actor).eval().requires_grad_(False)
         self.first_lr = self.learning_rate
         st = self.storage
@@ -95,4 +115,12 @@ class BandImitation(PPO):
                 updates += 1
         self.done_iterations += 1
         st.clear()
-        return {**{k: v / updates for k, v in sums.items()}, "hold_share": hold.float().mean().item()}
+        self.log.append({**{k: v / updates for k, v in sums.items()}, "hold_share": hold.float().mean().item()})
+        return self.log[-1]
+
+
+if __name__ == "__main__":  # python band_imitation.py <run.json>: 짧은 시험 학습의 배선 확인
+    with open(sys.argv[1], encoding="utf-8") as f:
+        problems = wiring_problems(json.load(f)["imitation_log"])
+    print("\n".join(problems) or "wiring ok")
+    sys.exit(1 if problems else 0)

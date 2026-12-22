@@ -228,6 +228,7 @@ def main():
             "symmetry": args_cli.symmetry,
             "caps": run_config.caps_record(*caps),
             "imitate_band": dataclasses.asdict(band[1]) if band else None,
+            "imitation_log": runner.alg.log if band else None,
             "run_config_sha256": config_sha,
             "spec_overrides": task_over,
             "arena_overrides": arena_over,

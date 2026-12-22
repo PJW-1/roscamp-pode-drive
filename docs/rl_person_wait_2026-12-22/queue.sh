@@ -16,7 +16,7 @@
 # imit_smoke: 20 imitation iterations with 256 envs, seed 3 (wiring only). imit: 300 iterations that imitate ruleR from the
 # r0vp checkpoint of the same seed, three evaluations with the teacher's view recorded (watch), strict judge. imit_ppo: 300
 # PPO iterations with the r3b arguments from the last imitation model, only when the judge says ppo_next. Same document,
-# 3 and 4. Use ROOT=/d/isaac/runs/store_arena/im_1222. Runs: ia_s1 ia_s2, iap_s1 iap_s2.
+# 3 and 4; imit needs a passed teacher (ROOT/teach) and a passed imit_smoke of the same copy. Use ROOT=/d/isaac/runs/store_arena/im_1222. Runs: ia_s1 ia_s2, iap_s1 iap_s2.
 # A finished step is skipped. A folder that exists without a finished step is never reused: the queue stops, and the
 # run needs another result folder (ROOT=...) - user, 2026-12-22.
 set -u
@@ -180,8 +180,11 @@ case "$STAGE" in
     imitate chk_ia 3 256 20 "$PV21/t_r0vp_s1/model_2343.pt" || exit 1
     # shellcheck disable=SC2086
     step chk_watch eval.json "$PY" "$S/play.py" --out "$R/chk_watch" --viz none --checkpoint "$R/chk_ia/model_2362.pt" \
-      --num_envs 256 --episodes 1 --seed 11 $CELL_xcross $SEES --person_band "watch,$TEACHER" || exit 1 ;;
+      --num_envs 256 --episodes 1 --seed 11 $CELL_xcross $SEES --person_band "watch,$TEACHER" || exit 1
+    "$PY" "$S/band_imitation.py" "$R/chk_ia/run.json" && touch "$R/ok" || exit 1 ;;
   imit)
+    grep -q '"pass": true' "$ROOT/teach/runs/teach.json" || { echo "the teacher ruleR has not passed"; exit 2; }
+    [ -f "$ROOT/smoke_${SHA:0:12}/ok" ] || { echo "run imit_smoke from this copy first"; exit 2; }
     for run in ${*:-ia_s1 ia_s2}; do
       case "$run" in ia_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
       k=${run##*_s}

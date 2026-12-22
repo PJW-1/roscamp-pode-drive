@@ -11,7 +11,8 @@ Strict (imit): the teacher rule and the policies that imitate it, docs/rl_band_i
 conditions above and, for both training seeds k:
   3. x_cross success rate: Delta_k > T_k
   4. x_cross timeout rate <= 10 %
-ppo_next: 1, 3 and 4 met for both seeds and only 2 failed (the only case that goes on to PPO).
+ppo_next: a trained policy (not the rule) with 1, 3 and 4 met for both seeds and only 2 failed, the only case that
+goes on to PPO.
 
 Use: python person_wait_judge.py r3   <result dir> <pv21 dir> <out.json> <out.md> [candidate ...]
      (default r3a r3b; other candidates, e.g. r3b600 r3b900, are judged by the same criteria)
@@ -140,7 +141,7 @@ def judge_r3(root: str, ctrl_root: str, cands=CANDS, strict: bool = False) -> di
             in_time = {k: v <= TIMEOUT_LIMIT for k, v in late.items()}
             xcross_ok, others_ok = all((*ok1.values(), *rose.values(), *in_time.values())), all(r["met"] for r in rows)
             c.update(rose_by_seed=rose, timeout_xcross=late, timeout_ok_by_seed=in_time,
-                     **{"pass": xcross_ok and others_ok, "ppo_next": xcross_ok and not others_ok})
+                     **{"pass": xcross_ok and others_ok, "ppo_next": xcross_ok and not others_ok and not is_rule(cand)})
         if is_rule(cand):
             c["xcross_success_rose"] = all(rose.values())
             c["held_s"] = {(c, k): held_s(dsj.eval_dir(root, f"{cand}_s{k}", c)) for c in CELLS for k in SEEDS}
@@ -173,7 +174,7 @@ def md_r3(res: dict) -> str:
             lines += [f"- x_cross success rose by more than T, seed {k}: {'O' if c['rose_by_seed'][k] else 'X'}" for k in SEEDS]
             lines += [f"- x_cross timeouts seed {k}: {100 * c['timeout_xcross'][k]:.2f} % (<= {100 * TIMEOUT_LIMIT:.0f} %: "
                       f"{'O' if c['timeout_ok_by_seed'][k] else 'X'})" for k in SEEDS]
-            lines.append(f"- only demo1 or aisle failed (go on to PPO): {'yes' if c['ppo_next'] else 'no'}")
+            lines.append(f"- a policy where only demo1 or aisle failed (go on to PPO): {'yes' if c['ppo_next'] else 'no'}")
         elif "held_s" in c:
             lines.append("- x_cross success rose by more than T for both seeds: " + (
                 "O" if c["xcross_success_rose"] else

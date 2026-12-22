@@ -159,16 +159,18 @@ def write_timeouts(root, run, share):
 
 
 def test_teacher_and_students_must_arrive_more_and_not_wait_out_the_clock(tmp_path):
-    names = ("ruleR", "imA", "imB", "imC")
+    names = ("ruleR", "ruleQ", "imA", "imB", "imC")
     person = {(n, k): 0.10 for n in names for k in W.SEEDS}
-    rose = {(n, k, "xcross"): 0.88 for n in ("ruleR", "imB", "imC") for k in W.SEEDS}
-    new, ctrl = r3_roots(tmp_path, person, {**rose, ("imC", 1, "aisle"): 0.55}, cands=names)
+    rose = {(n, k, "xcross"): 0.88 for n in ("ruleR", "ruleQ", "imB", "imC") for k in W.SEEDS}
+    worse = {(n, 1, "aisle"): 0.55 for n in ("ruleQ", "imC")}
+    new, ctrl = r3_roots(tmp_path, person, {**rose, **worse}, cands=names)
     write_timeouts(new, "imB_s2", 0.30)  # 70 % 도착: 성공률은 올랐지만 30 % 는 서 있다 끝남
     res = W.judge_r3(new, ctrl, names, strict=True)["candidates"]
     assert res["ruleR"]["pass"] and not res["ruleR"]["ppo_next"]
     assert not res["imA"]["pass"] and not any(res["imA"]["rose_by_seed"].values())
     assert not res["imB"]["pass"] and res["imB"]["timeout_ok_by_seed"] == {1: True, 2: False} and not res["imB"]["ppo_next"]
     assert not res["imC"]["pass"] and res["imC"]["ppo_next"]  # x_cross 셋은 맞고 aisle 만 틀림: 3번으로 감
+    assert not res["ruleQ"]["pass"] and not res["ruleQ"]["ppo_next"]  # 선생이 떨어지면 학습은 없음
     loose = W.judge_r3(new, ctrl, names)["candidates"]
     assert loose["imA"]["pass"] and loose["imB"]["pass"] and "ppo_next" not in loose["imB"]
     text = W.md_r3(W.judge_r3(new, ctrl, names, strict=True))

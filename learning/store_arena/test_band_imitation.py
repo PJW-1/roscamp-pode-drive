@@ -111,7 +111,16 @@ def test_it_learns_to_stop_and_keeps_the_rest():
     same = [k for k in now if "std_param" in k or "obs_normalizer" in k]
     assert same and all(torch.equal(now[k], start[k]) for k in same)
     assert any(not torch.equal(now[k], start[k]) for k in now if "mlp" in k)
+    assert len(alg.log) == 60 and alg.log[-1] == out
     assert out["hold_share"] == pytest.approx(0.1, abs=0.05) and alg.learning_rate == pytest.approx(3e-4, rel=0.1)
+
+
+def test_the_wiring_check_wants_stops_finite_losses_and_learning():
+    good = [{"imitate_hold": h, "imitate_free": 0.01, "value": 1.0, "hold_share": 0.02} for h in (0.4, 0.3, 0.2, 0.1)]
+    assert bi.wiring_problems(good) == []
+    assert bi.wiring_problems([dict(x, hold_share=0.0) for x in good])
+    assert bi.wiring_problems([*good[:-1], dict(good[-1], value=float("nan"))])
+    assert bi.wiring_problems(good[::-1]) and bi.wiring_problems([])
 
 
 def test_the_teacher_never_learns_and_the_critic_does():
