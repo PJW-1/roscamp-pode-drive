@@ -19,6 +19,7 @@ from pathlib import Path
 
 import arena_map
 import bridge_math as bm
+import fault
 from ros_link import ros_env
 
 PINKY_USD = os.environ.get("PINKY_USD", r"C:\isaac_assets\pinky\usd\nomerge\pinky\pinky.usda")
@@ -32,6 +33,7 @@ WHEEL_EFFORT = 0.5  # N·m, learning/sim_check/pinky_cfg.py와 같음
 FLOOR_FRICTION = WHEEL_FRICTION = 1.0
 CASTER_FRICTION = 0.1  # Gazebo 모델과 같음
 VIDEO_EVERY, VIDEO_SIZE = 10, (1280, 720)  # 틱: 10 fps
+VIDEO_NOTE = "로봇이 스스로 막힌 것이 아니라, 주행 중에 막힌 자리({})로 옮겨 놓은 장면이다(fault.py). 화면에서 로봇이 순간 옮겨진다.\n"
 VIDEO_FROM, VIDEO_AT = (0.99, -0.75, 1.60), (0.99, 0.45, 0.0)  # 경기장 남쪽 위에서 가운데를 내려다본다
 
 
@@ -49,6 +51,7 @@ def args():
     p.add_argument("--arena", help="쓸 경기장 USD, 또는 배치 이름(v7): 구역 지도의 벽과 진열대를 상자로 놓는다. 없으면 임시 경기장")
     p.add_argument("--box", type=arena_map.box, action="append", default=[],
                    help="막는 상자 x,y,크기 x,크기 y (m, 가운데 기준). 여러 번 줄 수 있다. 관제와 Nav2에는 알리지 않는다")
+    p.add_argument("--fault", choices=fault.CASES, help="Nav2 다리를 달리기 시작하면 로봇을 막힌 자리로 옮기고 틀린 자리를 AMCL에 알린다(fault.py)")
     p.add_argument("--video", action="store_true", help="비스듬히 위에서 본 영상을 <out>/video.mp4로 남긴다")
     p.add_argument("--seconds", type=float, default=300.0, help="돌 시간(실제 s)")
     p.add_argument("--out", type=Path, required=True)
@@ -62,7 +65,7 @@ class RosSide:
     def __init__(self, ns: str):
         import rclpy
         from builtin_interfaces.msg import Time
-        from geometry_msgs.msg import TransformStamped, Twist
+        from geometry_msgs.msg import PoseWithCovarianceStamped, TransformStamped, Twist
         from nav_msgs.msg import Odometry
         from rclpy.qos import DurabilityPolicy, QoSProfile
         from rosgraph_msgs.msg import Clock
@@ -72,6 +75,7 @@ class RosSide:
         self.rclpy, self.Time, self.TransformStamped = rclpy, Time, TransformStamped
         self.Odometry, self.Clock, self.TFMessage = Odometry, Clock, TFMessage
         self.JointState, self.LaserScan = JointState, LaserScan
+        self.PoseWithCovarianceStamped = PoseWithCovarianceStamped
         rclpy.init()
         self.node = node = rclpy.create_node("isaac_robot_bridge", namespace=ns)
         self.cmd, self.cmd_count = (0.0, 0.0), 0
@@ -82,6 +86,7 @@ class RosSide:
         self.joints = node.create_publisher(JointState, "joint_states", 10)
         self.scan = node.create_publisher(LaserScan, "scan", 10)
         self.tf = node.create_publisher(TFMessage, "tf", 10)
+        self.place = node.create_publisher(PoseWithCovarianceStamped, "initialpose", 10)  # --fault일 때만 낸다
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.tf_static = node.create_publisher(TFMessage, "tf_static", latched)
         self.tf_static.publish(TFMessage(transforms=[self.transform(0.0, *tf) for tf in bm.STATIC_TF]))
@@ -117,6 +122,16 @@ class RosSide:
                             velocity=[v for _, v in joints.values()])
         m.header.stamp = self.stamp(t)
         self.joints.publish(m)
+
+    def tell_place(self, t, pose) -> None:
+        """사람이 자리를 잡아 줄 때처럼 initialpose를 낸다. 퍼짐은 agent_gz/inject.py와 같다."""
+        m = self.PoseWithCovarianceStamped()
+        m.header.stamp, m.header.frame_id = self.stamp(t), "map"
+        m.pose.pose.position.x, m.pose.pose.position.y = pose[0], pose[1]
+        m.pose.pose.orientation.z, m.pose.pose.orientation.w = math.sin(pose[2] / 2), math.cos(pose[2] / 2)
+        m.pose.covariance[0] = m.pose.covariance[7] = 0.0004
+        m.pose.covariance[35] = 0.0025
+        self.place.publish(m)
 
     def publish_scan(self, t, ranges) -> None:
         m = self.LaserScan(angle_min=-math.pi, angle_max=math.pi - 2 * math.pi / bm.RAYS,
@@ -280,7 +295,9 @@ def run(a, app) -> tuple[dict, Video | None]:
 
     angles, _ = joint_state()
     odom = bm.WheelOdom(angles[wheels[0]], angles[wheels[1]])
-    v = w = scan_ms = 0.0
+    v = w = scan_ms = forward = t = 0.0
+    position = (*a.start[:2], 0.0)
+    trouble, truth, held = fault.Fault(a.fault, a.start) if a.fault else None, a.start, False
     n = late = own_hits = 0
     log = (a.out / "truth.csv").open("w", newline="")
     rows = csv.writer(log)
@@ -288,8 +305,17 @@ def run(a, app) -> tuple[dict, Video | None]:
     print(f"[robot_bridge] running, domain {a.domain}, peer {a.peer}, ns {a.ns!r} at {time.strftime('%H:%M:%S')}", flush=True)
     begin = due = time.perf_counter()
     while time.perf_counter() - begin < a.seconds and not (n % 100 == 0 and (a.out / "stop").exists()):
-        v = bm.limit_rate(v, ros.cmd[0], bm.MAX_ACCEL * TICK)
-        w = bm.limit_rate(w, ros.cmd[1], bm.MAX_ACCEL * TICK)
+        if trouble:
+            held, move, tell = trouble.step(t, truth, forward)
+            if move:  # 바퀴 각도는 그대로라 오도메트리는 이 이동을 모른다
+                robot.set_world_poses([[*move[:2], position[2]]], [[math.cos(move[2] / 2), 0.0, 0.0, math.sin(move[2] / 2)]])
+                robot.set_velocities([[0.0] * 3], [[0.0] * 3])
+                robot.set_dof_velocities([[0.0] * len(names)])
+            if tell:
+                ros.tell_place(t, tell)
+        go = (0.0, 0.0) if held else ros.cmd
+        v = bm.limit_rate(v, go[0], bm.MAX_ACCEL * TICK)
+        w = bm.limit_rate(w, go[1], bm.MAX_ACCEL * TICK)
         robot.set_dof_velocity_targets([bm.twist_to_wheels(v, w)], dof_indices=wheels)
         SimulationManager.step(steps=STEPS)
         n += 1
@@ -328,7 +354,7 @@ def run(a, app) -> tuple[dict, Video | None]:
     ros.node.destroy_node()
     ros.rclpy.shutdown()
     return dict(start=a.start, arena=a.arena or "temporary", ns=a.ns, domain=a.domain,
-                boxes={f"box{i}": b for i, b in enumerate(a.box)}, sim_s=round(n * TICK, 2),
+                boxes={f"box{i}": b for i, b in enumerate(a.box)}, fault=trouble and trouble.record(), sim_s=round(n * TICK, 2),
                 wall_s=round(wall, 2), real_time_factor=round(n * TICK / wall, 4), late_resets=late,
                 cmd_vel_received=ros.cmd_count, scan_ms_max=round(scan_ms, 2), rays_on_own_body=own_hits, joints=names), video
 
@@ -352,6 +378,7 @@ def main():
         (a.out / "bridge.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
         print(f"[robot_bridge] {result}", flush=True)
         if video:  # 묶는 데 오래 걸릴 수 있어 bridge.json 뒤에 한다(WSL 쪽 판정은 그것을 30 s만 기다린다)
+            (a.out / "video.txt").write_text(VIDEO_NOTE.format(a.fault) if a.fault else "", encoding="utf-8")
             print(f"[robot_bridge] video {'made' if video.close() else 'FAILED'}, {video.count} frames", flush=True)
         code = 0
     except Exception:

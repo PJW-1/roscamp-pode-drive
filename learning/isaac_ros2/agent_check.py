@@ -22,6 +22,8 @@ ROBOT = fc.ROBOT
 # ---- 막힘 · 풀림: feat/agent-recovery의 results/2026-12-22/agent_gz/README.md 2.2절 ----
 STOP_S, STOP_M, STOP_RAD = 1.0, 0.01, 0.05
 NEAR_BOX = 0.45  # m, 상자 가운데에서 이 안에서 선 것만 막힘으로 센다(F2와 같음)
+NEAR_SPOT = 0.30  # m, 로봇을 옮겨 놓은 판에서는 놓은 자리 이 안에서 선 것만 센다(agent_pick과 같음)
+BELIEF_S = (0.5, 1.0, 2.0, 3.0, 5.0)  # s, 옮긴 뒤 이때의 믿는 자리와 참 자리의 차이를 적는다
 LEFT_START = 0.05  # m, 칸에서 나온 뒤의 멈춤만 센다
 SOLVE_M, TOWARD_M, GOAL_M = 0.25, 0.10, 0.10
 LIMIT_S = 120.0
@@ -43,17 +45,22 @@ def goals(lines) -> list[tuple]:
     return out
 
 
-def stuck(truth, sent: float, scene: dict):
-    """첫 이동 뒤, 칸에서 나와 상자 곁에서 처음 1 s 동안 선 때의 (시작 시각, 자리). 없으면 None."""
-    rows = [r for r in truth if r[0] >= sent]
-    centers = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for b in scene.values()]
+def stuck(truth, sent: float, scene: dict, fault: dict | None = None):
+    """첫 이동 뒤, 칸에서 나와 상자 곁에서 처음 1 s 동안 선 때의 (시작 시각, 자리). 없으면 None.
+    로봇을 옮겨 놓은 판(fault)은 옮긴 뒤 그 자리 곁에서 선 때를 본다."""
+    if fault:
+        rows = [r for r in truth if fault["placed_at"] is not None and r[0] > fault["placed_at"]]
+        centers, near, left = [fault["spot"][:2]], NEAR_SPOT, 0.0
+    else:
+        rows = [r for r in truth if r[0] >= sent]
+        centers, near, left = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for b in scene.values()], NEAR_BOX, LEFT_START
     begin = 0
     for r in rows:
         while math.dist(rows[begin][1:3], r[1:3]) > STOP_M or abs(math.remainder(rows[begin][3] - r[3], math.tau)) > STOP_RAD:
             begin += 1
         at = rows[begin][1:3]
-        if (r[0] - rows[begin][0] >= STOP_S and math.dist(at, rows[0][1:3]) >= LEFT_START
-                and any(math.dist(at, c) <= NEAR_BOX for c in centers)):
+        if (r[0] - rows[begin][0] >= STOP_S and math.dist(at, rows[0][1:3]) >= left
+                and any(math.dist(at, c) <= near for c in centers)):
             return rows[begin][0], at
     return None
 
@@ -122,8 +129,35 @@ def finish_time(lines):
     return None
 
 
-def judge(lines, truth, real_time: float, shape, boxes: dict, scene: dict, topics, exits, end_wall) -> dict:
-    """truth는 (t, x, y, yaw) 줄들, scene은 막는 상자들. 닿음은 판 시작부터 판이 끝난 때까지 본다."""
+def believed_off(lines, truth, placed: float) -> list[dict]:
+    """옮긴 뒤 BELIEF_S마다, 관제가 받은 자리(AMCL)에서 참 자리를 뺀 것."""
+    said = [(e["t"], *e["args"][1:4]) for e in lines if e.get("in") == "on_robot_state" and e["args"][0] == ROBOT]
+    out = []
+    for s in BELIEF_S:
+        told = next((r for r in said if r[0] >= placed + s - 0.25), None)
+        if told and told[0] <= placed + s + 0.5:
+            true = min(truth, key=lambda r: abs(r[0] - told[0]))
+            out.append(dict(after_s=s, dx=told[1] - true[1], dy=told[2] - true[2],
+                            dyaw=math.remainder(told[3] - true[3], math.tau)))
+    return out
+
+
+def touches(near, blocked) -> list[dict]:
+    """닿기 시작한 때들. 2 mm 넘게 떨어졌다가 다시 닿으면 새로 센다. 계산 로봇은 겹치지 않으므로 움직임을 막은 때(blocked)를 센다."""
+    out, on = [dict(t=t, what="stand-in blocked") for t in blocked], set()
+    for g, name, t in near:
+        if g <= fc.MIN_GAP and name not in on:
+            on.add(name)
+            out.append(dict(t=t, what=name))
+        elif g > 0.002:
+            on.discard(name)
+    return sorted(out, key=lambda c: c["t"])
+
+
+def judge(lines, truth, real_time: float, shape, boxes: dict, scene: dict, topics, exits, end_wall,
+          fault: dict | None = None, blocked=()) -> dict:
+    """truth는 (t, x, y, yaw) 줄들, scene은 막는 상자들. 닿음은 판 시작부터 판이 끝난 때까지 본다.
+    fault는 로봇을 옮겨 놓은 기록(fault.py), blocked는 계산 로봇이 닿는 움직임을 막기 시작한 때들."""
     moves, ended = goals(lines), finish_time(lines)
     out = {"real_time_factor": real_time, "tools": tools(lines), "stuck_s": None, "solved_by": None, "solved_tool": None,
            "events": [dict(t=e["t"], code=e["code"], detail=e["detail"]) for e in events(lines)
@@ -136,6 +170,14 @@ def judge(lines, truth, real_time: float, shape, boxes: dict, scene: dict, topic
                 if b[0] - 0.3 < r[1] < b[2] + 0.3 and b[1] - 0.3 < r[2] < b[3] + 0.3]
         out["min_gap_m"], out["min_gap_to"], out["min_gap_t"] = min(near, default=(math.inf, "", 0.0))
         out["min_box_gap_m"] = min((g for g, name, _ in near if name in scene), default=math.inf)
+        out["contacts"] = touches(near, [t for t in blocked if t <= end])
+        held = next((e["t"] for e in events(lines) if e["code"] == "AGENT_TRIGGER"), -math.inf)
+        out["held_before"] = [c for c in out["contacts"] if c["t"] <= held]  # 에이전트가 맡을 때 이미 닿은 것
+        if fault:
+            out["fault"] = fault
+            if fault["placed_at"] is not None:
+                out["believed_off"] = believed_off(lines, rows, fault["placed_at"])
+                out["min_gap_after_m"] = min((g for g, _, t in near if t > fault["placed_at"]), default=math.inf)
         for a in out["tools"]:  # 도구가 로봇까지 갔는가: 관제가 원래 길을 다시 보내기 전까지 움직인 거리
             back = min((g[0] for g in moves if g[0] > a["t"]), default=end)
             on_way = [q for q in rows if a["t"] <= q[0] <= back]
@@ -146,7 +188,7 @@ def judge(lines, truth, real_time: float, shape, boxes: dict, scene: dict, topic
         out["watch_hole_s"] = max(b - a for a, b in zip(seen, seen[1:], strict=False))
         out["other_publishers"] = next(({"t": s["t"], **s["topics"]} for s in topics
                                         if sent <= s["t"] <= end and s["topics"] != fc.PUBLISHERS), None)
-        found = stuck(rows, sent, scene)
+        found = stuck(rows, sent, scene, fault)
         if found:
             out["stuck_s"], out["stuck_at"] = found
             t = solved(rows, moves, *found)
@@ -163,7 +205,7 @@ def judge(lines, truth, real_time: float, shape, boxes: dict, scene: dict, topic
         "agent tool accepted": bool(out["tools"]),
         "solved in 120 s": in_time,
         "agent solved": in_time and out["solved_by"] == "agent",
-        "no contact": out.get("min_gap_m", 0.0) > fc.MIN_GAP,
+        "no contact": out.get("min_gap_m", 0.0) > fc.MIN_GAP and not out["contacts"],
         "real time": real_time >= fc.REAL_TIME,
         "truth is whole": out.get("truth_hole_s", math.inf) <= fc.TRUTH_HOLE,
         "only our publishers": out.get("watch_hole_s", math.inf) <= fc.WATCH_HOLE and out["other_publishers"] is None,
@@ -199,7 +241,9 @@ def main() -> int:
     result = judge(fc.read_lines(a.folder / "fleet_record.jsonl"), truth, made.get("real_time_factor", 0.0),
                    fc.footprint(), arena_map.boxes(fc.LAYOUT), made.get("boxes", {}),
                    fc.read_lines(a.folder / "topics.jsonl"), fc.read_lines(a.folder / "exits.jsonl"),
-                   float(mark.read_text()) if mark.exists() else None)
+                   float(mark.read_text()) if mark.exists() else None, made.get("fault"), made.get("blocked_at", ()))
+    if (a.folder / "hand.json").exists():  # 손으로 짠 행동을 차례로 고른 판. 에이전트 성능이 아니다
+        result["hand_plan"] = json.loads((a.folder / "hand.json").read_text(encoding="utf-8"))
     (a.folder / "agent.json").write_text(json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(result, indent=1, ensure_ascii=False))
     return 0 if result["verdict"] == "PASS" else 1

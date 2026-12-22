@@ -58,7 +58,8 @@ def watched(t0=0.0, t1=40.0):
 READY = {"wall": 100.0, "name": "wait_ready-5", "code": 0}
 
 
-def judge(lines=None, truth=None, real_time=0.99, topics=None, exits=(READY,), end_wall=130.0, ended=True):
+def judge(lines=None, truth=None, real_time=0.99, topics=None, exits=(READY,), end_wall=130.0, ended=True,
+          scene=GATE, **more):
     lines = [sent(10.0), *AGENT, SOLVED] if lines is None else lines
     truth = run() if truth is None else truth
     t = truth[-1][0]
@@ -66,7 +67,7 @@ def judge(lines=None, truth=None, real_time=0.99, topics=None, exits=(READY,), e
         lines = [*lines, sent(t - 1.0, 7, "W_F", (1.82, 0.475)),
                  {"t": t, "in": "on_move_result", "args": ["pode1", 7, True, "", 1]}]
     return ac.judge(lines, truth, real_time,
-                    fc.footprint(), arena_map.boxes("v7"), GATE, watched() if topics is None else topics, list(exits), end_wall)
+                    fc.footprint(), arena_map.boxes("v7"), scene, watched() if topics is None else topics, list(exits), end_wall, **more)
 
 
 # ---- 막힘 ----
@@ -204,6 +205,62 @@ def test_touching_a_box_is_a_contact():
 def test_judge_fails_without_any_data():
     r = ac.judge([], [], 0.0, fc.footprint(), arena_map.boxes("v7"), GATE, [], [], None)
     assert r["verdict"] == "FAIL" and not any(r["checks"].values())
+
+
+# ---- 고장을 넣은 판(P1): 옮겨 놓은 자리에서의 막힘 ----
+SPOT = (0.606, 0.704, -0.105)
+FAULT = {"case": "P1", "spot": list(SPOT), "told": [0.651, 0.714, -0.105], "placed_at": 13.0, "released_at": 15.0}
+
+
+def moved_run(leave=20.0, end=40.0):
+    """13.0 s에 SPOT으로 옮겨지고, leave에 12 cm 물러난 뒤 아래로 돌아 동쪽으로 간다."""
+    rows, t = [], 5.0
+    while t < end:
+        s = t - leave
+        if t <= 13.0:
+            x, y, yaw = 0.64 + 0.05 * max(0.0, t - 11.0), 0.103 + 0.091 * min(1.0, max(0.0, t - 10.0)), 0.0
+        elif s < 0:
+            x, y, yaw = SPOT
+        elif s < 1.5:
+            x, y, yaw = SPOT[0] - 0.08 * s, SPOT[1], SPOT[2]
+        elif s < 4.0:
+            x, y, yaw = 0.486, 0.704 - 0.055 * (s - 1.5) * 1.5, -math.pi / 2
+        else:
+            x, y, yaw = min(1.5, 0.486 + 0.1 * (s - 4.0)), 0.498, 0.0
+        rows.append((round(t, 3), x, y, yaw))
+        t += 0.03
+    return rows
+
+
+def told(t, x, y, yaw=-0.105):
+    return {"t": t, "in": "on_robot_state", "args": ["pode1", x, y, yaw, "MOVING", -1.0, "pode1"]}
+
+
+def test_stuck_after_being_placed_counts_from_the_placing_and_only_near_the_spot():
+    t, at = ac.stuck(moved_run(), 10.0, {}, FAULT)
+    assert t == pytest.approx(13.0, abs=0.04) and at == pytest.approx(SPOT[:2])
+    assert ac.stuck(moved_run(leave=13.2), 10.0, {}, FAULT) is None  # 1 s를 서지 않음
+    assert ac.stuck(moved_run(), 10.0, {}, {**FAULT, "placed_at": None}) is None  # 옮기지 못한 판
+    far = [(13.03 + 0.03 * i, 0.606, 0.35, 0.0) for i in range(100)]
+    assert ac.stuck(far, 10.0, {}, FAULT) is None
+
+
+def test_a_placed_run_records_the_belief_and_the_gap():
+    lines = [sent(10.0), told(12.9, 0.7, 0.19), told(13.3, 0.650, 0.713), told(15.1, 0.640, 0.710), *[{**e, "t": e["t"] + 6} for e in AGENT]]
+    r = judge(lines, truth=moved_run(), scene={}, fault=FAULT)
+    assert r["verdict"] == "PASS" and r["solved_by"] == "agent" and r["stuck_s"] == pytest.approx(13.0, abs=0.04)
+    assert r["fault"] == FAULT
+    after = {b["after_s"]: b for b in r["believed_off"]}
+    assert (after[0.5]["dx"], after[0.5]["dy"]) == pytest.approx((0.044, 0.009), abs=1e-6)
+    assert (after[2.0]["dx"], after[2.0]["dy"]) == pytest.approx((0.034, 0.006), abs=1e-6)
+    assert r["min_gap_after_m"] == pytest.approx(0.0127, abs=0.001) and r["contacts"] == [] and r["held_before"] == []
+
+
+def test_contacts_are_split_by_when_the_agent_took_over():
+    lines = [sent(10.0), *[{**e, "t": e["t"] + 6} for e in AGENT]]  # 18.0에 맡음
+    r = judge(lines, truth=moved_run(), scene={}, fault=FAULT, blocked=[16.0, 25.0])  # 계산 로봇이 닿는 움직임을 막은 때
+    assert [c["t"] for c in r["contacts"]] == [16.0, 25.0] and [c["t"] for c in r["held_before"]] == [16.0]
+    assert not r["checks"]["no contact"] and r["verdict"] == "FAIL"
 
 
 # ---- 판이 끝나는 때 ----
