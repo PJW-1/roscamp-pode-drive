@@ -1195,7 +1195,7 @@ class FleetManagerNode(Node):
             self.core.on_goal_lost(robot, goal_id)
 
     def _drop_reports(self, keys: list[int], result: str) -> None:
-        # 답을 기다리던 요청을 버린다. 통신 기록에 버림 줄을 먼저 남기고(늦은 답은 줄을 늘리지 않음) 클라이언트에서 지운다
+        # 답을 기다리던 요청을 버린다. 통신 기록에 버림 줄을 남기고(늦은 답은 줄을 늘리지 않음) 클라이언트에서도 지운다
         for key in keys:
             pending = self._pending.pop(key, None)
             if pending is not None:
@@ -1217,10 +1217,11 @@ class FleetManagerNode(Node):
                 self.get_logger().warning(f"{send.kind} report {send.key} was not sent: {exc}")
                 self._reports.answer(send.key, now, None)
                 continue
-            self._comm.sent(future, COMM_NAMES[send.kind], ref=comm_ref(send.kind, send.payload),
-                            limit_ms=_COMM_LIMIT_MS)
             self._pending[send.key] = (send.kind, future)
             future.add_done_callback(partial(self._post, self._report_answered, send))
+            # 기록은 등록을 마친 뒤에 한다: 기록이 실패해도 요청 등록과 같은 틱의 다른 보고는 영향이 없다
+            self._comm.sent(future, COMM_NAMES[send.kind], ref=comm_ref(send.kind, send.payload),
+                            limit_ms=_COMM_LIMIT_MS)
 
     def _report_answered(self, send: Send, future) -> None:
         # _post로 코어 그룹에서 돈다. 한도를 넘겨 버린 요청의 늦은 답은 대기열이 무시한다

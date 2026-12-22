@@ -426,7 +426,7 @@ def test_a_send_error_fails_only_that_request():
 
 
 # ---- 통신 기록 줄 (TT-103) ----
-def test_each_kind_writes_sent_and_answer():
+def test_each_kind_writes_answer():
     log, lines = comm_lines()
     node = report_node(comm=log)
     hello(node)
@@ -451,7 +451,7 @@ def test_each_kind_writes_sent_and_answer():
     assert all(ln["limit_ms"] == 3000 and ln["target"] == "" for ln in srv)
 
 
-def test_timeout_writes_drop_before_remove():
+def test_timeout_writes_drop_and_removes():
     log, lines = comm_lines()
     node = report_node(comm=log)
     FleetManagerNode._flush_reports(node, 0.0)
