@@ -69,12 +69,13 @@ git merge --no-ff feat/bridge-docker
 ```
 Expected: 충돌 없음(로드맵 9-1의 `merge-tree` 결과). 충돌이 나면 멈추고 사용자에게 알림. 이 설계 · 계획 두 문서는 같은 브랜치에 따로 커밋. PR 병합 방식은 "Create a merge commit"(9개 커밋의 설계 판 · Q-30 이력을 남김).
 
-- [ ] **Step 2: 셸 시험**
+- [x] **Step 2: 셸 시험**(12-22: 통과 472 · 실패 0. 같은 날 `docker compose … build`로 이미지 빌드 확인, 1.65GB)
 
 Run: `bash docker/bridge/test_bridge_docker.sh`
 Expected: 마지막 줄에 실패 0
 
-- [ ] **Step 3: 손 확인(사용자와)** — `IPONIC_MY_DOMAIN=<개인 도메인> IPONIC_DB_DSN=service=ifp_test tools/run/bridge_docker.sh local up -d` → `curl -s 127.0.0.1:8000/api/snapshot?view=admin | head -c 200` → `bridge_docker.sh down`. 기존 `tmuxp load tools/run/tmuxp_1cha_local.yaml` 경로도 한 번 켜고 끔.
+- [x] **Step 3: 손 확인(사용자와)** — `IPONIC_MY_DOMAIN=<개인 도메인> IPONIC_DB_DSN=service=ifp_test tools/run/bridge_docker.sh local up -d` → `curl -s 127.0.0.1:8000/api/snapshot?view=admin | head -c 200` → `bridge_docker.sh down`. 기존 `tmuxp load tools/run/tmuxp_1cha_local.yaml` 경로도 한 번 켜고 끔.
+  - 12-22 결과(사용자): `local up -d` 알림 줄 `도메인 45, 서버 '없음', 모드 NORMAL, contract 1.10, 커밋 8f619d80`, 로그 `DB 연결됨`. `/api/snapshot?view=admin`의 `work_state` 응답. 호스트 central(`~/iponic_ws`, contract 1.10)을 띄우자 브리지가 central 상태 CONNECTING → SYNCING → RUNNING을 받고 central도 브리지 서비스 응답으로 RUNNING(양방향). `down` 뒤 컨테이너 · 접속 폴더 남지 않음. `tmuxp_1cha_local.yaml`로 켜서 스냅샷 응답 확인 뒤 `stop_1cha.sh`로 닫음
 
 - [ ] **Step 4: PR은 Task 7까지 끝난 뒤 하나로**(사용자 12-22, 기준 `dev`, 병합 방식 "Create a merge commit", 본문에 Task별 시험 결과).
 
@@ -84,7 +85,7 @@ Expected: 마지막 줄에 실패 0
 - `feat/fleet-launcher` 전체(코드 변경 없음)
 - Modify: `reports/스프린트_8회차/주문-운영-로드맵.md` 9-2 · 9-3 · 9-5와 변경 이력(파일만 고치고 이 브랜치에는 커밋하지 않음, 사용자 12-22. Task 2 커밋은 병합 커밋뿐)
 
-- [ ] **Step 1: 이 브랜치에 병합**
+- [x] **Step 1: 이 브랜치에 병합**(12-22 `fd5103d`, 충돌 없음, 안내판 둘 같음)
 
 ```bash
 cd /home/ane/dev_ws/roscamp-repo-2   # feat/sprint8-bridge-docker
@@ -92,14 +93,14 @@ git merge --no-ff feat/fleet-launcher
 ```
 Expected: 충돌 없음(로드맵 9-1: 두 브랜치끼리 · 기준과 텍스트 충돌 없음). 있으면 멈추고 알림. `CLAUDE.md` · `AGENTS.md` · `docs/설계/설계_검토_사항.md` · `.github/workflows/ci.yml`이 양쪽에서 바뀌었으므로 병합 뒤 안내판 둘이 같은지 확인.
 
-- [ ] **Step 2: pytest(ROS 없는 셸에서)**
+- [x] **Step 2: pytest(ROS 없는 셸에서)**(12-22: 101건 통과, rclpy import 불가 확인. 브리지 셸 시험도 다시 472건 통과)
 
 Run: `env -i HOME=$HOME PATH=/usr/bin:/bin bash -c 'PYTHONPATH=tools/run python3 -m pytest tools/run/test -q'`
 Expected: 모두 통과(ROS source 없이 import되는지도 이것으로 확인)
 
-- [ ] **Step 3: 로드맵 9장 고침** — 9-2 표를 설계 v0.3 1-1 표의 1차 구성(업무 웹은 브리지가 냄, fleet은 호스트 실행 창, 운영 화면 `127.0.0.1`)으로, 9-3을 설계 5장 단계(1-a · 1-b · 1-c · 2-a ~ 2-c)로, 9-5 U8-09를 "정함: `127.0.0.1` + SSH 포트 전달(사용자 12-22)"로 바꾸고, 9장 머리 링크를 "설계안 v0.3"으로. 변경 이력에 `v0.7` 줄.
+- [x] **Step 3: 로드맵 9장 고침**(12-22 v0.7, 커밋하지 않음. U8-12 fleet 컨테이너 기록 방식 새로) — 9-2 표를 설계 v0.3 1-1 표의 1차 구성(업무 웹은 브리지가 냄, fleet은 호스트 실행 창, 운영 화면 `127.0.0.1`)으로, 9-3을 설계 5장 단계(1-a · 1-b · 1-c · 2-a ~ 2-c)로, 9-5 U8-09를 "정함: `127.0.0.1` + SSH 포트 전달(사용자 12-22)"로 바꾸고, 9장 머리 링크를 "설계안 v0.3"으로. 변경 이력에 `v0.7` 줄.
 
-- [ ] **Step 4: 박정욱 님 협의 문서 초안**(실행 창 설계 6장, 상황 | 제안, 사람용 · AI용)을 사용자에게 보임. "상황"에 운영 화면이 실행 창 판단 코드로 fleet 상태를 읽기만 하고, 다른 세션의 fleet은 외부 실행으로 표시한다는 줄을 넣음. 보내는 시점은 사용자가 정함.
+- [x] **Step 4: 박정욱 님 협의 문서 초안**(12-22 1판, `참고사항/스프린트_8회차/협의_fleet_실행창_운영화면_2026-12-22_{사람용,AI용}.md`, 커밋하지 않는 초안 폴더)(실행 창 설계 6장, 상황 | 제안, 사람용 · AI용)을 사용자에게 보임. "상황"에 운영 화면이 실행 창 판단 코드로 fleet 상태를 읽기만 하고, 다른 세션의 fleet은 외부 실행으로 표시한다는 줄을 넣음. 보내는 시점은 사용자가 정함.
 
 > Task 2 ~ 7도 같은 브랜치 `feat/sprint8-bridge-docker`에서 이어서 하고, 개발이 끝나면 PR 하나로 올립니다(사용자 12-22). Task 2는 `feat/fleet-launcher`를 이 브랜치에 `git merge --no-ff`로 가져옴(Task 1과 같은 방식). 설계 5장 "도입 시점"에 따라 Task 4 이후는 최종 연동 시험 뒤 착수합니다.
 
