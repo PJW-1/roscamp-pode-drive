@@ -32,7 +32,7 @@ def main():
     n = len(a.rows.split(","))
     here = os.path.dirname(os.path.abspath(__file__))
     play = os.path.normpath(os.path.join(here, "..", "..", "..", "learning", "store_arena", "play.py"))
-    out = a.out or f"{RUNS}/esc21/step2_{'view' if a.headless else 'window'}_{a.policy}"
+    out = a.out or f"{RUNS}/esc21/step2_{'headless' if a.headless else 'window'}_{a.policy}"
     cmd = [sys.executable, play, "--checkpoint", MODEL[a.policy], "--out", out, "--num_envs", str(a.num_envs),
            "--episodes", str(-(-n // a.num_envs)), "--seed", "7", "--viz", "none" if a.headless else "newton_gl"]
     cmd += [] if a.headless else ["--pace"]
