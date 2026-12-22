@@ -269,10 +269,10 @@ bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge
 python -m pytest learning/isaac_ros2 -p no:cacheprovider
 ```
 
-## 막힌 핑키를 에이전트가 푸는 확인 (2026-12-22 준비, Isaac 판은 아직 없음)
+## 막힌 핑키를 에이전트가 푸는 확인 (2026-12-22)
 
 충전 칸 P-3에서 나온 첫 이동 중에 **로봇을 막힌 자리로 옮겨 놓고**(고장 P1), `feat/agent-recovery`의 에이전트가 푸는지 본다. 도킹은 쓰지 않는다.
-로봇이 스스로 달리다 막힌 장면이 아니다. 영상에서도 로봇이 순간 옮겨지며, 그렇다는 글을 영상 옆 `video.txt`에 남긴다.
+로봇이 스스로 달리다 막힌 장면이 아니다. 영상에서도 로봇이 순간 옮겨지며, 그렇다는 글을 화면에 적는다.
 **가짜 모델(`AGENT=fake`) 판은 도구 확인일 뿐이고 에이전트 성능으로 세지 않는다**(`agent.json`의 `counts_as_agent_result`가 false).
 
 ### 관제 빌드
@@ -402,18 +402,43 @@ P-3에서 E-3로 나오는 고정 경로는 충돌 검사를 하지 않아 로�
 - **넣지 않은 막힘 하나:** hand_1은 풀린 뒤 W_F로 가다가 42.7 s에 관제가 믿는 자리 (1.739, 0.382), 참 자리 (1.761, 0.379)에서 다시 `Start occupied`로 막혔다. 손 행동 셋(후진 12.5 cm, 위치 다시 잡기, 후진 8.5 cm)을 다 쓰고 12.7 s 뒤 나갔고 닿지 않았다.
   그 무렵 AMCL은 진행 방향으로 5 ~ 6 cm 어긋나 있었다. 그것이 까닭인지는 따로 보지 않았다. 위 표에는 넣지 않았다.
 - 판 끝의 `DOCK_FAILED`는 도킹 노드를 띄우지 않아서 나는 것이고 판이 끝난 뒤의 일이다.
-- 계산 로봇에는 바퀴 미끄러짐, 라이다 잡음, 물리가 없다. Isaac에서 같은지는 아직 모른다.
+- 계산 로봇에는 바퀴 미끄러짐, 라이다 잡음, 물리가 없다. Isaac에서 돌린 것은 다음 절에 있다.
+
+### Isaac 판의 기록 (에이전트 성능 아님)
+
+12-22 19:31 ~ 19:33, 커밋 401ff39f9, 원본 `D:/isaac/runs/isaac_ros2/isaac_p1_hand_1`. 물리가 있는 로봇이다. 행동은 손으로 정한 것이고 **한 판뿐이다.**
+
+| 판 | 칸 | 막힌 자리 | 받아들여진 도구와 움직인 거리 | 푼 쪽 · 시간 | 가장 좁은 틈 · 닿음 | 판정 |
+|---|---|---|---|---|---|---|
+| isaac_p1_hand_1 | 손으로 짠 행동 | (0.606, 0.704) | `back_up` 12 cm → 12.5 cm | `agent`(손 행동) · 10.35 s | 12.7 mm · 0번 | PASS |
+
+- 실시간 비 0.974(기준 0.95). 판정 항목 열 개를 모두 지켰다.
+- 계획기 기록에 계산 로봇 판과 같은 `Start occupied`가 있다. 믿는 자리 − 참 자리도 0.5 s에 +76 · −523 mm, 2 s에 +44 · +9 mm로 계산 로봇 판과 1 mm 안팎으로 같다(2 s 뒤 기준).
+- `--video`로 돌렸지만 **영상은 저장되지 않았다**(그림 0장). 판의 기록으로 다시 그렸다(아래 "영상").
 
 ### 돌리는 법 (Git Bash)
 
 ```bash
-bash C:/Users/pjw/ros2camp/isaac_scripts/60854b7e1/gpu_run.sh "isaac-ros2 bridge" env CHECK=agent_check.sh AGENT=hand bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름> --ns pode1 --arena v7 --start 0.64,0.103,1.5708 --fault P1 --video
+bash C:/Users/pjw/ros2camp/isaac_scripts/60854b7e1/gpu_run.sh "isaac-ros2 bridge" env CHECK=agent_check.sh AGENT=hand bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름> --ns pode1 --arena v7 --start 0.64,0.103,1.5708 --fault P1
 ```
 
 - `AGENT=hand`면 손으로 짠 행동, `AGENT=off`면 룰만, `AGENT=llm AGENT_ENV_DIR=<.env가 있는 폴더의 WSL 경로>`면 진짜 모델이다. 키는 사용자가 넣는다.
-- 결과: `agent.json`(판정), `fleet_record.jsonl`, `truth.csv`, `video.mp4`(10 fps, 그림은 `frames/`), `video.txt`(옮겨 놓은 장면이라는 설명).
-- **Isaac에서 아직 안 돌려 봄:** `--fault`(로봇을 옮기는 부분), `--box`, `--video`. .venv의 OpenCV는 mp4를 쓰지 못해(확인함) Isaac에 든 `omni.videoencoding`으로 묶는다.
-  그림을 그리고 저장하는 시간 때문에 시뮬 속도가 0.95 아래로 내려갈 수 있다.
+- 결과: `agent.json`(판정), `fleet_record.jsonl`, `truth.csv`(참 자세 33 Hz).
+- **Isaac에서 아직 안 돌려 봄:** `--box`, `AGENT=off`, `AGENT=llm`.
+
+### 영상
+
+판을 도는 동안에는 찍지 않는다(그리는 시간 때문에 시뮬이 느려질 수 있다). 끝난 판의 `truth.csv`를 Isaac에서 다시 그리고 설명을 붙인다.
+
+```bash
+# 1. 그리기: Isaac venv, GPU 잠금 아래에서 약 40초. <판 폴더>/replay/에 그림
+OMNI_KIT_ACCEPT_EULA=YES /d/isaac/IsaacLab/.venv/Scripts/python.exe replay_video.py render <판 폴더>
+# 2. 설명 붙이기: 보통 python, GPU 안 씀, 약 10초. <판 폴더>/replay.mp4
+PYTHONUTF8=1 python replay_video.py caption <판 폴더>
+```
+
+- 화면: 경기장 전체, 로봇 가까이, 작은 지도(실제 자리와 관제가 믿는 자리), 지금 무슨 일인지(막힘 · 고른 행동과 고른 쪽 · 풀림).
+- 물리를 다시 돌린 것이 아니라 기록한 자세를 놓은 것이다. 바퀴는 돌지 않고, 앞쪽 벽은 보이게 하려고 그림에서만 지웠다.
 
 ## 다음(6단계)
 

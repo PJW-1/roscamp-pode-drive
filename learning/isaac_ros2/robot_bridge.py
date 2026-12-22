@@ -6,6 +6,7 @@
     python robot_bridge.py --peer <WSL eth0 IP> --out <폴더> [--start 0.40,0.49,0] [--arena <usd> 또는 v7] [--ns pode1] [--gui]
 
 --seconds가 지나거나 <out>/stop 파일이 생기면 끝난다. 결과: <out>/truth.csv(참 자세 · 오도메트리 · 명령), <out>/bridge.json.
+영상은 판이 끝난 뒤 replay_video.py가 truth.csv로 만든다.
 라이다는 PhysX 레이캐스트(1도마다 한 줄)다: 카메라 렌더링이 필요 없어 10 GB GPU에서도 가볍고, 충돌 모양과 바로 비교된다.
 """
 
@@ -32,9 +33,6 @@ ODOM_EVERY, SCAN_EVERY, DRAW_EVERY = 3, 10, 3  # 틱: odom · tf · joint_states
 WHEEL_EFFORT = 0.5  # N·m, learning/sim_check/pinky_cfg.py와 같음
 FLOOR_FRICTION = WHEEL_FRICTION = 1.0
 CASTER_FRICTION = 0.1  # Gazebo 모델과 같음
-VIDEO_EVERY, VIDEO_SIZE = 10, (1280, 720)  # 틱: 10 fps
-VIDEO_NOTE = "로봇이 스스로 막힌 것이 아니라, 주행 중에 막힌 자리({})로 옮겨 놓은 장면이다(fault.py). 화면에서 로봇이 순간 옮겨진다.\n"
-VIDEO_FROM, VIDEO_AT = (0.99, -0.75, 1.60), (0.99, 0.45, 0.0)  # 경기장 남쪽 위에서 가운데를 내려다본다
 
 
 def pose(text: str) -> tuple[float, float, float]:
@@ -52,7 +50,6 @@ def args():
     p.add_argument("--box", type=arena_map.box, action="append", default=[],
                    help="막는 상자 x,y,크기 x,크기 y (m, 가운데 기준). 여러 번 줄 수 있다. 관제와 Nav2에는 알리지 않는다")
     p.add_argument("--fault", choices=fault.CASES, help="Nav2 다리를 달리기 시작하면 로봇을 막힌 자리로 옮기고 틀린 자리를 AMCL에 알린다(fault.py)")
-    p.add_argument("--video", action="store_true", help="비스듬히 위에서 본 영상을 <out>/video.mp4로 남긴다")
     p.add_argument("--seconds", type=float, default=300.0, help="돌 시간(실제 s)")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--gui", action="store_true")
@@ -242,37 +239,7 @@ def cast_scan(query, position, q) -> tuple[list[float], int]:
     return ranges, own
 
 
-class Video:
-    """그림을 <out>/frames에 PNG로 쌓고 끝에 mp4로 묶는다(.venv의 OpenCV는 mp4를 못 써서 omni.videoencoding을 쓴다)."""
-
-    def __init__(self, out: Path):
-        import omni.replicator.core as rep
-        from isaacsim.core.utils.extensions import enable_extension
-
-        enable_extension("omni.videoencoding")
-        camera = rep.create.camera(position=VIDEO_FROM, look_at=VIDEO_AT)
-        self.rgb = rep.AnnotatorRegistry.get_annotator("rgb")
-        self.rgb.attach(rep.create.render_product(camera, VIDEO_SIZE))
-        self.out, self.count = out, 0
-        (out / "frames").mkdir()
-
-    def shoot(self) -> None:
-        import cv2
-
-        picture = self.rgb.get_data()
-        if picture.size:  # 첫 그림은 아직 비어 있을 수 있다
-            cv2.imwrite(str(self.out / f"frames/{self.count:05d}.png"), cv2.cvtColor(picture, cv2.COLOR_RGBA2BGRA),
-                        [cv2.IMWRITE_PNG_COMPRESSION, 1])
-            self.count += 1
-
-    def close(self) -> bool:
-        from video_encoding import encode_image_file_sequence
-
-        fps = round(1 / (VIDEO_EVERY * TICK))
-        return bool(self.count and encode_image_file_sequence(str(self.out / "frames/%05d.png"), 0, fps, str(self.out / "video.mp4"), True))
-
-
-def run(a, app) -> tuple[dict, Video | None]:
+def run(a, app) -> dict:
     from isaacsim.core.experimental.prims import Articulation
     from isaacsim.core.simulation_manager import SimulationManager
     from omni.physx import get_physx_scene_query_interface
@@ -287,8 +254,6 @@ def run(a, app) -> tuple[dict, Video | None]:
     names = list(robot.dof_names)
     wheels = [names.index(j) for j in bm.WHEEL_JOINTS]
     query, ros = get_physx_scene_query_interface(), RosSide(a.ns)
-
-    video = Video(a.out) if a.video else None
 
     def joint_state():
         return robot.get_dof_positions().numpy()[0].tolist(), robot.get_dof_velocities().numpy()[0].tolist()
@@ -339,10 +304,8 @@ def run(a, app) -> tuple[dict, Video | None]:
             ranges, own = cast_scan(query, position, q)
             scan_ms, own_hits = max(scan_ms, (time.perf_counter() - t0) * 1000), own_hits + own
             ros.publish_scan(t, ranges)
-        if (a.gui and n % DRAW_EVERY == 0) or (video and n % VIDEO_EVERY == 0):
+        if a.gui and n % DRAW_EVERY == 0:
             app.update()
-        if video and n % VIDEO_EVERY == 0:
-            video.shoot()
         due += TICK
         wait = due - time.perf_counter()
         if wait > 0:
@@ -356,7 +319,7 @@ def run(a, app) -> tuple[dict, Video | None]:
     return dict(start=a.start, arena=a.arena or "temporary", ns=a.ns, domain=a.domain,
                 boxes={f"box{i}": b for i, b in enumerate(a.box)}, fault=trouble and trouble.record(), sim_s=round(n * TICK, 2),
                 wall_s=round(wall, 2), real_time_factor=round(n * TICK / wall, 4), late_resets=late,
-                cmd_vel_received=ros.cmd_count, scan_ms_max=round(scan_ms, 2), rays_on_own_body=own_hits, joints=names), video
+                cmd_vel_received=ros.cmd_count, scan_ms_max=round(scan_ms, 2), rays_on_own_body=own_hits, joints=names)
 
 
 def main():
@@ -374,12 +337,9 @@ def main():
 
         enable_extension("isaacsim.ros2.bridge")
         app.update()
-        result, video = run(a, app)
+        result = run(a, app)
         (a.out / "bridge.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
         print(f"[robot_bridge] {result}", flush=True)
-        if video:  # 묶는 데 오래 걸릴 수 있어 bridge.json 뒤에 한다(WSL 쪽 판정은 그것을 30 s만 기다린다)
-            (a.out / "video.txt").write_text(VIDEO_NOTE.format(a.fault) if a.fault else "", encoding="utf-8")
-            print(f"[robot_bridge] video {'made' if video.close() else 'FAILED'}, {video.count} frames", flush=True)
         code = 0
     except Exception:
         import traceback
