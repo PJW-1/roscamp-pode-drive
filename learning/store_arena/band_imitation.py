@@ -15,12 +15,15 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import sys
 
-import task_spec as ts
 import torch
 from rsl_rl.algorithms import PPO
 from torch import nn
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "goal_reach"))
+import task_spec as ts  # noqa: E402
 
 LR_END = 0.1  # 마지막 학습률 / 처음 학습률 (곧게 줄임)
 

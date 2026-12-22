@@ -1,7 +1,9 @@
 """band_imitation.py (띠 규칙을 선생으로 따라 배우기) 시험. TensorDict, rsl_rl 이 필요해 Isaac 가상환경
 인터프리터로만 돈다 (없으면 건너뜀)."""
 
+import json
 import os
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -124,6 +126,15 @@ def test_the_wiring_check_wants_stops_finite_losses_and_learning():
     none = {"imitate_hold": 0.0, "imitate_free": 0.01, "value": 1.0, "hold_share": 0.0}  # 세우는 스텝이 없는 반복의 0 은 오차가 아님
     assert bi.wiring_problems([none, none, *good, *good[2:]]) == []
     assert bi.wiring_problems([good[0], good[0], good[0], good[0], good[0], none, none, none])
+
+
+def test_the_wiring_check_runs_on_its_own(tmp_path):
+    """queue.sh 는 이 파일을 바로 실행한다. 12-22 작은 확인이 여기서 task_spec 을 못 찾아 멈췄다."""
+    log = [{"imitate_hold": h, "imitate_free": 0.01, "value": 1.0, "hold_share": 0.02} for h in (0.4, 0.3, 0.2, 0.1)]
+    (tmp_path / "run.json").write_text(json.dumps({"imitation_log": log}))
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    r = subprocess.run([sys.executable, bi.__file__, str(tmp_path / "run.json")], capture_output=True, text=True, env=env, cwd=tmp_path)
+    assert (r.returncode, r.stdout.strip()) == (0, "wiring ok"), r.stderr
 
 
 def test_the_teacher_never_learns_and_the_critic_does():
