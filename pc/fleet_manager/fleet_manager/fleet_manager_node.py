@@ -137,6 +137,9 @@ DOCK_SERVER_DUP_S = 30.0
 COMMAND_REPORTS_KEPT = 100  # 최근 관리 명령 결과를 기억하는 수(시험 · 확인용). 브리지 송신은 보고 대기열이 맡음
 POD_MOVING = (RobotState.STATE_MOVING, RobotState.STATE_DOCKING, RobotState.STATE_RECOVERING)
 ARM_STOPPED = (ArmState.STATE_IDLE, ArmState.STATE_PAUSED, ArmState.STATE_ERROR)
+# RL 운영(stand_enabled): arm_ship 락은 세우기 노드의 /arm_ship/stand_state로 본다(A-12).
+# 이 한도보다 오래된 stand_state는 없는 것으로 본다(IR-34: 0.2 s 주기, 1.5 s 넘으면 오래됨)
+STAND_STALE_S = 1.5
 TRIP_COMMANDS = ("resume_fill", "force_ship", "force_partial", "return_to_shelf", "resume_held",
                  "requeue_trip", "abort_trip")
 # 보고 종류마다 요청 만들기 (payload: HELLO는 boot_id, TRIP은 TripReport, ORDER는 ReportOrderCmd,
@@ -188,6 +191,8 @@ class FleetManagerNode(Node):
         self.declare_parameter("tick_hz", 10.0)
         self.declare_parameter("robots_hz", 5.0)  # 팀 명세 F-11: /fleet/robots 5 Hz 안팎
         self.declare_parameter("cleaners", "")  # 청소 로봇 이름(띄어 쓰거나 쉼표). 비면 모두 운반
+        # RL 운영: 출고 팔 락을 세우기 노드의 stand_state로 판단한다(A-12). 일반 운영은 false
+        self.declare_parameter("stand_enabled", False)
         # 관리 명령 (W-30 · W-31, Q-09 잠정 값)
         self.declare_parameter("admin_cache_size", 256)
         self.declare_parameter("admin_cache_s", 600.0)
@@ -253,6 +258,11 @@ class FleetManagerNode(Node):
         self._lost_notes: dict[str, str] = {}
         self._replaced: dict = {}
         self._arm_states = {}
+        # RL 운영 출고 팔의 stand_state: 팔 -> (상태, 받은 시각). _arm_states와 섞지 않는다(A-12)
+        self._stand_states = {}
+        self._stand_arms = frozenset()  # stand_state로 락을 보는 팔 (일반 운영은 비어 있음)
+        self._stand_unsynced = set()  # 켜진 뒤 아직 stand_state로 풀림 표시를 맞추지 않은 팔
+        self._stand_warned = set()  # 재시작 복구 때 stand_state가 없어 경고한 팔
         self._arm_fed = {}
         self._arm_lost = set()  # 상태가 끊겨 코어에 알린 팔
         # 켜진 시각: 한 번도 상태가 없는 팔이 이때부터 센다
@@ -341,6 +351,8 @@ class FleetManagerNode(Node):
             self.create_subscription(
                 ArmState, name("arm_state", arm=arm), partial(self._post_arm_state, arm),
                 self._qos("arm_state"), callback_group=inbox)
+        if self.get_parameter("stand_enabled").value:
+            self._subscribe_stand_states(inbox)
         self._fill = {}
         self._swap = {}
         for station in self.site.stations.values():
@@ -537,7 +549,7 @@ class FleetManagerNode(Node):
         before = self._arm_heard_at(arm)
         self._arm_states[arm] = (msg, now)
         self._mode_sync.on_state(arm, msg.mode, msg.boot_id, now)
-        self._observe_lock(arm, msg)
+        self._observe_lock(arm, msg, stand=False)
         if self.silent():
             return
         # 틱 검사 전에 한도를 넘겨 들어온 상태도 끊김을 먼저 알린다
@@ -550,6 +562,50 @@ class FleetManagerNode(Node):
             self._arm_fed[arm] = seen
             self._arm_lost.discard(arm)
             self.core.on_arm_state(arm, *seen)
+
+    # ---- RL 운영: 세우기 노드의 stand_state (락 판단에만 씀, A-12) ----
+    def _subscribe_stand_states(self, inbox) -> None:
+        if "stand_state" not in self.contract.entries:
+            raise ValueError("stand_enabled needs contract 1.11 or later (no stand_state topic)")
+        self._stand_arms = frozenset(self._instances("stand_state", "arm"))
+        self._stand_unsynced = set(self._stand_arms)
+        for arm in sorted(self._stand_arms):
+            self.create_subscription(
+                ArmState, self.contract.name("stand_state", arm=arm),
+                partial(self._post_stand_state, arm), self._qos("stand_state"),
+                callback_group=inbox)
+
+    def _post_stand_state(self, arm, msg: ArmState) -> None:
+        self._post(self._on_stand_state, arm, msg, time.monotonic())
+
+    def _on_stand_state(self, arm, msg: ArmState, at: float) -> None:
+        """코어 · 모드 맞추기 · 끊김 판단에는 넣지 않는다. 바구니 교환은 /arm_ship/state가 맡는다."""
+        self._stand_states[arm] = (msg, at)
+        if time.monotonic() - at > STAND_STALE_S:
+            return  # 늦게 꺼낸 오래된 값으로 락 명령을 확정하지 않는다
+        self._observe_lock(arm, msg, stand=True)
+        if arm in self._stand_unsynced and self._robot_calls.pending(
+                self._command("set_lock"), arm) is None:
+            self._sync_stand_lock(arm, msg)
+
+    def _sync_stand_lock(self, arm, msg: ArmState) -> None:
+        """켜지거나 다시 켜진 관제가 세우기 노드의 지금 락을 처음 맞춘다(풀린 채 남은 경우)."""
+        self._stand_unsynced.discard(arm)
+        if not msg.lock:
+            self._set_released(arm, True, "stand_state shows the lock off")
+        self.get_logger().info(f"{arm} lock from stand_state: {'on' if msg.lock else 'off'}")
+
+    def _fresh_lock_state(self, robot):
+        """락 판단에 쓸 팔 상태. RL 운영의 출고 팔은 stand_state(1.5 s), 다른 팔은 arm_state."""
+        if robot in self._stand_arms:
+            msg, at = self._stand_states.get(robot, (None, None))
+            limit = STAND_STALE_S
+        else:
+            msg, at = self._arm_states.get(robot, (None, None))
+            limit = self.core.params.comm_timeout_s
+        if msg is None or time.monotonic() - at > limit:
+            return None
+        return msg
 
     def _arm_heard_at(self, arm) -> float | None:
         # 작업대 팔은 한 번도 보내지 않았어도 시작 시각부터 센다
@@ -1025,7 +1081,8 @@ class FleetManagerNode(Node):
         return state.state != ArmState.STATE_ERROR
 
     def _boot_id(self, robot) -> str:
-        msg = self._pode_states.get(robot) or self._arm_states.get(robot, (None,))[0]
+        arms = self._stand_states if robot in self._stand_arms else self._arm_states
+        msg = self._pode_states.get(robot) or arms.get(robot, (None,))[0]
         return msg.boot_id if msg is not None else ""
 
     def _lock_facts(self, robot) -> Facts:
@@ -1040,16 +1097,28 @@ class FleetManagerNode(Node):
             if view.get("goal_id") is not None:
                 return Facts(False, why=f"{robot} has goal {view['goal_id']}")
             return Facts(True)
-        msg, at = self._arm_states.get(robot, (None, None))
-        if msg is None or time.monotonic() - at > self.core.params.comm_timeout_s:
-            return Facts(False, why=f"no fresh state from {robot}")
+        msg = self._fresh_lock_state(robot)
+        if msg is None:
+            source = "stand_state" if robot in self._stand_arms else "state"
+            return Facts(False, why=f"no fresh {source} from {robot}")
         if msg.state not in ARM_STOPPED:
             return Facts(False, holding=bool(msg.holding), why=f"{robot} is {msg.state}")
         return Facts(True, holding=bool(msg.holding))
 
-    def _observe_lock(self, robot, msg) -> None:
-        for client, future in self._robot_calls.observe(robot, msg, time.monotonic()):
+    def _observe_lock(self, robot, msg, stand=False) -> None:
+        """RL 운영의 출고 팔: set_lock 확정과 다시 켜짐 판단은 stand_state만 쓰고, 가짜 출고 팔의
+        /arm_ship/state(lock 늘 true)는 그 밖의 명령 확정에만 쓴다(A-12). 다른 로봇은 그대로."""
+        only, skip = None, ()
+        if robot in self._stand_arms:
+            lock = {self._command("set_lock")}
+            only, skip = (lock, ()) if stand else (None, lock)
+        elif stand:
+            return
+        for client, future in self._robot_calls.observe(robot, msg, time.monotonic(),
+                                                        only=only, skip=skip):
             client.remove_pending_request(future)
+        if robot in self._stand_arms and not stand:
+            return
         boot = self._released.get(robot)
         # 다시 켜진 로봇은 잠긴 채 시작한다 (RobotState.lock: 켜질 때 true)
         if boot is not None and msg.lock and msg.boot_id and msg.boot_id != boot:
@@ -1427,6 +1496,7 @@ class FleetManagerNode(Node):
                 check.add(robot)
         for robot in sorted(check):
             self.core.set_basket_check(robot, True)
+        self._check_stand_locks()
         # GATE_RECOVERY만 지운다. 모드를 아직 못 받았거나(GATE_MODE) 모드 전환 중이면(GATE_MODE_SWITCH,
         # 다음 틱 _step_mode_switch가 지움) 배정은 그대로 닫혀 있다
         self._gate.discard(GATE_RECOVERY)
@@ -1438,6 +1508,20 @@ class FleetManagerNode(Node):
         self.get_logger().info(
             f"recovered epoch {shown}: {len(trips)} open trips, basket check {sorted(check)}, "
             f"dispatch {state}")
+
+    def _check_stand_locks(self) -> None:
+        """재시작 복구: RL 운영 출고 팔의 락을 stand_state로 맞춘다. 없거나 오래됐으면 경고만 하고,
+        새 값이 오면 _on_stand_state가 맞춘다. 그 전까지 락 명령은 NOT_READY, 확정도 하지 않는다."""
+        for arm in sorted(self._stand_unsynced):
+            msg = self._fresh_lock_state(arm)
+            if msg is not None:
+                if self._robot_calls.pending(self._command("set_lock"), arm) is None:
+                    self._sync_stand_lock(arm, msg)
+            elif arm not in self._stand_warned:
+                self._stand_warned.add(arm)
+                self.get_logger().warning(
+                    f"{arm} lock unknown at recovery: no fresh stand_state; "
+                    "set_lock waits for it")
 
     def _recovery_blocked(self, cause: str, epoch, extra: str = "") -> None:
         """복구가 막혀 배정이 닫힌 채 남을 때 RECOVERY_BLOCKED(ERROR)를 복구 한 번에 한 번 낸다.
