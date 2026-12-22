@@ -1,7 +1,9 @@
 """에이전트 칸 도구의 시험(ROS · 네트워크 없음): python -m pytest results/2026-12-23/agent_arm/test_arm.py"""
 import hashlib
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,8 +15,9 @@ sys.path[:0] = [str(HERE), str(GZ)]
 import check_run  # noqa: E402
 import compare  # noqa: E402
 
-CREDIT = "error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'Your credit balance is too low to access the"
-KEY = "error: AuthenticationError: Error code: 401 - {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}}"
+# 12-23에 거절되는 키로 받은 진짜 글. 크레딧 거절은 같은 꼴의 400으로 본다(아직 받아 보지 못했다)
+KEY = "error: AuthenticationError: 401 invalid x-api-key (request_id: req_x, path: /v1/messages, type: authentication_error)"
+CREDIT = "error: BadRequestError: 400 Your credit balance is too low to access the Anthropic API. (request_id: req_x, path: /v1/messages, type: invalid_request_error)"
 
 
 @pytest.mark.parametrize("handoff, pick, rc", [
@@ -22,7 +25,10 @@ KEY = "error: AuthenticationError: Error code: 401 - {'type': 'error', 'error': 
     (CREDIT, {}, 7),
     (KEY, {}, 7),
     ("timeout: no accepted action within 5.0 s", {}, 0),  # 룰이 이어받는다: 에이전트 칸의 결과로 센다
-    ("error: OverloadedError: Error code: 529 - overloaded", {}, 0),
+    ("error: OverloadedError: 529 Overloaded (request_id: req_x)", {}, 0),
+    ("error: RateLimitError: 429 rate limited", {}, 0),
+    ("error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'long text cut", {}, 7),  # 문구가 잘려도 번호로 안다
+    ("no_action: the shelf shows credit balance and error code: 403", {}, 0),  # 모델이 쓴 글은 거절이 아니다
     ("", {"short": ["P1"]}, 4),
     ("", {"decisions": {"fake": 1, "llm": 2}}, 4),
     ("", {"usage": {"fake_calls": 1.0}}, 4),
@@ -34,6 +40,81 @@ def test_which_runs_count(tmp_path, handoff, pick, rc):
     (tmp_path / "fleet_record.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     (tmp_path / "pick.json").write_text(json.dumps({"short": [], "decisions": {"llm": 1}, "usage": {"calls": 1.0, "fake_calls": 0.0}, **pick}))
     assert check_run.check(tmp_path)[0] == rc
+
+
+def test_words_in_a_good_answer_are_not_a_refusal(tmp_path):
+    row = {"t": 5.0, "out": "EventOut", "level": "INFO", "code": "AGENT_DECISION", "detail": "llm wait {'seconds': 3.0} in 2.10 s, calls 1: authentication_error 401 credit balance", "robot": "pode1"}
+    (tmp_path / "fleet_record.jsonl").write_text(json.dumps(row))
+    (tmp_path / "pick.json").write_text(json.dumps({"short": [], "decisions": {"llm": 1}, "usage": {"calls": 1.0}}))
+    assert check_run.check(tmp_path)[0] == 0
+
+
+def arm(tmp_path, runs, *names, memory=None, block_keep=False):
+    """가짜 run.sh · compare.py · 파이썬으로 arm.sh를 돈다. runs: 판 이름 -> (run.sh exit, 무효인 까닭, check_run exit). 돈 판 이름과 exit, 남은 기억을 낸다."""
+    top = tmp_path / "top"
+    (top / "a/agent_arm").mkdir(parents=True), (top / "2026-12-22/agent_gz").mkdir(parents=True), (tmp_path / "out").mkdir(), (tmp_path / "bin").mkdir(), (tmp_path / "keys").mkdir()
+    out, gz = tmp_path / "out", top / "2026-12-22/agent_gz"
+    (top / "a/agent_arm/arm.sh").write_bytes((HERE / "arm.sh").read_bytes().replace(b"sleep 20", b"sleep 0"))
+    (gz / "cmp_plan.txt").write_text("A1 P4 P1\nB1 P4 P1\n")
+    (gz / "run.sh").write_text('echo "$1 $AGENT_ENV_DIR" >> "$GZ_OUT/ran"; mkdir -p "$GZ_OUT/$1"; echo "$1" >> "$GZ_OUT/agent_memory.jsonl"; exit $(sed -n 1p "$GZ_OUT/say_$1")\n')
+    for name, (rc, why, check) in runs.items():
+        (out / f"say_{name}").write_text(f"{rc}\n{why}\n{check}\n")
+    # python3 하나로 key_check(0) · check_run(셋째 줄) · compare --why(둘째 줄)를 흉내 낸다
+    fake = tmp_path / "bin/python3"
+    fake.write_text('#!/bin/bash\ncase $1 in *key_check.py) exit 0 ;; *check_run.py) exit $(sed -n 3p "$GZ_OUT/say_$(basename "$2")") ;; *compare.py) sed -n 2p "$GZ_OUT/say_$4" | grep . ; exit 0 ;; esac\n')
+    fake.chmod(0o755)
+    (tmp_path / "venv/bin").mkdir(parents=True)
+    (tmp_path / "venv/bin/python").write_text(fake.read_text()), (tmp_path / "venv/bin/python").chmod(0o755)
+    if memory:
+        (out / "agent_memory.jsonl").write_text(memory)
+    if block_keep:
+        (out / "memory_before").write_text("not a folder")
+    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "GZ_OUT": str(out), "AGENT_ENV_DIR": "keys", "AGENT_VENV": str(tmp_path / "venv")}
+    got = subprocess.run(["bash", str(top / "a/agent_arm/arm.sh"), *names], cwd=tmp_path, env=env, capture_output=True, text=True)
+    ran = (out / "ran").read_text().split("\n")[:-1] if (out / "ran").exists() else []
+    mem = out / "agent_memory.jsonl"
+    return got.returncode, ran, mem.read_text().split() if mem.exists() else None
+
+
+needs_bash = pytest.mark.skipif(os.name == "nt", reason="arm.sh runs in WSL")
+OK = (0, "", 0)
+
+
+@needs_bash
+def test_the_arm_runs_in_order_with_an_absolute_key_folder(tmp_path):
+    rc, ran, mem = arm(tmp_path, {"GA1": OK, "GB1": OK}, "A1", "B1")
+    assert rc == 0 and ran == [f"{n} {tmp_path / 'keys'}" for n in ("GA1", "GB1")] and mem == ["GA1", "GB1"]
+
+
+@needs_bash
+def test_an_uncounted_run_leaves_no_memory_and_is_run_again(tmp_path):
+    rc, ran, mem = arm(tmp_path, {"GA1": (0, "rtf 0.85", 0), "GA1b": (0, "", 4), "GA1c": OK, "GB1": OK}, "A1", "B1")
+    assert rc == 0 and [r.split()[0] for r in ran] == ["GA1", "GA1b", "GA1c", "GB1"] and mem == ["GA1c", "GB1"]
+
+
+@needs_bash
+@pytest.mark.parametrize("runs, want, ran_n", [
+    ({"GA1": (0, "", 7)}, 7, 1),  # 키 · 크레딧 거절: 거기서 멈춘다
+    ({"GA1": (1, "", 0)}, 1, 1),  # run.sh가 실패
+    ({"GA1": (3, "", 0)}, 1, 30),  # 다른 Gazebo 때문에 거절: 기다렸다 다시, 끝내 안 되면 멈춘다
+    ({"GA1": (0, "rtf 0.85", 0), "GA1b": (0, "rtf 0.81", 0)}, 5, 2),  # 같은 까닭의 무효 두 번(숫자는 지우고 견준다)
+    ({"GA1": (0, "", 4), "GA1b": (0, "", 4), "GA1c": (0, "", 4)}, 5, 3),  # 고장이 빠진 판은 두 번까지 다시(7.2절)
+])
+def test_when_the_arm_stops(tmp_path, runs, want, ran_n):
+    rc, ran, mem = arm(tmp_path, runs, "A1", "B1")
+    assert rc == want and len(ran) == ran_n and mem is None
+
+
+@needs_bash
+def test_the_arm_starts_from_an_empty_memory_and_never_loses_one(tmp_path):
+    rc, ran, mem = arm(tmp_path, {"GA1": OK}, "A1", memory="old\n")
+    assert rc == 2 and ran == [] and mem == ["old"]
+
+
+@needs_bash
+def test_no_run_without_a_memory_copy(tmp_path):
+    rc, ran, mem = arm(tmp_path, {"GB1": OK}, "B1", memory="GA1\n", block_keep=True)
+    assert rc != 0 and ran == [] and mem == ["GA1"]
 
 
 def script_hash():

@@ -7,7 +7,9 @@ import re
 import sys
 from pathlib import Path
 
-REFUSED = re.compile(r"credit balance|billing_error|authentication_error|invalid x-api-key|permission_error|error code: 40[123]\b", re.I)
+# 관제가 API 오류로 넘긴 글의 앞머리만 본다: "error: AuthenticationError: 401 invalid x-api-key ..."(12-23에 받은 글). 크레딧 부족은 400이다.
+# 400 ~ 404는 다시 물어도 같은 답이라 판을 이어 갈 까닭이 없다. 모델이 쓴 글과 일시 오류(429 · 5xx)는 걸리지 않는다
+REFUSED = re.compile(r"error: \w+: (?:Error code: )?40[0-4]\b")
 
 
 def agent_events(folder):
@@ -20,7 +22,7 @@ def agent_events(folder):
 
 def check(folder):
     events = list(agent_events(folder))
-    refused = [e for e in events if e[2] in ("AGENT_DECISION", "AGENT_HANDOFF") and REFUSED.search(e[3])]
+    refused = [e for e in events if e[2] == "AGENT_HANDOFF" and REFUSED.match(e[3])]
     if refused:
         return 7, f"API refused: {refused[0][3][:160]}"
     if not (folder / "pick.json").exists():
