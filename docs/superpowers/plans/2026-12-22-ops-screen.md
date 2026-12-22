@@ -49,7 +49,7 @@
 | `tools/run/bridge_docker.sh`, `docker/bridge/test_bridge_docker.sh`, `docker/bridge/README.md` (Task 3) | `real up`의 `--confirmed-real` 인자 |
 | `.github/workflows/ci.yml`, `docs/CI_안내.md` | 시험 단계 하나 |
 | `CLAUDE.md` · `AGENTS.md` | 안내판 한 줄 |
-| `reports/스프린트_8회차/주문-운영-로드맵.md` | 9장을 설계 v0.3에 맞춤(R-1) |
+| `reports/스프린트_8회차/주문-운영-로드맵.md` | 9장을 설계 v0.3에 맞춤(R-1). 이 브랜치에 커밋하지 않음(사용자 12-22) |
 
 시험 실행 명령(모든 Task 공통): `PYTHONPATH=tools/ops:tools/run ~/venv/iponic/bin/python -m pytest tools/ops/test -q`
 
@@ -82,7 +82,7 @@ Expected: 마지막 줄에 실패 0
 
 **Files:**
 - `feat/fleet-launcher` 전체(코드 변경 없음)
-- Modify: `reports/스프린트_8회차/주문-운영-로드맵.md` 9-2 · 9-3 · 9-5와 변경 이력(이 파일은 아직 커밋된 적이 없음. 이 브랜치에 넣을지는 커밋 전에 사용자에게 물음)
+- Modify: `reports/스프린트_8회차/주문-운영-로드맵.md` 9-2 · 9-3 · 9-5와 변경 이력(파일만 고치고 이 브랜치에는 커밋하지 않음, 사용자 12-22. Task 2 커밋은 병합 커밋뿐)
 
 - [ ] **Step 1: 이 브랜치에 병합**
 
