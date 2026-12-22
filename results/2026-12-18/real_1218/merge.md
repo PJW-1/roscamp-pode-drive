@@ -67,6 +67,23 @@
   - 급행 앞 대기 자리 `O_X`에서 5 s 넘게 서는 것을 허용(`test_world_merge_pace.py`).
   - 구역 목록에 적지 않고 옆 구역을 스치는 길이 하나 → 둘(`out_in`이 급행 구역에서 0.078 m. 도크 앞 자리를 끈 때만 쓰는 길).
 
+### 2.5 사람 속도 계산만 옮김(사용자 지시 2026-12-22)
+
+`feat/agent-recovery`(`21068314b`)를 합치지 않고, 그 가운데 사람 속도 부분만 파일로 옮겼다(`82235382e` · `5c9777e4e`). 에이전트 복구와 RL은 완료한 뒤에 합칠지 정한다.
+
+| 옮긴 것 | 옮기지 않은 것 |
+|---|---|
+| `pode/pode_vision`의 바뀐 것 전부(`track_node` · `tracks` · 검출마다의 스캔 시각 · launch · 시험) | 관제의 `agent_recovery` · `agent_watch` |
+| `contract.yaml`의 `vision_tracks` 항목(1.11)과 그 시험 | `contract.yaml`의 `request_nomotion_update` |
+| `pode_fsm/test/test_vision_scan_stamp.py`(바뀐 시각이 사람 앞 정지에 영향이 없음을 고정) | `tools/vision_stand_in`(시뮬용) |
+
+- 키트: `VISION_LINK=1`이면 `vision.sh`가 로봇마다 검출과 속도 계산(`track_node`)을 함께 띄운다. 속도만 끄려면 `VISION_TRACKS=0`. 둘은 다른 launch라 속도 계산이 못 뜨거나 죽어도 검출 · 관제 · 주행은 그대로다. 죽은 속도 계산을 되살리지는 않는다.
+- **속도 값은 아직 아무도 읽지 않는다.** 관제와 로봇의 움직임은 바뀌지 않는다. `vision/detections`와 `vision/tracks`는 녹화되지도 않는다.
+- 로봇 쪽 코드는 바뀌지 않았다. **관제 PC만 새로 빌드한다**(출고 도킹 자리 때문에 필요한 배포는 2.4절 그대로).
+- PC가 로봇마다 `/<로봇>/tf`를 하나 더 받으므로 Wi-Fi 부하가 조금 늘어난다. 얼마나 느는지는 재지 않았다.
+- 나중에 `feat/agent-recovery`를 합칠 때 `contract.yaml`의 1.11 이력과 `test_contract.py`가 부딪힌다. 그때 `request_nomotion_update`가 들어오는 쪽으로 푼다.
+- 첫 실물 확인: [person_speed](../../2026-12-22/person_speed/README.md).
+
 ## 3. `real_1217.conf`의 켬 · 끔
 
 이 표는 프로필이 적은 값이다. 여기 없는 값은 시연 프로필(`demo_1214.conf`) 그대로다.
@@ -94,6 +111,7 @@
 | `POSE_HOLD` | 1 | 모든 로봇 | 자세가 낡으면 마지막 자세를 보낸다 |
 | `IMU_REC` | 1 | 모든 로봇 | 녹화만 |
 | `VISION_LINK` | 1 | 모든 로봇 | 길 위 사람 앞에서 3 s까지 기다린다 |
+| `VISION_TRACKS` | 비움(**켬**) | 관제 PC | `VISION_LINK=1`이면 사람 속도도 계산한다. 값을 읽는 곳은 아직 없다(2.5절) |
 | `NAV_PROGRESS_S` | **3.0** | 운반 로봇 | 진행 검사를 10 s에서 3 s로 줄이고 제자리 회전 0.5 rad도 진행으로 친다. 이번에 켬(mppi-stuck) |
 | `MPPI_REGEN` | 0 | 운반 로봇 | MPPI 잡음을 매 주기 새로 뽑기. 돌리지 않아 끔(사용자 결정) |
 | `EKF` · `SCAN_DESKEW` | 0 | 모든 로봇 | 끔. `EKF`는 접음(2.3절) |
@@ -184,6 +202,26 @@ WSL에서 localhost로 돌렸다. Gazebo · 헤드리스 주문 판은 돌리지
 | `test_fleet.sh` · `test_fleet_dock.sh` · `test_robots.sh` | 통과 307 · 실패 0, 통과, 통과 279 · 실패 0 |
 
 - 처음에는 빌드 없는 폴더에서 돌려 시뮬 · 배포 시험 일부가 실패하고 ROS 시험이 건너뛰어졌다. 커밋을 통째로 풀어 빌드한 폴더(38개 꾸러미)에서 그 파일들을 다시 돌린 결과가 위 표다.
+
+### 4.4 사람 속도 계산을 옮긴 뒤의 시험(2026-12-22, `82235382e`)
+
+커밋을 통째로 풀어 빌드한 폴더(38개 꾸러미)에서 localhost로 모든 시험 파일을 나눠 돌렸다. 그 뒤의 고침(`5c9777e4e` · `e5a5fceac`)이 바꾼 것은 `fleet.sh`의 값 검사 한 줄, `track_check.py`, 그 시험뿐이라 비전 · 계약 · `test_fleet.sh`만 다시 돌렸다(모두 통과).
+
+| 시험 | 결과 |
+|---|---|
+| `fleet_core` | 3171 통과 |
+| `fleet_manager`(노드) | 560 통과 · 1 실패(`stock_shortage`, 다시 돌려 통과. 아래) |
+| 가짜 로봇 전체 | 1418 통과 · 1 건너뜀 |
+| `pode_vision` | 90 통과 · 2 건너뜀(팀 저장소의 회피 노드와 견주는 시험. `TEAM_REPO`를 줘야 돈다) |
+| `pode_fsm` · `pode_dock` | 994 통과 · 6 건너뜀, 165 통과 |
+| 로봇 쪽 나머지(설정 · 회피 · 다른 로봇 · 길 유지 · 스캔 · 감시 등) | 462 통과 |
+| `fleet_gz_sim` | 750 통과 |
+| `test_real_pode.py` · 그 밖의 `tools/test` | 450 통과, 554 통과 · 10 건너뜀 |
+| `test_fleet.sh` · `test_fleet_dock.sh` · `test_robots.sh` | 통과 313 · 실패 0, 통과, 통과 279 · 실패 0 |
+
+- `stock_shortage` 시나리오가 전체 시험에서 한 번 실패했다. PC 부하가 높을 때였고, 따로 세 번 다시 돌리니 모두 통과했다. 전에도 가끔 실패하던 시험이고 이번에 관제 코드는 바꾸지 않았다.
+- 돌리지 못한 것: `service_bridge` · `log_ingest` 전부와 `log_recorder`의 파일 셋. 이 PC에 `psycopg`(DB 꾸러미)가 없다. 세 꾸러미의 코드는 바뀌지 않았고, `contract.yaml`을 읽는 `log_recorder` 설정 시험은 통과했다.
+- Codex 검토 세 번(`82235382e`, `5c9777e4e`, `e5a5fceac`): 지적 넷을 확인해 모두 고쳤고, 마지막 검토는 "결함 없음"이다.
 
 ## 5. 다 합친 뒤 헤드리스 주문 판
 
