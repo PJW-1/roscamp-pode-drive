@@ -71,7 +71,7 @@ def solved(truth, targets, since: float, at):
 
 
 def tools(lines) -> list[dict]:
-    """관제가 받아들여 실행한 에이전트의 도구 호출."""
+    """관제가 받아들여 실행한 에이전트의 도구 호출. 맞지 않아 쓰지 않은 기억(memory ... does not fit now)은 뺀다."""
     out = []
     for e in events(lines):
         m = re.match(r"(llm|fake|memory) (\w+) (\{.*\})$", e["detail"]) if e["code"] == "AGENT_ACT" else None
@@ -89,7 +89,7 @@ def solver(lines, since: float, until: float) -> str:
         code = e["code"]
         if code == "AGENT_TRIGGER":
             held = True
-        elif code == "AGENT_ACT":
+        elif code == "AGENT_ACT" and tools([e]):
             who = "agent"
         elif code in ("AGENT_SOLVED", "AGENT_RELEASED", "AGENT_HANDOFF"):
             held = False
@@ -118,12 +118,12 @@ def finish_time(lines):
 
 def judge(lines, truth, real_time: float, shape, boxes: dict, scene: dict, topics, exits, end_wall) -> dict:
     """truth는 (t, x, y, yaw) 줄들, scene은 막는 상자들. 닿음은 판 시작부터 판이 끝난 때까지 본다."""
-    moves = goals(lines)
-    out = {"real_time_factor": real_time, "tools": tools(lines), "stuck_s": None, "solved_by": None,
+    moves, ended = goals(lines), finish_time(lines)
+    out = {"real_time_factor": real_time, "tools": tools(lines), "stuck_s": None, "solved_by": None, "solved_tool": None,
            "events": [dict(t=e["t"], code=e["code"], detail=e["detail"]) for e in events(lines)
                       if e["code"].startswith("AGENT_") or e["code"] in (*RULE_EVENTS, "GOAL_FAILED", "ROBOT_ISOLATED")]}
     if moves and truth:
-        sent, end = moves[0][0], finish_time(lines) or truth[-1][0]
+        sent, end = moves[0][0], ended or truth[-1][0]
         rows = [r for r in truth if r[0] <= end]
         near = [(fc.gap(fc.body(shape, r[1:4]), [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])]), name, r[0])
                 for r in rows for name, b in {**boxes, **scene}.items()
@@ -146,10 +146,13 @@ def judge(lines, truth, real_time: float, shape, boxes: dict, scene: dict, topic
             t = solved(rows, moves, *found)
             if t is not None:
                 out["solve_s"], out["solved_by"] = t - found[0], solver(lines, found[0], t)
+                if out["solved_by"] == "agent":
+                    out["solved_tool"] = [a["tool"] for a in out["tools"] if found[0] <= a["t"] <= t][-1]
     if end_wall is not None:
         out["died_during"] = fc.exits_before(exits, end_wall)
     in_time = out.get("solve_s", math.inf) <= LIMIT_S
     out["checks"] = {
+        "the end is recorded": ended is not None,
         "stuck": out["stuck_s"] is not None,
         "agent tool accepted": bool(out["tools"]),
         "solved in 120 s": in_time,

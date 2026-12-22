@@ -58,9 +58,15 @@ def watched(t0=0.0, t1=40.0):
 READY = {"wall": 100.0, "name": "wait_ready-5", "code": 0}
 
 
-def judge(lines=None, truth=None, real_time=0.99, topics=None, exits=(READY,), end_wall=130.0):
-    return ac.judge([sent(10.0), *AGENT, SOLVED] if lines is None else lines, run() if truth is None else truth,
-                    real_time, fc.footprint(), arena_map.boxes("v7"), GATE, watched() if topics is None else topics, list(exits), end_wall)
+def judge(lines=None, truth=None, real_time=0.99, topics=None, exits=(READY,), end_wall=130.0, ended=True):
+    lines = [sent(10.0), *AGENT, SOLVED] if lines is None else lines
+    truth = run() if truth is None else truth
+    t = truth[-1][0]
+    if ended:  # 참 자세의 끝에 W_F에 닿음
+        lines = [*lines, sent(t - 1.0, 7, "W_F", (1.82, 0.475)),
+                 {"t": t, "in": "on_move_result", "args": ["pode1", 7, True, "", 1]}]
+    return ac.judge(lines, truth, real_time,
+                    fc.footprint(), arena_map.boxes("v7"), GATE, watched() if topics is None else topics, list(exits), end_wall)
 
 
 # ---- 막힘 ----
@@ -105,6 +111,10 @@ def test_the_agents_own_point_is_not_a_goal():
 
 
 # ---- 누가 풀었나 ----
+MISFIT = out(12.4, "AGENT_ACT", "memory move_to does not fit now: {'x': 0.5} is too close")
+DETOUR = [AGENT[0], out(12.5, "AGENT_ACT", "llm detour {}"), out(12.5, "ZONE_MARKED_BLOCKED"), out(12.6, "REROUTE")]
+
+
 @pytest.mark.parametrize("events, who", [
     ([*AGENT, SOLVED], "agent"),
     ([*AGENT, out(18.0, "AGENT_SOLVED")], "agent"),  # 관제가 우리보다 먼저 풀림으로 적음
@@ -119,6 +129,11 @@ def test_the_agents_own_point_is_not_a_goal():
     ([*AGENT, out(25.0, "AGENT_HANDOFF")], "agent"),  # 풀린 뒤의 일은 보지 않는다
     # 룰이 먼저 손댔어도 마지막으로 맡아 움직인 것이 에이전트면 에이전트
     ([out(11.5, "GOAL_RETRY"), *AGENT], "agent"),
+    # 기억 속 방법이 맞지 않아 쓰지 않은 것은 행동이 아니다
+    ([AGENT[0], MISFIT], "robot"),
+    ([out(11.5, "GOAL_RETRY"), AGENT[0], MISFIT], "rule"),
+    (DETOUR, "agent"),  # detour는 룰의 막힘 표시와 다른 길 찾기를 부른다
+    ([*DETOUR, out(14.0, "AGENT_HANDOFF"), out(14.5, "REROUTE")], "rule"),
 ])
 def test_who_solved(events, who):
     assert ac.solver(events, 11.0, 18.5) == who
@@ -126,6 +141,13 @@ def test_who_solved(events, who):
 
 def test_accepted_tools_are_counted_with_their_source():
     assert ac.tools(AGENT) == [{"t": 12.5, "source": "fake", "tool": "back_up", "args": "{'distance_m': 0.06}"}]
+
+
+def test_the_result_names_the_tool_that_solved_it():
+    assert judge()["solved_tool"] == "back_up"
+    assert judge([sent(10.0), MISFIT, *DETOUR])["solved_tool"] == "detour"
+    assert judge([sent(10.0), *AGENT, *DETOUR])["solved_tool"] == "detour"  # 마지막 것
+    assert judge([sent(10.0), *AGENT, out(14.0, "AGENT_HANDOFF"), out(14.0, "GOAL_RETRY")])["solved_tool"] is None
 
 
 def test_a_moving_tool_shows_how_far_the_robot_went():
@@ -154,6 +176,7 @@ def test_a_good_run_passes_and_a_fake_model_does_not_count():
     (dict(lines=[sent(10.0), *AGENT, out(14.0, "AGENT_HANDOFF"), out(14.0, "GOAL_RETRY")]), ["agent solved"]),
     (dict(truth=run(leave=135.0, end=145.0), topics=watched(t1=150.0)), ["solved in 120 s", "agent solved"]),
     (dict(real_time=0.94), ["real time"]),
+    (dict(ended=False), ["the end is recorded"]),
     (dict(truth=[r for r in run() if not 20 < r[0] < 20.2]), ["truth is whole"]),
     (dict(topics=watched(t1=15.0)), ["only our publishers"]),
     (dict(exits=[READY, {"wall": 120.0, "name": "fleet_manager_node-9", "code": 1}]), ["no node died"]),
