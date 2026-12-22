@@ -1445,6 +1445,16 @@ test("abort: ORDER_STATE 거절은 날 코드 대신 화면 글", () => {
   eq(abortResultText(d, "T-1"), "처리됨");
 });
 
+test("abort: 거절 안내 표에 맞는 ORDER_STATE 거절은 그 안내 (B-07)", () => {
+  const key = abortKey("T-1");
+  const rejected = (detail) => applyMessage(applyCommandReply(startCommand(modeOf("TEST"), key, "abort_trip", "R-1"), key, 202, {}),
+    { type: "command_result", data: { request_id: "R-1", command: "abort_trip", target: "T-1", result: "REJECTED", reason: "ORDER_STATE", detail } });
+  eq(abortResultText(rejected("T-1: pode1 is isolated, waiting for the arm result"), "T-1"),
+     "거절: 로봇이 격리되어 팔 결과를 기다리는 중입니다. 잠시 뒤 다시 누르세요.");
+  // 표에 없는 한국어 문장은 지금 고정 글
+  eq(abortResultText(rejected("T-1: 보류 · 끝난 주문이거나 로봇에 묶이지 않음"), "T-1"), ABORT_REJECT_TEXT.ORDER_STATE);
+});
+
 test("abort: UNKNOWN_TRIP 오류는 화면 글", () => {
   const key = abortKey("T-1");
   const s = applyCommandReply(startCommand(modeOf("TEST"), key, "abort_trip", "R-1"), key, 404, { code: "UNKNOWN_TRIP" });

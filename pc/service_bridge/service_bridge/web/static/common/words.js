@@ -175,10 +175,75 @@ export function nextStepText(command, reason) {
   return Object.hasOwn(NEXT_STEP_TEXT, k) ? NEXT_STEP_TEXT[k] : null;
 }
 
-// 결과 글 한 줄: entry = {command, phase, reason, detail, slow}. 보내는 중 · 기다리는 중에 slow면 늦음 글. 거절이면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙이고,
+// 거절 안내 (B-07 설계 4-1 · 4-2): fleet 영어 거절 문장 → 한국어 까닭과 다음 할 일. 한 줄 = {commands, reason, match, text}.
+// 명령이 commands에 있고 코드가 같은 줄 가운데 문장에 match가 들어 있는 첫 줄을 쓴다(좁은 조각이 먼저).
+// 안내에는 그 상황 화면에 있는 버튼 이름만 쓴다. 줄마다 출처(파일:줄)와 사례는 test/reject_guide_cases.json,
+// 조각이 fleet 소스에 그대로 있는지는 tests/service_bridge/unit/test_reject_guide_source.py가 본다
+const REINSTATE_KEYS = ["reinstate", "reinstate_empty", "reinstate_none"];
+const TRIP_KEYS = ["force_partial", "abort_trip", "resume_fill", "force_ship", "requeue_trip"];
+const WAIT_AGAIN = "잠시 뒤 다시 누르세요.";
+export const REJECT_GUIDE = [
+  { commands: REINSTATE_KEYS, reason: "ORDER_STATE", match: "still has a revived or estop hold, finish it first",
+    text: "이 Pode에 끝나지 않은 보류 건이 있습니다. 주문 관리에서 그 건을 먼저 정리한 뒤 다시 투입하세요." },
+  { commands: REINSTATE_KEYS, reason: "ORDER_STATE", match: "bound, clear it first",
+    text: "격리된 이 Pode에 운반 건이 묶여 있습니다. 주문 관리에서 그 운반 건을 먼저 정리한 뒤 다시 투입하세요." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "is not on the map yet",
+    text: "로봇 위치가 아직 보고되지 않았습니다. 로봇이 켜져 위치를 보고하는지(도킹 · 위치 프로그램이 떠 있는지) 확인한 뒤 다시 누르세요." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "wait until it reports again",
+    text: "로봇 연결이 끊겼거나 막 돌아왔습니다. 로봇이 다시 보고할 때까지 기다린 뒤 누르세요." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: ", clear it first",
+    text: "로봇 장애가 남아 있습니다. 현장에서 로봇 상태를 확인하고 장애가 풀린 뒤 다시 누르세요." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "not OUT_OF_SERVICE",
+    text: "이 Pode는 운행에서 빠진 상태가 아니라 다시 투입할 필요가 없습니다." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "confirm_clear them first",
+    text: "아직 차지한 구역이 있습니다. [운행 복귀 확인]을 먼저 하세요." },
+  { commands: ["confirm_clear"], reason: "NOT_STOPPED", match: "may still be driving to the end of its base",
+    text: (d) => {
+      const m = /for (\d+) s/.exec(d);
+      return m ? `아직 움직이고 있을 수 있습니다. ${m[1]}초 뒤 다시 누르세요.`
+               : "아직 움직이고 있을 수 있습니다. 잠시 뒤 다시 누르세요.";
+    } },
+  { commands: ["confirm_clear"], reason: "NOT_READY", match: "no zones listed while it holds",
+    text: "확인할 구역 목록이 비어 있습니다. 화면을 새로 고쳐 쥔 구역을 다시 확인한 뒤 누르세요." },
+  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "not at the",
+    text: "Pode가 출고 자리(도킹 · 대기 줄)에 있지 않습니다. 출고 자리로 옮긴 뒤 누르세요." },
+  { commands: ["manual_ship"], reason: "NOT_READY", match: "is already in a manual ship",
+    text: "이미 수동 출고 확인을 기다리는 중입니다." },
+  { commands: ["manual_ship"], reason: "NOT_READY", match: "can still move: not ERROR",
+    text: "수동 출고는 출고 팔이 고장 났거나 락이 풀렸을 때, 또는 이 Pode의 교환이 실패했을 때만 쓸 수 있습니다." },
+  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "emergency stop hold, clear it with the hold buttons",
+    text: "비상정지 보류가 있습니다. 주문 관리의 정리 버튼으로 끝내고 다시 투입한 뒤 누르세요." },
+  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "is isolated",
+    text: "Pode가 격리되어 있습니다. 다시 투입한 뒤 누르세요." },
+  { commands: ["manual_ship"], reason: "NOT_READY", match: "manual ship pending",
+    text: "수동 출고 확인을 기다리는 중입니다." },
+  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "is not on the outbound side",
+    text: "이 주문은 아직 출고 단계가 아닙니다." },
+  { commands: ["manual_ship", ...TRIP_KEYS], reason: "NOT_READY", match: "recovering after a fleet restart",
+    text: "로봇 관제가 다시 켜진 뒤 복구하는 중입니다. " + WAIT_AGAIN },
+  { commands: ["force_partial", "abort_trip"], reason: "ORDER_STATE", match: "isolated, waiting for the arm result",
+    text: "로봇이 격리되어 팔 결과를 기다리는 중입니다. " + WAIT_AGAIN },
+  { commands: ["force_partial", "abort_trip"], reason: "ORDER_STATE", match: "emergency stop, waiting for the arm answer",
+    text: "비상정지 뒤 팔 답을 기다리는 중입니다. " + WAIT_AGAIN },
+];
+// 표에 맞는 안내 글. 없으면 null
+export function rejectGuideText(command, reason, detail) {
+  if (typeof detail !== "string" || !detail) return null;
+  const row = REJECT_GUIDE.find(r => r.commands.includes(command) && r.reason === reason && detail.includes(r.match));
+  if (!row) return null;
+  return typeof row.text === "function" ? row.text(detail) : row.text;
+}
+// 코드 글에 이미 할 일이 있어 표에 맞지 않는 영어 문장을 붙이지 않는 코드 (설계 4-1 v0.2)
+const CODE_ONLY_REASONS = ["NOT_STOPPED", "LOCK_RELEASED"];
+
+// 결과 글 한 줄: entry = {command, phase, reason, detail, slow}. 보내는 중 · 기다리는 중에 slow면 늦음 글. 거절이면
+// 거절 안내 표에 맞을 때 그 안내만, 아니면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙이고(NOT_STOPPED · LOCK_RELEASED는 코드 글만),
 // 명령 · 까닭 짝이 다음 할 일 표에 있으면 맨 끝에 붙임
 export function commandText(entry) {
   if (entry.phase === "rejected") {
+    const guide = rejectGuideText(entry.command, entry.reason, entry.detail);
+    if (guide) return "거절: " + guide;
+    if (CODE_ONLY_REASONS.includes(entry.reason)) return "거절: " + commandRejectText(entry.reason);
     const next = nextStepText(entry.command, entry.reason);
     return "거절: " + commandRejectText(entry.reason) + (entry.detail && entry.reason !== "ESTOP" ? ` · ${entry.detail}` : "")
       + (next ? ` · ${next}` : "");
