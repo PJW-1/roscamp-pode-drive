@@ -47,6 +47,26 @@ def events_of(folder):
     return sorted(got, key=lambda e: float(e["t"]))
 
 
+def in_time(solved_at, stuck_at):
+    """풀린 시각. 상한을 넘겨 풀린 것은 판 중의 판정(pick.py)과 같이 못 푼 것이다(None)."""
+    return solved_at if solved_at is not None and solved_at - stuck_at <= fl.LIMIT_S else None
+
+
+def left_in_place(recs):
+    """옮겨 놓지 못한 채 남은 로봇: put_aside_failed 뒤에 같은 로봇의 put_aside가 없는 것."""
+    last = {r["robot"]: r["what"] for r in recs if r["what"] in ("put_aside", "put_aside_failed")}
+    return sorted(k for k, what in last.items() if what == "put_aside_failed")
+
+
+def widest_gap(tracks):
+    """로봇 자리 기록의 가장 긴 빈틈(s). 다른 로봇보다 늦게 시작하거나 일찍 끝난 것도 빈틈이다."""
+    if not tracks or not all(tracks.values()):
+        return math.inf
+    t0, t1 = min(tr[0][0] for tr in tracks.values()), max(tr[-1][0] for tr in tracks.values())
+    times = [[t0, *(p[0] for p in tr), t1] for tr in tracks.values()]
+    return max(b - a for ts in times for a, b in zip(ts, ts[1:], strict=False))
+
+
 def held_touches(tracks, objects, layout, events, robot, t0, t1):
     """에이전트가 robot을 맡은 동안의 접촉: (새로 닿은 것, 맡을 때 이미 닿아 있던 것). 각각 [무엇, 시작 시각]."""
     held = holds(events, robot, t0, t1)
@@ -93,9 +113,9 @@ def judge(folder):
         if bool(again) != bool(stuck) or (stuck and abs(again[0] - stuck["at"]) > 0.3):
             row["recheck"] = f"stuck {again and round(again[0], 2)}"
             row["recheck_differs"] = bool(again) != bool(stuck)
-        elif stuck:
+        if stuck and again:
             legs = [(float(e["t"]), e["detail"].rsplit(" ", 1)[-1]) for e in events if e["source"] == robot and e["code"] == "SEGMENT_DONE"]
-            s2 = fl.solved_at(tracks[robot], goals[robot], again[0], again[1], t1, legs)
+            s2 = in_time(fl.solved_at(tracks[robot], goals[robot], again[0], again[1], t1, legs), again[0])
             if bool(s2) != bool(solved) or (solved and abs(s2 - solved["at"]) > 0.3):
                 row["recheck"] = f"solved {s2 and round(s2, 2)}"
                 row["recheck_differs"] = bool(s2) != bool(solved)
@@ -123,7 +143,7 @@ def judge(folder):
         if kind in short:
             short.remove(kind)
     return {"run": folder.name, "arm": fj.arm_of(folder), "rtf": round(rtf, 3), "sim_s": round(b["t"] - a["t"]), "bad": bad, "short": short,
-            "truth_gap_s": round(max((b[0] - a[0] for tr in tracks.values() for a, b in zip(tr, tr[1:], strict=False)), default=math.inf), 3), "run_contacts": whole, "run_held": new, "run_held_before": before,
+            "truth_gap_s": round(widest_gap(tracks), 3), "left_in_place": left_in_place(recs), "run_contacts": whole, "run_held": new, "run_held_before": before,
             "decisions": {s: said.count(s) for s in sorted(set(said))}, "usage": fj.usage_at(events, float("inf")), "notes": ops, "faults": rows}
 
 

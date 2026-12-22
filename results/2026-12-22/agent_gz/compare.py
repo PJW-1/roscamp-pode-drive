@@ -26,6 +26,7 @@ def load(folder):
     bad = [*pick["bad"], *([] if verdict["valid"] else verdict["why"] or ["not valid"])]
     if pick["truth_gap_s"] > GAP_S:  # 자리 기록이 빠진 사이의 접촉은 셀 수 없다(고장 창 밖까지 본다)
         bad.append(f"truth gap {pick['truth_gap_s']} s")
+    bad += [f"{r} was left where it failed" for r in pick["left_in_place"]]
     bad += [f"{f['id']} {f['recheck']} on the record, not {f['outcome']}" for f in pick["faults"] if f.get("recheck_differs")]
     bad += sorted({n["what"] for n in pick["notes"] if n["what"] in SPOILED}) + [f"{f['id']} cut after it was put in" for f in pick["faults"] if f.get("cut_after_injection")]
     return {"name": folder.name, "cell": (m[2], m[3]), "arm": m[4], "same": m.groups()[4:7], "plan": m[8], "bad": bad,

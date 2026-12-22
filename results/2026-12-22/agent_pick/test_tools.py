@@ -141,7 +141,7 @@ def test_a_touch_while_the_agent_holds_the_robot_counts_outside_the_fault_too():
                                                  (0.036, [], [{"id": "P1-1", "outcome": "fail", "recheck": "solved 9.1", "recheck_differs": True}], ["P1-1 solved 9.1 on the record, not fail"]),
                                                  (0.036, [], [{"id": "P1-1", "outcome": "cut", "cut_after_injection": True}], ["P1-1 cut after it was put in"])])
 def test_a_run_whose_faults_went_wrong_is_void(tmp_path, gap, notes, faults, said):
-    pick = {"bad": [], "notes": notes, "faults": faults, "short": [], "run_contacts": {}, "run_held": {}, "run_held_before": {}, "decisions": {}, "usage": {}, "truth_gap_s": gap}
+    pick = {"bad": [], "notes": notes, "faults": faults, "short": [], "run_contacts": {}, "run_held": {}, "run_held_before": {}, "decisions": {}, "usage": {}, "truth_gap_s": gap, "left_in_place": []}
     (tmp_path / "pick.json").write_text(json.dumps(pick))
     (tmp_path / "verdict.json").write_text(json.dumps({"valid": True, "why": []}))
     (tmp_path / "meta.txt").write_text("RA1 kind A layout 1 arm rule gui false built b script s pick p cmp P1+P4 start x\n")
@@ -154,3 +154,22 @@ def test_events_come_from_the_fleet_record_not_the_lossy_subscription(tmp_path):
     lines = [{"t": 5.0, "out": "EventOut", "level": "INFO", "code": "SEGMENT_DONE", "detail": "HALL to Q2", "robot": "pode1", "trip_id": ""}, {"t": 5.1, "out": "MoveCmd"}]
     (tmp_path / "fleet_record.jsonl").write_text("\n".join(json.dumps(x) for x in lines))
     assert [(e["source"], e["code"]) for e in pick_judge.events_of(tmp_path)] == [("pode1", "SEGMENT_DONE"), ("central", "ORDER_SHIPPED")]
+
+
+def test_a_solve_past_the_limit_is_not_a_solve():
+    assert pick_judge.in_time(130.0, 10.0) == 130.0 and pick_judge.in_time(130.1, 10.0) is None and pick_judge.in_time(None, 10.0) is None
+
+
+def test_a_robot_the_operator_never_moved_is_reported():
+    def log(*rows):
+        return [{"what": w, "robot": r} for w, r in rows]
+    assert pick_judge.left_in_place(log(("put_aside_failed", "pode1"), ("put_aside", "pode1"))) == []  # 다시 해서 옮김
+    assert pick_judge.left_in_place(log(("put_aside", "pode1"), ("put_aside_failed", "pode2"))) == ["pode2"]
+
+
+def test_a_record_that_starts_late_or_ends_early_is_a_gap():
+    whole = track([(0, 0.0), (5, 0.0)])
+    assert pick_judge.widest_gap({"pode1": whole, "pode2": whole}) == pytest.approx(0.04)
+    assert pick_judge.widest_gap({"pode1": whole, "pode2": [p for p in whole if p[0] >= 1.0]}) == pytest.approx(1.0)
+    assert pick_judge.widest_gap({"pode1": whole, "pode2": [p for p in whole if p[0] <= 3.0]}) == pytest.approx(2.0)
+    assert pick_judge.widest_gap({"pode1": whole, "pode2": []}) == math.inf
