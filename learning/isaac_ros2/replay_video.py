@@ -41,6 +41,8 @@ def check(made: dict, agent: dict | None) -> None:
         raise SystemExit(f"cannot draw arena {made['arena']!r}")
     if not agent or not (made.get("fault") or {}).get("placed_at"):
         raise SystemExit("only a run with a placed robot (--fault) and an agent.json can be drawn")
+    if agent.get("stuck_s") is None or "contacts" not in agent:
+        raise SystemExit("agent.json does not say when the robot was stuck or what it touched")
 
 
 def end_of_story(agent: dict) -> tuple[float, bool]:
@@ -80,11 +82,12 @@ def who(agent: dict, tool: dict) -> str:
 def phases(agent: dict, fault: dict) -> list[tuple[float, str, str, str]]:
     """(시작 시각, 색, 큰 글씨, 설명)을 시간 차례로."""
     off = math.dist(fault["spot"][:2], fault["told"][:2]) * 100
+    fail = next((e["t"] for e in agent["events"] if e["t"] >= fault["placed_at"] and "NAV_ABORTED" in e["code"] + e["detail"]), None)
+    failed = "" if fail is None else f". {fail - fault['placed_at']:.1f}초 뒤 관제가 길을 찾지 못했다"
     out = [(-math.inf, BLUE, "달리는 중", "칸에서 나와 목표로 간다"),
-           (fault["placed_at"], RED, "막힘", f"시험을 위해 막힌 자리로 옮기고 위치를 {off:.1f} cm 틀리게 알려 줬다. 이 자리에서는 관제가 길을 찾지 못한다")]
+           (fault["placed_at"], RED, "막힘", f"시험을 위해 막힌 자리로 옮기고 위치를 {off:.1f} cm 틀리게 알려 줬다{failed}")]
     done, ok = end_of_story(agent)
     out += [(a["t"], AMBER, tool_name(a), who(agent, a)) for a in agent["tools"] if a["t"] < done]
-    out += [(c["t"], RED, "닿음", f"{c['what']}에 닿았다") for c in agent["contacts"]]
     if ok:
         n = sum(c["t"] <= done for c in agent["contacts"])
         touch = f"닿은 곳 {n}번" if n else "닿은 곳 없음"
@@ -92,6 +95,12 @@ def phases(agent: dict, fault: dict) -> list[tuple[float, str, str, str]]:
     elif done < math.inf:
         out.append((done, RED, "못 풂", f"막힌 뒤 {done - agent['stuck_s']:.1f}초 만에 관제가 로봇을 격리했다. 사람이 풀어야 한다"))
     return sorted(out, key=lambda p: p[0])
+
+
+def touched(agent: dict, t: float) -> str:
+    """t까지 닿은 횟수와 닿은 것. 없으면 빈 글."""
+    what = [c["what"] for c in sorted(agent["contacts"], key=lambda c: c["t"]) if c["t"] <= t]
+    return f"닿음 {len(what)}번: {', '.join(dict.fromkeys(what))}" if what else ""
 
 
 # ---- Isaac에서 그리기 ----
@@ -199,6 +208,9 @@ def caption(folder: Path, out: Path) -> int:
         im.paste(Image.open(folder / "replay" / f"near_{k:05d}.jpg"), (1280, 100))
         d.text((30, 890), "기록한 자세를 Isaac에서 다시 그린 그림. 앞쪽 벽은 보이게 하려고 그림에서만 지웠다", font=fonts[20, False], fill="#ffffff",
                stroke_width=2, stroke_fill=INK, anchor="ls")
+        if touch := touched(run.agent, t):
+            d.rounded_rectangle((36, 116, 66 + d.textlength(touch, font=fonts[30, True]), 176), 8, fill=RED)
+            d.text((51, 146), touch, font=fonts[30, True], fill="#ffffff", anchor="lm")
         d.text((1290, 110), "로봇 가까이", font=fonts[24, False], fill="#ffffff", stroke_width=2, stroke_fill=INK)
         x0, y0 = 1280 + 58, 882  # 작은 지도의 (0, 0)
 

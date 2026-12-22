@@ -33,23 +33,24 @@ def test_a_solved_run_says_what_was_done_and_by_whom():
     assert rv.phases(agent(tools=real), FAULT)[2][2:] == ("기다리기", "에이전트가 고른 행동이다")
 
 
-def test_a_touch_is_shown_when_it_happened():
-    before = rv.phases(agent(contacts=[dict(t=13.0, what="shelf_1")]), FAULT)
-    assert [p[2] for p in before] == ["달리는 중", "막힘", "뒤로 12 cm", "닿음", "풀림"]
-    assert "shelf_1" in before[3][3] and "닿은 곳 1번" in before[-1][3]
-    after = rv.phases(agent(contacts=[dict(t=24.0, what="wall_east")]), FAULT)
-    assert "닿은 곳 없음" in after[-2][3] and after[-1][2] == "닿음"
+def test_a_touch_stays_on_the_screen_from_when_it_happened():
+    a = agent(contacts=[dict(t=24.0, what="wall_east"), dict(t=13.02, what="shelf_1"), dict(t=13.0, what="shelf_1")])
+    assert rv.touched(a, 12.9) == "" and rv.touched(a, 13.1) == "닿음 2번: shelf_1"
+    assert rv.touched(a, 30.0) == "닿음 3번: shelf_1, wall_east"
+    assert "닿은 곳 2번" in rv.phases(a, FAULT)[-1][3]
 
 
-def test_the_robot_was_told_a_wrong_place_not_said_to_believe_it():
-    assert "4.6 cm 틀리게 알려" in rv.phases(agent(), FAULT)[1][3]
+def test_a_failed_plan_is_said_only_when_the_record_has_one():
+    assert "길을 찾지 못" not in rv.phases(agent(), FAULT)[1][3] and "4.6 cm 틀리게 알려" in rv.phases(agent(), FAULT)[1][3]
+    a = agent(events=[dict(t=9.0, code="NAV_ABORTED", detail=""), dict(t=12.1, code="AGENT_TRIGGER", detail="plan_fail: NAV_ABORTED at (0, 0)")])
+    assert "1.6초 뒤 관제가 길을 찾지 못했다" in rv.phases(a, FAULT)[1][3]
 
 
 def test_only_a_judged_run_with_a_placed_robot_is_drawn():
     good = dict(arena="v7", fault=FAULT)
     rv.check(good, agent())
     for made, judged in ((good, None), (dict(good, fault=None), agent()), (dict(good, fault=dict(FAULT, placed_at=None)), agent()),
-                         (dict(good, arena="temporary"), agent())):
+                         (dict(good, arena="temporary"), agent()), (good, agent(stuck_s=None)), (good, dict(verdict="FAIL"))):
         with pytest.raises(SystemExit):
             rv.check(made, judged)
 
