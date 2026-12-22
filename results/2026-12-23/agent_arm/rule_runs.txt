@@ -1,0 +1,7 @@
+RA1b   rule  A1 solved 2/4 P4-1=9.144 P1-1=fail:isolated P4-2=8.856 P1-2=fail:isolated | whole {'pode1:walls': 22.46} held [] before [] | shipped 6 isolated 2 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RB1    rule  B1 solved 1/4 P4-1=14.436 P1-1=fail:isolated P4-2=fail:isolated P1-2=fail:isolated | whole {'pode2:walls': 22.82, 'pode3:walls': 163.14} held [] before [] | shipped 6 isolated 3 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RA2    rule  A2 solved 1/4 P4-1=fail:isolated P1-1=fail:isolated P4-2=10.944 P1-2=fail:isolated | whole {'pode2:walls': 26.22, 'pode3:walls': 351.04, 'pode1:pode3': 230.4} held [] before [] | shipped 6 isolated 4 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RB2    rule  B2 solved 0/4 P4-1=fail:isolated P1-1=fail:isolated P4-2=fail:isolated P1-2=fail:isolated | whole {'pode1:walls': 229.22, 'pode2:walls': 22.46, 'pode2:pode3': 158.96} held [] before [] | shipped 6 isolated 6 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RA3d   rule  A3 solved 1/4 P4-1=fail:isolated P4-2=6.012 P4-3=fail:isolated P4-4=fail:isolated | whole {'pode1:walls': 23.82} held [] before [] | shipped 6 isolated 3 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RB3e   rule  B3 solved 1/4 P4-1=fail:isolated P4-2=fail:isolated P4-3=10.368 P4-4=fail:isolated | whole {'pode1:walls': 42.84, 'pode2:walls': 23.5} held [] before [] | shipped 6 isolated 3 | not counted [] | decisions {} llm 0 fake 0 usd 0
+  time only recorded: median 120.0 s
