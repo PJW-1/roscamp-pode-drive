@@ -156,7 +156,8 @@ def md_r3(res: dict) -> str:
                          f"(< {100 * LIMIT:.0f} %: {'O' if c['cond1_by_seed'][k] else 'X'})")
         if "held_s" in c:
             lines.append("- x_cross success rose by more than T for both seeds: " + (
-                "O" if c["xcross_success_rose"] else "X (fewer collisions became timeouts, not arrivals)"))
+                "O" if c["xcross_success_rose"] else
+                "X (it passes, but the fewer collisions became timeouts, not arrivals)" if c["pass"] else "X"))
             lines += [f"- held by the rule, {cell} seed {k}: median {h['median']:.1f} s, p90 {h['p90']:.1f} s"
                       for (cell, k), h in c["held_s"].items()]
         lines += ["", *md_rows(c["rows"], True), "", "Record only:", "", *md_rows(c["record"], False)]
@@ -247,7 +248,7 @@ def main(argv):
     with open(argv[5], "w", encoding="utf-8") as f:
         f.write(text)
     print(text)
-    return 0 if res["complete"] else 1
+    return 0 if res["complete"] else 3  # 3: runs still missing (1 is a Python error)
 
 
 if __name__ == "__main__":

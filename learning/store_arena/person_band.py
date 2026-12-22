@@ -171,7 +171,8 @@ class BandRule:
         gap = person - self.p
         beyond = torch.where(((gap * self.u).sum(-1) > 0)[:, None], person, self.p)
         more = 0.5 * (self.speed * self.unseen_s - gap.norm(dim=-1)).clamp(min=0.0)
-        flip = walk & (back | (~self.has & (self.still_t >= 0.3)))
+        rested = ~self.has & (self.still_t >= 0.3) & (self.unseen_s <= 0.5)  # 방금까지 서 있는 것을 봄
+        flip = walk & (back | rested)
         spot = torch.where(back[:, None], beyond, person)
         more = torch.where(back, more, torch.zeros_like(more))
         # 0.15 m 안에 아는 자리가 있으면 그 자리

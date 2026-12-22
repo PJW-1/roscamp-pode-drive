@@ -165,7 +165,7 @@ def test_command_line(tmp_path):
     js, md = str(tmp_path / "j.json"), str(tmp_path / "j.md")
     assert W.main(["x", "diag", new, ctrl, js, md]) == 0
     assert "avoided share" in open(md, encoding="utf-8").read()
-    assert W.main(["x", "r3", str(tmp_path / "none"), ctrl, js, md]) == 1
+    assert W.main(["x", "r3", str(tmp_path / "none"), ctrl, js, md]) == 3
     names = ("ruleT", "ruleN")
     new, ctrl = r3_roots(tmp_path / "r", {}, cands=names)
     assert W.main(["x", "r3", new, ctrl, js, md, *names]) == 0

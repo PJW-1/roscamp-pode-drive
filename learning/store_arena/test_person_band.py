@@ -138,6 +138,20 @@ def test_a_forgotten_person_leaves_no_turning_places():
     assert not r.has[0] and not r.turned.any()
 
 
+def test_someone_seen_standing_long_ago_and_now_walking_did_not_turn_here():
+    r = rule()
+    for _ in range(10):
+        step(r, 0.5, (1.0, 0.2), (0.0, 0.0))
+    for _ in range(20):
+        step(r, 0.5, (0.0, 0.0), (0.0, 0.0), known=False)
+    step(r, 0.5, (1.0, 0.0), (0.0, -0.1))
+    assert r.has[0] and not r.turned.any()
+    r = rule()  # 서 있는 것을 보다가 걷기 시작했으면 그 자리가 끝
+    for v in [0.0] * 10 + [-0.1]:
+        step(r, 0.5, (1.0, 0.2), (0.0, v))
+    assert r.turned.sum() == 1
+
+
 def test_reset_forgets_the_person():
     r = rule()
     x = 1.0 - FRONT - 0.03
