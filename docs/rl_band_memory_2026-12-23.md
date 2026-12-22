@@ -62,5 +62,5 @@
 
 ## 6. 돌리는 법
 
-큐 `docs/rl_person_wait_2026-12-22/queue.sh`의 `mem_try`, `mem <0|0.05>`, `mem_ppo <0|0.05>`. `ROOT=/d/isaac/runs/store_arena/mem_1223`. 셋 다 먼저 `im_1223/runs`의 `ia` 두 seed를 판정해 (나)로 가는 조건이
+큐 `docs/rl_person_wait_2026-12-22/queue.sh`의 `mem_try`, `mem`, `mem_ppo`. `ROOT=/d/isaac/runs/store_arena/mem_1223`. `mem`은 손실을 `mem_try`가 남긴 `pick.json`에서만 읽는다. 셋 다 먼저 `im_1223/runs`의 `ia` 두 seed를 판정해 (나)로 가는 조건이
 맞는지 보고, 아니면 멈춘다.

@@ -20,7 +20,8 @@
 # mem_try: the last-seen-person cells (docs/rl_band_memory_2026-12-23.md), only when ia failed the way that document names.
 # Three short runs (1024 envs, 150 iterations, seed 3) and x_cross with 1024 envs, seed 11: mem (new cells, squared error),
 # memH (new cells, Huber), H (old cells, Huber), and r0vp_s1 for comparison. They only choose the loss, by the written rule.
-# mem <huber>: 300 iterations like imit with the new cells; three evaluations, strict judge. mem_ppo <huber>: as imit_ppo.
+# mem: 300 iterations like imit with the new cells and the loss that mem_try of the same copy chose (pick.json); three
+# evaluations, strict judge. mem_ppo: as imit_ppo. Order and refusals: test_mem_queue.sh.
 # Use ROOT=/d/isaac/runs/store_arena/mem_1223. Runs: im_s1 im_s2, imp_s1 imp_s2.
 # A finished step is skipped. A folder that exists without a finished step is never reused: the queue stops, and the
 # run needs another result folder (ROOT=...) - user, 2026-12-22.
@@ -127,9 +128,11 @@ imitate() {  # tag, seed, envs, iterations, start checkpoint (its actor answers 
 }
 MEM="--set person_mem_obs=1"
 mem_start() {  # seed -> the r0vp checkpoint of that seed with the four new cells (weights 0: same answers)
-  local out=$ROOT/init_mem_s$1.pt
+  local out=$R/init_mem_s$1.pt  # in the folder of this copy's runs
   # shellcheck disable=SC2086
-  [ -f "$out" ] || "$PY" "$S/widen_checkpoint.py" "$PV21/t_r0vp_s$1/model_2343.pt" "$out" --add_person_mem $BASE $MEM > /dev/null || return 1
+  [ -f "$out" ] || "$PY" "$S/widen_checkpoint.py" "$PV21/t_r0vp_s$1/model_2343.pt" "$out.tmp" --add_person_mem $OBS \
+    --set speed_cap_range=0.08,0.16 $SEES $MEM > /dev/null \
+    && { [ -f "$out" ] || mv "$out.tmp" "$out"; } || return 1
   echo "$out"
 }
 ia_asks_for_memory() {  # the judge of this copy on the finished ia runs; document rl_band_imitation 5
@@ -239,8 +242,8 @@ case "$STAGE" in
     "$PY" "$S/person_wait_judge.py" pick "$R" "$R/pick.json" ;;
   mem | mem_ppo)
     ia_asks_for_memory || { echo "ia is not finished or does not ask for the memory step"; exit 2; }
-    HUBER=${1:?the loss chosen by mem_try: 0 or 0.05}
-    case "$HUBER" in 0 | 0.05) shift ;; *) echo "huber 0 or 0.05"; exit 2 ;; esac
+    HUBER=$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["huber"])' "$ROOT/try_${SHA:0:12}/pick.json" 2> /dev/null | tr -d '\r')
+    case "$HUBER" in 0 | 0.05) ;; *) echo "run mem_try from this copy first: it chooses the loss"; exit 2 ;; esac
     if [ "$STAGE" = mem ]; then
       for run in ${*:-im_s1 im_s2}; do
         case "$run" in im_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
