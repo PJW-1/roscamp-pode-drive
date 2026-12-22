@@ -24,7 +24,7 @@ D:\isaac\IsaacLab\.venv\Scripts\python.exe C:\Users\pjw\ros2camp\wt\isaac-escape
 
 - 로봇 1대가 같은 세 자세에서 차례로 출발한다. 다른 자세는 `--rows`로 준다.
 - 명령이 스스로 GPU 잠금을 쥔다. 먼저 도는 학습이나 Gazebo가 있으면 그것이 끝난 뒤 창이 뜨고, 보는 동안 다른 작업은 시작하지 않는다.
-- 창 없이 같은 설정으로 돌린 결과(12-22 15:26, `esc21/step2_view_old`, `step2_view_E1`):
+- 창 없이 같은 설정으로 돌린 결과(12-22 15:26, `esc21/step2_view_old`, `step2_view_E1`). 가지가 바뀐 뒤 17:49에 다시 돌려도(`step2_recheck_*`) 기존 정책은 셋 다 충돌, E1은 셋 다 도착이다:
 
 | 자세(번호) | 기존 정책 | E1 |
 |---|---|---|
