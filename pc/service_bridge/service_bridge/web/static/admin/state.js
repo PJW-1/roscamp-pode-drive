@@ -640,9 +640,12 @@ const RUN_MODE_ERROR = {
 const CLOSING_TEXT = "마감 중이라 할 수 없습니다.";
 export function applyRunModeReply(s, status, body) {
   if (status === 409 && body && body.code === "ESTOP") {   // 화면은 해제로 봤는데 서버는 정지: 최종 글 그대로, "다시 누르세요" 없음
-    // 서버 답은 켜질 때 정지와 누른 정지를 가르지 않음: 화면이 가진 값으로 고름(설계 5-3)
+    // 서버 답은 켜질 때 정지와 누른 정지를 가르지 않음: 화면이 가진 값으로 고름(설계 5-3).
+    // 서버가 UNKNOWN이고 화면에 장치 준비 패널이 없으면 해제할 판이 없으니 "아직 확인하지 못해" 글
     const device = estopKind(s.estop, s.estopPressedStamp) === "device";
-    return { ...s, runModeError: device ? ESTOP_TEXT.deviceRunBlocked : ESTOP_TEXT.runBlocked, runModeRetry: false };
+    const unknown = !!body.detail && body.detail.estop === "UNKNOWN";
+    const text = device ? ESTOP_TEXT.deviceRunBlocked : unknown ? ESTOP_TEXT.runUnknown : ESTOP_TEXT.runBlocked;
+    return { ...s, runModeError: text, runModeRetry: false };
   }
   if (status === 202 && body && Object.hasOwn(RUN_MODE_BUTTON, body.run_mode)) {
     // WS work_state가 먼저 와서 이미 같은 값이면 그 쪽 applied를 지킨다(202 본문의 applied:false로 되돌리지 않음)

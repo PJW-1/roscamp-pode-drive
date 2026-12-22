@@ -186,13 +186,13 @@ export const REJECT_GUIDE = [
   { commands: REINSTATE_KEYS, reason: "ORDER_STATE", match: "still has a revived or estop hold, finish it first",
     text: "이 Pode에 끝나지 않은 보류 건이 있습니다. 주문 관리에서 그 건을 먼저 정리한 뒤 다시 투입하세요." },
   { commands: REINSTATE_KEYS, reason: "ORDER_STATE", match: "bound, clear it first",
-    text: "격리된 이 Pode에 운반 건이 묶여 있습니다. 주문 관리에서 그 운반 건을 먼저 정리한 뒤 다시 투입하세요." },
+    text: "격리된 이 Pode의 운반 건이 아직 팔 결과를 기다리고 있습니다. 잠시 뒤 다시 누르거나, 결과가 오지 않으면 [운행 복귀 확인]을 먼저 하세요." },
   { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "is not on the map yet",
     text: "로봇 위치가 아직 보고되지 않았습니다. 로봇이 켜져 위치를 보고하는지(도킹 · 위치 프로그램이 떠 있는지) 확인한 뒤 다시 누르세요." },
   { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "wait until it reports again",
     text: "로봇 연결이 끊겼거나 막 돌아왔습니다. 로봇이 다시 보고할 때까지 기다린 뒤 누르세요." },
   { commands: REINSTATE_KEYS, reason: "NOT_READY", match: ", clear it first",
-    text: "로봇 장애가 남아 있습니다. 현장에서 로봇 상태를 확인하고 장애가 풀린 뒤 다시 누르세요." },
+    text: "로봇 장애가 남아 있습니다. 현장에서 로봇 상태를 확인하고 [운행 복귀 확인]을 먼저 하세요." },
   { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "not OUT_OF_SERVICE",
     text: "이 Pode는 운행에서 빠진 상태가 아니라 다시 투입할 필요가 없습니다." },
   { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "confirm_clear them first",
@@ -200,12 +200,12 @@ export const REJECT_GUIDE = [
   { commands: ["confirm_clear"], reason: "NOT_STOPPED", match: "may still be driving to the end of its base",
     text: (d) => {
       const m = /for (\d+) s/.exec(d);
-      return m ? `아직 움직이고 있을 수 있습니다. ${m[1]}초 뒤 다시 누르세요.`
+      return m && Number(m[1]) > 0 ? `아직 움직이고 있을 수 있습니다. ${m[1]}초 뒤 다시 누르세요.`
                : "아직 움직이고 있을 수 있습니다. 잠시 뒤 다시 누르세요.";
     } },
   { commands: ["confirm_clear"], reason: "NOT_READY", match: "no zones listed while it holds",
     text: "확인할 구역 목록이 비어 있습니다. 화면을 새로 고쳐 쥔 구역을 다시 확인한 뒤 누르세요." },
-  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "not at the",
+  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "dock or queue",
     text: "Pode가 출고 자리(도킹 · 대기 줄)에 있지 않습니다. 출고 자리로 옮긴 뒤 누르세요." },
   { commands: ["manual_ship"], reason: "NOT_READY", match: "is already in a manual ship",
     text: "이미 수동 출고 확인을 기다리는 중입니다." },
@@ -214,7 +214,7 @@ export const REJECT_GUIDE = [
   { commands: ["manual_ship"], reason: "ORDER_STATE", match: "emergency stop hold, clear it with the hold buttons",
     text: "비상정지 보류가 있습니다. 주문 관리의 정리 버튼으로 끝내고 다시 투입한 뒤 누르세요." },
   { commands: ["manual_ship"], reason: "ORDER_STATE", match: "is isolated",
-    text: "Pode가 격리되어 있습니다. 다시 투입한 뒤 누르세요." },
+    text: "Pode가 격리되어 있습니다. [운행 복귀 확인] 뒤 [다시 투입]을 하고 누르세요." },
   { commands: ["manual_ship"], reason: "NOT_READY", match: "manual ship pending",
     text: "수동 출고 확인을 기다리는 중입니다." },
   { commands: ["manual_ship"], reason: "ORDER_STATE", match: "is not on the outbound side",
@@ -222,7 +222,7 @@ export const REJECT_GUIDE = [
   { commands: ["manual_ship", ...TRIP_KEYS], reason: "NOT_READY", match: "recovering after a fleet restart",
     text: "로봇 관제가 다시 켜진 뒤 복구하는 중입니다. " + WAIT_AGAIN },
   { commands: ["force_partial", "abort_trip"], reason: "ORDER_STATE", match: "isolated, waiting for the arm result",
-    text: "로봇이 격리되어 팔 결과를 기다리는 중입니다. " + WAIT_AGAIN },
+    text: "로봇이 격리되어 팔 결과를 기다리는 중입니다. " + WAIT_AGAIN + " 결과가 오지 않으면 그 Pode의 [운행 복귀 확인]을 먼저 하세요." },
   { commands: ["force_partial", "abort_trip"], reason: "ORDER_STATE", match: "emergency stop, waiting for the arm answer",
     text: "비상정지 뒤 팔 답을 기다리는 중입니다. " + WAIT_AGAIN },
 ];
@@ -615,7 +615,7 @@ export const ESTOP_TEXT = {
   deviceHead: "장치 준비를 확인해 주세요",
   deviceNone: "비상정지 장치: 연결 안 됨", deviceUp: "비상정지 장치: 연결됨",
   deviceLabel: "장치 준비 완료", deviceNoneNote: "비상정지 장치를 켜 주세요",
-  deviceConfirm: "장치가 준비되었는지 확인합니다. 로봇 주변에 사람이 없는지, 로봇 전원과 연결이 맞는지, 비상정지 버튼을 바로 누를 수 있는지 확인하세요. 이전 상태를 확인할 수 없으니 현장을 확인하세요. 확인 뒤 [작업 시작]을 눌러야 운영이 시작됩니다.",
+  deviceConfirm: "장치가 준비되었는지 확인합니다. 로봇 주변에 사람이 없는지, 로봇 전원과 연결이 맞는지, 비상정지 버튼을 바로 누를 수 있는지 확인하세요. 태블릿이나 다른 관리자 화면에서 비상정지를 누른 사람이 없는지 확인하세요. 이전 상태를 확인할 수 없으니 현장을 확인하세요. 확인 뒤 [작업 시작]을 눌러야 운영이 시작됩니다.",
   deviceReleased: "장치 준비를 확인했습니다. 서비스는 정지 상태입니다. [작업 시작]을 누르세요.",
   deviceRunBlocked: "장치 준비를 확인한 뒤 시작할 수 있습니다.",
 };

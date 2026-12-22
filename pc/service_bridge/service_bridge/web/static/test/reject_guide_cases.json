@@ -23,7 +23,7 @@
     "source": "pc/fleet_core/fleet_core/manager.py",
     "line": 407,
     "sample": "pode1 is isolated with T-12 bound, clear it first",
-    "expected": "거절: 격리된 이 Pode에 운반 건이 묶여 있습니다. 주문 관리에서 그 운반 건을 먼저 정리한 뒤 다시 투입하세요."
+    "expected": "거절: 격리된 이 Pode의 운반 건이 아직 팔 결과를 기다리고 있습니다. 잠시 뒤 다시 누르거나, 결과가 오지 않으면 [운행 복귀 확인]을 먼저 하세요."
   },
   {
     "commands": [
@@ -62,7 +62,7 @@
     "source": "pc/fleet_core/fleet_core/traffic/zone/health.py",
     "line": 143,
     "sample": "pode1 is ERROR, clear it first",
-    "expected": "거절: 로봇 장애가 남아 있습니다. 현장에서 로봇 상태를 확인하고 장애가 풀린 뒤 다시 누르세요."
+    "expected": "거절: 로봇 장애가 남아 있습니다. 현장에서 로봇 상태를 확인하고 [운행 복귀 확인]을 먼저 하세요."
   },
   {
     "commands": [
@@ -118,9 +118,9 @@
       "manual_ship"
     ],
     "reason": "ORDER_STATE",
-    "match": "not at the",
+    "match": "dock or queue",
     "source": "pc/fleet_core/fleet_core/manager.py",
-    "line": 678,
+    "line": 679,
     "sample": "pode1 is at n12, not at the OUT dock or queue",
     "expected": "거절: Pode가 출고 자리(도킹 · 대기 줄)에 있지 않습니다. 출고 자리로 옮긴 뒤 누르세요."
   },
@@ -166,7 +166,8 @@
     "source": "pc/fleet_core/fleet_core/orders/orchestrator.py",
     "line": 1275,
     "sample": "pode1 is isolated",
-    "expected": "거절: Pode가 격리되어 있습니다. 다시 투입한 뒤 누르세요."
+    "expected": "거절: Pode가 격리되어 있습니다. [운행 복귀 확인] 뒤 [다시 투입]을 하고 누르세요.",
+    "source_text": "f\"{robot} is isolated\""
   },
   {
     "commands": [
@@ -226,7 +227,7 @@
     "source": "pc/fleet_core/fleet_core/orders/orchestrator.py",
     "line": 990,
     "sample": "T-1: pode1 isolated, waiting for the arm result",
-    "expected": "거절: 로봇이 격리되어 팔 결과를 기다리는 중입니다. 잠시 뒤 다시 누르세요."
+    "expected": "거절: 로봇이 격리되어 팔 결과를 기다리는 중입니다. 잠시 뒤 다시 누르세요. 결과가 오지 않으면 그 Pode의 [운행 복귀 확인]을 먼저 하세요."
   },
   {
     "commands": [

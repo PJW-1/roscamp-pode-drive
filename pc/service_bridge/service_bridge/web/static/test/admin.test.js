@@ -1455,7 +1455,7 @@ test("abort: 거절 안내 표에 맞는 ORDER_STATE 거절은 그 안내 (B-07)
   const rejected = (detail) => applyMessage(applyCommandReply(startCommand(modeOf("TEST"), key, "abort_trip", "R-1"), key, 202, {}),
     { type: "command_result", data: { request_id: "R-1", command: "abort_trip", target: "T-1", result: "REJECTED", reason: "ORDER_STATE", detail } });
   eq(abortResultText(rejected("T-1: pode1 is isolated, waiting for the arm result"), "T-1"),
-     "거절: 로봇이 격리되어 팔 결과를 기다리는 중입니다. 잠시 뒤 다시 누르세요.");
+     "거절: 로봇이 격리되어 팔 결과를 기다리는 중입니다. 잠시 뒤 다시 누르세요. 결과가 오지 않으면 그 Pode의 [운행 복귀 확인]을 먼저 하세요.");
   // 표에 없는 한국어 문장은 지금 고정 글
   eq(abortResultText(rejected("T-1: 보류 · 끝난 주문이거나 로봇에 묶이지 않음"), "T-1"), ABORT_REJECT_TEXT.ORDER_STATE);
 });
@@ -1825,6 +1825,16 @@ test("estop: 장치 준비 확인 — [작업 시작] 글 · 배지 · 확인 �
   eq(r.runModeError, ESTOP_TEXT.deviceRunBlocked);
   const cleared = withEstop(r, OFF);                                        // 해제 값을 받으면 글이 지워짐
   eq(cleared.runModeError, "");
+  // 서버 UNKNOWN: 장치 준비 패널이 있으면 그 글, 누른 정지 · 값 없음이면 "아직 확인하지 못해" 글(설계 5-3)
+  const UNK = { code: "ESTOP", detail: { estop: "UNKNOWN" } };
+  eq(applyRunModeReply(boot, 409, UNK).runModeError, ESTOP_TEXT.deviceRunBlocked);
+  eq(applyRunModeReply(none, 409, UNK).runModeError, ESTOP_TEXT.deviceRunBlocked);
+  eq(applyRunModeReply(s0, 409, UNK).runModeError, ESTOP_TEXT.runUnknown);
+  eq(applyRunModeReply({ ...s0, estop: null }, 409, UNK).runModeError, ESTOP_TEXT.runUnknown);
+  eq(applyRunModeReply(s0, 409, { code: "ESTOP", detail: { estop: "ACTIVE" } }).runModeError, ESTOP_TEXT.runBlocked);
+  eq(applyRunModeReply(s0, 409, { code: "ESTOP" }).runModeError, ESTOP_TEXT.runBlocked);    // detail 없음
+  eq(withEstop(applyRunModeReply(s0, 409, UNK), OFF).runModeError, "");    // 해제 값을 받으면 runUnknown도 지움
+  ok(ESTOP_TEXT.deviceConfirm.includes("태블릿이나 다른 관리자 화면에서 비상정지를 누른 사람이 없는지 확인하세요."));
 });
 
 test("estop: 장치 준비 확인 — 관리자 [비상정지] · 새 정지 · 준비 완료 알림", () => {
@@ -1902,7 +1912,7 @@ test("estop: 작업 시작 버튼, 409 글은 최종 글 그대로", () => {
   const r = applyRunModeReply(off, 409, { code: "ESTOP", detail: { estop: "ACTIVE" } });
   eq(runModeNote(r, { gotState: true, accountId: 1 }), "비상정지 중이라 작업을 시작할 수 없습니다. 먼저 비상정지를 해제하세요.");
   eq(runModeNote(applyRunModeReply(off, 409, { code: "ESTOP", detail: { estop: "UNKNOWN" } }), { gotState: true, accountId: 1 }),
-     "비상정지 중이라 작업을 시작할 수 없습니다. 먼저 비상정지를 해제하세요.");   // 화면 값(해제)으로 고름(설계 5-3)
+     "비상정지 상태를 아직 확인하지 못해 작업을 시작할 수 없습니다.");   // 서버 UNKNOWN · 장치 패널 없음: 해제할 판이 없음(설계 5-3)
   ok(runModeNote(applyRunModeReply(off, 503, {}), { gotState: true, accountId: 1 }).endsWith(" 다시 누르세요."));   // 기존 동작
   const run = applyMessage(initialState(), snap({ work_state: { ...ws("RUN"), estop: ACTIVE } }));
   ok(!runModeButton(run).disabled);                                       // [서비스 정지]는 그대로
