@@ -139,7 +139,7 @@ Expected: 모두 통과(ROS source 없이 import되는지도 이것으로 확인
 - [x] **Step 4: 통과 확인**(12-22: 통과 491 · 실패 0) — Run: `bash docker/bridge/test_bridge_docker.sh` Expected: 실패 0
 - [x] **Step 5: README** — `docker/bridge/README.md` real 절에 한 단락: 운영 화면이 확인 창을 거쳐 이 인자를 붙임, 사람이 직접 쓰면 질문을 건너뛰므로 실물 망에 붙는 것을 알고 쓸 것, 환경 변수로는 건너뛸 수 없음.
 - [x] **Step 5b: 결정 기록**(브리지 설계 v0.4, 설계 검토 사항 v1.28) — 위 Files의 Q-30 · 브리지 설계 두 곳에 한 줄씩.
-- [ ] **Step 6: 커밋** — `git commit -m "feat(bridge-docker): real up --confirmed-real (운영 화면 확인 창용, 사용자 12-22)"`
+- [x] **Step 6: 커밋**(12-22 `952d51b1`) — `git commit -m "feat(bridge-docker): real up --confirmed-real (운영 화면 확인 창용, 사용자 12-22)"`
 
 ### Task 4: `ops_core.py` — 상태 자료형과 판단
 
@@ -188,7 +188,7 @@ def state_json(s: OpsState) -> dict
 def history_record(a: Action, ok: bool, detail: str, user: str, now: float) -> dict
 ```
 
-- [ ] **Step 1: 실패하는 시험 작성** — 상태는 시험 안의 도우미 `st(**바꿀 칸)`으로 만듦(기본: DB 켜짐 · 준비됨, 브리지 꺼짐 · 포트 비었음 · 외부 없음, 주행 관제 꺼짐, `ds_ok=True`). 고정할 것:
+- [x] **Step 1: 실패하는 시험 작성**(12-22: 57건. 이 목록에 더해 켜짐·꺼짐·확인 불가 상태에서 다시 켜기·끄기, 포트 사용 중, 까닭 여럿 함께, 본문 꼴 거절, 실물 망은 개인 도메인 불요, `FLEET_DOMAIN_ID` 반영) — 상태는 시험 안의 도우미 `st(**바꿀 칸)`으로 만듦(기본: DB 켜짐 · 준비됨, 브리지 꺼짐 · 포트 비었음 · 외부 없음, 주행 관제 꺼짐, `ds_ok=True`). 고정할 것:
 
 ```python
 def test_request_refusal_get_ok():           assert request_refusal("GET", "127.0.0.1:50001", None) is None
@@ -221,9 +221,9 @@ def test_history_record_has_no_env():        rec = history_record(Action("bridge
 def test_state_json_roundtrips():            json.dumps(state_json(st())) 가 예외 없이 되고 rec["bridge"]["health"] == "꺼짐"
 ```
 
-- [ ] **Step 2: 실패 확인** — Run: 공통 시험 명령. Expected: `ModuleNotFoundError: ops_core`
-- [ ] **Step 3: 구현** — 위 시그니처대로. `blockers`는 조작별 검사를 위 시험 순서대로 쌓고, 까닭이 하나라도 있으면 질문 없이 돌려줌. 같은 상태에서 까닭이 여럿이면 모두 돌려줌(화면이 다 보임).
-- [ ] **Step 4: 통과 확인** — Expected: 모두 PASS
+- [x] **Step 2: 실패 확인**(12-22 확인) — Run: 공통 시험 명령. Expected: `ModuleNotFoundError: ops_core`
+- [x] **Step 3: 구현**(12-22. 계획에 없던 글: "DB가 이미 켜져 있습니다" · "DB가 켜져 있지 않습니다" · "DB 상태를 확인하지 못했습니다" · "브리지가 이미 켜져 있습니다" · "브리지 상태를 확인하지 못했습니다" · "웹 포트 8000을 다른 프로그램이 쓰고 있습니다" · "브리지 컨테이너가 켜져 있지 않습니다") — 위 시그니처대로. `blockers`는 조작별 검사를 위 시험 순서대로 쌓고, 까닭이 하나라도 있으면 질문 없이 돌려줌. 같은 상태에서 까닭이 여럿이면 모두 돌려줌(화면이 다 보임).
+- [x] **Step 4: 통과 확인**(12-22: 57 통과, ROS 없는 셸에서도 같음, ruff 0.17.6 깨끗) — Expected: 모두 PASS
 - [ ] **Step 5: 커밋** — `git add tools/ops/ops_core.py tools/ops/test/test_ops_core.py && git commit -m "feat(ops): 운영 화면 판단 — 요청 검사 · 조작 해석 · 막는 조건"`
 
 ### Task 5: `ops_sys.py` — 상태 읽기와 명령 실행
