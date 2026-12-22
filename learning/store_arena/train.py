@@ -5,6 +5,7 @@ PPO 설정은 goal_reach 와 같고, 청크마다 --resume <model_*.pt> 로 이�
 """
 
 import argparse
+import dataclasses
 import json
 import os
 import sys
@@ -80,6 +81,15 @@ parser.add_argument(
     default=0.0,
     help="std of the --caps_spatial noise, in units of the actor's normalised observations",
 )
+parser.add_argument(
+    "--imitate_band",
+    type=str,
+    default="",
+    metavar="NAME=VALUE[,...]",
+    help="imitate the strip rule (person_band.py, true person state) instead of PPO: the policy drives, the answer is "
+    "a stop where the rule would hold and the --init policy elsewhere (band_imitation.py); the value is the rule's "
+    "settings, e.g. rest_s=0.5. Needs --init; no --resume, --init_std, --symmetry or --caps_*",
+)
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -98,6 +108,13 @@ def main():
     caps_settings = run_config.caps_settings(*caps)
     if max(init_std) > 0 and (args_cli.resume or not args_cli.init):
         raise SystemExit("--init_std needs --init and no --resume (a resumed chunk keeps its std)")
+    band = None
+    if args_cli.imitate_band:
+        import person_band
+
+        if args_cli.resume or not args_cli.init or max(init_std) > 0 or sym_settings or caps_settings:
+            raise SystemExit("--imitate_band needs --init and no --resume, --init_std, --symmetry or --caps_*")
+        band = person_band.parse_band("watch," + args_cli.imitate_band)
     task_over, arena_over = arena.split_overrides(args_cli.set)
     env_cfg = sae.StoreArenaEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
@@ -142,6 +159,9 @@ def main():
             # CAPS: 행동 평균의 매끄러움 손실을 더하는 PPO 하위 클래스 (계수가 0 이면 PPO 그대로)
             for key, value in caps_settings.items():
                 setattr(agent_cfg.algorithm, key, value)
+        if band:
+            agent_cfg.algorithm.class_name = run_config.IMITATE_CLASS_NAME
+            agent_cfg.algorithm.learning_rate = run_config.IMITATE_LR
         agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, check_rsl_rl_version())
         env_cfg.metrics_every = agent_cfg.num_steps_per_env
         # 설정 스냅샷: 학습 전에 써서 중간에 멈춘 실행도 무엇으로 돌았는지 남는다
@@ -159,6 +179,7 @@ def main():
             caps_temporal=caps[0],
             caps_spatial=caps[1],
             caps_sigma=caps[2],
+            imitate_band=args_cli.imitate_band,
             task_spec=arena.ts.make_spec(task_over),
             arena_spec=arena.make_arena_spec(arena_over),
             agent=agent_cfg.to_dict() if hasattr(agent_cfg, "to_dict") else dict(agent_cfg),
@@ -169,6 +190,8 @@ def main():
         env = sae.StoreArenaEnv(env_cfg)
         t_env = time.time() - t0
         routes = env.routes
+        if band:
+            env.set_person_band(*band)
         env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
         runner = create_rsl_rl_runner(env, agent_cfg, log_dir=out)
         if args_cli.resume:
@@ -187,6 +210,8 @@ def main():
                 print(
                     f"[ARENA] action std reset {old_std} -> {dist.std_param.detach().cpu().tolist()}"
                 )
+        if band:
+            runner.alg.start(env.unwrapped, args_cli.max_iterations)
         t1 = time.time()
         runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
         torch.cuda.synchronize()
@@ -202,6 +227,7 @@ def main():
             "init_std": list(init_std),
             "symmetry": args_cli.symmetry,
             "caps": run_config.caps_record(*caps),
+            "imitate_band": dataclasses.asdict(band[1]) if band else None,
             "run_config_sha256": config_sha,
             "spec_overrides": task_over,
             "arena_overrides": arena_over,

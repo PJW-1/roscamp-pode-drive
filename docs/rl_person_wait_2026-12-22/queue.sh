@@ -13,11 +13,15 @@
 # person state) ruleN_s1 ruleN_s2 (the detections the policy gets). Use ROOT=/d/isaac/runs/store_arena/band_1222.
 # teach: the strip rule as the teacher (true person state, the person rests at least 0.5 s at an end), the same three
 # evaluations, strict judge; docs/rl_band_imitation_2026-12-22.md. Use ROOT=/d/isaac/runs/store_arena/im_1222/teach.
+# imit_smoke: 20 imitation iterations with 256 envs, seed 3 (wiring only). imit: 300 iterations that imitate ruleR from the
+# r0vp checkpoint of the same seed, three evaluations with the teacher's view recorded (watch), strict judge. imit_ppo: 300
+# PPO iterations with the r3b arguments from the last imitation model, only when the judge says ppo_next. Same document,
+# 3 and 4. Use ROOT=/d/isaac/runs/store_arena/im_1222. Runs: ia_s1 ia_s2, iap_s1 iap_s2.
 # A finished step is skipped. A folder that exists without a finished step is never reused: the queue stops, and the
 # run needs another result folder (ROOT=...) - user, 2026-12-22.
 set -u
 SRC=${1:?frozen source dir (freeze.sh)}
-STAGE=${2:?smoke, diag, r3, more, band_try, band or teach}
+STAGE=${2:?smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit or imit_ppo}
 shift 2
 SRC=$(cd "$SRC" && pwd) || exit 2
 [ -f "$SRC/SOURCE_SHA" ] && [ -f "$SRC/BASE_SHA" ] || { echo "$SRC: make it with freeze.sh"; exit 2; }
@@ -64,8 +68,9 @@ case "$STAGE" in
   diag) R=$ROOT/diag ;;
   r3 | more) R=$ROOT/runs ;;
   band_try) R=$ROOT/try_${SHA:0:12} ;;
-  band | teach) R=$ROOT/runs ;;
-  *) echo "smoke, diag, r3, more, band_try, band or teach"; exit 2 ;;
+  band | teach | imit | imit_ppo) R=$ROOT/runs ;;
+  imit_smoke) R=$ROOT/smoke_${SHA:0:12} ;;
+  *) echo "smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit or imit_ppo"; exit 2 ;;
 esac
 mkdir -p "$R"
 if [ -f "$R/SOURCE_SHA" ] && [ "$(cat "$R/SOURCE_SHA")" != "$SHA" ]; then
@@ -106,6 +111,17 @@ evals() {  # run name, checkpoint (default: its last model), extra arguments: th
     play "e_$1_$cell" "${2:-$(last_model "$R/t_$1")}" $cargs $SEES ${3:-} || rc=1
   done
   return $rc
+}
+TEACHER=rest_s=0.5
+imitate() {  # tag, seed, envs, iterations, start checkpoint (its actor answers where the rule does not hold)
+  local out="model_$((2343 + $4 - 1)).pt"
+  # shellcheck disable=SC2086,SC2046
+  step "$1" "$out" "$PY" "$S/train.py" --out "$R/$1" --viz none --num_envs "$3" --max_iterations "$4" --seed "$2" \
+    --init "$5" --imitate_band "$TEACHER" $BASE $(cand_sets r3b)
+}
+judge_imit() {  # run names -> json, md; exit 0 only when every run is there
+  "$PY" "$S/person_wait_judge.py" imit "$R" "$PV21" "$R/$1.json" "$R/$1.md" "$1"
+  case $? in 0) ;; 3) echo "$1 not judged yet: the other seed is missing" ;; *) echo "the judge failed"; return 1 ;; esac
 }
 cd /d/isaac/IsaacLab || exit 2
 case "$STAGE" in
@@ -156,10 +172,34 @@ case "$STAGE" in
   teach)
     FAIL=0
     for k in 1 2; do
-      evals "ruleR_s$k" "$PV21/t_r0vp_s$k/model_2343.pt" "--person_band true,rest_s=0.5" || FAIL=1
+      evals "ruleR_s$k" "$PV21/t_r0vp_s$k/model_2343.pt" "--person_band true,$TEACHER" || FAIL=1
     done
     "$PY" "$S/person_wait_judge.py" imit "$R" "$PV21" "$R/teach.json" "$R/teach.md" ruleR || FAIL=1
     exit $FAIL ;;
+  imit_smoke)
+    imitate chk_ia 3 256 20 "$PV21/t_r0vp_s1/model_2343.pt" || exit 1
+    # shellcheck disable=SC2086
+    step chk_watch eval.json "$PY" "$S/play.py" --out "$R/chk_watch" --viz none --checkpoint "$R/chk_ia/model_2362.pt" \
+      --num_envs 256 --episodes 1 --seed 11 $CELL_xcross $SEES --person_band "watch,$TEACHER" || exit 1 ;;
+  imit)
+    for run in ${*:-ia_s1 ia_s2}; do
+      case "$run" in ia_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
+      k=${run##*_s}
+      imitate "t_$run" "$k" 4096 300 "$PV21/t_r0vp_s$k/model_2343.pt" || exit 1
+      evals "$run" "$R/t_$run/model_2642.pt" "--person_band watch,$TEACHER" || exit 1
+    done
+    judge_imit ia || exit 1 ;;
+  imit_ppo)
+    grep -q '"ppo_next": true' "$R/ia.json" || { echo "ia.json does not ask for PPO"; exit 2; }
+    for run in ${*:-iap_s1 iap_s2}; do
+      case "$run" in iap_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
+      k=${run##*_s}
+      # shellcheck disable=SC2086,SC2046
+      step "t_$run" "model_2941.pt" "$PY" "$S/train.py" --out "$R/t_$run" --viz none --num_envs 4096 --max_iterations 300 \
+        --seed "$k" --init "$R/t_ia_s$k/model_2642.pt" --symmetry aug $BASE $(cand_sets r3b) || exit 1
+      evals "$run" "$R/t_$run/model_2941.pt" "--person_band watch,$TEACHER" || exit 1
+    done
+    judge_imit iap || exit 1 ;;
   more)
     [ $# -gt 0 ] || { echo "more needs run names"; exit 2; }
     for run in "$@"; do

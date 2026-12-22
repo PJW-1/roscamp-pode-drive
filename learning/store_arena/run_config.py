@@ -25,6 +25,9 @@ SYMMETRY_MODES = ("off", "aug", "loss", "both")
 MIRROR_LOSS_COEFF = 1.0
 # --caps_*: 계수가 하나라도 0 보다 크면 이 PPO 하위 클래스 (goal_reach/caps_ppo.py) 로 학습
 CAPS_CLASS_NAME = "caps_ppo:CapsPPO"
+# --imitate_band: 띠 규칙을 선생으로 따라 배우기 (band_imitation.py). 학습률은 처음 값, 끝까지 곧게 1/10 로 줄임
+IMITATE_CLASS_NAME = "band_imitation:BandImitation"
+IMITATE_LR = 1.0e-3
 
 
 def _git(*args: str) -> str:
@@ -78,6 +81,7 @@ def build(
     caps_temporal: float = 0.0,
     caps_spatial: float = 0.0,
     caps_sigma: float = 0.0,
+    imitate_band: str = "",
 ) -> dict:
     """run_config.json 내용. task_spec, arena_spec 은 dataclass, agent 는 dict."""
     return {
@@ -93,6 +97,7 @@ def build(
         "init_std": list(parse_init_std(init_std)),
         "symmetry": {"mode": symmetry, **(symmetry_settings(symmetry, mirror_loss_coeff) or {})},
         "caps": caps_record(caps_temporal, caps_spatial, caps_sigma),
+        "imitate_band": imitate_band,
         "task_spec": dataclasses.asdict(task_spec),
         "arena_spec": dataclasses.asdict(arena_spec),
         "agent": agent,
