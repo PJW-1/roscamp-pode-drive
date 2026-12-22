@@ -1118,6 +1118,7 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
 
     def _get_dones(self) -> tuple[torch.Tensor, torch.Tensor]:
         xy, yaw = self.robot_pose()
+        self.end_pose = torch.cat((xy, yaw[:, None]), -1)  # 스텝 끝 자세: 끝난 env 는 바로 뒤에 새 자리로 옮겨짐
         self._follow(torch.arange(self.num_envs, device=self.device), xy, yaw)
         self.mover_gap = torch.minimum(self.mover_gap, self.mover_gaps(xy))
         self.robot_gap_min = torch.minimum(self.robot_gap_min, self.robot_gaps(xy))

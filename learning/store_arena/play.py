@@ -270,10 +270,16 @@ def main():
         K = min(args_cli.track, n)
         traj = {"xy": [], "done": [], "route": [], "cmd": [], "mover_xy": [], "mover_on": []}
         traj.update(robot_xy=[], robot_on=[], outcome=[])  # outcome: 끝난 스텝에 키 인덱스, 아니면 -1
+        traj.update(pose=[], next_pose=[])  # (x, y, yaw): 스텝 끝 (끝난 스텝도 옮기기 전), 다음 스텝의 시작
         traj.update(front_m=[])  # 정면 30 deg 이내 최소 라이다 거리
         traj.update(w_body=[])  # 측정 yaw 속도 (인계 시작은 돌면서 시작)
         n_rays = raw.lidar_ranges().shape[1]  # 레이는 -180 deg 부터: 정면은 n_rays // 2
         front = slice(n_rays // 2 - n_rays // 12, n_rays // 2 + n_rays // 12 + 1)
+
+        def pose_now():
+            at, yaw = raw.robot_pose()
+            return torch.cat((at, yaw[:, None]), -1)[:K].cpu().numpy()
+
         # 센 에피소드별: 최소 mover 간격, 최소 로봇 간격, 결과 인덱스, 충돌 원인
         gaps, rgaps, codes, hits = [], [], [], []
         grazes, corners = [], []  # 센 에피소드별: 스침 충돌만 여부, 코너 시작 여부
@@ -299,6 +305,7 @@ def main():
         bands = []  # 띠 규칙의 에피소드 끝 상태 (person_band.STATE, 선 시간 합, 띠 구간까지 남은 경로)
         splus_d, splus_wait = [], []  # 출발 거리 d, 사람이 끝까지 출발하지 않았는지
         route = raw.route.clone()
+        first_pose = pose_now()
         step = 0
         dump_obs, dump_act = [], []  # --dump_obs: 앞쪽 스텝의 액터 관측과 결정적 행동
         shown = time.monotonic()
@@ -376,6 +383,8 @@ def main():
             traj["outcome"].append(torch.where(d, o_all, -1)[:K].cpu().numpy())
             pos, _ = raw.robot_pose()
             traj["xy"].append(pos[:K].cpu().numpy())
+            traj["pose"].append(raw.end_pose[:K].cpu().numpy())
+            traj["next_pose"].append(pose_now())
             traj["done"].append(d[:K].cpu().numpy())
             traj["route"].append(route[:K].cpu().numpy())
             traj["cmd"].append(raw.cmd[:K].cpu().numpy())
@@ -546,6 +555,7 @@ def main():
         np.savez_compressed(
             os.path.join(args_cli.out, "rollouts.npz"),
             **{k: v for k, v in tz.items() if k != "dt"},
+            first_pose=first_pose,
             path=routes.path,
             npts=routes.npts,
             obstacle_xy=routes.obstacle_xy,
