@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""한 장면: scene.py <drop|clear|back_box|back_clear|control> <판 폴더>. README 1절. 판정은 judge.json"""
+"""한 장면: scene.py <drop|clear|back_box|back_clear|control|back_drop|back_far> <판 폴더>. README 1절 · 5절. 판정은 judge.json"""
 import csv
 import json
 import math
@@ -34,6 +34,7 @@ SCENE, OUT, NS = sys.argv[1], Path(sys.argv[2]), "pode1"
 SIZE = (0.10, 0.10, 0.25)
 START = ((1.60, 0.887), (1.35, 0.887))
 DROP_AHEAD, DROP_AFTER, BACK_GAP, RTF_MIN = 0.38, 0.03, 0.10, 0.9
+BACK_M = {"back_box": 0.15, "back_clear": 0.10, "back_drop": 0.15, "back_far": 0.15}  # 0.15 = 에이전트 후진의 상한
 P = "ros__parameters"
 SRC = Path(os.environ["SRC"])
 LOCAL = yaml.safe_load((SRC / "pode/pode_nav_config/params/nav2_params.yaml").read_text())[
@@ -177,7 +178,12 @@ def run(n, rec):
     first = len(n.rows)
     t0, w0 = n.truth[0], time.monotonic()
     if SCENE.startswith("back"):
-        handle, res = n.go(n.back, Retreat.Goal(distance_m=0.15 if SCENE == "back_box" else 0.10, speed_mps=0.05))
+        handle, res = n.go(n.back, Retreat.Goal(distance_m=BACK_M[SCENE], speed_mps=0.05))
+        if SCENE == "back_drop":  # 물러나는 도중에 놓는다. 자리는 다와 같다(처음 몸 뒤 0.10 m)
+            assert n.wait(lambda: n.truth[1][0] - x0 >= DROP_AFTER, 20.0), (
+                f"did not start: {res.result().result.reason if res.done() else 'still running'}")
+            rec["placed"] = n.drop(x0 - REAR + BACK_GAP + SIZE[0] / 2, y0)
+            rec["gap_when_placed_m"] = round(gap(n.truth[1], n.box), 3)
     else:
         at = n.state.pose
         handle, res = n.go(n.move, n.line("CONTROL" if SCENE == "control" else "AGENT", (at.x - 0.5, at.y)))
@@ -209,7 +215,9 @@ def run(n, rec):
     rec["pass"] = {
         "drop": lambda: rec["min_gap_m"] > 0 and why == "NAV_ABORTED" and rec["came_back_m"] <= 0.01,
         "clear": lambda: ok is True, "back_clear": lambda: ok is True,
+        "back_far": lambda: ok is True and rec["moved_m"] > BACK_GAP,
         "back_box": lambda: rec["min_gap_m"] > 0 and ok is False,
+        "back_drop": lambda: rec["min_gap_m"] > 0 and ok is False,
         "control": lambda: rec["min_gap_m"] == 0.0}[SCENE]()
     rec["verdict"] = "INVALID" if not valid else "PASS" if rec["pass"] else "FAIL"
 
