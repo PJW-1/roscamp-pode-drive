@@ -71,12 +71,49 @@ bash learning/gpu_run.sh "ros2 link check" /d/isaac/IsaacLab/.venv/Scripts/pytho
 | 받은 주기(실제 시각) | clock 80, odom · tf · joint_states · truth 25, scan 9 Hz 이상 | |
 | TF | odom → base_footprint → base_link → rplidar_mount → rplidar_link가 이어지고, 이은 라이다 자리가 1 mm 안 | |
 
+### 첫 판 trial_1 (12-22 14:25, 커밋 1e2fb0184): 합격
+
+결과 폴더 `D:/isaac/runs/isaac_ros2/trial_1`. 기준을 커밋한 뒤 처음 돌린 판이다.
+
+| 무엇 | 명령 | 참 | 오도메트리 | 참 - 명령 | 오도메트리 - 참 |
+|---|---|---|---|---|---|
+| 앞 0.10 m/s 5 s | 500.0 mm | 499.1 mm | 499.3 mm | -0.9 mm | +0.2 mm |
+| 왼쪽 0.5 rad/s 6 s | 171.89도 | 169.28도 | 171.05도 | -2.61도 | +1.77도 |
+
+- 앞으로 갈 때 옆으로 2.6 mm, 방향 0.74도 틀어졌다. 회전 때 자리는 0.4 mm 옮겨졌다.
+- scan: 네 벽을 똑바로 보는 레이는 세 자세 모두 0.1 mm 안. 레이 360개의 95 %값은 0.3 ~ 0.9 mm. 자기 몸에 맞은 레이 0개.
+- TF는 끝까지 이어졌다. 실제 시각 대비 시뮬 속도 1.000배, scan 한 번 계산 최대 12.5 ms.
+- 받은 주기: clock 100.0, odom · tf · joint_states · sim/truth 33.3, **scan 9.05 Hz**(기준 9에 겨우 듦). 까닭을 찾아 고쳤다(아래).
+
+### scan이 빠지던 까닭과 고침
+
+`drive_check.py`는 Nav2처럼 scan을 best effort로 받는다. bag은 reliable로 받아 182개가 다 있었다. 세는 방식이 아니라 전송에서 실제로 빠졌다:
+scan 한 개가 약 1.5 kB라 IP 단에서 두 조각이 나고, 다른 주제와 함께 올 때 WSL까지 다 오지 못한다.
+Isaac 없이 같은 주제를 내는 대역으로 15 s씩 두 번 재니 150개 중 106 · 94개만 받았다. Windows 쪽 Fast DDS가 1400바이트로 쪼개 보내게 하니 150 · 150개를 받았다.
+`ros_link.py`의 Windows 쪽 설정에 넣었다. WSL 쪽 설정은 그대로다(Nav2 노드끼리의 큰 지도 전송이 느려지지 않게). 기준 9 Hz는 바꾸지 않았다.
+
+### Nav2 확인의 판정 기준 (판 전에 정함)
+
+`nav_check.sh`가 `pode_nav_config`의 `nav2.launch.py`를 값 하나 바꾸지 않고 임시 경기장 지도로 띄우고, (0.40, 0.49, 0도)에서 (1.20, 0.35, 0도)로 목표 하나를 보낸다.
+Nav2는 이미 빌드된 WSL `~/kd1214_ws/install`(12-14 시연 묶음)을 읽기만 한다. 도킹 · 관제 · pode_fsm은 띄우지 않는다.
+
+| 무엇 | 기준 |
+|---|---|
+| Nav2 결과 | STATUS_SUCCEEDED, 60 s 안 |
+| 끝난 자리의 참 자세와 목표 | 80 mm 이하 (Nav2 도착 허용 50 mm + AMCL 오차 몫 30 mm) |
+| 끝난 때 AMCL 자세와 참 자세 | 30 mm 이하 |
+
+목표 방향은 기준에 넣지 않고 적기만 한다.
+
 ### 돌리는 법 (Git Bash)
 
 ```bash
 # 주행 확인 한 판(WSL 쪽까지 같이 띄움, 2분쯤). 결과: verdict.json, scans.json, received.csv, truth.csv, bag/
 bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge" \
   bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름>
+# Nav2 확인 한 판: 브리지는 /pode1 이름으로 띄우고 WSL 쪽은 nav_check.sh를 쓴다. 결과: nav.json, nav_truth.csv, nav2.txt
+bash C:/Users/pjw/ros2camp/isaac_scripts/65ea7f59f/gpu_run.sh "isaac-ros2 bridge" \
+  env CHECK=nav_check.sh bash learning/isaac_ros2/run_drive_check.sh D:/isaac/runs/isaac_ros2/<새 이름> --ns pode1
 # Isaac 없이 도는 시험
 python -m pytest learning/isaac_ros2 -p no:cacheprovider
 ```
