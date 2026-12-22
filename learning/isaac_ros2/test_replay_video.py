@@ -41,9 +41,9 @@ def test_a_touch_stays_on_the_screen_from_when_it_happened():
 
 
 def test_a_failed_plan_is_said_only_when_the_record_has_one():
-    assert "길을 찾지 못" not in rv.phases(agent(), FAULT)[1][3] and "4.6 cm 틀리게 알려" in rv.phases(agent(), FAULT)[1][3]
+    assert "실패" not in rv.phases(agent(), FAULT)[1][3] and "4.6 cm 틀리게 알려" in rv.phases(agent(), FAULT)[1][3]
     a = agent(events=[dict(t=9.0, code="NAV_ABORTED", detail=""), dict(t=12.1, code="AGENT_TRIGGER", detail="plan_fail: NAV_ABORTED at (0, 0)")])
-    assert "1.6초 뒤 관제가 길을 찾지 못했다" in rv.phases(a, FAULT)[1][3]
+    assert "1.6초 뒤 이동이 실패했다" in rv.phases(a, FAULT)[1][3]
 
 
 def test_only_a_judged_run_with_a_placed_robot_is_drawn():

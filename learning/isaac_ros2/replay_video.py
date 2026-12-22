@@ -83,7 +83,7 @@ def phases(agent: dict, fault: dict) -> list[tuple[float, str, str, str]]:
     """(시작 시각, 색, 큰 글씨, 설명)을 시간 차례로."""
     off = math.dist(fault["spot"][:2], fault["told"][:2]) * 100
     fail = next((e["t"] for e in agent["events"] if e["t"] >= fault["placed_at"] and "NAV_ABORTED" in e["code"] + e["detail"]), None)
-    failed = "" if fail is None else f". {fail - fault['placed_at']:.1f}초 뒤 관제가 길을 찾지 못했다"
+    failed = "" if fail is None else f". {fail - fault['placed_at']:.1f}초 뒤 이동이 실패했다고 관제에 보고됐다"
     out = [(-math.inf, BLUE, "달리는 중", "칸에서 나와 목표로 간다"),
            (fault["placed_at"], RED, "막힘", f"시험을 위해 막힌 자리로 옮기고 위치를 {off:.1f} cm 틀리게 알려 줬다{failed}")]
     done, ok = end_of_story(agent)
