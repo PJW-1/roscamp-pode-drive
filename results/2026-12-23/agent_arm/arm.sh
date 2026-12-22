@@ -3,9 +3,9 @@
 # cmp_batch.sh가 못 지키는 것 셋을 여기서 지킨다. 판 도구(agent_gz · agent_pick)는 해시를 견주므로 이 폴더에 따로 둔다
 #   1. 넣지 못한 고장(pick.json의 short)이 있는 판은 세지 않고 다시 돈다
 #   2. 판마다 시작 전의 기억을 두었다가 세지 않는 판이면 되돌린다
-#   3. API가 크레딧 · 키 때문에 거절하면 그 판을 세지 않고 거기서 멈춘다(exit 7)
+#   3. API가 거절하거나(400 ~ 404: 크레딧 · 키 · 잘못된 요청) 가짜 응답이 섞이면 그 판을 세지 않고 거기서 멈춘다(exit 7)
 # 세지 않는 판은 b · c를 붙여 두 번까지 다시 돌고, 그래도 안 되면 멈춘다(exit 5). 같은 까닭의 무효가 두 번 잇달아 나와도 멈춘다(cmp_batch.sh와 같음)
-# 기억은 빈 채로 A1에서 시작한다. 나누어 돌 때는 남은 판 이름만 준다(기억을 이어 쓴다)
+# 한 번에 하나만 띄운다(기억 파일 하나를 이어 쓴다). 기억은 빈 채로 A1에서 시작한다. 나누어 돌 때는 남은 판 이름만 준다(기억을 이어 쓴다)
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); GZ=$(readlink -f "$HERE/../../2026-12-22/agent_gz")
 export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/agentcmp}
 [ -n "${AGENT_ENV_DIR:-}" ] || { echo "set AGENT_ENV_DIR to the folder of .env"; exit 2; }
@@ -34,7 +34,7 @@ for base in ${*:-A1 B1 A2 B2 A3 B3}; do
     [ -z "$said" ] && [ $rc = 0 ] && { ok=1; last=; break; }
     [ ! -e "$MEM" ] || cp "$MEM" "$KEEP/$name.after_uncounted.jsonl"
     restore "$name"
-    [ $rc != 7 ] || { echo "the API refused for credit or key: stopped at $name"; exit 7; }
+    [ $rc != 7 ] || { echo "the API refused (credit, key or request) or the answers were fake: stopped at $name"; exit 7; }
     said=$(echo "$said" | sed 's/[-0-9.][-0-9.]*/#/g')  # 숫자를 지워 같은 까닭끼리 같게
     [ -z "$said" ] || [ "$said" != "$last" ] || { echo "same invalid reason twice in a row: stopped"; exit 5; }
     last=$said; sleep 20

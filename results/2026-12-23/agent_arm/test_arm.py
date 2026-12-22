@@ -30,8 +30,8 @@ CREDIT = "error: BadRequestError: 400 Your credit balance is too low to access t
     ("error: BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'long text cut", {}, 7),  # 문구가 잘려도 번호로 안다
     ("no_action: the shelf shows credit balance and error code: 403", {}, 0),  # 모델이 쓴 글은 거절이 아니다
     ("", {"short": ["P1"]}, 4),
-    ("", {"decisions": {"fake": 1, "llm": 2}}, 4),
-    ("", {"usage": {"fake_calls": 1.0}}, 4),
+    ("", {"decisions": {"fake": 1, "llm": 2}}, 7),
+    ("", {"usage": {"fake_calls": 1.0}, "short": ["P1"]}, 7),
 ])
 def test_which_runs_count(tmp_path, handoff, pick, rc):
     rows = [{"t": 5.0, "out": "EventOut", "level": "INFO", "code": "AGENT_DECISION", "detail": "llm back_up {'distance_m': 0.1} in 2.10 s, calls 1: free behind", "robot": "pode1"}]
