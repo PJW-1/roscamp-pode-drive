@@ -22,4 +22,4 @@ for text in sys.argv[3:]:
         last=int(idx[-1]); seen=v[:last+1,e].nonzero()[:,0]
         go.append(bool(v[last,e])); blind.append((last-int(seen[-1]))*0.05 if len(seen) else 99.)
     b=torch.tensor(blind)
-    print("%-42s coll %.1f timeout %.1f | waiting steps with the person in view %.1f %% | at the start signal in view %.1f %%, unseen for s p50 %.2f p90 %.2f (%d waits)"%(text,r["collision"],r["timeout"],100*v[still].float().mean(),100*sum(go)/len(go),b.quantile(.5),b.quantile(.9),len(go)),flush=True)
+    print("%-42s coll %.1f timeout %.1f | waiting steps with the person in view %.1f %% | last standing step before moving on (successes) in view %.1f %%, unseen for s p50 %.2f p90 %.2f (%d waits)"%(text,r["collision"],r["timeout"],100*v[still].float().mean(),100*sum(go)/len(go),b.quantile(.5),b.quantile(.9),len(go)),flush=True)
