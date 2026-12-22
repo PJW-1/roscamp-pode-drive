@@ -51,7 +51,26 @@ def test_load_ends_on_the_last_pose_before_the_robot_is_moved(tmp_path):
     assert ep["gap"] == pytest.approx(0.004) and ep["name"] == "벽" and ep["graze"] and ep["seconds"] == pytest.approx(0.15)
     assert cv.lines_of(ep)[0] == "스침"
     (hit,) = cv.load(write(tmp_path / "b", 0.060, graze=0))  # 접촉 센서로 끝난 것: 스침이라고 하지 않는다
-    assert cv.lines_of(hit)[0] == "부딪힘"
+    word, _, notes = cv.lines_of(hit)
+    assert word == "부딪힘" and "닿아" in notes[1] and "5 mm" not in notes[1]
+
+
+def test_each_episode_says_itself_whether_it_was_a_graze(tmp_path):
+    folder = write(tmp_path / "a", 0.051, graze=1)
+    e = dict(np.load(tmp_path / "a" / "episodes.npz"))
+    np.savez(tmp_path / "a" / "episodes.npz", **e, graze=[False])  # 합계와 달라도 에피소드의 기록을 믿는다
+    assert not cv.load(folder)[0]["graze"]
+
+
+def test_old_records_that_mix_grazes_and_contacts_are_refused(tmp_path):
+    folder = write(tmp_path / "a", 0.051, graze=2)  # 에피소드별 기록이 없고 합계로는 나눌 수 없다
+    with pytest.raises(SystemExit):
+        cv.load(folder)
+
+
+def test_the_score_on_the_last_card_is_counted_from_the_shown_runs():
+    ok, bad = {"code": "success"}, {"code": "collision"}
+    assert cv.score([(bad, ok), (ok, ok), (bad, bad)]) == (1, 2)
 
 
 @pytest.mark.parametrize("bad", [dict(last_y=0.060), dict(last_y=0.051, hit=1), dict(last_y=0.051, pose=False)])

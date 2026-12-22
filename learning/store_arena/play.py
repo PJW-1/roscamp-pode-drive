@@ -536,6 +536,7 @@ def main():
             length_s=ep_len,
             hit_kind=hits,
             hit_kinds=np.array(sae.HIT_KINDS),
+            graze=np.array(grazes, dtype=bool),  # 접촉 센서가 아니라 발자국 여유로 끝난 충돌
             scenario=scen_ids,
             scenario_names=np.array(raw.scen_names),
             cross=crosses[:, 0],

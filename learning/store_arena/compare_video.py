@@ -84,7 +84,13 @@ def load(folder: str) -> list[dict]:
         raise SystemExit(f"{folder}: needs one env and {1 / FPS} s steps")
     with open(os.path.join(folder, "eval.json"), encoding="utf-8") as f:
         report = json.load(f)
-    all_graze = report["collisions_graze_only"] == int((e["code"] == 1).sum())
+    hits, n_graze = e["code"] == 1, report["collisions_graze_only"]
+    if "graze" in e.files:
+        grazes = e["graze"].astype(bool)
+    elif n_graze in (0, int(hits.sum())):  # 앞 기록에는 합계만 있다: 모두 스침이거나 하나도 아닐 때만 나눌 수 있다
+        grazes = hits & (n_graze > 0)
+    else:
+        raise SystemExit(f"{folder}: {n_graze} of {int(hits.sum())} collisions are grazes, run play.py again to know which")
     out, begin, at = [], 0, z["first_pose"][0]
     for k, end in enumerate(np.flatnonzero(z["done"][:, 0])):
         route = int(z["route"][end, 0])
@@ -95,11 +101,11 @@ def load(folder: str) -> list[dict]:
         name = rect_name(i, len(z["boxes"]))
         if code == "collision":
             hit = str(e["hit_kinds"][int(e["hit_kind"][k])])
-            if all_graze and gap > GRAZE_M + 5e-4:
+            if grazes[k] and gap > GRAZE_M + 5e-4:
                 raise SystemExit(f"{folder} episode {k}: graze, but the last pose is {gap * 1000:.1f} mm away")
             if (hit == "box") != (name == "상자"):
                 raise SystemExit(f"{folder} episode {k}: hit {hit}, but the nearest is {name}")
-        out.append(dict(row=int(e["stuck_row"][k]), kind=ss.KINDS[int(e["stuck_kind"][k])], code=code, graze=all_graze,
+        out.append(dict(row=int(e["stuck_row"][k]), kind=ss.KINDS[int(e["stuck_kind"][k])], code=code, graze=bool(grazes[k]),
                         poses=poses, rects=rects, n_static=len(z["boxes"]), goal=z["path"][route][z["npts"][route] - 1],
                         gap=gap, on_body=on_body, on_rect=on_rect, name=name, seconds=len(poses[1:]) / FPS))
         begin, at = end + 1, z["next_pose"][end, 0]
@@ -244,14 +250,20 @@ def closeup(size, ep: dict, i: int, zones, zoom: float) -> "Pen":
     return pen
 
 
+def score(pairs) -> tuple[int, int]:
+    """보여 준 장면에서 왼쪽과 오른쪽이 도착한 수."""
+    return tuple(sum(pair[side]["code"] == "success" for pair in pairs) for side in (0, 1))
+
+
 def lines_of(ep: dict) -> tuple[str, str, list[str]]:
     """끝난 뒤의 (큰 글씨, 색, 설명 줄)."""
     t = f"{ep['seconds']:.2f}초 만에"
     if ep["code"] == "success":
         return "도착", GOOD, [t, f"목표 {GOAL_M * 100:.0f} cm 안에 들어옴"]
     if ep["code"] == "collision":
-        word = "스침" if ep["graze"] else "부딪힘"
-        return word, BAD, [t, f"{ep['name']}에 {GRAZE_M * 1000:.0f} mm 안으로 다가가 실패"]
+        if ep["graze"]:
+            return "스침", BAD, [t, f"{ep['name']}에 {GRAZE_M * 1000:.0f} mm 안으로 다가가 실패"]
+        return "부딪힘", BAD, [t, f"{ep['name']}에 닿아 실패"]
     return {"timeout": "시간 초과", "oob": "벗어남"}[ep["code"]], BAD, [t, "목표에 가지 못함"]
 
 
@@ -330,7 +342,7 @@ def intro_frame(titles, count: int):
     return pen.done()
 
 
-def table_frame(t: dict, titles, rows):
+def table_frame(t: dict, titles, rows, shown):
     pen, n = Pen(), t["n"]
     pen.box((0, 0, W, 84), fill=INK)
     pen.text((30, 42), f"처음 보는 갇힌 자세 {n}개 전체의 결과", 40, "#ffffff", True, "lm")
@@ -351,7 +363,7 @@ def table_frame(t: dict, titles, rows):
         line(492 + k * 54, (f"{name} ({m}개)", f"{a * 100:.1f} %", f"{b * 100:.1f} %"), 34)
     pen.box((80, 660, W - 80, 846), fill="#fff4dc", outline="#d99a1c", width=3, radius=12)
     one, two = (name.split(" (")[0] for name in titles)
-    pick = f"영상의 세 자세({', '.join(map(str, rows))}번)는 차이가 나는 것을 골랐다. 그래서 영상의 0 대 {len(rows)}은 평소 실력이 아니다."
+    pick = f"영상의 세 자세({', '.join(map(str, rows))}번)는 차이가 나는 것을 골랐다. 그래서 영상의 {shown[0]} 대 {shown[1]}은 평소 실력이 아니다."
     pool = "" if t["pool"] is None else f"{one}은 스치거나 부딪히고 {two}은 두 번 학습한 것이 모두 도착한 {len(t['pool'])}개 가운데서 뽑았다. "
     pen.text((110, 705), pick, 31, INK, True, "lm")
     pen.text((110, 755), pool + "실력은 위의 전체 결과로 본다.", 28, INK, False, "lm")
@@ -416,7 +428,7 @@ def main() -> int:
         x, y = pair
         print(f"scene {k}: row {x['row']} {x['kind']}: left {x['code']} {x['seconds']:.2f} s {x['name']} {x['gap'] * 1000:.2f} mm, "
               f"right {y['code']} {y['seconds']:.2f} s", flush=True)
-    put(table_frame(t, titles, rows), round(TABLE_S * FPS), "9_table")
+    put(table_frame(t, titles, rows, score(pairs)), round(TABLE_S * FPS), "9_table")
     enc.stdin.close()
     if enc.wait() != 0:
         raise SystemExit("ffmpeg failed")
