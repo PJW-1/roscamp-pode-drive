@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# 키트가 부르는 ssh를 감싼다: 원격 명령 앞에 디스커버리 서버 주소와 ESTOP_REQUIRED=1(비상정지를 따름)을 붙이고, IT_DIRS에 적힌 로봇은 그 폴더를 홈으로 쓴다.
+# IT_SSH는 시험용(가짜 ssh)
+real=${IT_SSH:-/usr/bin/ssh}
+opts=()
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o|-l|-p|-i|-F) opts+=("$1" "$2"); shift 2 ;;
+    -*) opts+=("$1"); shift ;;
+    *) break ;;
+  esac
+done
+[ $# -ge 1 ] || exec "$real" "${opts[@]}"
+host=$1; shift
+[ $# -ge 1 ] || exec "$real" "${opts[@]}" "$host"
+[[ ${DISCOVERY_SERVER:-} =~ ^[0-9.]+:[0-9]+$ ]] || { echo "bin/ssh: DISCOVERY_SERVER가 없거나 틀림(env.sh를 source한다): '${DISCOVERY_SERVER:-}'" >&2; exit 255; }
+dir=
+for p in ${IT_DIRS:-}; do [ "${p%%=*}" = "${host#*@}" ] && dir=${p#*=}; done
+# 적히지 않은 로봇은 홈 폴더로 가지 않게 거절한다
+[ -n "$dir" ] || { echo "bin/ssh: IT_DIRS에 ${host#*@}의 폴더가 없다: 보내지 않음" >&2; exit 255; }
+pre="export DISCOVERY_SERVER=$DISCOVERY_SERVER ESTOP_REQUIRED=$([ "${NO_ESTOP:-0}" = 1 ] && echo 0 || echo 1); "
+[[ $dir =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || { echo "bin/ssh: 폴더 이름이 틀림: $dir" >&2; exit 255; }
+# 폴더가 없으면 팀원 폴더로 가지 않고 멈춘다
+pre+="[ -d ~/$dir ] || { echo '이 로봇에 ~/$dir 폴더가 없다(아직 배포 안 함)' >&2; exit 1; }; export HOME=\"\$HOME/$dir\"; "
+exec "$real" "${opts[@]}" "$host" "$pre$*"

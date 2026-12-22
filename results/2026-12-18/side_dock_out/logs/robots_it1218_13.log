@@ -1,0 +1,35 @@
+비상정지 노드 확인: 해제 상태(source=ADMIN)
+경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 이 트리에 pode_dock dock.launch.py가 없으면 launch가 멈춘다
+관제 params 확인: params clean_max_laps=1 dock_front=true clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_home_dock=true clean_route_legs=true clean_skip_parked=true clean_nav2_avoid=true clean_trim_parked=true clean_avoid_remember=true clean_wait_near_m=0 eta_profile=rpp clean_edge_corner_radius_m=0, 도킹 dock_node_robots, 가짜 팔 none
+주행 스위치: NAV_CTL=a3g NAV_PLANNER=기본 LOCAL_INFLATION=기본, 청소 로봇 pode2 안 받음(CLEANER_NAV=1이면 받음), 통로 먼저 0(운반 로봇만), 길 만들기 재시도 1(운반 로봇만), 통로 가운데 맞추기 1(운반 로봇만), joint_state_publisher 끔 1(모든 로봇), bag costmap 끔, CPU 줄이기(모든 로봇): NO_JOINT_STATES=1 POSE_RELAY=1 FSM_LEAN=0 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1
+길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)
+[pode2] recording /pode2 to /home/pinky/ifp_it1218/nav2fleet_real/bags/it1218_13 (pid 42375), log logs/bag_it1218_13.log
+[pode2] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode2] make_params: fixed-line check off
+[pode2] started (speed 0.12 m/s, group 42468), log /home/pinky/ifp_it1218/nav2fleet_real/logs/launch_181643.log
+[pode2] no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+[pode2] bringup joint_states moved to an unused name (no empty tf)
+[pode2] cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true
+[pode2] pode2 시작 (NO_JSP=1 NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1)
+[pode1] recording /pode1 to /home/pinky/ifp_it1218/nav2fleet_real/bags/it1218_13 (pid 37803), log logs/bag_it1218_13.log
+[pode1] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode1] make_params: fixed-line check off
+[pode1] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode1] started (speed 0.12 m/s, group 37902), log /home/pinky/ifp_it1218/nav2fleet_real/logs/launch_181644.log
+[pode1] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode1] rpp center on: fixed paths keep to the middle of narrow corridors (pode_rpp_center)
+[pode1] no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+[pode1] bringup joint_states moved to an unused name (no empty tf)
+[pode1] cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true plan_keep_timed:=true plan_fail_retry:=true
+[pode1] pode1 시작 (PLAN_FAIL_RETRY=1 RPP_CENTER=1 NO_JSP=1 NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 NAV_CTL=a3g KEEP_TIMED=1)
+[pode3] recording /pode3 to /home/pinky/ifp_it1218/nav2fleet_real/bags/it1218_13 (pid 42349), log logs/bag_it1218_13.log
+[pode3] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode3] make_params: fixed-line check off
+[pode3] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode3] started (speed 0.12 m/s, group 42451), log /home/pinky/ifp_it1218/nav2fleet_real/logs/launch_181644.log
+[pode3] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode3] rpp center on: fixed paths keep to the middle of narrow corridors (pode_rpp_center)
+[pode3] no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+[pode3] bringup joint_states moved to an unused name (no empty tf)
+[pode3] cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true plan_keep_timed:=true plan_fail_retry:=true
+[pode3] pode3 시작 (PLAN_FAIL_RETRY=1 RPP_CENTER=1 NO_JSP=1 NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 NAV_CTL=a3g KEEP_TIMED=1)

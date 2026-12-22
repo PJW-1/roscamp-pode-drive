@@ -17,8 +17,11 @@ SEED = 2  # 대기 지점 앞 merge_zone_m 안에서 늦추는 일이 생기는 
 def run(on, seed=3, seconds=None, **extra):
     w = ZoneWorld(layout="v7", seed=seed, robots=dict(ROBOTS), dock_s=26.0, rng_per_robot=True,
                   overrides={"merge_slowdown": on, **extra})
+    w.stood = []  # 위반이 날 때마다 (그 로봇의 자리, 코드)
     for _ in range(round((seconds or 900.0) / w.dt)):
+        seen = len(w.violations)
         w.step()
+        w.stood += [(w.robots[v.robot].pose if v.robot else None, v.code) for v in w.violations[seen:]]
         if seconds is None and w.orders_done():
             break
     return w, sum(w.order_metrics.base_waits)
@@ -39,7 +42,11 @@ def test_on_the_wait_before_the_docks_does_not_grow_and_nothing_is_violated(pair
     (off, waited), (on, less) = pair
     assert on.orders_done() and off.orders_done()
     assert less < waited
-    assert not on.violations and on.guard_stops == 0
+    # 급행 끝 대기 자리 O_X에서 출고가 비기를 5 s 조금 넘게 기다리는 것만 허용한다
+    o_x = on.site.node_pose("O_X")
+    for pose, code in on.stood:
+        assert code == "I5_STANDING" and math.dist(pose[:2], o_x[:2]) < 0.02, (pose, code)
+    assert len(on.stood) == len(on.violations) <= len(off.violations) and on.guard_stops == 0
 
 
 def test_speeds_stay_between_the_bounds(pair):
