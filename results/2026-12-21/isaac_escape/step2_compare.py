@@ -5,6 +5,7 @@
   D:\\isaac\\IsaacLab\\.venv\\Scripts\\python.exe <이 파일> E1      막힘 탈출을 배운 정책
   --rows 1153,2150 볼 자세의 번호 (기본: 아래 ROWS)
   --headless       창 없이 결과만 (미리 확인할 때)
+창은 GPU 잠금을 쥐고 띄운다: 먼저 도는 학습이나 Gazebo 가 있으면 그것이 끝난 뒤 뜨고, 보는 동안 다른 작업이 시작하지 않는다.
 """
 
 import argparse
@@ -19,6 +20,15 @@ OBS = "prev_action_obs=1 critic_privileged=1 speed_cap_obs=1 lidar_frames=3 lida
 # 3단계 평가 (esc21 e_*_held) 와 같은 장면 인자: 다르면 자세 표가 달라져 번호가 안 맞음
 SCENE = ("speed_cap_range=0.12,0.12 robot_max=2 robot_priority_prob=0.5 obstacle_demo_share=0.5 "
          "stuck_start_prob=1 stuck_set=heldout stuck_eval=1")
+
+
+GIT_BASH = "C:/Program Files/Git/bin/bash.exe"  # PATH 의 bash 는 WSL 것일 수 있음
+
+
+def locked(cmd, here):
+    """무거운 작업 잠금 (learning/gpu_run.sh) 을 쥐고 도는 명령."""
+    wrap = os.path.normpath(os.path.join(here, "..", "..", "..", "learning", "gpu_run.sh"))
+    return [GIT_BASH, *(str(c).replace("\\", "/") for c in (wrap, "step 2 window (user)", *cmd))]
 
 
 def main():
@@ -39,6 +49,9 @@ def main():
     for s in (*OBS.split(), *SCENE.split(), f"stuck_rows={a.rows}"):
         cmd += ["--set", s]
     env = dict(os.environ, PYTHONUTF8="1", OMNI_KIT_ACCEPT_EULA="YES", PXR_WORK_THREAD_LIMIT="1")
+    if not a.headless:
+        cmd = locked(cmd, here)
+        print("GPU 잠금을 기다립니다. 다른 작업이 없으면 1분쯤 뒤에 창이 뜹니다.", flush=True)
     return subprocess.call(cmd, env=env, cwd="D:/isaac/IsaacLab")
 
 
