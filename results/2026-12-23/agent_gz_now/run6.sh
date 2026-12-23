@@ -16,7 +16,7 @@ stop_run() {
   local a r k
   for a in $(pgrep -P "$1" -f "agent_arm/arm.sh"); do
     kill -STOP "$a"; r=$(pgrep -P "$a" -f "agent_gz/run.sh")
-    if [ -n "$r" ]; then kill -TERM "$r"; for k in $(seq 120); do case $(ps -o stat= -p "$r") in "" | Z*) break ;; esac; sleep 0.5; done; fi
+    if [ -n "$r" ]; then kill -TERM "$r"; for k in $(seq 1200); do case $(ps -o stat= -p "$r") in "" | Z*) break ;; esac; sleep 0.5; done; fi
     kill -TERM "$a"; kill -CONT "$a"
   done
 }

@@ -15,10 +15,10 @@ MISSED_USD = 0.05  # 요청 하나가 낼 수 있는 가장 큰 돈: 답 1024토
 FIELD = re.compile(r"\b(calls|cost_usd|timeouts|errors)=([0-9.]+)")
 
 
-def going(folder):
-    """주문이 아직 안 끝난 판인가. run.sh는 끝나면 meta.txt에 end를 적고 나서 치우고 판정한다."""
-    meta = folder / "meta.txt"
-    return not meta.exists() or "end: " not in meta.read_text(encoding="utf-8")
+def going(root):
+    """맨 나중에 뜬 판의 주문이 아직 안 끝났나(앞서 끊긴 판은 보지 않는다). run.sh는 끝나면 meta.txt에 end를 적고 나서 치우고 판정한다."""
+    metas = sorted(Path(root).glob("*/meta.txt"), key=lambda p: p.stat().st_ctime)
+    return bool(metas) and "end: " not in metas[-1].read_text(encoding="utf-8")
 
 
 def spent(root):
@@ -59,4 +59,4 @@ if __name__ == "__main__":
     calls = cap_for(limit - used)
     put_cap(Path(sys.argv[2]), calls)
     print(f"spent {used:.3f} of {limit:g} USD, the next run may ask {calls} times")
-    sys.exit(9 if used >= limit and any(going(p.parent) for p in Path(sys.argv[1]).glob("*/fleet_record.jsonl")) else 0 if calls else 8)
+    sys.exit(9 if used >= limit and going(sys.argv[1]) else 0 if calls else 8)

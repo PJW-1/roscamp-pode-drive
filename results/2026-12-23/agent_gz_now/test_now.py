@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -49,7 +50,8 @@ def test_the_cap_follows_the_money_left_and_stops_before_it_is_gone(tmp_path):
     assert ask() == 8 and "agent_call_cap: 0 " in params.read_text(encoding="utf-8")  # 다시 도는 판도 묻지 못한다
     usage(runs / "GB1b", "calls=0 cost_usd=0.000000 errors=0 timeouts=0", ended=False)
     assert ask() == 9
-    (runs / "GB1b/meta.txt").write_text("end: finished\n", encoding="utf-8")  # 주문이 끝나 치우는 중인 판은 멈추지 않는다
+    time.sleep(0.05)
+    usage(runs / "GA2", "calls=0 cost_usd=0.000000 errors=0 timeouts=0")  # 주문이 끝나 치우는 중인 판은, 앞에 끊긴 판이 있어도 멈추지 않는다
     assert ask() == 8
 
 
