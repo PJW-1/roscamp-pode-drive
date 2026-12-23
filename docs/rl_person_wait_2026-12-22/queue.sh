@@ -23,11 +23,15 @@
 # mem: 300 iterations like imit with the new cells and the loss that mem_try of the same copy chose (pick.json); three
 # evaluations, strict judge. mem_ppo: as imit_ppo. Order and refusals: test_mem_queue.sh.
 # Use ROOT=/d/isaac/runs/store_arena/mem_1223. Runs: im_s1 im_s2, imp_s1 imp_s2.
+# teach16: the teacher that waits 16 cm before the strip (docs/rl_band_teacher16_2026-12-23.md): ruleW_s1 ruleW_s2 like teach,
+# plus band_seen.py (the person in view where it lets go). Writes teach16_ok only when both pass.
+# imit16_smoke, imit16: like imit_smoke and imit with that teacher, only after teach16_ok: chk_ib, ib_s1 ib_s2.
+# Use ROOT=/d/isaac/runs/store_arena/t16_1223. Order and refusals: test_t16_queue.sh.
 # A finished step is skipped. A folder that exists without a finished step is never reused: the queue stops, and the
 # run needs another result folder (ROOT=...) - user, 2026-12-22.
 set -u
 SRC=${1:?frozen source dir (freeze.sh)}
-STAGE=${2:?smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit, imit_ppo, mem_try, mem or mem_ppo}
+STAGE=${2:?smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit, imit_ppo, mem_try, mem, mem_ppo, teach16, imit16_smoke or imit16}
 shift 2
 SRC=$(cd "$SRC" && pwd) || exit 2
 [ -f "$SRC/SOURCE_SHA" ] && [ -f "$SRC/BASE_SHA" ] || { echo "$SRC: make it with freeze.sh"; exit 2; }
@@ -74,10 +78,10 @@ case "$STAGE" in
   diag) R=$ROOT/diag ;;
   r3 | more) R=$ROOT/runs ;;
   band_try) R=$ROOT/try_${SHA:0:12} ;;
-  band | teach | imit | imit_ppo | mem | mem_ppo) R=$ROOT/runs ;;
+  band | teach | imit | imit_ppo | mem | mem_ppo | teach16 | imit16) R=$ROOT/runs ;;
   mem_try) R=$ROOT/try_${SHA:0:12} ;;
-  imit_smoke) R=$ROOT/smoke_${SHA:0:12} ;;
-  *) echo "smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit, imit_ppo, mem_try, mem or mem_ppo"; exit 2 ;;
+  imit_smoke | imit16_smoke) R=$ROOT/smoke_${SHA:0:12} ;;
+  *) echo "smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit, imit_ppo, mem_try, mem, mem_ppo, teach16, imit16_smoke or imit16"; exit 2 ;;
 esac
 mkdir -p "$R"
 if [ -f "$R/SOURCE_SHA" ] && [ "$(cat "$R/SOURCE_SHA")" != "$SHA" ]; then
@@ -120,6 +124,8 @@ evals() {  # run name, checkpoint (default: its last model), extra arguments: th
   return $rc
 }
 TEACHER=rest_s=0.5
+case "$STAGE" in *16*) TEACHER=rest_s=0.5,stop_m=0.16,blind_m=0.08 ;; esac
+TRACK="--track 256"  # robots whose way is saved: enough waits to tell a share
 imitate() {  # tag, seed, envs, iterations, start checkpoint (its actor answers where the rule does not hold), extra arguments
   local out="model_$((2343 + $4 - 1)).pt"
   # shellcheck disable=SC2086,SC2046
@@ -197,6 +203,34 @@ case "$STAGE" in
     done
     "$PY" "$S/person_wait_judge.py" imit "$R" "$PV21" "$R/teach.json" "$R/teach.md" ruleR || FAIL=1
     exit $FAIL ;;
+  teach16)
+    FAIL=0
+    for k in 1 2; do
+      evals "ruleW_s$k" "$PV21/t_r0vp_s$k/model_2343.pt" "--person_band true,$TEACHER $TRACK" || FAIL=1
+    done
+    judge_imit ruleW || FAIL=1
+    "$PY" "$S/band_seen.py" "$R/seen.json" 0.8 "$R/e_ruleW_s1_xcross" "$R/e_ruleW_s2_xcross" || FAIL=1
+    "$PY" -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(not (d["complete"] and d["candidates"]["ruleW"]["pass"]))' \
+      "$R/ruleW.json" || { echo "the teacher ruleW has not passed"; FAIL=1; }
+    [ $FAIL = 0 ] && touch "$R/teach16_ok"
+    exit $FAIL ;;
+  imit16_smoke)
+    [ -f "$ROOT/runs/teach16_ok" ] || { echo "the teacher ruleW has not passed"; exit 2; }
+    imitate chk_ib 3 256 20 "$PV21/t_r0vp_s1/model_2343.pt" || exit 1
+    # shellcheck disable=SC2086
+    step chk_watch eval.json "$PY" "$S/play.py" --out "$R/chk_watch" --viz none --checkpoint "$R/chk_ib/model_2362.pt" \
+      --num_envs 256 --episodes 1 --seed 11 $CELL_xcross $SEES --person_band "watch,$TEACHER" || exit 1
+    "$PY" "$S/band_imitation.py" "$R/chk_ib/run.json" && touch "$R/ok" || exit 1 ;;
+  imit16)
+    [ -f "$R/teach16_ok" ] || { echo "the teacher ruleW has not passed"; exit 2; }
+    [ -f "$ROOT/smoke_${SHA:0:12}/ok" ] || { echo "run imit16_smoke from this copy first"; exit 2; }
+    for run in ${*:-ib_s1 ib_s2}; do
+      case "$run" in ib_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
+      k=${run##*_s}
+      imitate "t_$run" "$k" 4096 300 "$PV21/t_r0vp_s$k/model_2343.pt" || exit 1
+      evals "$run" "$R/t_$run/model_2642.pt" "--person_band watch,$TEACHER $TRACK" || exit 1
+    done
+    judge_imit ib || exit 1 ;;
   imit_smoke)
     imitate chk_ia 3 256 20 "$PV21/t_r0vp_s1/model_2343.pt" || exit 1
     # shellcheck disable=SC2086
