@@ -79,6 +79,43 @@ def test_side_by_side_people_and_kind_must_match():
     assert all(t["samples"] == 10 for t in tracks.values())
 
 
+def test_label_dropouts_keep_one_person_track():
+    # YOLO가 이름표를 절반쯤 놓쳐도(라이다 덩어리는 unknown으로 남는다) 걷는 사람은 번호 하나로 이어진다
+    # 0.2 m 뒤에 이름표 없는 벽 덩어리가 있어도 벽으로 옮겨 가지 않는다
+    for seed in range(20):
+        rng = random.Random(seed)
+        tr = T.Tracker()
+        frames = [[("person" if k < 3 or rng.random() < 0.5 else "unknown",
+                    0.04 * k + rng.gauss(0, 0.02), rng.gauss(0, 0.02)), ("unknown", 0.6, 0.2)]
+                  for k in range(30)]
+        last = run(tr, frames)
+        tracks = by_id(tr, last)
+        assert sorted(tracks) == [1, 2]
+        assert tracks[1]["kind"] == "person" and tracks[1]["samples"] == 30
+        assert tracks[1]["vx"] == pytest.approx(0.4, abs=0.08)
+        assert tracks[2]["kind"] == "unknown" and tracks[2]["speed"] < 0.05
+
+
+def test_label_is_held_for_a_while_then_dropped():
+    tr = T.Tracker()
+    last = run(tr, [[("person", 1.0, 0.0)] for _ in range(5)])
+    last = run(tr, [[("unknown", 1.0, 0.0)] for _ in range(8)], t0=last + DT)   # 0.8 s: 아직 사람
+    assert by_id(tr, last)[1]["kind"] == "person"
+    last = run(tr, [[("unknown", 1.0, 0.0)] for _ in range(5)], t0=last + DT)   # 1.3 s: 이름표만 내린다
+    (e,) = tr.snapshot(last)
+    assert (e["id"], e["kind"], e["samples"], e["valid"]) == (1, "unknown", 18, True)
+    last = run(tr, [[("person", 1.0, 0.0)] for _ in range(2)], t0=last + DT)
+    (e,) = tr.snapshot(last)
+    assert (e["id"], e["kind"]) == (1, "person")
+
+
+def test_one_stray_label_does_not_make_a_person():
+    tr = T.Tracker()
+    last = run(tr, [[("person" if k == 5 else "unknown", 1.0, 0.0)] for k in range(8)])
+    (e,) = tr.snapshot(last)
+    assert (e["id"], e["kind"], e["samples"]) == (1, "unknown", 8)
+
+
 def test_dropouts_within_reset_gap_keep_the_track():
     tr = T.Tracker()
     frames = [[("person", 0.05 * k, 0.0)] if k not in (10, 11, 12) else None for k in range(25)]

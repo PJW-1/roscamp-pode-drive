@@ -165,12 +165,12 @@ ros2 run pode_vision track_node --ros-args -r __ns:=/pode1 -r /tf:=tf -r /tf_sta
 - `stamp`: 추적에 넣은 가장 늦은 스캔 시각(s, 로봇 시계). 아직 없으면 `null`. `age_s`는 "마지막 프레임의 스캔 시각 + 스캔에서 받기까지 늦음 + 받은 뒤 지난 시간"을 지금으로 보고 셉니다. PC와 로봇 시계는 chrony로 맞춘다는 통신 규칙 IR-42를 따릅니다. 늦음(받은 때 노드 시계 − 스캔 시각)이 −0.05 ~ `latency_max_s`(2 s) 밖이면 늦게 온 프레임이거나 시계가 어긋난 것이므로, 그 프레임은 추적에 넣지 않고 셈만 하며(로그 `clock_off`) 그 뒤의 `valid`는 모두 `false`입니다. 범위 안의 프레임이 다시 오면 돌아옵니다. 앞날 시각이 찍힌 프레임 하나가 뒤에 오는 정상 프레임을 묵은 것으로 만들지 않습니다.
 - `frame`: `map`. 최신 map←odom TF가 없으면 `odom`이고 그때 `valid`는 `false`.
 - 위 `valid`: map TF가 있고, 마지막 검출 메시지가 `max_age_s`(0.5 s) 안에 왔고, 그것이 `camera_lost` · `scan_lost`가 아님. 이것이 `false`면 추적마다의 `valid`도 모두 `false`.
-- 추적마다: `id`(같은 물체는 같은 번호), `kind`(검출 `class_id`: `person` · `robot` · `object` · `unknown`), `x` · `y`(마지막 측정 시각의 추정 자리, m), `vx` · `vy` · `speed`(m/s, 로봇이 움직인 만큼은 빠짐), `x2` · `y2`(지금부터 2 s 뒤 등속 자리 = 자리 + 속도 × (2 + `age_s`)), `valid`(측정 5개 이상 · 0.3 s 이상 이어짐 · 마지막 측정이 0.5 s 안), `age_s`(마지막 측정에서 지난 시간), `samples`(받은 측정 수).
+- 추적마다: `id`(같은 물체는 같은 번호), `kind`(지난 1 s(`label_hold_s`) 동안 2번(`label_min`) 이상 붙은 이름표 가운데 가장 많은 것: `person` · `robot` · `object`, 없으면 `unknown`), `x` · `y`(마지막 측정 시각의 추정 자리, m), `vx` · `vy` · `speed`(m/s, 로봇이 움직인 만큼은 빠짐), `x2` · `y2`(지금부터 2 s 뒤 등속 자리 = 자리 + 속도 × (2 + `age_s`)), `valid`(측정 5개 이상 · 0.3 s 이상 이어짐 · 마지막 측정이 0.5 s 안), `age_s`(마지막 측정에서 지난 시간), `samples`(받은 측정 수).
 - 0.5 s(`reset_gap_s`) 넘게 못 본 추적은 버립니다. 다시 보이면 새 번호입니다.
-- 짝짓기: 종류가 같고 게이트 안인 짝 가운데 가장 많이 잇고, 그다음 비용 합이 가장 작게 정합니다(헝가리안). 종류가 다른 검출은 짝짓지 않습니다(사람 검출은 사람 추적에만). 게이트(9.21) 밖으로 튄 검출은 그 추적을 바꾸지 않고 새 추적이 됩니다.
+- 짝짓기: 종류가 어긋나지 않고 게이트 안인 짝 가운데 가장 많이 잇고, 그다음 비용 합이 가장 작게 정합니다(헝가리안). `unknown`(YOLO 이름표가 빠진 라이다 덩어리)은 어느 추적과도 짝지을 수 있어, YOLO가 사람을 몇 장 놓쳐도 번호와 속도가 이어집니다. `person`과 `robot`처럼 다른 이름표끼리는 짝짓지 않습니다. 게이트(9.21) 밖으로 튄 검출은 그 추적을 바꾸지 않고 새 추적이 됩니다.
 - 그 스캔 시각의 odom TF가 아직 없으면 기다렸다가(`tf_timeout_s` 0.2 s) 다시 보고, 그래도 없으면 그 프레임을 버리고 셉니다. 10 s마다 `tracks: frames=… no_tf=… old=… clock_off=… now=…`를 남깁니다.
 
-파라미터: `odom_frame` `odom`, `map_frame` `map`, `rate_hz` 10.0, `tf_timeout_s` 0.2, `latency_max_s` 2.0, 그리고 계산 값(`tracks.py` `TrackParams`) `measurement_std` 0.05, `accel_std` 0.15, `initial_velocity_std` 0.20, `max_age_s` 0.5, `reset_gap_s` 0.5, `min_samples` 5, `min_duration_s` 0.3, `gate` 9.21, `horizon_s` 2.0, `step_s` 0.1.
+파라미터: `odom_frame` `odom`, `map_frame` `map`, `rate_hz` 10.0, `tf_timeout_s` 0.2, `latency_max_s` 2.0, 그리고 계산 값(`tracks.py` `TrackParams`) `measurement_std` 0.05, `accel_std` 0.15, `initial_velocity_std` 0.20, `max_age_s` 0.5, `reset_gap_s` 0.5, `min_samples` 5, `min_duration_s` 0.3, `gate` 9.21, `horizon_s` 2.0, `step_s` 0.1, `label_hold_s` 1.0, `label_min` 2, `label_cost` 1.0.
 
 출처: 계산(`pode_vision/tracks.py`)은 작업 폴더의 `pinky_dynamic_v424.py`에서 `_kalman_tracker`의 `CVKalman`과 상수, `_trajectory_predictor_v416`의 등속 `predict`만 가져왔습니다. 바퀴 명령 · 길 계획 · 절대 토픽 이름(`/human_tracking/...`)은 가져오지 않았습니다. 바꾼 것(여러 물체, 측정 표준편차 0.01 → 0.05 m)은 그 파일 머리에 적었습니다.
 

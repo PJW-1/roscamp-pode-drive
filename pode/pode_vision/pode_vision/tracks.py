@@ -6,8 +6,10 @@
 - `_trajectory_predictor_v416`(v416)의 등속 예측 `predict`: 지평 2.0 s, 간격 0.1 s, 측정 시각에서 지난 시간(age)만큼 앞으로.
 가져오지 않은 것: 바퀴 명령, 길 계획, 절대 토픽 이름(`/human_tracking/...`), ROS 노드 부분.
 바꾼 것:
-- 물체 하나가 아니라 여럿을 따른다. 프레임마다 검출을 추적에 짝짓는다(종류가 같고 게이트 안인 짝 가운데
+- 물체 하나가 아니라 여럿을 따른다. 프레임마다 검출을 추적에 짝짓는다(종류가 어긋나지 않고 게이트 안인 짝 가운데
   가장 많이 잇고, 그다음 마할라노비스 비용 합이 가장 작게. 헝가리안). 짝이 없는 검출은 새 추적, `reset_gap_s` 넘게 못 본 추적은 버린다.
+- 종류(YOLO 이름표)는 프레임마다 빠질 수 있어 추적을 끊지 않는다. 이름표 없는 라이다 덩어리(unknown)는 어느 추적과도
+  짝지을 수 있고, 추적의 종류는 지난 `label_hold_s` 동안 `label_min`번 이상 붙은 이름표 가운데 가장 많은 것이다.
 - 시각은 나노초 정수 대신 초(float)로 받는다.
 - 측정 표준편차 기본값을 0.01 m(출처에 "provisional"로 적힘)에서 0.05 m로 바꿨다. 검출 자리는 라이다 덩어리의
   가장 가까운 점이라 걸음마다 몇 cm 흔들리고, 0.01이면 게이트 9.21에 자주 걸려 같은 사람이 새 추적으로 갈린다.
@@ -15,9 +17,12 @@
 """
 
 import math
+from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
+
+UNKNOWN = "unknown"   # YOLO 이름표와 짝이 없는 라이다 덩어리
 
 
 @dataclass(frozen=True)
@@ -32,6 +37,9 @@ class TrackParams:
     gate: float = 9.21
     horizon_s: float = 2.0
     step_s: float = 0.1
+    label_hold_s: float = 1.0         # 이름표를 이만큼 기억한다
+    label_min: int = 2                # 그 사이 이만큼 붙어야 그 종류로 본다
+    label_cost: float = 1.0           # 종류가 다른 짝(한쪽이 unknown)에 더하는 비용
 
 
 class CVKalman:
@@ -154,9 +162,19 @@ def assign(cost):
 
 class Track:
     def __init__(self, track_id, kind, z, stamp, p):
-        self.id, self.kind = track_id, kind
+        self.id, self.p, self.labels = track_id, p, []
         self.kf = CVKalman(p)
         self.kf.initialize(z, stamp)
+        self.label(kind, stamp)
+
+    def label(self, kind, stamp):
+        """이번 프레임의 이름표를 더하고 추적의 종류를 다시 정한다."""
+        self.labels = [(at, k) for at, k in self.labels if stamp - at <= self.p.label_hold_s]
+        self.labels.append((stamp, kind))
+        top = Counter(k for _, k in self.labels if k != UNKNOWN).most_common(1)
+        # 막 생긴 추적은 잰 수가 label_min보다 적으므로 모두 같은 이름표면 그 종류로 본다
+        enough = min(self.p.label_min, len(self.labels))
+        self.kind = top[0][0] if top and top[0][1] >= enough else UNKNOWN
 
 
 class Tracker:
@@ -171,20 +189,21 @@ class Tracker:
         self.tracks = [t for t in self.tracks if now - t.kf.stamp <= self.p.reset_gap_s]
 
     def update(self, stamp, detections):
-        """detections: [(종류, x, y)] (odom 틀). 같은 종류 · 게이트 안 짝 가운데, 가장 많이 잇고 비용 합이 가장 작게."""
+        """detections: [(종류, x, y)] (odom 틀). 종류가 어긋나지 않고 게이트 안인 짝 가운데, 가장 많이 잇고 비용 합이 가장 작게."""
         self.prune(stamp)
         cost = [[FAR] * len(detections) for _ in self.tracks]
         for ti, t in enumerate(self.tracks):
             for di, (kind, x, y) in enumerate(detections):
-                if t.kind == kind:
+                if t.kind == kind or UNKNOWN in (t.kind, kind):
                     d2 = t.kf.distance((x, y), stamp)
                     if d2 <= self.p.gate:
-                        cost[ti][di] = d2
+                        cost[ti][di] = d2 + (0.0 if t.kind == kind else self.p.label_cost)
         used = set()
         for ti, di in assign(cost):
             used.add(di)
-            _, x, y = detections[di]
+            kind, x, y = detections[di]
             self.tracks[ti].kf.update((x, y), stamp)
+            self.tracks[ti].label(kind, stamp)
         for di, (kind, x, y) in enumerate(detections):
             if di not in used:
                 self.tracks.append(Track(self.next_id, kind, (x, y), stamp, self.p))
