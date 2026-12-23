@@ -160,6 +160,14 @@ def test_it_tells_a_box_from_a_shelf_and_a_keepout():
     assert escape.tight_against(hall(pose=lane, with_site=True)) == "keepout"
 
 
+def test_a_wall_is_not_a_shelf():
+    """학습도 Gazebo 판도 진열대 옆 자세만 뽑았다. 벽에 붙은 자리에서 된다는 근거는 없다."""
+    f = tight()
+    _, y0, _, _ = f.site.bounds()
+    near = hall(pose=(1.0, y0 + 0.07, 0.0), with_site=True)
+    assert escape.tight_against(near) == "wall" and "wall" not in SHIPPED_KINDS
+
+
 def test_only_the_kinds_that_passed_in_gazebo_are_offered(monkeypatch):
     """12-23 Gazebo 60자세: 진열대 17/20 · 금지 구역 17/20은 되고 상자 13/20은 안 됐다(results/2026-12-23/rl_escape_gz 6절)."""
     assert SHIPPED_KINDS == ("shelf", "keepout")
