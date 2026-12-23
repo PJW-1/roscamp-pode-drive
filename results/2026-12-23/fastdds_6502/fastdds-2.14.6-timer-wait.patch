@@ -1,0 +1,166 @@
+diff --git a/include/fastdds/rtps/resources/ResourceEvent.h b/include/fastdds/rtps/resources/ResourceEvent.h
+index 33be690..ab74b4e 100644
+--- a/include/fastdds/rtps/resources/ResourceEvent.h
++++ b/include/fastdds/rtps/resources/ResourceEvent.h
+@@ -134,6 +134,12 @@ private:
+     std::vector<TimedEventImpl*> pending_timers_;
+ 
+     //! Collection of registered events waiting completion.
++    //! 지금 콜백을 돌리고 있는 타이머(없으면 nullptr). mutex_로 지킨다
++    TimedEventImpl* executing_timer_ = nullptr;
++
++    bool erase_timer_nts(
++            TimedEventImpl* event);
++
+     std::vector<TimedEventImpl*> active_timers_;
+ 
+     //! Prevents iterator invalidation when active_timers are manipulated inside loops
+diff --git a/src/cpp/rtps/reader/WriterProxy.cpp b/src/cpp/rtps/reader/WriterProxy.cpp
+index aa13c1c..5eed901 100644
+--- a/src/cpp/rtps/reader/WriterProxy.cpp
++++ b/src/cpp/rtps/reader/WriterProxy.cpp
+@@ -177,6 +177,7 @@ void WriterProxy::stop()
+         // It does not matter which of the two events is the one on execution, but we must wait on initial_acknack_ as
+         // it could be restarted if only cancelled while its callback is being triggered.
+         initial_acknack_->recreate_timer();
++        heartbeat_response_->recreate_timer();
+     }
+     else
+     {
+diff --git a/src/cpp/rtps/resources/ResourceEvent.cpp b/src/cpp/rtps/resources/ResourceEvent.cpp
+index 6957c2c..8bf3c7f 100644
+--- a/src/cpp/rtps/resources/ResourceEvent.cpp
++++ b/src/cpp/rtps/resources/ResourceEvent.cpp
+@@ -76,55 +76,42 @@ void ResourceEvent::register_timer(
+     cv_.notify_one();
+ }
+ 
++bool ResourceEvent::erase_timer_nts(
++        TimedEventImpl* event)
++{
++    bool erased = false;
++    for (auto* timers : {&pending_timers_, &active_timers_})
++    {
++        auto it = std::find(timers->begin(), timers->end(), event);
++        if (it != timers->end())
++        {
++            timers->erase(it);
++            erased = true;
++        }
++    }
++    return erased;
++}
++
+ void ResourceEvent::unregister_timer(
+         TimedEventImpl* event)
+ {
+     std::unique_lock<TimedMutex> lock(mutex_);
+ 
+-    bool is_service_thread = thread_->is_calling_thread();
+-
+-    //! Let the service thread to manipulate resources
+-    if (!is_service_thread)
++    bool should_notify = erase_timer_nts(event);
++    if (!thread_->is_calling_thread())
+     {
++        // 이 타이머의 콜백만 기다린다. 다른 타이머까지 기다리면 서로 물려 멈춘다
+         cv_manipulation_.wait(lock, [&]()
+                 {
+-                    return allow_vector_manipulation_;
++                    return executing_timer_ != event;
+                 });
++        // 기다리는 동안 콜백이 스스로 다시 넣은 것까지 지운다
++        should_notify = erase_timer_nts(event) || should_notify;
+     }
+ 
+-    bool should_notify = false;
+-    std::vector<TimedEventImpl*>::iterator it;
+-
+-    // Remove from pending
+-    it = std::find(pending_timers_.begin(), pending_timers_.end(), event);
+-    if (it != pending_timers_.end())
+-    {
+-        pending_timers_.erase(it);
+-        should_notify = true;
+-    }
+-
+-    // Remove from active
+-    it = std::find(active_timers_.begin(), active_timers_.end(), event);
+-    if (it != active_timers_.end())
+-    {
+-        active_timers_.erase(it);
+-
+-        if (is_service_thread)
+-        {
+-            //! Warn the do_timer_actions loop to skip checking the rest of active_timers
+-            //! in this iteration to prevent iterator invalidation
+-            skip_checking_active_timers_.store(true);
+-        }
+-
+-        should_notify = true;
+-    }
+-
+-    // Decrement counter of created timers
+     --timers_count_;
+-
+     if (should_notify)
+     {
+-        // Notify the execution thread that something changed
+         cv_.notify_one();
+     }
+ }
+@@ -243,9 +230,11 @@ void ResourceEvent::do_timer_actions()
+ 
+     bool did_something = false;
+ 
++    // 목록은 늘 mutex_를 잡고 만지고, 콜백을 돌릴 때만 놓는다
++    std::unique_lock<TimedMutex> lock(mutex_);
++
+     // Process pending orders
+     {
+-        std::lock_guard<TimedMutex> lock(mutex_);
+         for (TimedEventImpl* tp : pending_timers_)
+         {
+             // Remove item from active timers
+@@ -271,24 +260,29 @@ void ResourceEvent::do_timer_actions()
+     }
+ 
+     // Trigger active timers
+-    skip_checking_active_timers_.store(false);
++    std::vector<TimedEventImpl*> due;
+     for (TimedEventImpl* tp : active_timers_)
+     {
+-        if (tp->next_trigger_time() <= current_time_)
++        if (tp->next_trigger_time() > current_time_)
+         {
+-            did_something = true;
+-            tp->trigger(current_time_, cancel_time);
+-
+-            //! skip this iteration as active_timers has been manipulated
+-            if (skip_checking_active_timers_.load())
+-            {
+-                break;
+-            }
++            break;
+         }
+-        else
++        due.push_back(tp);
++    }
++    for (TimedEventImpl* tp : due)
++    {
++        // 앞 콜백이 도는 사이 지워졌을 수 있다(주소만 비교하고 읽지 않는다)
++        if (std::find(active_timers_.begin(), active_timers_.end(), tp) == active_timers_.end())
+         {
+-            break;
++            continue;
+         }
++        did_something = true;
++        executing_timer_ = tp;
++        lock.unlock();
++        tp->trigger(current_time_, cancel_time);
++        lock.lock();
++        executing_timer_ = nullptr;
++        cv_manipulation_.notify_all();
+     }
+ 
+     // If an action was made, keep active_timers_ sorted
