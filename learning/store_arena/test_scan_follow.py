@@ -38,12 +38,12 @@ def labels(fol, t, items):
     fol.labels(f64(t), xy, person, on)
 
 
-def scan(fol, t, points):
+def scan(fol, t, points, origin=None):
     k = max(len(points), 1)
     xy, good = torch.zeros(1, k, 2), torch.zeros(1, k, dtype=torch.bool)
     for i, p in enumerate(points):
         xy[0, i], good[0, i] = torch.tensor(p), True
-    fol.scan(f64(t), xy, good)
+    fol.scan(f64(t), xy, good, None if origin is None else torch.tensor([origin], dtype=torch.float64))
 
 
 def born(fol, x=1.0, y=0.0, t0=0.0, n=6):
@@ -158,6 +158,28 @@ def test_a_cluster_across_the_first_and_last_ray_is_one():
     assert int(good.sum()) == 1
 
 
+def test_a_wide_cluster_across_the_first_and_last_ray_is_left_out():
+    r = torch.full((1, RAYS), float("inf"))
+    r[0, :25] = r[0, -25:] = 0.8  # 50 도 × 0.8 m = 0.7 m
+    ang = torch.deg2rad(-180.0 + torch.arange(RAYS).float())[None]
+    pts = torch.where(torch.isfinite(r), r, 1e6)[..., None] * torch.stack((torch.cos(ang), torch.sin(ang)), -1)
+    _, good = sf.cluster_points(r, pts, torch.isfinite(r), P)
+    assert int(good.sum()) == 0
+
+
+def test_rare_far_labels_with_nothing_between_do_not_add_up():
+    fol = sf.ScanFollow(1, "cpu")
+    t = born(fol)
+    for i in range(1, 80):  # 2 s 에 한 번 저쪽을 사람이라고 부르고, 사이에는 아무 검출도 없다
+        if i % 20 == 0:
+            labels(fol, t + 0.1 * i - 0.05, [(0.6, 0.6, True)])
+        scan(fol, t + 0.1 * i, [(1.0, 0.0), (0.6, 0.6)])
+        if i % 5 == 0:
+            assert int(fol.far[0]) <= 1
+    xy, _, valid, _ = fol.state(f64(t + 7.9))
+    assert bool(valid[0]) and abs(float(xy[0, 0]) - 1.0) < 0.02
+
+
 def test_wide_and_single_point_clusters_are_left_out():
     r = torch.full((1, RAYS), float("inf"))
     r[0, 100:140] = 0.8  # 40° × 0.8 m = 0.55 m
@@ -203,7 +225,32 @@ def test_camera_model_gives_every_visible_object_of_the_frame():
 def test_survival_counts_only_losses():
     s = tg.survival([(0.4, True), (1.0, False), (2.5, True), (4.0, False)])
     assert s[0.5][0] == 0.75 and s[2.0][0] == 0.75 and s[3.0][0] == 0.375
-    assert math.isclose(tg.survival([(1.0, False)] * 3)[5.0][0], 1.0)
+
+
+def test_survival_says_nothing_past_the_last_watched_time():
+    s = tg.survival([(1.0, False)] * 3)
+    assert s[0.5][0] == 1.0 and s[3.0] is None and s[5.0] is None
+
+
+def fake_log(rows, dt=0.1):
+    """한 env 의 기록: rows [(cam, valid, err, rays, dist)] → track_gap.score 의 입력."""
+    a = np.array(rows, float)
+    t = len(a)
+    return {"cam": a[:, :1] > 0, "valid": a[:, 1:2] > 0, "err": a[:, 2:3], "rays": a[:, 3:4], "dist": a[:, 4:5], "on": np.ones((t, 1), bool),
+            "new": np.arange(t)[:, None] == 0, "verr": np.zeros((t, 1)), "ever": np.cumsum(a[:, :1], 0) > 0, "camvalid": a[:, :1] > 0, "dt": dt}
+
+
+def test_time_after_the_track_is_lost_still_counts():
+    g = fake_log([(1, 1, 0, 5, 0.5)] * 5 + [(0, 1, 0, 5, 0.5)] * 10 + [(0, 0, 9, 5, 0.5)] * 30)
+    s = tg.score(g)
+    assert s["off_s"] == 4.0 and s["ok_share"][0] == 0.25
+
+
+def test_hidden_or_far_ends_the_watch_at_once():
+    for row in ((0, 1, 0, 0, 0.5), (0, 1, 0, 5, 1.1)):
+        g = fake_log([(1, 1, 0, 5, 0.5)] * 5 + [(0, 1, 0, 5, 0.5)] * 10 + [row] * 5 + [(0, 0, 9, 5, 0.5)] * 5)
+        ev = tg.events_of(g)
+        assert len(ev) == 1 and ev[0][1] is False and abs(ev[0][0] - 1.0) < 1e-9
 
 
 def test_straighten_undoes_the_spin():
@@ -230,3 +277,136 @@ def test_unknown_clusters_do_not_vote():
     fol.labels(f64(t + 0.1), torch.tensor([[[1.0, 0.0]]]), torch.zeros(1, 1, dtype=torch.bool),
                torch.ones(1, 1, dtype=torch.bool), det_named=torch.zeros(1, 1, dtype=torch.bool))
     assert torch.equal(fol.vote, before)
+
+
+def test_fitted_velocity_follows_a_turn_sooner():
+    """돌아선 사람: 짧은 구간을 맞춘 속도는 0.5 s 안에 부호가 바뀌고, 곧게 걷는 동안은 칼만만큼 정확하다."""
+    fol = sf.ScanFollow(1, "cpu")
+    t = born(fol)
+    sign_kal = sign_fit = None
+    y = 0.0
+    for i in range(1, 60):
+        v = 0.1 if i <= 30 else -0.1
+        y += 0.1 * v
+        scan(fol, t + 0.1 * i, [(1.0, y)])
+        now = f64(t + 0.1 * i)
+        kal, fit = fol.state(now)[1][0], fol.fitted(now)[1][0]
+        if i == 30:
+            assert abs(float(fit[1]) - 0.1) < 0.01
+        if i > 30:
+            sign_kal = sign_kal or (i if kal[1] < -0.03 else None)
+            sign_fit = sign_fit or (i if fit[1] < -0.03 else None)
+    assert sign_fit - 30 <= 5 and sign_fit < sign_kal
+
+
+def test_fitted_state_is_only_as_valid_as_the_track():
+    fol = sf.ScanFollow(1, "cpu")
+    t = born(fol)
+    assert bool(fol.fitted(f64(t))[2][0]) == bool(fol.state(f64(t))[2][0])
+    fol.reset([0])
+    assert not bool(fol.fitted(f64(t))[2][0])
+
+
+def test_fitted_velocity_is_of_the_centre_not_the_near_face():
+    """가까이서 옆으로 걷는 사람: 가장 가까운 면은 로봇 쪽으로 돌아가므로 중심보다 느리게 움직인다."""
+    fol = sf.ScanFollow(1, "cpu")
+    robot, r = np.zeros(2), fol.p.person_r
+
+    def near(c):
+        u = np.asarray(c) / np.linalg.norm(c)
+        return tuple(np.asarray(c) - r * u)
+
+    t = 0.0
+    for i in range(12):
+        t = 0.1 * i
+        labels(fol, t, [(*near((0.15, -0.1)), True)])
+        scan(fol, t, [near((0.15, -0.1))], origin=robot)
+    for i in range(1, 21):
+        c = (0.15, -0.1 + 0.01 * i)
+        scan(fol, t + 0.1 * i, [near(c)], origin=robot)
+    xy, vel, _, _ = fol.fitted(f64(t + 2.0))
+    assert abs(float(vel[0, 1]) - 0.1) < 0.004 and np.linalg.norm(xy[0].numpy() - c) < 0.004
+    assert float(fol.state(f64(t + 2.0))[1][0, 1]) < 0.09  # 가까운 면의 속도는 느리다
+
+
+def world(fol, t, objects, robot=(0.0, 0.0), label=()):
+    """원기둥 objects [(x, y, r)] 이 있는 곳에서 스캔 한 번. label: 카메라가 사람이라고 알린 자리."""
+    if label:
+        labels(fol, t, [(*q, True) for q in label])
+    origin = torch.tensor([robot], dtype=torch.float32)
+    ang = -math.pi + torch.arange(360) * (2 * math.pi / 360)
+    r = torch.full((1, 360), 3.0)
+    for x, y, rad in objects:
+        r = torch.minimum(r, tg.ray_cylinder(origin, ang[None], torch.tensor([[x, y]]), rad))
+    pts = origin[:, None] + r[..., None] * torch.stack((torch.cos(ang), torch.sin(ang)), -1)[None]
+    ok = r < 2.0
+    ok = fol.moving_only(pts, ok, r, origin, torch.zeros(1))
+    near, good = sf.cluster_points(r, pts, ok, fol.p)
+    fol.scan(f64(t), near, good, origin)
+
+
+def still_follow():
+    return sf.ScanFollow(1, "cpu", still=sf.StillMap(1, (-1.0, -1.0, 1.0, 1.0), "cpu"))
+
+
+def test_a_person_turning_next_to_a_box_keeps_the_track():
+    """상자에 붙어 한 덩어리로 보일 만큼 걸어갔다가 돌아서는 사람: 상자를 외우지 않으면 추적이 상자에 남는다."""
+    box, errs = (0.45, 0.20, 0.05), []
+    for fol in (sf.ScanFollow(1, "cpu"), still_follow()):
+        for i in range(15):
+            world(fol, 0.1 * i, [box])
+        y, v, t = -0.2, 0.1, 1.5
+        for i in range(70):
+            t = 1.5 + 0.1 * i
+            v = -0.1 if y >= 0.12 else v
+            y += 0.1 * v
+            world(fol, t, [box, (0.5, y, 0.04)], label=[(0.46, y)] if i < 8 else ())
+        errs.append(float((fol.x[0, :2] - torch.tensor([0.46, y])).norm()) if bool(fol.has[0]) else 9.0)
+    assert errs[0] > 0.3 and errs[1] < 0.05
+
+
+def test_someone_standing_long_before_the_camera_sees_them_is_still_followed():
+    fol = still_follow()
+    for i in range(20):
+        world(fol, 0.1 * i, [(0.5, 0.0, 0.04)])
+    assert bool(fol.still.seen(torch.tensor([[[0.46, 0.0]]]))[0, 0]) and not bool(fol.has[0])
+    for i in range(20, 60):
+        world(fol, 0.1 * i, [(0.5, 0.0, 0.04)], label=[(0.46, 0.0)] if i < 30 else ())
+    assert bool(fol.has[0]) and not bool(fol.still.seen(torch.tensor([[[0.46, 0.0]]]))[0, 0])
+
+
+def test_a_place_that_empties_is_forgotten_and_envs_reset_alone():
+    fol = still_follow()
+    for i in range(20):
+        world(fol, 0.1 * i, [(0.5, 0.0, 0.04)])
+    for i in range(20, 32):
+        world(fol, 0.1 * i, [(0.9, 0.0, 0.04)])
+    assert not bool(fol.still.seen(torch.tensor([[[0.46, 0.0]]]))[0, 0])
+    two = sf.StillMap(2, (-1.0, -1.0, 1.0, 1.0), "cpu")
+    two.count[:] = 12.0
+    two.reset(torch.tensor([True, False]))
+    assert float(two.count[0].max()) == 0.0 and float(two.count[1].min()) == 12.0
+
+
+def test_a_box_uncovered_as_the_person_turns_does_not_take_the_track():
+    """돌아서는 순간 드러난 상자: 칼만 예측은 아직 앞으로 가고 있어 상자가 더 가깝지만, 직전에 잰 자리는 사람이다."""
+    far = []
+    for last_s in (0.0, 0.15):
+        fol = sf.ScanFollow(1, "cpu", sf.FollowParams(last_s=last_s))
+        t = born(fol, 1.0, 0.0)
+        y = 0.0
+        for i in range(1, 41):
+            v = 0.12 if i <= 20 else -0.12
+            y += 0.1 * v
+            scan(fol, t + 0.1 * i, [(1.0, y)] + ([(1.0, 0.30)] if i >= 20 else []))
+        far.append(abs(float(fol.x[0, 1]) - y))
+    assert far[0] > 0.2 and far[1] < 0.03
+
+
+def test_after_a_gap_the_prediction_is_used_again():
+    fol = sf.ScanFollow(1, "cpu")
+    t = born(fol, 1.0, 0.0)
+    for i in range(1, 16):
+        scan(fol, t + 0.1 * i, [(1.0, 0.01 * i)])
+    scan(fol, t + 1.9, [(1.0, 0.19), (1.0, 0.12)])  # 0.4 s 못 봄: 0.15 에 가까운 것이 아니라 0.19 에 온 것
+    assert abs(float(fol.x[0, 1]) - 0.19) < 0.02

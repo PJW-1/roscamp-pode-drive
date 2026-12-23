@@ -40,11 +40,16 @@ class BandSpec:
     blind_m: float = 0.0  # 출발한 뒤 띠 구간까지 이만큼도 안 남으면 다시 보지 않음 (가까이 서면 사람이 안 보임)
     confirm_s: float = 0.0  # 갈 수 있음이 이만큼 이어져야 출발
     need_turn: float = 0.0  # 1 = 걷는 사람이 돌아서는 반대쪽 끝을 아직 못 봤으면 가지 않음
+    from_seen: float = 0.0  # 돌아서는 자리를 아직 못 본 끝: 0 = 벽까지 간다고 봄, 1 = 한 번 돌아선 뒤에는 처음 본 자리부터 돌아설 수 있음,
+    # 2 = 처음 걸어 나올 때에도 언제든 돌아설 수 있음 (진열대 틈처럼 벽이 없는 쪽에서 돌아서는 사람)
+    speed_frac: float = 0.0  # 속력이 이 비율만큼 더 느리거나 빨라도 닿지 않아야 함
     pass_frac: float = 0.9  # 지나는 속도 = 최고 속도 x 이 값
     start_s: float = 0.1  # 서 있다가 출발할 때 더하는 시간
     move_mps: float = 0.03  # 이보다 느리면 멈춘 사람
     axis_s: float = 1.0  # 걷는 방향 (띠의 방향) 을 고르게 하는 시간
     speed_s: float = 1.0  # 걷는 속력을 고르게 하는 시간
+    slow_gain: float = 1.0  # 지금보다 느린 속력은 이 비율만큼만 반영 (돌아서는 동안의 느린 값이 섞여 실제보다 느리게 보는 것을 막음)
+    rest_once: float = 0.0  # 1 = 끝에서 쉬는 시간 rest_s 를 끝에 닿은 때부터 셈, 0 = 매번 지금부터
     still_s: float = 2.0
     memory_s: float = 6.0
     min_cross_deg: float = 30.0
@@ -153,14 +158,17 @@ class BandRule:
         # 기록 (에피소드 끝의 상태, episodes.npz band_*): STATE 순서의 참거짓, 선 시간의 합, 띠 구간까지 남은 경로
         self.state = torch.zeros(n, len(STATE), dtype=torch.bool, device=device)
         self.held_s, self.left = torch.zeros(n, **f32), torch.full((n,), math.inf, **f32)
+        self.crossing = torch.zeros(n, dtype=torch.bool, device=device)
         self.turn = torch.zeros(n, 2, 2, **f32)  # 되돌아선 자리 둘
+        self.first = torch.zeros(n, 2, **f32)  # 걷는 것을 처음 본 자리
         self.extra = torch.zeros(n, 2, **f32)  # 실제로 돌아선 자리가 turn 보다 이만큼 더 밖일 수 있음 (못 본 동안)
         self.turned = torch.zeros(n, 2, dtype=torch.bool, device=device)
+        self.rested = torch.zeros(n, **f32)  # 앞쪽 끝에 닿은 뒤 지난 시간
         self.last = torch.zeros(n, dtype=torch.long, device=device)  # 마지막으로 되돌아선 자리의 칸
         self.ahead = torch.arange(round(spec.reach_m / spec.step_m) + 1, **f32) * spec.step_m  # (K,)
 
     def reset(self, env_ids) -> None:
-        for name in ("has", "moving", "going", "turned", "still_t", "unseen_s", "ok_t", "held_s", "state"):
+        for name in ("has", "moving", "going", "turned", "still_t", "unseen_s", "ok_t", "held_s", "state", "rested"):
             v = getattr(self, name).clone()  # 제자리 갱신을 쓰지 않는다: step 은 inference_mode 안에서 불린다
             v[env_ids] = 0
             setattr(self, name, v)
@@ -206,8 +214,10 @@ class BandRule:
         axis = torch.where((self.has & (cos.abs() > 0.5))[:, None], (1 - g) * side + g * unit, unit)
         axis = axis / axis.norm(dim=-1).clamp(min=1e-9)[:, None]
         self.u = torch.where(walk[:, None], axis, self.u)
+        self.first = torch.where((walk & ~self.has)[:, None], person, self.first)
         self.p = torch.where(known[:, None], person, self.p)
         g = dt / max(sp.speed_s, dt)
+        g = torch.where(speed < self.speed, g * sp.slow_gain, g)
         self.speed = torch.where(walk, torch.where(self.has, (1 - g) * self.speed + g * speed, speed), self.speed)
         self.moving = torch.where(known, walk, self.moving)
         self.still_t = torch.where(slow, self.still_t + dt, torch.where(walk, 0.0, self.still_t))
@@ -225,17 +235,22 @@ class BandRule:
         use = ok & (self.moving | (d > 0))
         lo = torch.where(use, torch.minimum(fwd, d.clamp(min=0.0)), fwd)
         hi = torch.where(use, torch.minimum(fwd, d.clamp(min=0.0) + more), fwd)
+        if self.spec.from_seen > 0:
+            seen = ((self.first - self.p) * self.u).sum(-1).clamp(min=0.0)
+            open_ = self.moving & ~ok & (self.turned.any(-1) | (self.spec.from_seen > 1))
+            lo = torch.where(open_, torch.minimum(lo, seen), lo)
         back = torch.where(ok & ~self.moving & (d < 0), torch.minimum(back, more - d), back)
         return lo, hi, back, self.turned.gather(1, (1 - self.last)[:, None])[:, 0]
 
     def _reach(self, t, slack: float, near, far, back):
         """t (n, K) 초 뒤 사람이 있을 수 있는 구간의 두 끝 (n, K, 2). 걷는 사람은 앞쪽 끝까지는 같은 속도로 가고,
         끝에서는 얼마나 쉴지 모르므로 그 끝부터 rest_s 만 쉬고 되돌아왔을 때의 자리까지 모두 본다. 멈춘 사람은 양쪽 모두."""
-        v = self.speed[:, None]
-        early, late = v * (t - slack).clamp(min=0.0), v * (t + slack)
+        v, f = self.speed[:, None], self.spec.speed_frac
+        early, late = v * (1 - f) * (t - slack).clamp(min=0.0), v * (1 + f) * (t + slack)
         hi = torch.minimum(late, far[:, None])
         end = near[:, None]
-        back_at = end - (v * (t + slack - self.spec.rest_s) - end).clamp(min=0.0)  # 끝에 닿기 전과 쉬는 동안은 끝
+        rest = (self.spec.rest_s - self.spec.rest_once * self.rested).clamp(min=0.0)[:, None]
+        back_at = end - (v * (1 + f) * (t + slack - rest) - end).clamp(min=0.0)  # 끝에 닿기 전과 쉬는 동안은 끝
         lo = torch.where(self.moving[:, None], torch.minimum(early, back_at), -late)
         lo = torch.maximum(lo, -back[:, None])
         p, u = self.p[:, None], self.u[:, None]
@@ -261,9 +276,10 @@ class BandRule:
         k = first.clamp(max=len(self.ahead) - 1)[:, None]
         tang = ang.gather(1, k)[:, 0]
         cross = (self.u[:, 0] * torch.sin(tang) - self.u[:, 1] * torch.cos(tang)).abs()
-        crossing = cross >= math.sin(math.radians(sp.min_cross_deg))
+        crossing = self.crossing = cross >= math.sin(math.radians(sp.min_cross_deg))
         t = self.ahead[None] / (sp.pass_frac * v_cap)[:, None] + sp.start_s + self.unseen_s[:, None]
         near_end, far_end, back, seen_end = self._ends(fwd, back)
+        self.rested = torch.where(self.has & self.moving & (near_end <= 0.02), self.rested + self.dt, 0.0)
 
         c = segment_clearance(pos, ang, *self._reach(t, sp.slack_s, near_end, far_end, back))
         clear = ((c >= sp.person_r + sp.pass_m) | ~run).all(-1)

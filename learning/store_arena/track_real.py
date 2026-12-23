@@ -46,9 +46,9 @@ def run(path, robots, me, boxes, params=None):
     kinds, dt_, drecv = z["det_kind"].astype(str), z["det_t"], z["det_recv"]
     use = np.isin(kinds, ("person", "object", "robot", "unknown")) & (dt_ > 0)
     frames = {}
-    for i in np.nonzero(use)[0]:
-        frames.setdefault(dt_[i], []).append(i)
-    queue = sorted(((drecv[v].max(), k, v) for k, v in frames.items()), key=lambda q: q[0])
+    for i in np.nonzero(use)[0]:  # 메시지 하나 = 받은 시각이 같은 검출들 (같은 스캔을 두 번 쓴 메시지도 따로)
+        frames.setdefault((drecv[i], dt_[i]), []).append(i)
+    queue = sorted((k[0], k[1], v) for k, v in frames.items())
     others = [(robots[f"{r}_t"], robots[f"{r}_pose"]) for r in ("pode1", "pode2", "pode3") if r != me]
     odom_u = np.column_stack((odom[:, :2], np.unwrap(odom[:, 2])))
     out, q = [], 0

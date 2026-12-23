@@ -75,27 +75,35 @@ def straighten(rel, w_meas):
 
 
 def survival(events):
-    """Kaplan-Meier: events [(지속 시간 s, 잃었으면 True · 도중에 끝났으면 False)] → HOLDS 마다 (S, Greenwood SE)."""
-    ev = sorted(events)
-    out, s, var, n, i = {}, 1.0, 0.0, len(ev), 0
-    marks = list(HOLDS)
-    while marks:
-        while i < len(ev) and ev[i][0] <= marks[0] + 1e-9:
-            t = ev[i][0]
-            same = [e for e in ev[i:] if abs(e[0] - t) < 1e-9]
-            lost = sum(e[1] for e in same)
-            at_risk = n - i
-            if lost:
-                s *= 1 - lost / at_risk
-                if at_risk > lost:
-                    var += lost / (at_risk * (at_risk - lost))
-            i += len(same)
-        out[marks[0]] = (round(s, 4), round(s * math.sqrt(var), 4), n - i)
-        marks.pop(0)
-    return out
+    """Kaplan-Meier: events [(지속 시간 s, 잃었으면 True · 도중에 끝났으면 False, 묶음)] → HOLDS 마다 (S, 표준오차, 남은 수).
+    표준오차는 묶음 (판) 을 통째로 다시 뽑는 부트스트랩 200번 (한 판의 여러 구간은 서로 닮았다). 묶음이 없으면
+    구간마다 뽑는다. 그 시간까지 지켜본 구간이 없으면 None."""
+    dur = np.array([e[0] for e in events], float)
+    lost = np.array([e[1] for e in events], bool)
+    group = np.array([e[2] if len(e) > 2 else i for i, e in enumerate(events)])
+    if not len(dur):
+        return dict.fromkeys(HOLDS)
+    names, g = np.unique(group, return_inverse=True)
+
+    def curve(weight):
+        out = []
+        for h in HOLDS:
+            s = 1.0
+            for t in np.unique(dur[lost & (dur <= h + 1e-9)]):
+                risk = weight[dur >= t - 1e-9].sum()
+                if risk > 0:
+                    s *= 1 - weight[lost & (np.abs(dur - t) < 1e-9)].sum() / risk
+            out.append(s)
+        return np.array(out)
+
+    s = curve(np.ones(len(dur)))
+    rng = np.random.default_rng(0)
+    boot = np.stack([curve(np.bincount(rng.integers(0, len(names), len(names)), minlength=len(names))[g].astype(float)) for _ in range(200)])
+    left = [(dur >= h - 1e-9).sum() for h in HOLDS]
+    return {h: (round(float(s[i]), 4), round(float(boot[:, i].std()), 4), int(left[i])) if left[i] else None for i, h in enumerate(HOLDS)}
 
 
-def replay(run_dir, seed, params=None, env0=0, max_env=None):
+def replay(run_dir, seed, params=None, env0=0, max_env=None, still=False):
     z = np.load(os.path.join(run_dir, "rollouts.npz"))
     pose = torch.as_tensor(z["pose"][:, env0:max_env])
     T, n = pose.shape[:2]
@@ -110,7 +118,8 @@ def replay(run_dir, seed, params=None, env0=0, max_env=None):
                                      for k in range(len(side))], 1), dtype=torch.float32)  # (C, 3, 4)
     dt = float(z["dt"])
     gen = torch.Generator().manual_seed(seed)
-    fol = sf.ScanFollow(n, "cpu", params)
+    lo, hi = boxes[:, :2].amin(0).tolist(), boxes[:, 2:].amax(0).tolist()
+    fol = sf.ScanFollow(n, "cpu", params, sf.StillMap(n, (*lo, *hi), "cpu") if still else None)
     M = rxy.shape[2]
     cam = vision_all.VisionAll(n, 1 + M + 3, dt, "cpu", seed + vsim.SEED_OFFSET)
     cam.reset(torch.arange(n))
@@ -119,9 +128,10 @@ def replay(run_dir, seed, params=None, env0=0, max_env=None):
     w_gain = 1 + SPIN_GAIN_SIGMA * torch.randn(n, generator=gen)
     hist = torch.zeros(cam.slots, n, 3)  # 스텝별 로봇 자세 (늦은 검출을 찍힌 때의 자세로)
     kinds = torch.tensor([vsim.PERSON] + [vsim.ROBOT] * M + [vsim.CART] * 3).expand(n, -1)
-    log = {k: [] for k in ("valid", "err", "verr", "cam", "rays", "dist", "new", "cam_age", "on", "camvalid")}
+    log = {k: [] for k in ("valid", "err", "verr", "cam", "rays", "dist", "new", "ever", "on", "camvalid")}
     ptrue_prev = pxy[0].clone()
     last_cam = torch.full((n,), -1e9, dtype=torch.float64)
+    ever = torch.zeros(n, dtype=torch.bool)  # 이 판에서 카메라가 사람을 사람이라고 알린 적이 있음
     for t in range(T):
         new = torch.as_tensor(done[t - 1]) if t else torch.ones(n, dtype=torch.bool)
         if bool(new.any()):
@@ -162,9 +172,10 @@ def replay(run_dir, seed, params=None, env0=0, max_env=None):
             mpts = xy[:, None] + err_pose[:, None, :2] + torch.stack((c * q[..., 0] - s * q[..., 1], s * q[..., 0] + c * q[..., 1]), -1)
             lag = max(t - ROBOT_LAG_STEPS, 0)
             ok = sf.unexplained(rng, mpts, boxes, rxy[lag], ron[lag], fol.p)
+            ok = fol.moving_only(pts, ok, rng, origin, yaw)
             near, good = sf.cluster_points(rng, pts, ok, fol.p)
             fol.scan(now, near, good)
-        est, vel, valid, cam_age = fol.state(now)
+        est, vel, valid, _ = fol.state(now)
         u = xy - pxy[t]
         surf = pxy[t] + PERSON_R * u / u.norm(dim=-1, keepdim=True).clamp(min=1e-6)
         pv_true = torch.where(new[:, None], 0.0, (pxy[t] - ptrue_prev) / dt)
@@ -176,7 +187,8 @@ def replay(run_dir, seed, params=None, env0=0, max_env=None):
         log["rays"].append(n_rays.numpy())
         log["dist"].append(dist[:, 0].numpy())
         log["new"].append(new.numpy())
-        log["cam_age"].append(cam_age.numpy())
+        ever = (ever & ~new) | (on[:, 0] & person[:, 0])
+        log["ever"].append(ever.numpy())
         log["on"].append(pon[t].numpy())
         log["camvalid"].append((now - last_cam <= 0.5 + 1e-6).numpy())  # 라이다로 잇지 않으면 0.5 s 뒤 버려진다
         step += 1
@@ -185,46 +197,55 @@ def replay(run_dir, seed, params=None, env0=0, max_env=None):
     return out
 
 
-def score(g):
-    """화면 밖 구간마다 추적이 이어진 시간과, 화면 밖 시간 가운데 맞게 쓸 수 있던 비율."""
+def off_screen(g):
+    """화면 밖이지만 라이다로는 보이고 NEAR_M 안인 스텝 (T, n)."""
+    return g["on"] & ~g["cam"] & (g["rays"] >= 2) & (g["dist"] <= NEAR_M)
+
+
+def episode_ids(g):
+    n = g["new"].shape[1]
+    return np.cumsum(g["new"], 0) * n + np.arange(n)
+
+
+def events_of(g):
+    """화면 밖 구간 [(시간 s, 잃었는지, 판 번호, 끝난 까닭)]. 카메라가 보고 있고 추적이 맞던 사람이 시야를 벗어난 때부터.
+    라이다로도 안 보이거나 NEAR_M 밖이면 그때 도중에 끝난 것으로 친다."""
     dt, (T, n) = g["dt"], g["valid"].shape
-    seen_ray = g["rays"] >= 2
-    off = g["on"] & ~g["cam"] & seen_ray & (g["dist"] <= NEAR_M)
-    events, share, wrong_run = [], [], round(WRONG_S / dt)
-    ends = {"camera": 0, "hidden": 0, "far": 0, "episode": 0, "lost": 0, "wrong": 0}
+    off, ep = off_screen(g), episode_ids(g)
+    out, wrong_run = [], round(WRONG_S / dt)
     for e in range(n):
         t = 1
         while t < T:
-            # 시작: 직전 스텝에 카메라가 봤고 추적이 맞았는데, 이제 화면 밖
             if not (off[t, e] and g["cam"][t - 1, e] and not g["new"][t, e] and g["valid"][t - 1, e] and g["err"][t - 1, e] <= WRONG_M):
                 t += 1
                 continue
-            t0, bad, hid, good, total, why = t, 0, 0, 0, 0, None
+            t0, bad, why = t, 0, None
             while why is None:
-                total += off[t, e]
-                good += off[t, e] and g["valid"][t, e] and g["err"][t, e] <= OK_M
-                bad = bad + 1 if (g["valid"][t, e] and g["err"][t, e] > WRONG_M) else 0
-                hid = 0 if seen_ray[t, e] else hid + 1
-                if not g["valid"][t, e]:
-                    why = "hidden" if hid else "lost"  # 진열대 뒤로 숨어 라이다도 못 본 것은 잃음으로 세지 않는다
-                elif bad >= wrong_run:
-                    why = "wrong"
-                elif t + 1 >= T or g["new"][t + 1, e]:
+                if t >= T or g["new"][t, e]:
                     why = "episode"
                 elif g["cam"][t, e]:
                     why = "camera"
-                elif g["dist"][t, e] > NEAR_M + 0.3:
-                    why = "far"
+                elif not off[t, e]:
+                    why = "hidden" if g["dist"][t, e] <= NEAR_M else "far"
+                elif not g["valid"][t, e]:
+                    why = "lost"
                 else:
-                    t += 1
-            ends[why] += 1
-            events.append((round((t - t0) * dt, 3), why in ("lost", "wrong")))
-            share.append((good, total))
+                    bad = bad + 1 if g["err"][t, e] > WRONG_M else 0
+                    if bad >= wrong_run:
+                        why = "wrong"
+                    else:
+                        t += 1
+            out.append((round((t - t0) * dt, 3), why in ("lost", "wrong"), int(ep[t0, e]), why))
             t += 1
-    # 시간 비율: 한 번이라도 카메라가 사람이라고 알린 뒤의 화면 밖 스텝
-    known = off & (g["cam_age"] < 1e6) | (off & g["camvalid"])
-    ep = np.cumsum(g["new"], 0) * n + np.arange(n)
-    ids, inv = np.unique(ep[known], return_inverse=True)
+    return out
+
+
+def score(g):
+    """화면 밖 구간마다 추적이 이어진 시간과, 화면 밖 시간 가운데 맞게 쓸 수 있던 비율. 추적을 잃은 뒤의 시간도 센다."""
+    dt, events = g["dt"], events_of(g)
+    ends = {k: sum(e[3] == k for e in events) for k in ("camera", "hidden", "far", "episode", "lost", "wrong")}
+    known = off_screen(g) & g["ever"]  # 이 판에서 카메라가 사람이라고 한 번이라도 알린 뒤의 화면 밖 스텝
+    ids, inv = np.unique(episode_ids(g)[known], return_inverse=True)
 
     def rate(mask):
         num = np.bincount(inv, weights=mask[known], minlength=len(ids))
@@ -253,16 +274,17 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--env0", type=int, default=0, help="이 env 부터")
     ap.add_argument("--max_env", type=int, default=None, help="이 env 앞까지")
+    ap.add_argument("--still", action="store_true", help="가만히 있던 것의 자리를 외워 추적할 덩어리에서 뺀다 (StillMap)")
     ap.add_argument("--pool", action="store_true", help="기록들을 합쳐 한 번에 채점")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     out = {}
     if a.pool:
-        gs = [replay(r, a.seed, env0=a.env0, max_env=a.max_env) for r in a.runs]
+        gs = [replay(r, a.seed, env0=a.env0, max_env=a.max_env, still=a.still) for r in a.runs]
         out["pooled"] = score({k: v if k == "dt" else np.concatenate([g[k] for g in gs], 1) for k, v in gs[0].items()})
         print(a.runs, json.dumps(out["pooled"]), flush=True)
     for r in () if a.pool else a.runs:
-        out[os.path.basename(os.path.normpath(r))] = s = score(replay(r, a.seed, env0=a.env0, max_env=a.max_env))
+        out[os.path.basename(os.path.normpath(r))] = s = score(replay(r, a.seed, env0=a.env0, max_env=a.max_env, still=a.still))
         print(r, json.dumps(s), flush=True)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:

@@ -83,6 +83,58 @@ def test_a_known_turning_place_brings_the_person_back_early():
     assert not step(rule(), x, (1.0, 0.13), (0.0, 0.1))  # 처음 본 사람은 벽까지 간다고 봄
 
 
+def test_a_person_seen_from_the_middle_may_turn_where_first_seen():
+    """y = 0.05 에서 걷는 것을 처음 봄 → -0.15 에서 돌아섬 → 다시 위로. 위쪽 끝은 본 적이 없다: 벽 (0.46) 이 아니라 0.05 부터."""
+    walk = ((0.05, -0.1), (0.0, -0.1), (-0.15, 0.0), (-0.14, 0.1), (0.02, 0.1))
+    held = []
+    for k in (0, 1):
+        r = rule(from_seen=k)
+        for y, v in walk:
+            step(r, 0.5, (1.0, y), (0.0, v))
+        held.append(step(r, 1.0 - FRONT - 0.03, (1.0, 0.13), (0.0, 0.1)))
+    assert held == [False, True]
+
+
+def test_a_person_never_seen_turning_may_turn_at_any_time_only_when_asked():
+    held = [step(rule(from_seen=k), 1.0 - FRONT - 0.03, (1.0, 0.12), (0.0, 0.08)) for k in (0, 1, 2)]
+    assert held == [False, False, True]
+
+
+def test_speed_margin_counts_both_ways():
+    x = 1.0 - FRONT - 0.03
+    assert not step(rule(), x, (1.0, 0.10), (0.0, 0.10)) and not step(rule(speed_frac=0.3), x, (1.0, 0.10), (0.0, 0.10))
+    seen = []
+    for f in (0.0, 0.3):  # 0.2 에서 돌아서는 사람: 빠르면 다 지나기 전에 돌아온다
+        r = rule(speed_frac=f)
+        for y, v in ((0.05, 0.1), (0.2, 0.0), (0.19, -0.1), (-0.2, 0.0), (-0.19, 0.1), (0.0, 0.1)):
+            step(r, 0.5, (1.0, y), (0.0, v))
+        seen.append([step(r, x, (1.0, round(float(y), 3)), (0.0, 0.1)) for y in torch.arange(0.05, 0.11, 0.01)])
+    assert sum(seen[1]) > sum(seen[0])
+
+
+def test_slow_samples_around_a_turn_do_not_drag_the_speed_down():
+    out = []
+    for gain in (1.0, 0.2):
+        r = rule(slow_gain=gain)
+        for y, v in ((0.0, 0.1), (0.01, 0.1), (0.02, 0.05), (0.02, 0.04), (0.02, -0.04), (0.02, -0.05), (0.01, -0.06)):
+            for _ in range(3):
+                step(r, 0.5, (1.0, y), (0.0, v))
+        out.append(float(r.speed[0]))
+    assert out[0] < 0.08 < 0.09 < out[1] <= 0.1
+
+
+def test_rest_counts_from_when_the_person_reached_the_end():
+    """끝 (0.15) 에 닿은 지 rest_s 가 지났으면 (아직 속도가 그대로로 보여도) 바로 돌아올 수 있다고 본다."""
+    x, held = 1.0 - FRONT - 0.03, []
+    for once in (0.0, 1.0):
+        r = rule(rest_s=0.5, rest_once=once)
+        for y, v in ((0.05, 0.1), (0.15, 0.0), (0.14, -0.1), (-0.15, 0.0), (-0.14, 0.1), (0.0, 0.1)):
+            step(r, 0.5, (1.0, y), (0.0, v))
+        held.append([step(r, x, (1.0, 0.15), (0.0, 0.1)) for _ in range(12)])
+    assert held[0][0] == held[1][0] and held[0][-1] == held[0][0]
+    assert (r._reach(torch.tensor([[2.0]]), 0.1, torch.zeros(1), torch.zeros(1), torch.ones(1))[0][0, 0, 1] < 0.0)
+
+
 def test_a_person_resting_at_the_end_may_start_at_any_time():
     """끝에서 쉬는 자리가 기억한 자리와 조금 달라도, 움직이지 않는다고 읽지 않는다."""
     r = rule()
