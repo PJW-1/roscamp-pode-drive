@@ -918,3 +918,25 @@ def test_no_robot_gets_a_goal_controller_when_the_argument_is_empty(made):
 def test_a_misspelt_goal_controller_stops_the_launch(made):
     with pytest.raises(ValueError, match="goal_controller"):
         run(made, goal_controller="FollowPathMPPI_G_settle_A3_e_f")
+
+
+# ---- 다가오면 멈춤(closing_guard): 기본 끔. 켜면 모든 로봇의 nav2에 값을, pode_fsm에 상태 토픽을 준다 ----
+def test_closing_guard_is_off_by_default_for_every_robot(made):
+    assert made.ARGS["closing_guard"][0] == "off"
+    actions = run(made, layout="d2")
+    assert [launch_args(i)["closing_guard"] for i in includes(actions, "nav2.launch.py")] == ["off"] * 3
+    assert not [i for i in includes(actions, "pode_fsm.launch.py")
+                if "closing_guard_topic" in launch_args(i)]
+
+
+@pytest.mark.parametrize("mode", ["stop", "dodge"])
+def test_closing_guard_reaches_every_robots_nav2_and_fsm(made, mode):
+    actions = run(made, layout="d2", closing_guard=mode)
+    assert [launch_args(i)["closing_guard"] for i in includes(actions, "nav2.launch.py")] == [mode] * 3
+    assert [launch_args(i)["closing_guard_topic"]
+            for i in includes(actions, "pode_fsm.launch.py")] == ["closing_guard/state"] * 3
+
+
+def test_a_closing_guard_typo_stops_the_launch(made):
+    with pytest.raises(ValueError, match="closing_guard must be one of"):
+        run(made, layout="d2", closing_guard="on")
