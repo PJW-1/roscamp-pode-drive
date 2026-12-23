@@ -41,9 +41,9 @@ DRIVE="goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g cleaner_goal_controller
   fsm_plan_fail_retry:=true rpp_center:=true keepout_escape:=true fsm_hold_last_pose:=true fsm_early_yield:=true fsm_amcl_refresh:=true
   closing_guard:=$ARM"
 mkdir -p "$OUT" && cd "$OUT" || exit 1
+# fleet_params의 바탕은 돌릴 빌드(SRC)의 것: fleet_manager가 모르는 키를 거절한다(옛 빌드 도구 확인 때 PSRC와 다름)
 python3 "$HERE/layout.py" "$LAYOUT" > obstacles.yaml && SRC=$PSRC python3 "$HERE/nav_values.py" "$AMCL_ALPHA" nav.yaml &&
   SRC=$PSRC python3 "$HERE/nav_after.py" "${NAV_PROGRESS_S:-}" "${MPPI_REGEN:-}" "${NAV_PLANNER:-}" after.yaml > after.txt &&
-# fleet_params의 바탕은 돌릴 빌드(SRC)의 것: fleet_manager가 모르는 키를 거절한다(옛 빌드 도구 확인 때 PSRC와 다름)
   make_params "$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$OUT/fleet_params.yaml" 2> params.txt || { cat params.txt; exit 1; }
 echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
 echo "$NAME layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head" 2>/dev/null) profile_src $PSRC script $(git -C "$HERE" rev-parse --short HEAD 2>/dev/null) start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
