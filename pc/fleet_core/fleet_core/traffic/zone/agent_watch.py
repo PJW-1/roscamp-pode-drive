@@ -70,7 +70,8 @@ MOVE_SPEED_MPS = 0.08  # 행동 시한을 셀 때 쓰는 느린 속도
 ACT_SLACK_S = 10.0
 RELOCALIZE_S = 3.0  # 위치 다시 잡기 뒤 보고 자세가 바뀔 시간
 MAKE_WAY_MOVED_M = 0.2
-GO_ON_S = 1.0  # 물러난 뒤 자세와 local costmap이 새로 올 때까지
+GO_ON_S = 1.0  # 물러난 뒤 자세가 새로 올 때까지
+GO_ON_WAIT_S = 3.0  # 물러난 뒤에 만든 local costmap을 기다리는 상한
 FROZEN_MOVE_M = 0.05  # 판단하는 사이 이만큼(또는 TURN_RAD) 움직였으면 고른 행동을 버리고 다시 묻는다
 PERSON = "person"
 PERSON_RADIUS_M = 0.2  # 도구 검사에서 사람이 차지하는 둘레
@@ -99,7 +100,7 @@ class Episode:
     goal_id: int = 0
     until: float = 0.0
     then: tuple | None = None  # 물러난 뒤 이어서 갈 점(back_and_go)
-    go_at: float = 0.0  # 물러나기가 끝나 이 시각에 이어서 간다
+    backed_at: float | None = None  # 물러나기가 끝난 시각(None이면 이어서 갈 것 없음)
     other: str = ""
     other_at: tuple | None = None
     goal_edges: int | None = None  # 맡을 때 취소한 원래 goal이 덮은 다리 끝(돌아가기가 막힌 다리를 찾는 범위)
@@ -475,7 +476,7 @@ class AgentWatch:
             return
         if m.goal is not None and m.goal.kind != AGENT_GOAL:
             self._cancel_goal(m)
-        ep.phase, ep.goal_id, ep.then, ep.go_at = ACTING, 0, None, 0.0
+        ep.phase, ep.goal_id, ep.then, ep.backed_at = ACTING, 0, None, None
         if tool in (C.BACK_UP, C.BACK_AND_GO):
             self._agent_back(m, ep, float(args["distance_m"]), now)
             if tool == C.BACK_AND_GO:
@@ -521,7 +522,14 @@ class AgentWatch:
 
     def _agent_go_on(self, m, ep: Episode, now: float) -> None:
         """back_and_go의 뒤 절반. 물러난 진짜 자세와 새 지도로 다시 검사한 뒤 돌아서 간다."""
-        (x, y), ep.then, ep.go_at = ep.then, None, 0.0
+        local = self._agent_book().local.get(m.name)
+        fresh = local is not None and local.lmap.at >= ep.backed_at
+        if now < ep.backed_at + GO_ON_S or (not fresh and now < ep.backed_at + GO_ON_WAIT_S):
+            return
+        (x, y), ep.then, ep.backed_at = ep.then, None, None
+        if not fresh:
+            self._agent_failed_try(m, ep, now, "backed up, but no new map came after that")
+            return
         frame = self._agent_frame(m, ep, now)
         trouble = refusal(frame, C.Action(C.MOVE_TO, {"x": x, "y": y}))
         if trouble:
@@ -560,7 +568,7 @@ class AgentWatch:
         if m.goal is not None and m.goal.kind == AGENT_GOAL:
             self._clear_goal(m)
         if success and ep.then is not None:
-            ep.goal_id, ep.go_at = 0, now + GO_ON_S
+            ep.goal_id, ep.backed_at = 0, now
         elif success:
             self._agent_verify(m, ep, now)
         else:
@@ -569,9 +577,8 @@ class AgentWatch:
 
     def _agent_acting(self, m, ep: Episode, now: float) -> None:
         tool = ep.action.tool
-        if ep.go_at:
-            if now >= ep.go_at:
-                self._agent_go_on(m, ep, now)
+        if ep.backed_at is not None:
+            self._agent_go_on(m, ep, now)
             return
         if tool == C.MAKE_WAY:
             other = self._robots.get(ep.other)

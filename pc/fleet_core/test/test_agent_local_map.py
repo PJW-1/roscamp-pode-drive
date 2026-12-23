@@ -16,7 +16,7 @@ from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
 from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.manager import FleetManager
-from fleet_core.traffic.zone.agent_watch import GO_ON_S, Episode
+from fleet_core.traffic.zone.agent_watch import GO_ON_S, GO_ON_WAIT_S, Episode
 from test_agent_watch import EXPRESS_BOX, ROBOT_R, Facing, codes, give, on, start
 
 REAR_M, FRONT_M, HALF_M = 0.076, 0.040, 0.056  # Nav2 발자국 다각형의 뒤 · 앞 · 옆
@@ -405,6 +405,27 @@ def test_backing_turning_and_going_on_are_two_goals_of_one_try():
     assert (move.x, move.y) == pytest.approx(point) and ep.goal_id == move.goal_id
     assert traffic._agent_result("pode1", move.goal_id, True, "")
     assert ep.phase == "verifying" and ep.tries == 0
+
+
+def test_the_second_leg_waits_for_a_map_made_after_backing():
+    world, traffic, m, ep, _, _ = before_a_box()
+    book, done = traffic._agent_book(), world.now
+    fresh = book.local["pode1"]
+    book.local["pode1"] = replace(fresh, lmap=replace(fresh.lmap, at=done - 0.1))  # 물러나기가 끝나기 전에 만든 지도
+    traffic._agent_acting(m, ep, done + GO_ON_S)
+    assert not agent_moves(traffic) and ep.phase == "acting"
+    book.local["pode1"] = replace(fresh, lmap=replace(fresh.lmap, at=done + GO_ON_S))
+    traffic._agent_acting(m, ep, done + GO_ON_S + 0.1)
+    assert len(agent_moves(traffic)) == 1
+
+
+def test_no_new_map_after_backing_ends_the_try():
+    world, traffic, m, ep, _, _ = before_a_box()
+    book, done = traffic._agent_book(), world.now
+    old = book.local["pode1"]
+    book.local["pode1"] = replace(old, lmap=replace(old.lmap, at=done - 0.1))
+    traffic._agent_acting(m, ep, done + GO_ON_WAIT_S)
+    assert not agent_moves(traffic) and ep.tries == 1 and "no new map" in ep.tried[0]["result"]
 
 
 def test_a_box_that_came_while_backing_stops_the_second_leg():

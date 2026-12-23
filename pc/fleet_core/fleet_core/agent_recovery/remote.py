@@ -235,6 +235,7 @@ class RobotAgent:
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="agent")
         self._cond = threading.Condition()
         self._ask: dict = {}  # 지금 물음: id, deadline, n, results
+        self._thinking = None  # 일꾼이 판단하고 있는 물음의 id(새 물음이 와도 앞 판단이 아직 돌 수 있다)
         self._closed = False
 
     def warm(self) -> None:
@@ -274,7 +275,7 @@ class RobotAgent:
     def call_fleet(self, robot: str, tool: str, args: dict) -> c.ActionResult:
         with self._cond:
             ask = self._ask
-            if not ask or robot != self.robot:
+            if not ask or ask["id"] != self._thinking or robot != self.robot:
                 return c.ActionResult(c.REJECTED, "no open decision")
             ask["n"] += 1
             n = ask["n"]
@@ -292,6 +293,7 @@ class RobotAgent:
         with self._cond:
             if self._ask.get("id") != ask_id:
                 return
+            self._thinking = ask_id
             left = self._ask["deadline"] - time.monotonic()
         try:
             d = self._advisor.decide(snapshot, timeout_s=max(0.0, left))

@@ -187,3 +187,38 @@ def test_a_robot_whose_agent_cannot_start_says_so():
     desk = RemoteDesk(Gate(), send=lambda *a: None)
     desk.deliver("pode1", json.dumps(sent[-1]))
     assert not desk.alive("pode1") and "strands" in desk.decide(SNAP).note
+
+
+def test_a_late_call_of_an_older_question_is_not_taken_for_the_new_one():
+    """앞 판단이 아직 도는데 새 물음이 왔다: 앞 상태를 보고 고른 도구가 새 물음의 답으로 가면 안 된다."""
+    sent, begun, go, results = [], threading.Event(), threading.Event(), []
+
+    def make(gateway):
+        class Slow:
+            source = C.FROM_FAKE
+
+            def decide(self, snapshot, timeout_s=None):
+                if snapshot["trigger"] == "old":
+                    begun.set()
+                    go.wait(5.0)
+                    results.append(gateway.back_up("pode1", 0.1))
+                return C.Decision(self.source, handoff=C.NO_ACTION)
+
+            def close(self):
+                pass
+        return Slow()
+    agent = RobotAgent("pode1", make, lambda text: sent.append(json.loads(text)))
+    agent._start()
+
+    def ask(ask_id, trigger):
+        agent.on_message(json.dumps({"v": 1, "type": "ask", "id": ask_id, "timeout_s": 5.0,
+                                     "snapshot": {"robot": "pode1", "trigger": trigger}}))
+    ask("a", "old")
+    assert begun.wait(5.0)
+    ask("b", "new")
+    go.set()
+    end = time.monotonic() + 5.0
+    while not any(m["type"] == "decision" and m["id"] == "b" for m in sent) and time.monotonic() < end:
+        time.sleep(0.01)
+    agent.close()
+    assert not [m for m in sent if m["type"] == "tool"] and results[0].status == C.REJECTED
