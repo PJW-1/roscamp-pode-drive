@@ -496,3 +496,17 @@ def test_the_verdict_can_pick_corridor_legs_by_the_real_track_and_skips_absent_l
         w.writerows(rows)
     unknown, _ = run("--truth-band")
     assert unknown.endswith("| 판정 불가 |")
+
+
+# ---- 보이기만 하는 모형(collide: false, results/2026-12-23/closing_guard/gz/short) ----
+def test_a_visual_only_mover_has_no_collision_and_the_default_keeps_it(tmp_path):
+    solid = mv.Mover("p", "cylinder", (0.04, 0.25), ((1.0, 0.3),), 0.0)
+    ghost = mv.Mover("p", "cylinder", (0.04, 0.25), ((1.0, 0.3),), 0.0, collide=False)
+    assert "<collision" in mv.sdf(solid) and "<visual" in mv.sdf(solid)
+    assert "<collision" not in mv.sdf(ghost) and "<visual" in mv.sdf(ghost)
+    assert all(m.collide for m in mv.load(CONFIG)["movers"].values())
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(CONFIG.read_text(encoding="utf-8").replace(
+        "    speed: 0.10\n", "    speed: 0.10\n    collide: \"false\"\n", 1), encoding="utf-8")
+    with pytest.raises(ValueError, match="collide"):
+        mv.load(bad)
