@@ -62,7 +62,7 @@ from fleet_core.traffic.mission import (
     SELF_RECOVERING,
 )
 
-from .agent_place import ASK, GIVE_UP, GO, PLACING, PoseCheck
+from .agent_place import ASK, GIVE_UP, GO, LET_GO, PLACING, PoseCheck
 from .robots import Goal
 
 AGENT_GOAL = "agent"  # 에이전트 행동 goal의 종류(관제의 다른 결과 처리가 손대지 않는다)
@@ -113,6 +113,7 @@ class Episode:
     calls: int = 0
     check: PoseCheck | None = None  # 위치를 보는 중(PLACING)
     lost: bool = False  # 마지막으로 본 때 보고 자세가 지도와 안 맞았다
+    moved: bool = False  # 에이전트가 움직였고(위치 다시 잡기 포함) 그 뒤로 보고 자세가 맞는지 아직 못 봤다
     fixes: int = 0  # 자세를 고쳐 보낸 횟수
 
 
@@ -231,7 +232,10 @@ class AgentWatch:
             elif ep.phase == PLACING:  # 움직임을 보내지 않으므로 PAUSE 동안에도 마친다. 끝나면 거기서 놓는다
                 self._agent_placing(m, ep, now)
             elif m.goal is None and self._agent_barred(m):
-                self._agent_drop(m, ep, now, "the fleet sends no goals now")
+                if ep.moved:  # 움직이다 멈췄다: 자세가 맞는지 보고 놓는다
+                    self._agent_place(m, ep, now, LET_GO, "the fleet sends no goals now")
+                else:
+                    self._agent_drop(m, ep, now, "the fleet sends no goals now")
             elif ep.phase == ASKING:
                 self._agent_poll(m, ep, now)
             elif ep.phase == ACTING:
@@ -509,7 +513,7 @@ class AgentWatch:
             ep.until = now + float(args["seconds"])
         elif tool == C.RELOCALIZE:
             self._out.append(RelocalizeCmd(m.name))
-            ep.until = now + RELOCALIZE_S
+            ep.moved, ep.until = True, now + RELOCALIZE_S
         elif tool == C.MAKE_WAY:
             other = self._robots.get(args["other_robot"])
             if other is None or not self._to_parking(other, "INFO", "AGENT_MAKE_WAY",
@@ -599,6 +603,7 @@ class AgentWatch:
 
     def _agent_goal(self, m, goal_id: int, mode: str) -> None:
         route = m.route
+        self._agent_book().eps[m.name].moved = True
         self._set_goal(m, Goal(AGENT_GOAL, goal_id, route.done if route is not None else 0, m.node, mode))
 
     def _agent_result(self, robot, goal_id, success, reason) -> bool:
@@ -666,7 +671,8 @@ class AgentWatch:
         self._agent_place(m, ep, now, GO)
 
     def _agent_resume(self, m, ep: Episode, now: float) -> None:
-        trouble = self._agent_cannot_turn(m, now) or (self._agent_faces_away(m, now) if ep.fixes else "")
+        trouble = (ep.fixes and self._agent_stand_in_a_held_zone(m, ep)) or self._agent_cannot_turn(m, now) or (
+            ep.fixes and self._agent_faces_away(m, now))
         if trouble:
             self._agent_failed_try(m, ep, now, trouble)
             return
@@ -739,7 +745,7 @@ class AgentWatch:
         book.eps.pop(m.name, None)
         book.rest[m.name] = now + self.params.agent_rest_s
         book.still.pop(m.name, None)
-        if ep.lost:
+        if self._agent_pose_unknown(ep):
             self._agent_isolate(m, note)
         elif ep.resume is not None:
             ep.resume()  # 가로챈 실패를 룰 복구가 센다(_goal_failed)
@@ -756,7 +762,9 @@ class AgentWatch:
         book.eps.pop(m.name, None)
         book.rest[m.name] = now + self.params.agent_rest_s
         book.still.pop(m.name, None)
-        if ep.lost:
+        if ep.check is not None and ep.check.job is not None:
+            ep.check.job.cancel()  # 줄 서 있던 찾기가 다른 로봇의 찾기를 막지 않게
+        if self._agent_pose_unknown(ep):
             self._agent_isolate(m, why)
         elif ep.resume is not None:
             ep.resume()  # 가로챈 실패를 룰 복구가 센다

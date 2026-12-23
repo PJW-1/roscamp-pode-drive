@@ -254,6 +254,23 @@ def test_the_next_step_waits_for_a_map_made_after_the_last_one():
     assert len(sent(traffic, MoveCmd)) == 1
 
 
+@pytest.mark.parametrize("mapped", [True, False])
+def test_a_pause_between_two_steps_checks_the_pose_before_letting_go(mapped):
+    """움직인 뒤의 자세를 보고 놓는다. 못 보면 룰 복구가 원래 길을 보내지 않게 세운다."""
+    world, traffic, m, ep = driving("back 0.07; turn left 90; forward 0.25")
+    finish_leg(world, traffic, ep)
+    m.manual_hold = True
+    old_map(traffic, world.now - 0.1)
+    traffic._agent_tick(world.now + 0.1)
+    assert traffic._agent_holds(m) and ep.phase == "placing"
+    if mapped:
+        old_map(traffic, world.now + 0.2)
+    traffic._agent_tick(world.now + 0.3)
+    traffic._agent_tick(world.now + 4.0)
+    assert not traffic._agent_holds(m) and not sent(traffic, MoveCmd)
+    assert bool(m.health.fault) is not mapped
+
+
 def test_no_new_map_ends_the_try():
     world, traffic, m, ep = driving("back 0.07; turn left 90; forward 0.25")
     finish_leg(world, traffic, ep)

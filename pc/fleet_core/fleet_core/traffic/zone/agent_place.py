@@ -7,7 +7,9 @@
 #   안 맞고 확실한 자세가 없다(ep.lost)    원래 길을 보내지 않는다. 에이전트는 더 해 볼 수 있다(움직임은 lidar 지도로 검사하고,
 #                                        조금 물러나면 다시 찾아지기도 한다). 끝내 못 고치면 룰 복구에 넘기지 않고 격리한다
 #                                        (룰도 틀린 자세로 같은 길을 보내므로)
-# 지도가 없어 볼 수 없으면 묻기와 넘기기는 전처럼 하고, 원래 길만 보내지 않는다. 찾는 계산은 0.2 ~ 0.7 s라 일꾼 스레드에서 한다
+# 지도가 없어 볼 수 없으면 원래 길은 보내지 않고 다시 묻는다. 끝날 때까지 에이전트가 움직인 뒤의 자세를 못 봤으면(ep.moved:
+# 지도 없음 · 움직이는 중 통신 끊김) 모르는 것이므로 이때도 격리한다. 안 움직였으면 전처럼 룰 복구에 넘긴다.
+# 찾는 계산은 0.2 ~ 0.7 s라 일꾼 스레드에서 한다
 from __future__ import annotations
 
 import math
@@ -25,8 +27,10 @@ from fleet_core.traffic.mission import POSE_LOST
 from .routes import _line
 
 PLACING = "placing"  # Episode.phase: 위치를 보는 중. 관제의 주행과 룰 복구는 손대지 않는다
-ASK, GO, GIVE_UP = "ask", "go", "give_up"  # 본 다음에 할 일: 묻기, 원래 길 보내기, 룰 복구로 넘기기
+# 본 다음에 할 일: 묻기, 원래 길 보내기, 룰 복구로 넘기기, 맡기를 놓기(PAUSE 같은 때)
+ASK, GO, GIVE_UP, LET_GO = "ask", "go", "give_up", "let_go"
 MAP_WAIT_S = 3.0  # 행동이 끝난 뒤에 만든 local costmap을 기다리는 상한
+SEARCH_S = 5.0  # 자세 찾기를 기다리는 상한(여러 로봇이 줄을 서도 넉넉하다)
 SETTLE_S = 5.0  # 보낸 자세를 로봇이 받아 보고하고 지도와 맞을 때까지
 SETTLE_M, SETTLE_RAD = 0.10, math.radians(10)
 MAX_FIXES = 2  # 한 막힘에서 자세를 보내는 횟수
@@ -37,7 +41,7 @@ FACING_RAD = math.radians(30)
 @dataclass
 class PoseCheck:
     then: str
-    why: str  # 넘기는 까닭(GIVE_UP)
+    why: str  # 넘기거나 놓는 까닭(GIVE_UP, LET_GO)
     since: float  # 이때부터 잰 지도로 본다
     until: float
     known: tuple = ()  # 찾기를 시작한 때의 보고 자세
@@ -70,12 +74,16 @@ class AgentPlace:
                 return
             ep.lost = fit < self.params.agent_pose_fit
             if not ep.lost:
+                ep.moved = False
                 self._agent_placed(m, ep, now, "")
                 return
             c.fit, c.known = fit, (m.x, m.y, m.yaw)
-            c.job = self._agent_search(m)
+            c.job, c.until = self._agent_search(m), now + SEARCH_S
         if c.job.done():
             self._agent_found(m, ep, now)
+        elif now >= c.until:
+            c.job.cancel()
+            self._agent_unsure(m, ep, now, f"the search did not end in {SEARCH_S:.0f} s")
 
     # ---- 맞는 정도와 찾기 ----
     def _agent_fit(self, m, since: float) -> float | None:
@@ -98,7 +106,10 @@ class AgentPlace:
         near, walls = self._agent_near_since(m, -math.inf), pose_fit.walls_of(self.site)
         if self.params.agent_sync:
             job = Future()
-            job.set_result(pose_fit.search(near, walls))
+            try:
+                job.set_result(pose_fit.search(near, walls))
+            except Exception as exc:
+                job.set_exception(exc)
             return job
         book = self._agent_book()
         if book.finder is None:
@@ -135,8 +146,9 @@ class AgentPlace:
         off, turn = _apart(c.target, (m.x, m.y, m.yaw))
         fit = self._agent_fit(m, c.since)
         if fit is not None and fit >= self.params.agent_pose_fit and off <= SETTLE_M and turn <= SETTLE_RAD:
-            ep.lost = False
-            self._agent_placed(m, ep, now, self._agent_stand_in_a_held_zone(m, ep))
+            ep.lost = ep.moved = False
+            self._agent_stand_in_a_held_zone(m, ep)  # 묻기 전에 선 구역을 쥔다. 못 쥐면 원래 길을 보낼 때 다시 본다
+            self._agent_placed(m, ep, now, "")
         elif now >= c.until:
             self._agent_unsure(m, ep, now, f"the robot did not take the pose in {SETTLE_S:.0f} s")
 
@@ -148,7 +160,7 @@ class AgentPlace:
     def _agent_stand_in_a_held_zone(self, m, ep) -> str:
         def outside() -> bool:
             gaps = [self.site.distance_to_zone(m.x, m.y, z) for z in self.grants.held_by(m.name)]
-            return min(gaps, default=0.0) > self.params.outside_zone_m
+            return min(gaps, default=math.inf) > self.params.outside_zone_m
         if not outside():
             return ""
         self._drop_route(m)
@@ -162,8 +174,8 @@ class AgentPlace:
         c, ep.check = ep.check, None
         if c.then == GIVE_UP:
             self._agent_handoff(m, ep, now, C.TRIES, c.why)
-        elif m.goal is None and self._agent_barred(m):
-            self._agent_drop(m, ep, now, "the fleet sends no goals now")
+        elif c.then == LET_GO or (m.goal is None and self._agent_barred(m)):
+            self._agent_drop(m, ep, now, c.why or "the fleet sends no goals now")
         elif c.then == ASK:
             self._agent_ask(m, ep, now)
         elif trouble:
@@ -191,8 +203,15 @@ class AgentPlace:
             return ""
         return f"the route was not sent: it faces {math.degrees(off):.0f} deg away from the way and cannot turn there"
 
+    def _agent_pose_unknown(self, ep) -> bool:
+        """보고 자세가 틀렸거나, 에이전트가 움직인 뒤로 맞는지 못 봤다."""
+        return ep.lost or (ep.moved and self.params.agent_pose_fit > 0.0)
+
     def _agent_isolate(self, m, why: str) -> None:
-        """자세가 틀린 채 끝났다. 룰 복구도 그 자세로 길을 보내므로 넘기지 않고 세운다. 쥔 구역은 그대로 둔다."""
+        """자세를 모르는 채 끝났다. 룰 복구도 그 자세로 길을 보내므로 넘기지 않고 세운다. 쥔 구역은 그대로 둔다."""
+        if m.health.fault:  # 다른 까닭으로 이미 섰다: 그 까닭은 두고, 풀 때 위치를 보게만 한다
+            m.health.pose_doubt = True
+            return
         self._fail(m, POSE_LOST, why)
 
 

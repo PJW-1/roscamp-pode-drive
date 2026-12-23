@@ -223,6 +223,29 @@ def test_no_map_after_the_action_sends_no_route():
     assert not after(world, ROUTE, mark)
 
 
+def test_without_a_map_after_its_moves_the_robot_ends_isolated():
+    """마지막까지 움직인 뒤의 지도를 못 보면 위치를 모르는 것이다: 룰 복구가 원래 길을 보내지 않게 세운다."""
+    world, _ = blocked_and_wrong([BACK] * 3, slip=None)
+    mark = slips_while_acting(world)
+    world.feed_local = lambda: None
+    assert world.run_until(lambda: world.traffic._robots["pode1"].health.fault, 90.0)
+    m = world.traffic._robots["pode1"]
+    assert m.health.fault_reason == POSE_LOST and not after(world, ROUTE, mark)
+    assert "GOAL_RETRY" not in codes(world)
+
+
+def test_a_zone_it_cannot_take_keeps_the_route_back_in_a_later_try_too(monkeypatch):
+    world, advisor = blocked_and_wrong([(C.WAIT, {"seconds": 1.0})] * 2)
+    traffic = world.traffic
+    monkeypatch.setattr(traffic, "_take_where_it_stands", lambda m: None)
+    held = traffic.grants.held_by
+    monkeypatch.setattr(traffic.grants, "held_by", lambda name: ("WORK_DOCK",) if name == "pode1" else held(name))
+    mark = len(world.sent(ROUTE, "pode1"))
+    assert world.run_until(lambda: len(advisor.asked) >= 2, 30.0)
+    assert "stands outside the zones" in next(e.detail for e in world.events if e.code == "AGENT_RETRY")
+    assert not after(world, ROUTE, mark)
+
+
 def test_zero_switches_the_check_off():
     world, _ = blocked_and_wrong([BACK], slip=None, agent_pose_fit=0.0)
     mark = slips_while_acting(world)
@@ -251,6 +274,35 @@ def test_a_robot_lost_while_its_pose_is_known_wrong_is_isolated():
     world.silent.add("pode1")
     assert world.run_until(lambda: world.traffic._robots["pode1"].health.fault, 60.0)
     assert world.traffic._robots["pode1"].health.fault_reason == POSE_LOST
+
+
+def test_a_robot_lost_during_the_agents_move_is_isolated():
+    """움직이는 동안 끊기면 자세를 다시 보지 못했다: 돌아와도 원래 길을 보내지 않는다."""
+    world, _ = blocked_and_wrong([BACK], slip=None)
+    mark = slips_while_acting(world)
+    world.silent.add("pode1")
+    assert world.run_until(lambda: world.traffic._robots["pode1"].health.fault, 60.0)
+    assert world.traffic._robots["pode1"].health.fault_reason == POSE_LOST
+    world.silent.clear()
+    world.run(10.0)
+    assert not after(world, ROUTE, mark)
+
+
+def test_a_robot_lost_before_the_agent_moved_it_is_left_to_the_rules():
+    world, advisor = blocked_and_wrong([(C.WAIT, {"seconds": 8.0})], slip=None)
+    assert world.run_until(lambda: advisor.asked, 20.0)
+    world.silent.add("pode1")
+    assert world.run_until(lambda: not world.traffic._agent_holds(world.traffic._robots["pode1"]), 60.0)
+    assert not world.traffic._robots["pode1"].health.fault
+
+
+def test_isolating_a_robot_that_already_failed_keeps_its_reason():
+    world, advisor = blocked_and_wrong([(C.WAIT, {"seconds": 8.0})], box=EXPRESS_BOX)
+    assert world.run_until(lambda: advisor.asked, 20.0)
+    m = world.traffic._robots["pode1"]
+    world.traffic._fail(m, "ROBOT_ERROR")
+    world.run(1.0)
+    assert m.health.fault_reason == "ROBOT_ERROR" and m.health.pose_doubt
 
 
 def test_a_corrected_pose_outside_the_held_zones_takes_the_zone_it_stands_in():
@@ -286,6 +338,46 @@ def test_the_search_does_not_hold_up_the_fleet(monkeypatch):
     world.traffic._agent_book().eps["pode1"].check.job.result(10.0)
     assert world.run_until(lambda: world.sent(SetPoseCmd, "pode1"), 5.0)
     world.traffic.close_agent()
+
+
+def test_a_search_that_does_not_end_is_given_up_and_a_dropped_one_is_cancelled(monkeypatch):
+    gate, begun = threading.Event(), []
+
+    def stuck(near, walls):
+        begun.append(near)
+        gate.wait(20.0)
+        return (0.0, 0.0, 0.0), 0.0
+    monkeypatch.setattr(pose_fit, "search", stuck)
+    world, _ = blocked_and_wrong([BACK], agent_sync=False)
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 20.0)
+    job = world.traffic._agent_book().eps["pode1"].check.job
+    waiting = world.traffic._agent_book().finder.submit(stuck, None, None)  # 뒤에 줄 선 다른 로봇의 찾기
+    world.traffic._agent_book().eps["pode1"].check.job = waiting
+    world.silent.add("pode1")
+    assert world.run_until(lambda: world.traffic._robots["pode1"].health.fault, 60.0)
+    assert waiting.cancelled() and not job.cancelled() and len(begun) == 1
+    gate.set()
+    world.traffic.close_agent()
+
+
+def test_a_search_over_its_time_counts_as_not_found(monkeypatch):
+    gate = threading.Event()
+    monkeypatch.setattr(pose_fit, "search", lambda near, walls: gate.wait(20.0))
+    world, _ = blocked_and_wrong([BACK], agent_sync=False)
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 20.0)
+    assert world.run_until(lambda: "AGENT_POSE" in codes(world), 15.0)
+    assert "did not end" in next(e.detail for e in world.events if e.code == "AGENT_POSE")
+    gate.set()
+    world.traffic.close_agent()
+
+
+def test_a_broken_search_counts_as_not_found(monkeypatch):
+    def broken(near, walls):
+        raise ValueError("no walls")
+    monkeypatch.setattr(pose_fit, "search", broken)
+    world, advisor = blocked_and_wrong([(C.WAIT, {"seconds": 8.0})])
+    assert world.run_until(lambda: advisor.asked, 20.0)
+    assert world.traffic._agent_book().eps["pode1"].lost and not world.sent(SetPoseCmd)
 
 
 def test_a_box_beside_the_robot_does_not_make_a_right_pose_look_wrong():
