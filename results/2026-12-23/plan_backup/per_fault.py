@@ -14,9 +14,10 @@ import pick_judge as pj  # isort: skip
 
 
 def touches(folder):
-    """닿은 횟수. 로봇끼리 닿은 것은 두 로봇에서 한 번씩 센다."""
+    """닿은 횟수. 로봇끼리 닿은 것은 두 로봇에서 다 보이므로 한 번만 센다(지난 문서의 15 · 24와 같은 셈)."""
     tracks, objects, layout = fj.tracks_of(folder), fj.objects_of(folder), fl.layout_boxes(folder / "obstacles.yaml")
-    return sum(len(got) for r, tr in tracks.items() for got in fj.touch_spans(tracks, objects, layout, r, tr[0][0], tr[-1][0]).values())
+    return sum(len(got) for r, tr in tracks.items()
+               for other, got in fj.touch_spans(tracks, objects, layout, r, tr[0][0], tr[-1][0]).items() if other not in tracks or r < other)
 
 
 def main():

@@ -22,7 +22,7 @@ rule RB3 P4-1 pode2 fail None back-ups 0 isolated [(28.0, 'NAV_ABORTED')]
 rule RB3 P1-1 pode2 fail None back-ups 0 isolated [(70.7, 'NAV_ABORTED')]
 rule RB3 P4-2 pode2 solved 10.512 back-ups 0 isolated []
 rule RB3 P1-2 pode1 fail None back-ups 0 isolated [(131.6, 'NAV_ABORTED')]
-TOTAL rule {'P4': '8 solved, median 11.8 s, 9.3 ~ 13.8 s'} all median 11.8 s, solved with a back-up 0, solved but isolated before its next fault 0, touches 17
+TOTAL rule {'P4': '8 solved, median 11.8 s, 9.3 ~ 13.8 s'} all median 11.8 s, solved with a back-up 0, solved but isolated before its next fault 0, touches 15
 agent GA1 P4-1 pode1 solved 26.064 back-ups 0 isolated []
 agent GA1 P1-1 pode2 solved 17.424 back-ups 0 isolated []
 agent GA1 P4-2 pode2 fail None back-ups 0 isolated [(132.812, 'DOCK_FAILED')]
@@ -72,4 +72,4 @@ back-up RB3b P4-1 pode2 solved 10.584 back-ups 1 isolated []
 back-up RB3b P1-1 pode1 solved 9.828 back-ups 1 isolated []
 back-up RB3b P4-2 pode2 solved 11.484 back-ups 0 isolated []
 back-up RB3b P1-2 pode1 solved 10.08 back-ups 1 isolated []
-TOTAL back-up {'P1': '12 solved, median 10.1 s, 9.4 ~ 11.2 s', 'P4': '11 solved, median 11.5 s, 4.8 ~ 16.7 s'} all median 10.5 s, solved with a back-up 20, solved but isolated before its next fault 1, touches 16
+TOTAL back-up {'P1': '12 solved, median 10.1 s, 9.4 ~ 11.2 s', 'P4': '11 solved, median 11.5 s, 4.8 ~ 16.7 s'} all median 10.5 s, solved with a back-up 20, solved but isolated before its next fault 1, touches 15
