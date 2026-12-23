@@ -19,6 +19,8 @@ BACK = {"solved": 23, "counted": 24, "contacts": 8, "isolated": 2, "lost_drives"
 def usage(folder, *details, ended=True):
     folder.mkdir()
     (folder / "meta.txt").write_text("start\n" + "end: finished\n" * ended, encoding="utf-8")
+    if ended:
+        (folder / "pick_judge.txt").write_text("", encoding="utf-8")
     lines = [json.dumps({"t": 1.0, "out": "EventOut", "code": "AGENT_USAGE", "detail": d, "robot": "pode1"}) + "\n" for d in details]
     (folder / "fleet_record.jsonl").write_text("".join(lines) + '{"t": 2.0, "code": "AGENT_USAGE", "deta', encoding="utf-8")
 
@@ -47,6 +49,8 @@ def test_the_cap_follows_the_money_left_and_stops_before_it_is_gone(tmp_path):
     assert ask() == 8 and "agent_call_cap: 0 " in params.read_text(encoding="utf-8")  # 다시 도는 판도 묻지 못한다
     usage(runs / "GB1b", "calls=0 cost_usd=0.000000 errors=0 timeouts=0", ended=False)
     assert ask() == 9
+    (runs / "GB1b/meta.txt").write_text("end: finished\n", encoding="utf-8")  # 주문이 끝나 치우는 중인 판은 멈추지 않는다
+    assert ask() == 8
 
 
 def says(key, value, other):
@@ -75,9 +79,9 @@ def test_stopping_ends_arm_before_the_run_and_lets_the_run_clean_up(tmp_path):
     if sys.platform == "win32":
         pytest.skip("needs pgrep")
     for name, text in {
-        "agent_arm/turns.sh": 'bash "$(dirname "$0")/arm.sh" "$@"\n',
+        "agent_arm/turns.sh": 'bash "$(dirname "$0")/arm.sh" "$@"; rc=$?; echo turns >> "$GZ_OUT/log"; exit $rc\n',
         "agent_arm/arm.sh": 'for i in 1 2; do bash "$(dirname "$0")/../agent_gz/run.sh" "$1$i"; done\n',
-        "agent_gz/run.sh": 'mkdir -p "$GZ_OUT/$1"; echo start > "$GZ_OUT/$1/meta.txt"\ntrap \'echo cleaned >> "$GZ_OUT/log"; exit 130\' TERM\n'
+        "agent_gz/run.sh": 'mkdir -p "$GZ_OUT/$1"; echo start > "$GZ_OUT/$1/meta.txt"\ntrap \'sleep 2; echo cleaned >> "$GZ_OUT/log"; exit 130\' TERM\n'
                            'echo "$1" >> "$GZ_OUT/log"; printf \'%s\\n\' \'{"code": "AGENT_USAGE", "detail": "calls=9 cost_usd=0.950000 errors=0 timeouts=0"}\' > "$GZ_OUT/$1/fleet_record.jsonl"\n'
                            "for k in $(seq 60); do sleep 1; done\n"}.items():
         (tmp_path / name).parent.mkdir(exist_ok=True)
@@ -92,4 +96,4 @@ def test_stopping_ends_arm_before_the_run_and_lets_the_run_clean_up(tmp_path):
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "GZ_OUT": str(tmp_path / "out"), "SRC": str(tmp_path / "src")}
     got = subprocess.run(["bash", str(here / "run6.sh"), "GA1", "GB1"], env=env, capture_output=True, text=True, timeout=40, check=False)
     assert got.returncode != 0 and "stopped at GA1" in got.stdout
-    assert (tmp_path / "out/log").read_text().split() == ["GA11", "cleaned"]
+    assert (tmp_path / "out/log").read_text().split() == ["GA11", "cleaned", "turns"]  # 다 치운 뒤에야 turns.sh가 끝난다
