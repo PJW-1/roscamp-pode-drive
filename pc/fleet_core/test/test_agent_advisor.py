@@ -53,6 +53,9 @@ class RecordingGateway:
     def move_to(self, robot, x, y):
         return self._do(c.MOVE_TO, robot, x, y)
 
+    def back_and_go(self, robot, distance_m, x, y):
+        return self._do(c.BACK_AND_GO, robot, distance_m, x, y)
+
     def wait(self, robot, seconds):
         return self._do(c.WAIT, robot, seconds)
 
@@ -108,6 +111,7 @@ def test_server_forwards_each_tool_with_the_current_robot():
     server = build_server(gw, lambda: "pode2")
     assert _call(server, c.BACK_UP, {"distance_m": 0.06}).startswith("accepted")
     _call(server, c.MOVE_TO, {"x": 1.2, "y": 0.4})
+    _call(server, c.BACK_AND_GO, {"distance_m": 0.07, "x": 1.1, "y": 0.6})
     _call(server, c.WAIT, {"seconds": 3})
     _call(server, c.MAKE_WAY, {"other_robot": "pode3"})
     _call(server, c.RELOCALIZE, {})
@@ -116,6 +120,7 @@ def test_server_forwards_each_tool_with_the_current_robot():
     assert gw.calls == [
         (c.BACK_UP, "pode2", (0.06,)),
         (c.MOVE_TO, "pode2", (1.2, 0.4)),
+        (c.BACK_AND_GO, "pode2", (0.07, 1.1, 0.6)),
         (c.WAIT, "pode2", (3.0,)),
         (c.MAKE_WAY, "pode2", ("pode3",)),
         (c.RELOCALIZE, "pode2", ()),
@@ -171,6 +176,14 @@ def test_fake_moves_out_of_a_keepout(make_advisor):
     d = adv.decide(snap(trigger=c.PLAN_FAIL, in_keepout=True, keepout_exit={"x": 1.1, "y": 0.62}))
     assert d.action == c.Action(c.MOVE_TO, {"x": 1.1, "y": 0.62})
     assert gw.calls == [(c.MOVE_TO, "pode1", (1.1, 0.62))]
+
+
+def test_no_room_to_turn_leads_to_backing_turning_and_going_on(make_advisor):
+    adv, gw = make_advisor()
+    turn = {"now": False, "back_up_m": 0.07, "free_points": [{"x": 1.1, "y": 0.6, "dir": "left"}]}
+    d = adv.decide(snap(turn_in_place=turn))
+    assert d.action == c.Action(c.BACK_AND_GO, {"distance_m": 0.07, "x": 1.1, "y": 0.6})
+    assert gw.calls == [(c.BACK_AND_GO, "pode1", (0.07, 1.1, 0.6))]
 
 
 def test_fake_respects_tried_and_hands_off_when_exhausted(make_advisor):

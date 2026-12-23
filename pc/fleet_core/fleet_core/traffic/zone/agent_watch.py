@@ -33,6 +33,7 @@ from fleet_core.agent_recovery.memory import (
 from fleet_core.agent_recovery.remote import RemoteDesk, Routed
 from fleet_core.agent_recovery.runner import Runner
 from fleet_core.agent_recovery.view import (
+    TURN_ROOM_M,
     Frame,
     FrozenGateway,
     Other,
@@ -69,11 +70,8 @@ MOVE_SPEED_MPS = 0.08  # 행동 시한을 셀 때 쓰는 느린 속도
 ACT_SLACK_S = 10.0
 RELOCALIZE_S = 3.0  # 위치 다시 잡기 뒤 보고 자세가 바뀔 시간
 MAKE_WAY_MOVED_M = 0.2
+GO_ON_S = 1.0  # 물러난 뒤 자세와 local costmap이 새로 올 때까지
 FROZEN_MOVE_M = 0.05  # 판단하는 사이 이만큼(또는 TURN_RAD) 움직였으면 고른 행동을 버리고 다시 묻는다
-# 행동 뒤 원래 길을 다시 보내려면 제자리에서 돌 때 이만큼 남아야 한다. 길을 다시 보낸 24번을 참 자세로 재니
-# 돌다가 진열대에 닿은 자리의 여유는 -1.5 cm였고, 3.6 cm부터는 모두 돌고도 닿지 않았다. 그 사이의 표본은 없다
-# (results/2026-12-22/agent_gz README 8.3). turn_room은 칸 크기 때문에 실제보다 0 ~ 1.8 cm 좁게 잰다
-TURN_ROOM_M = 0.005
 PERSON = "person"
 PERSON_RADIUS_M = 0.2  # 도구 검사에서 사람이 차지하는 둘레
 
@@ -100,6 +98,8 @@ class Episode:
     method: str = ""
     goal_id: int = 0
     until: float = 0.0
+    then: tuple | None = None  # 물러난 뒤 이어서 갈 점(back_and_go)
+    go_at: float = 0.0  # 물러나기가 끝나 이 시각에 이어서 간다
     other: str = ""
     other_at: tuple | None = None
     goal_edges: int | None = None  # 맡을 때 취소한 원래 goal이 덮은 다리 끝(돌아가기가 막힌 다리를 찾는 범위)
@@ -362,7 +362,8 @@ class AgentWatch:
         if route is not None and route.done < len(route.edges):
             node = route.edges[route.done].b
             goal = {"node": node, "x": self.site.nodes[node].x, "y": self.site.nodes[node].y,
-                    "dest": m.dest or ""}
+                    "dest": m.dest or "",
+                    "drive": "planned" if route.edges[route.done].mode == NAV_GOAL else "straight"}
         rep = m.report
         blocker = None
         if rep.obstacle is not None:
@@ -454,7 +455,6 @@ class AgentWatch:
 
     # ---- 행동 ----
     def _agent_apply(self, m, ep: Episode, action: C.Action, source: str, now: float) -> None:
-        p = self.params
         frozen = ep.gate.frame.pose if ep.gate is not None else (m.x, m.y, m.yaw)
         if _moved(frozen, (m.x, m.y, m.yaw), FROZEN_MOVE_M):
             self._agent_failed_try(m, ep, now, f"moved while deciding, {action.tool} was for the old pose")
@@ -475,27 +475,13 @@ class AgentWatch:
             return
         if m.goal is not None and m.goal.kind != AGENT_GOAL:
             self._cancel_goal(m)
-        ep.phase, ep.goal_id = ACTING, 0
-        x, y = m.x, m.y
-        if tool == C.BACK_UP:
-            d = float(args["distance_m"])
-            ep.goal_id = self._next_goal_id()
-            # 길 없이 거리만 보낸다: 로봇은 Nav2 BackUp으로 뒤의 물체를 보며 간다(길을 주면 충돌 검사를 끈
-            # FollowPathReverse가 달린다)
-            self._out.append(RetreatCmd(m.name, ep.goal_id, d, p.retreat_speed_mps, ()))
-            self._agent_goal(m, ep.goal_id, RETREAT_MODE)
-            ep.until = now + d / max(p.retreat_speed_mps, 0.01) + ACT_SLACK_S
+        ep.phase, ep.goal_id, ep.then, ep.go_at = ACTING, 0, None, 0.0
+        if tool in (C.BACK_UP, C.BACK_AND_GO):
+            self._agent_back(m, ep, float(args["distance_m"]), now)
+            if tool == C.BACK_AND_GO:
+                ep.then = (float(args["x"]), float(args["y"]))
         elif tool == C.MOVE_TO:
-            tx, ty = float(args["x"]), float(args["y"])
-            mode = move_mode(frame, tx, ty)
-            heading = math.atan2(ty - y, tx - x)
-            ep.goal_id = self._next_goal_id()
-            path = () if mode == NAV_GOAL else ((x, y, heading), (tx, ty, heading))
-            self._out.append(MoveCmd(m.name, ep.goal_id, "AGENT", tx, ty, heading, path, True,
-                                     NAV_GOAL if mode == NAV_GOAL else FOLLOW_PATH,
-                                     self._goal_priority(m)))
-            self._agent_goal(m, ep.goal_id, mode)
-            ep.until = now + math.dist((x, y), (tx, ty)) / MOVE_SPEED_MPS + ACT_SLACK_S
+            self._agent_go(m, ep, frame, float(args["x"]), float(args["y"]), now)
         elif tool == C.WAIT:
             ep.until = now + float(args["seconds"])
         elif tool == C.RELOCALIZE:
@@ -511,6 +497,37 @@ class AgentWatch:
             ep.until = now + 20.0
         else:
             self._agent_failed_try(m, ep, now, f"{tool} cannot run")
+
+    def _agent_back(self, m, ep: Episode, d: float, now: float) -> None:
+        p = self.params
+        ep.goal_id = self._next_goal_id()
+        # 길 없이 거리만 보낸다: 로봇은 Nav2 BackUp으로 뒤의 물체를 보며 간다(길을 주면 충돌 검사를 끈
+        # FollowPathReverse가 달린다)
+        self._out.append(RetreatCmd(m.name, ep.goal_id, d, p.retreat_speed_mps, ()))
+        self._agent_goal(m, ep.goal_id, RETREAT_MODE)
+        ep.until = now + d / max(p.retreat_speed_mps, 0.01) + ACT_SLACK_S
+
+    def _agent_go(self, m, ep: Episode, frame: Frame, tx: float, ty: float, now: float) -> None:
+        x, y = m.x, m.y
+        mode = move_mode(frame, tx, ty)
+        heading = math.atan2(ty - y, tx - x)
+        ep.goal_id = self._next_goal_id()
+        path = () if mode == NAV_GOAL else ((x, y, heading), (tx, ty, heading))
+        self._out.append(MoveCmd(m.name, ep.goal_id, "AGENT", tx, ty, heading, path, True,
+                                 NAV_GOAL if mode == NAV_GOAL else FOLLOW_PATH,
+                                 self._goal_priority(m)))
+        self._agent_goal(m, ep.goal_id, mode)
+        ep.until = now + math.dist((x, y), (tx, ty)) / MOVE_SPEED_MPS + ACT_SLACK_S
+
+    def _agent_go_on(self, m, ep: Episode, now: float) -> None:
+        """back_and_go의 뒤 절반. 물러난 진짜 자세와 새 지도로 다시 검사한 뒤 돌아서 간다."""
+        (x, y), ep.then, ep.go_at = ep.then, None, 0.0
+        frame = self._agent_frame(m, ep, now)
+        trouble = refusal(frame, C.Action(C.MOVE_TO, {"x": x, "y": y}))
+        if trouble:
+            self._agent_failed_try(m, ep, now, f"backed up, but the way on no longer fits: {trouble}")
+            return
+        self._agent_go(m, ep, frame, x, y, now)
 
     def _agent_detour(self, m, ep: Episode, now: float) -> None:
         """룰 복구의 막힘 표시 · 다른 길 찾기(_mark_blocked)를 지금 쓴다. 물러나기가 따르면 확인 단계에서 달린다."""
@@ -542,7 +559,9 @@ class AgentWatch:
         m, now = self._robots[robot], self._clock()
         if m.goal is not None and m.goal.kind == AGENT_GOAL:
             self._clear_goal(m)
-        if success:
+        if success and ep.then is not None:
+            ep.goal_id, ep.go_at = 0, now + GO_ON_S
+        elif success:
             self._agent_verify(m, ep, now)
         else:
             self._agent_failed_try(m, ep, now, f"{ep.action.tool} ended {reason or 'failed'}")
@@ -550,6 +569,10 @@ class AgentWatch:
 
     def _agent_acting(self, m, ep: Episode, now: float) -> None:
         tool = ep.action.tool
+        if ep.go_at:
+            if now >= ep.go_at:
+                self._agent_go_on(m, ep, now)
+            return
         if tool == C.MAKE_WAY:
             other = self._robots.get(ep.other)
             moved = other is not None and math.dist((other.x, other.y), ep.other_at) >= MAKE_WAY_MOVED_M
@@ -706,6 +729,8 @@ def _try(gate, robot: str, action: C.Action):
         return gate.back_up(robot, float(a["distance_m"]))
     if action.tool == C.MOVE_TO:
         return gate.move_to(robot, float(a["x"]), float(a["y"]))
+    if action.tool == C.BACK_AND_GO:
+        return gate.back_and_go(robot, float(a["distance_m"]), float(a["x"]), float(a["y"]))
     if action.tool == C.WAIT:
         return gate.wait(robot, float(a["seconds"]))
     if action.tool == C.MAKE_WAY:

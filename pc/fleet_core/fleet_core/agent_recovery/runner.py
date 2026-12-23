@@ -44,6 +44,9 @@ class Dispatch:
     def move_to(self, robot, x, y):
         return self._call(robot, "move_to", float(x), float(y))
 
+    def back_and_go(self, robot, distance_m, x, y):
+        return self._call(robot, "back_and_go", float(distance_m), float(x), float(y))
+
     def wait(self, robot, seconds):
         return self._call(robot, "wait", float(seconds))
 

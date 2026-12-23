@@ -84,6 +84,10 @@ class NearView:
         self._cells = _turned(centres - self._at, -self._yaw)
         self._cell_m = lmap.res * math.sqrt(0.5)  # 칸 중심에서 모서리까지. 칸 모서리도 빠뜨리지 않게 늘 뺀다
 
+    # ---- 같은 지도를 다른 자세에서(물러난 뒤 돌 수 있는지 미리 본다) ----
+    def at(self, pose) -> NearView:
+        return NearView(self.local, pose)
+
     # ---- 지도 창 안인가 ----
     def _covers(self, points: np.ndarray) -> bool:
         p = _turned(points, self._yaw) + self._at

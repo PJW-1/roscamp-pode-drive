@@ -7,18 +7,20 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Protocol
 
-# ---- 도구 일곱(사용자 지시 12-21: 서 있는 사람이면 돌아가는 판단을 할 수 있어야 한다 → 돌아가기를 더함) ----
+# ---- 도구 여덟(사용자 지시 12-21: 서 있는 사람이면 돌아가는 판단을 할 수 있어야 한다 → 돌아가기를 더함.
+# 12-23: 조금 물러나 제자리에서 돌아 빠져나가는 방식을 알려 줘야 한다 → 물러나 돌아가기를 더함) ----
 BACK_UP = "back_up"  # 온 길로 조금 물러나기
 MOVE_TO = "move_to"  # 가까운 빈 점으로 가기
+BACK_AND_GO = "back_and_go"  # 조금 물러나 제자리에서 돈 뒤 빈 점으로 곧게 가기
 WAIT = "wait"  # 제자리에서 기다리기
 MAKE_WAY = "make_way"  # 다른 로봇에게 비켜 달라고 하기
 RELOCALIZE = "relocalize"  # 위치 다시 잡기
 RL_ESCAPE = "rl_escape"  # RL 탈출 정책(정책이 없으면 "쓸 수 없음")
 DETOUR = "detour"  # 이 길을 막힌 것으로 두고 다른 길로(관제 룰의 막힘 표시를 지금 쓴다)
-TOOLS = (BACK_UP, MOVE_TO, WAIT, MAKE_WAY, RELOCALIZE, RL_ESCAPE, DETOUR)
+TOOLS = (BACK_UP, MOVE_TO, BACK_AND_GO, WAIT, MAKE_WAY, RELOCALIZE, RL_ESCAPE, DETOUR)
 # 도구마다 받는 인자 이름(Action.args · tried · 로봇과의 글이 이 이름을 쓴다)
-TOOL_ARGS = {BACK_UP: ("distance_m",), MOVE_TO: ("x", "y"), WAIT: ("seconds",), MAKE_WAY: ("other_robot",),
-             RELOCALIZE: (), RL_ESCAPE: (), DETOUR: ()}
+TOOL_ARGS = {BACK_UP: ("distance_m",), MOVE_TO: ("x", "y"), BACK_AND_GO: ("distance_m", "x", "y"),
+             WAIT: ("seconds",), MAKE_WAY: ("other_robot",), RELOCALIZE: (), RL_ESCAPE: (), DETOUR: ()}
 MAX_TOOL_CALLS = 2  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 한 번 더)
 
 # ---- 도구 값의 범위(관제가 다시 검사한다. 넘으면 거절) ----
@@ -88,6 +90,8 @@ class Gateway(Protocol):
     def back_up(self, robot: str, distance_m: float) -> ActionResult: ...
 
     def move_to(self, robot: str, x: float, y: float) -> ActionResult: ...
+
+    def back_and_go(self, robot: str, distance_m: float, x: float, y: float) -> ActionResult: ...
 
     def wait(self, robot: str, seconds: float) -> ActionResult: ...
 

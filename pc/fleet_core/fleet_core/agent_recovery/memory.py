@@ -12,7 +12,7 @@ import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .contract import BACK_UP, MAKE_WAY, MOVE_TO, WAIT, Action
+from .contract import BACK_AND_GO, BACK_UP, MAKE_WAY, MOVE_TO, WAIT, Action
 
 TRUST_RUNS = 2  # 서로 다른 판에서 이만큼 성공하면 믿는다
 GRID_M = 0.05  # move_to 어긋남을 이 칸으로 반올림
@@ -47,12 +47,15 @@ def method_of(action: Action, pose: tuple) -> str:
     args = action.args
     if action.tool == BACK_UP:
         return f"{BACK_UP}:{round(float(args.get('distance_m', 0.0)), 2):.2f}"
-    if action.tool == MOVE_TO:
+    if action.tool in (MOVE_TO, BACK_AND_GO):
         x, y, yaw = pose
         dx, dy = float(args["x"]) - x, float(args["y"]) - y
         fx = dx * math.cos(yaw) + dy * math.sin(yaw)
         fy = -dx * math.sin(yaw) + dy * math.cos(yaw)
-        return f"{MOVE_TO}:{_grid(fx):.2f}:{_grid(fy):.2f}"
+        point = f"{_grid(fx):.2f}:{_grid(fy):.2f}"
+        if action.tool == BACK_AND_GO:
+            return f"{BACK_AND_GO}:{point}:{round(float(args['distance_m']), 2):.2f}"
+        return f"{MOVE_TO}:{point}"
     if action.tool == WAIT:
         return f"{WAIT}:{round(float(args.get('seconds', 0.0)))}"
     if action.tool == MAKE_WAY:
@@ -64,11 +67,12 @@ def action_of(method: str, pose: tuple, snapshot: dict) -> Action | None:
     tool, *rest = method.split(":")
     if tool == BACK_UP:
         return Action(BACK_UP, {"distance_m": float(rest[0])})
-    if tool == MOVE_TO:
+    if tool in (MOVE_TO, BACK_AND_GO):
         fx, fy = float(rest[0]), float(rest[1])
         x, y, yaw = pose
-        return Action(MOVE_TO, {"x": round(x + fx * math.cos(yaw) - fy * math.sin(yaw), 3),
-                                "y": round(y + fx * math.sin(yaw) + fy * math.cos(yaw), 3)})
+        point = {"x": round(x + fx * math.cos(yaw) - fy * math.sin(yaw), 3),
+                 "y": round(y + fx * math.sin(yaw) + fy * math.cos(yaw), 3)}
+        return Action(tool, {"distance_m": float(rest[2]), **point} if tool == BACK_AND_GO else point)
     if tool == WAIT:
         return Action(WAIT, {"seconds": float(rest[0])})
     if tool == MAKE_WAY:
