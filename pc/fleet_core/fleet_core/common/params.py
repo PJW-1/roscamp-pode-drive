@@ -32,11 +32,11 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_known_m",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
-                       "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
-                       "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
                        *CLEAN_AVOID_MORE, "clean_private_leave", "clean_private_goal_m",
                        "clean_share", "clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m",
                        "clean_edge_gap_m", "clean_edge_end_in_m",
+                       "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
+                       "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
                        "eta_profile", "stand_kinds"})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
