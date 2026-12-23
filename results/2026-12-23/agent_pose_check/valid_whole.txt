@@ -1,0 +1,15 @@
+GA1 end pode1 t=34.6 known err 8 cm 48 deg (fit 0.04) | refound err 0.7 cm 3 deg (fit 0.66, 2nd 0.49) cells 381 FIX 0.7 s
+GA1b end pode1 t=142.6 known err 3 cm 2 deg (fit 0.27) | refound err 49.0 cm 94 deg (fit 0.56, 2nd 0.56) cells 227 keep 0.5 s
+GA1b end pode1 t=168.3 known err 1 cm 1 deg (fit 0.46) | refound err 15.6 cm 55 deg (fit 0.63, 2nd 0.60) cells 74 keep 0.3 s
+GA3 end pode1 t=138.5 known err 4 cm 0 deg (fit 0.30) | refound err 9.8 cm 0 deg (fit 0.80, 2nd 0.71) cells 115 keep 0.4 s
+GA3 end pode2 t=78.6 known err 4 cm 0 deg (fit 0.29) | refound err 30.8 cm 88 deg (fit 0.53, 2nd 0.50) cells 254 keep 0.5 s
+GA1 start pode1 t=23.8 known err 6 cm 51 deg (fit 0.07) | refound err 0.7 cm 1 deg (fit 0.65, 2nd 0.49) cells 303 FIX 0.6 s
+GA1_stopped start pode1 t=23.5 known err 4 cm 50 deg (fit 0.09) | refound err 2.4 cm 29 deg (fit 0.58, 2nd 0.49) cells 226 LOST 0.5 s
+GA1b start pode1 t=126.9 known err 4 cm 0 deg (fit 0.22) | refound err 31.5 cm 105 deg (fit 0.45, 2nd 0.45) cells 277 keep 0.6 s
+GA1b start pode1 t=155.7 known err 1 cm 0 deg (fit 0.55) | refound err 11.9 cm 0 deg (fit 0.74, 2nd 0.69) cells 66 keep 0.3 s
+GA1c start pode1 t=28.8 known err 1 cm 3 deg (fit 0.56) | refound err 9.9 cm 3 deg (fit 0.77, 2nd 0.71) cells 67 keep 0.3 s
+GA1c start pode2 t=308.5 known err 4 cm 0 deg (fit 0.23) | refound err 35.5 cm 92 deg (fit 0.56, 2nd 0.55) cells 214 keep 0.4 s
+GA3 start pode1 t=123.6 known err 4 cm 0 deg (fit 0.23) | refound err 9.4 cm 1 deg (fit 0.71, 2nd 0.63) cells 106 keep 0.4 s
+GA3 start pode1 t=386.7 known err 1 cm 1 deg (fit 0.83) | refound err 0.4 cm 1 deg (fit 0.88, 2nd 0.70) cells 135 keep 0.4 s
+GA3 start pode1 t=609.1 known err 2 cm 2 deg (fit 0.32) | refound err 38.6 cm 90 deg (fit 0.50, 2nd 0.50) cells 282 keep 0.6 s
+GA3 start pode2 t=65.5 known err 4 cm 0 deg (fit 0.26) | refound err 10.1 cm 1 deg (fit 0.64, 2nd 0.54) cells 164 keep 0.4 s
