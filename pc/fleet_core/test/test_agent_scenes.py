@@ -214,6 +214,26 @@ def test_the_third_judge_needs_room_to_turn_after_the_move(caught):
     assert judge.overall({"D2": good}, judge.load_labels()) is None
 
 
+def test_the_fourth_judge_only_changes_the_deadline(caught):
+    judge = _tool("llm_judge")
+    old, new = (judge.load_labels(judge.ROOT / f"results/2026-12-23/{name}/README.md")
+                for name in ("agent_free_drive_judge", "agent_free_drive_judge_10s"))
+    assert new["criteria"].pop("in_time_s") == 10.0 and new == old
+    new["criteria"]["in_time_s"] = 10.0
+    recs = [{"scene": "D2", "answer": C.DRIVE, "args": {"steps": "back 0.08 right 25"}, "rejected": [], "calls": 1,
+             "latency_s": s, "cost_usd": 0.01, "can_turn_after": True} for s in (4.0, 5.0, 6.5, 8.0, 9.9)]
+    row, before = (judge.summarize(recs, labels, fake=False)["D2"] for labels in (new, old))
+    assert row["within"] == {"5": 2, "7": 3, "10": 5} and row["pass"] is True and before["pass"] is False
+
+
+def test_the_added_gaps_show_which_side_is_free_behind(caught):
+    """보기(moves) 없이도 어느 쪽으로 휠지 알 수 있어야 한다. 실제 관제의 상태 글에는 없다."""
+    around = _tool("around")
+    right, left = (around.around(caught[name][1].near) for name in ("D2", "D4"))
+    assert right["back-right"] < 0.10 < right["back-left"] and left["back-left"] < 0.10 < left["back-right"]
+    assert around.around(None) is None and "around_m" not in caught["D2"][2]
+
+
 def test_the_judge_stops_asking_at_the_money_limit():
     import argparse
     judge = _tool("llm_judge")
