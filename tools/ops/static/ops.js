@@ -163,16 +163,22 @@ function syncControls(s) {
     return on;
   };
 
+  const EXT = "외부 실행";
   const bridgeOn = s.bridge.health === "켜짐";
-  sync("bridge", bridgeOn, bridgeOn ? s.bridge.net : other, () =>
-    setSelect("bridge-net", bridgeOn ? s.bridge.net : other, bridgeOn));
+  const bridgeLock = bridgeOn || s.bridge.health === EXT;
+  sync("bridge", bridgeLock, `${bridgeOn}|${bridgeOn ? s.bridge.net : other}`, () =>
+    setSelect("bridge-net", bridgeOn ? s.bridge.net : other, bridgeLock));
   const centralOn = s.central.health === "켜짐";
-  sync("central", centralOn, centralOn ? s.central.net : other, () =>
-    setSelect("central-net", centralOn ? s.central.net : other, centralOn));
-  sync("fleet", fleetOn, fleetOn ? JSON.stringify([f.net, f.running]) : `${other}|${JSON.stringify(f.last_choice)}`, () => {
-    setSelect("fleet-net", fleetOn ? f.net : other, fleetOn);
+  const centralLock = centralOn || s.central.health === EXT;
+  sync("central", centralLock, `${centralOn}|${centralOn ? s.central.net : other}`, () =>
+    setSelect("central-net", centralOn ? s.central.net : other, centralLock));
+  const fleetLock = fleetOn || f.status === EXT;
+  // 망은 (주행 관제 상태, 다른 컨테이너의 망), 장치 다섯은 (주행 관제 상태, 마지막 선택)만 따라감
+  sync("fleet-net", fleetLock, `${fleetOn}|${fleetOn ? f.net : other}`, () =>
+    setSelect("fleet-net", fleetOn ? f.net : other, fleetLock));
+  sync("fleet-dev", fleetLock, `${fleetOn}|${JSON.stringify(fleetOn ? f.running : f.last_choice)}`, () => {
     const c = fleetOn ? f.running : f.last_choice;
-    for (const [k] of DEVICES) setSelect(`dev-${k}`, c ? (c[`${k}_mock`] ? "mock" : "real") : null, fleetOn);
+    for (const [k] of DEVICES) setSelect(`dev-${k}`, c ? (c[`${k}_mock`] ? "mock" : "real") : null, fleetLock);
   });
   const line = $("#fleet-running");
   if (fleetOn && f.running && f.net) {
@@ -259,7 +265,7 @@ async function act(target, verb, extra, confirmed) {
   sending = true;
   renderBusy();
   const label = actionLabel(target, verb, extra.net);
-  const slow = verb === "start" && (target === "fleet" || target === "central");
+  const slow = verb === "start" && (target === "fleet" || target === "central") && extra.net === "real";
   if (slow && !confirmed) showMessage(`${label}: 시작 전에 확인하는 중입니다. 처음에는 몇 분 걸릴 수 있습니다.`);
   try {
     const body = { target, verb, ...extra };
