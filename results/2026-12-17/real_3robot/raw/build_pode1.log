@@ -1,34 +1,34 @@
 Starting >>> fleet_interfaces
 Starting >>> pode_aisle_first
-Finished <<< fleet_interfaces [4.90s]
+Finished <<< fleet_interfaces [4.99s]
 Starting >>> pode_peer_obstacles
-Finished <<< pode_aisle_first [9.68s]
+Finished <<< pode_aisle_first [10.1s]
 Starting >>> pode_plan_keep
-Finished <<< pode_peer_obstacles [9.51s]
+Finished <<< pode_peer_obstacles [9.73s]
 Starting >>> pode_rpp_center
-Finished <<< pode_rpp_center [1.20s]
+Finished <<< pode_rpp_center [1.18s]
 Starting >>> pode_scan_filter
-Finished <<< pode_plan_keep [8.98s]
+Finished <<< pode_plan_keep [8.72s]
 Starting >>> pode_timing_shim
-Finished <<< pode_timing_shim [0.95s]
+Finished <<< pode_timing_shim [0.96s]
 Starting >>> pode_avoidance
-Finished <<< pode_scan_filter [8.89s]
+Finished <<< pode_scan_filter [8.75s]
 Starting >>> pode_cmd_watchdog
-Finished <<< pode_cmd_watchdog [0.89s]
+Finished <<< pode_cmd_watchdog [0.88s]
 Starting >>> pode_gyro_fix
 Finished <<< pode_gyro_fix [0.83s]
 Starting >>> pode_pose_relay
-Finished <<< pode_avoidance [10.0s]
+Finished <<< pode_avoidance [9.73s]
 Starting >>> pode_scan_deskew
-Finished <<< pode_pose_relay [3.82s]
+Finished <<< pode_pose_relay [3.75s]
 Starting >>> pode_delay_comp
-Finished <<< pode_scan_deskew [0.93s]
+Finished <<< pode_scan_deskew [0.84s]
 Starting >>> pode_dock
-Finished <<< pode_delay_comp [2.10s]
+Finished <<< pode_delay_comp [1.71s]
 Starting >>> pode_fsm
-Finished <<< pode_dock [8.99s]
+Finished <<< pode_dock [9.16s]
 Starting >>> pode_nav_config
-Finished <<< pode_nav_config [0.58s]
-Finished <<< pode_fsm [8.91s]
+Finished <<< pode_nav_config [0.81s]
+Finished <<< pode_fsm [8.89s]
 
-Summary: 16 packages finished [42.3s]
+Summary: 16 packages finished [42.0s]

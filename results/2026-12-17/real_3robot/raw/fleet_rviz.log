@@ -1,5 +1,5 @@
-[INFO] [1798016267.707045277] [rviz2]: Stereo is NOT SUPPORTED
-[INFO] [1798016267.707131613] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
-[INFO] [1798016267.724314025] [rviz2]: Stereo is NOT SUPPORTED
-[INFO] [1798016269.112354953] [rviz2]: Trying to create a map of size 228 x 128 using 1 swatches
-[INFO] [1798016825.726800397] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1798025523.202826590] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1798025523.202940092] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1798025523.235286905] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1798025524.179692706] [rviz2]: Trying to create a map of size 228 x 128 using 1 swatches
+[INFO] [1798026719.557404460] [rclcpp]: signal_handler(SIGINT/SIGTERM)

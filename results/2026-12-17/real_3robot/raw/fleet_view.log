@@ -1,3 +1,2 @@
-[37;1m2026-12-23 17:57:48.273 [31;1m[[37;1mRTPS_TRANSPORT_SHM[31;1m Error] [37mFailed init_port fastrtps_port7018: open_and_lock_file failed[34;1m -> Function [36mopen_port_internal[m
 fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
 fleet map arena_v7: path out_in from O_IN to O passes 0.078 m from EXPRESS, inside the body radius 0.085, but does not list it

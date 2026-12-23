@@ -1,27 +1,11 @@
-[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-23-17-56-47-922199-ane-GP75-Leopard-10SEK-247474
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-23-20-30-56-711188-ane-GP75-Leopard-10SEK-443086
 [INFO] [launch]: Default logging verbosity is set to INFO
-[INFO] [camera_rx-1]: process started with pid [247509]
-[camera_rx-1] [INFO] [1798016208.943839340] [pode3.camera_rx]: robot=pode3 udp_port=4002 640x480 calibration=/home/ane/ros2camp/build_real1217/install/pode_vision/share/pode_vision/calib/pode3.npz frame_id=camera_optical_frame
-[camera_rx-1] [INFO] [1798016208.956664348] [pode3.camera_rx]: pipeline: udpsrc port=4002 reuse=false caps="application/x-rtp,media=video,encoding-name=H264,payload=96" ! rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGR,width=640,height=480 ! appsink max-buffers=1 drop=true sync=false
-[camera_rx-1] [WARN] [1798016209.924167689] [pode3.camera_rx]: no image yet for 1.0 s on udp port 4002 (frames so far: 0)
-[camera_rx-1] [ WARN:0@1.855] global ./modules/videoio/src/cap_gstreamer.cpp (1405) open OpenCV | GStreamer warning: Cannot query video position: status=1, value=19, duration=-1
-[camera_rx-1] [INFO] [1798016210.284042592] [pode3.camera_rx]: receiving on udp port 4002
+[INFO] [camera_rx-1]: process started with pid [443090]
+[camera_rx-1] [INFO] [1798025457.492749367] [pode3.camera_rx]: robot=pode3 udp_port=4002 640x480 calibration=/home/ane/ros2camp/build_real1217/install/pode_vision/share/pode_vision/calib/pode3.npz frame_id=camera_optical_frame
+[camera_rx-1] [INFO] [1798025457.499637808] [pode3.camera_rx]: pipeline: udpsrc port=4002 reuse=false caps="application/x-rtp,media=video,encoding-name=H264,payload=96" ! rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! video/x-raw,format=BGR,width=640,height=480 ! appsink max-buffers=1 drop=true sync=false
+[camera_rx-1] [WARN] [1798025458.479718036] [pode3.camera_rx]: no image yet for 1.0 s on udp port 4002 (frames so far: 0)
+[camera_rx-1] [ WARN:0@1.903] global ./modules/videoio/src/cap_gstreamer.cpp (1405) open OpenCV | GStreamer warning: Cannot query video position: status=1, value=22, duration=-1
+[camera_rx-1] [INFO] [1798025458.985418472] [pode3.camera_rx]: receiving on udp port 4002
 [WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
 [INFO] [camera_rx-1]: sending signal 'SIGINT' to process[camera_rx-1]
-[camera_rx-1] Traceback (most recent call last):
-[camera_rx-1]   File "/home/ane/ros2camp/build_real1217/install/pode_vision/lib/pode_vision/camera_rx", line 33, in <module>
-[camera_rx-1]     sys.exit(load_entry_point('pode-vision==0.1.0', 'console_scripts', 'camera_rx')())
-[camera_rx-1]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-[camera_rx-1]   File "/home/ane/ros2camp/build_real1217/install/pode_vision/lib/python3.12/site-packages/pode_vision/camera_rx.py", line 202, in main
-[camera_rx-1]     stopped = node.stop()
-[camera_rx-1]               ^^^^^^^^^^^
-[camera_rx-1]   File "/home/ane/ros2camp/build_real1217/install/pode_vision/lib/python3.12/site-packages/pode_vision/camera_rx.py", line 179, in stop
-[camera_rx-1]     self.worker.join(timeout=STOP_JOIN_S)
-[camera_rx-1]   File "/usr/lib/python3.12/threading.py", line 1151, in join
-[camera_rx-1]     self._wait_for_tstate_lock(timeout=max(timeout, 0))
-[camera_rx-1]   File "/usr/lib/python3.12/threading.py", line 1167, in _wait_for_tstate_lock
-[camera_rx-1]     if lock.acquire(block, timeout):
-[camera_rx-1]        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-[camera_rx-1] KeyboardInterrupt
-[camera_rx-1] FATAL: exception not rethrown
-[ERROR] [camera_rx-1]: process has died [pid 247509, exit code -6, cmd '/home/ane/ros2camp/build_real1217/install/pode_vision/lib/pode_vision/camera_rx --ros-args -r __node:=camera_rx -r __ns:=/pode3 --params-file /tmp/launch_params_wpy_050g'].
+[ERROR] [camera_rx-1]: process has died [pid 443090, exit code -2, cmd '/home/ane/ros2camp/build_real1217/install/pode_vision/lib/pode_vision/camera_rx --ros-args -r __node:=camera_rx -r __ns:=/pode3 --params-file /tmp/launch_params_wbw7jvhi'].

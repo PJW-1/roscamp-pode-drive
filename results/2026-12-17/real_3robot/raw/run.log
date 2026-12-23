@@ -100,3 +100,29 @@ pinky@192.168.2.11:ifp_1217 같음: 패키지 316개 항목(목록 md5 081f8568e
 18:07:40 pode2 남은 프로세스 0, bag 74M
 18:07:55 pode3 남은 프로세스 0, bag 58M
 18:07:55 == 내림 끝
+19:30:26 == 배포 5e93cc600e1ef235f4f8b06d3333a79dde327ee9 → pode1 pode2 pode3
+19:30:49 pode2 배포 실패: 이 로봇에는 우리 폴더가 따로 있다(ifp_it1218). 홈에는 다른 사람 작업이 있을 수 있어 복사하지 않았다: deploy.sh pinky@192.168.2.201:<폴더> 로 부른다(홈에 깔려면 INTO_HOME=1)
+19:31:53 == 배포 5e93cc600e1ef235f4f8b06d3333a79dde327ee9 → pode1 pode2 pode3
+19:33:30 pode1 빌드: Summary: 16 packages finished [42.0s] 
+19:33:34 pode1: 다른 사람 폴더 그대로
+19:33:34 pode2 빌드: Summary: 19 packages finished [46.1s] 
+19:33:38 pode3 빌드: Summary: 16 packages finished [45.5s] 
+19:33:42 pode3: 다른 사람 폴더 그대로
+5e93cc600e1ef235f4f8b06d3333a79dde327ee9: 패키지 316개 항목(목록 md5 a5cf2cf7cf71), 실행 묶음 76개
+pinky@192.168.2.200:ifp_1216 같음: 패키지 316개 항목(목록 md5 a5cf2cf7cf71), 실행 묶음 76개, SOURCE_COMMIT 5e93cc600e1ef235f4f8b06d3333a79dde327ee9
+pinky@192.168.2.201 같음: 패키지 316개 항목(목록 md5 a5cf2cf7cf71), 실행 묶음 76개, SOURCE_COMMIT 5e93cc600e1ef235f4f8b06d3333a79dde327ee9
+pinky@192.168.2.11:ifp_1217 같음: 패키지 316개 항목(목록 md5 a5cf2cf7cf71), 실행 묶음 76개, SOURCE_COMMIT 5e93cc600e1ef235f4f8b06d3333a79dde327ee9
+19:33:50 == 배포 끝
+20:28:23 == 준비 1223_c3: pode1 pode2 pode3 (청소 pode2 P-1, 운반 pode1 P-2, 운반 pode3 P-3)
+20:28:24 pode1 5e93cc600e1ef235f4f8b06d3333a79dde327ee9 temp=58.4'C throttled=0xe0000 
+20:28:24 pode2 5e93cc600e1ef235f4f8b06d3333a79dde327ee9 temp=56.9'C throttled=0xe0000 
+20:28:25 pode3 5e93cc600e1ef235f4f8b06d3333a79dde327ee9 temp=59.9'C throttled=0xe0000 
+20:31:20 pode1 카메라 17.183 Hz, 상태 'IDLE'
+20:31:34 pode2 카메라 18.949 Hz, 상태 'IDLE'
+20:31:48 pode3 카메라 15.954 Hz, 상태 'IDLE'
+20:31:49 == 준비 통과. 다음: TAG=1223_c3 run.sh fleet
+20:32:59 == 관제 시작 1223_c3 (5e93cc600)
+20:52:21 pode1 남은 프로세스 0, bag 129M
+20:52:44 pode2 남은 프로세스 0, bag 136M
+20:53:01 pode3 남은 프로세스 0, bag 112M
+20:53:01 == 내림 실패: 위 줄을 본다
