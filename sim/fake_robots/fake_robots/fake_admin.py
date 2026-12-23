@@ -34,6 +34,9 @@ LOCK_RELEASED = "LOCK_RELEASED"
 ARM_STOPPED = (ArmState.STATE_IDLE, ArmState.STATE_PAUSED, ArmState.STATE_ERROR)
 SWAP_FAIL = "swap_fail"
 SWAP_STEPS = ("TAKE_FULL", "PUT_EMPTY")
+PAUSED = "PAUSED"
+HIDE_KIND = "hide_kind"
+HIDE_KINDS = ("choco_bar", "mentos", "choco_ball")  # 팀 상품 코드
 
 
 def any_value(_value: str) -> bool:
@@ -41,7 +44,10 @@ def any_value(_value: str) -> bool:
 
 
 # ---- 팔의 강제 입력 키 표: key -> (kind, 값 검사). Pode 표는 pode_fsm.admin.PODE_KEYS다 ----
-PAIR_ARM_KEYS = {ERROR: (FORCE_STATE, any_value)}
+# 명세 4.4 끝 "강제 입력 키" 표 = 웹 · 서버가 보는 force_keys_cases.json(시험이 같음을 지킨다)
+PAIR_ARM_KEYS = {ERROR: (FORCE_STATE, any_value),
+                 PAUSED: (FORCE_STATE, lambda v: v == ""),
+                 HIDE_KIND: (FORCE_CONDITION, lambda v: v in HIDE_KINDS)}
 SHIP_ARM_KEYS = {SWAP_FAIL: (FORCE_CONDITION, lambda v: v in SWAP_STEPS)}
 
 

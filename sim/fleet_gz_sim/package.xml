@@ -14,6 +14,7 @@
   <exec_depend>fleet_interfaces</exec_depend>
   <exec_depend>fleet_manager</exec_depend>
   <exec_depend>fake_robots</exec_depend>
+  <exec_depend>estop</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>action_msgs</exec_depend>

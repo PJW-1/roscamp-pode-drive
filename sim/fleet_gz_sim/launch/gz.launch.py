@@ -30,8 +30,6 @@ ARGS = {
     "rviz": ("fleet", "fleet이면 3대를 한 RViz에(fleet_view), 로봇 이름이면 그 로봇의 Nav2 화면,"
                       " none이면 띄우지 않는다"),
     "heartbeat_timeout_s": ("1.5", "pode_fsm heartbeat 끊김 판정"),
-    "estop_required": ("false", "true면 pode_fsm과 도킹 대역이 비상정지(/safety/estop)를 따른다."
-                                " 누가 active=false를 내야 IDLE이 되어 관제가 뜬다"),
     "fleet": ("true", "false면 로봇이 준비된 뒤에도 관제 · 가짜 central · 팔 · 모니터를 띄우지 않는다"
                       "(로봇에 직접 명령을 보내는 시험용. heartbeat는 시험이 낸다)"),
     # pode_fsm.launch.py와 같은 이름이면 빈 기본값이 그 기본값을 덮으므로 fsm_를 붙인다
@@ -56,6 +54,10 @@ ARGS = {
     "monitor": ("true", "시나리오 판정. 끝나면 launch를 끝낸다"),
     "fake_bridge": ("true", "가짜 central과 함께 브리지 대역(Hello · ReportTrip ·"
                             " /system/mode TEST)을 띄운다. 진짜 브리지를 따로 띄울 때는 false"),
+    "estop_stub": ("false", "true면 비상정지 대역(estop 패키지 estop_stub, active=false 한 번)을 관제와 함께"
+                            " 띄운다. 진짜 estop 노드와는 같이 쓰지 않는다(발행기는 하나)"),
+    "estop_required": ("false", "true면 진짜 pode_fsm · 도킹 대역 · 가짜 작업셀 · 출고 팔이 비상정지 상태를"
+                                " 받을 때까지 움직이지 않는다(파라미터 estop_required)"),
     "obstacles": ("", "상자를 놓았다 치우는 일정(fleet_gz_sim/obstacles의 이름이나 파일)."
                       " 비면 장애물 없음. d2_yard_express는 마당 하나, 급행 하나"),
     "sim_dock_stub": ("false", "true면 시뮬 전용 도킹 대역: 도크 지점 근처면 몇 초 뒤 성공."
@@ -305,11 +307,13 @@ def params_for(params_file: str, result_dir: str, battery_low_pct: str = "") -> 
 def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
           layout: str, params_file: str = "", obstacles_file: str = "", check: bool = True,
           scenario_seed: int | None = None, use_order_model: bool | None = None,
-          record: str = "", cleaners: str = "", bridge: bool = True) -> list:
+          record: str = "", cleaners: str = "", bridge: bool = True,
+          estop_stub: bool = False, estop_required: bool = False) -> list:
     """진짜 관제와 가짜 작업셀, 출고 팔, central, 모니터, 장애물(있으면). 모두 Gazebo 시계.
     record: 관제 기록 파일(비면 안 남김). layout: map_file(배치 이름). scenario_seed, use_order_model: None이면 넘기지 않는다.
     cleaners: 관제 노드 파라미터 cleaners(청소 로봇 이름). 비면 넘기지 않는다.
     bridge: 가짜 central과 함께 브리지 대역(fake_bridge_node)을 띄울지.
+    estop_stub: 비상정지 대역(estop_stub)을 띄울지. estop_required: 가짜 작업셀 · 팔 노드 파라미터(ES-10).
     """
     from fake_robots.common import split_fake_arms
     from fleet_core.fleet_map import load_fleet_map
@@ -321,6 +325,7 @@ def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
         return Node(package="fake_robots", executable=executable, name=name, output="screen",
                     parameters=[{**common, **extra}])
 
+    estop = {"estop_required": estop_required}  # 로봇 노드(작업셀 · 팔)에만. common에는 넣지 않는다
     actions = [Node(package="fleet_manager", executable="fleet_manager_node", name="fleet_manager",
                     output="screen", arguments=["--record", record] if record else [],
                     parameters=[{"use_sim_time": True, "robots": robots,
@@ -330,8 +335,17 @@ def fleet(scenario_file: str, robots: list[str], result_dir: str, monitor: bool,
                                  **({"cleaners": cleaners} if cleaners else {})}])]
     workcell, _, swap_arms = split_fake_arms(ARMS, load_fleet_map(layout))
     if workcell:
-        actions.append(fake("fake_workcell_node", "fake_workcell"))
-    actions += [fake("fake_arm_node", f"fake_{arm}", arm_id=arm) for arm in swap_arms]
+        actions.append(fake("fake_workcell_node", "fake_workcell", **estop))
+    actions += [fake("fake_arm_node", f"fake_{arm}", arm_id=arm, **estop) for arm in swap_arms]
+    if estop_stub:
+        stub = Node(package="estop", executable="estop_stub", name="estop_stub",
+                    output="screen")
+        actions.append(stub)
+        # 대역은 진짜 estop 노드를 보면 종료 코드 1로 물러난다. 그때 실행 전체를 멈춘다
+        actions.append(RegisterEventHandler(OnProcessExit(
+            target_action=stub,
+            on_exit=[LogInfo(msg="비상정지 대역이 끝났습니다(진짜 비상정지 노드와 함께 띄웠을 수 있음). 실행을 멈춥니다."),
+                     Shutdown(reason="estop_stub exited")])))
     actions.append(fake("fake_central_node", "fake_central", params_file=params_file))
     # 끝 보고는 브리지(Hello · ReportTrip)를 거쳐야 central에 간다(fleet_manager report_queue.py)
     if bridge:
@@ -449,8 +463,10 @@ def _start(context):
     fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover")
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
                  if value(f"fsm_{name}").strip()}
-    estop = flag(value("estop_required"), "estop_required")
-    fsm_extra["estop_required"] = "true" if estop else "false"
+    estop_stub = flag(value("estop_stub"), "estop_stub")
+    estop_required = flag(value("estop_required"), "estop_required")
+    # 진짜 pode_fsm에는 launch 인자로 넘긴다(pode_fsm.launch.py가 선언하면 파라미터가 된다)
+    fsm_extra["estop_required"] = str(estop_required).lower()
     amcl_offsets = amcl_offsets_of(value("amcl_start_offset"), robots)
     sim_amcl = launch_parts.sim_amcl_of(value("sim_amcl"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     goal_controller = launch_parts.goal_controller_of(value("goal_controller"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
@@ -489,7 +505,7 @@ def _start(context):
                         output="screen",
                         parameters=[{"use_sim_time": True, "robots": robots,
                                      "scenario_file": scenario_file, "dock_stub": stub,
-                                     "estop_required": estop,
+                                     "estop_required": estop_required,
                                      "peer_obstacles": peers,
                                      "peer_standing_shape": passing("peer_standing_shape"),
                                      "peer_lane_robots": ",".join(value("cleaners").split()),
@@ -515,7 +531,8 @@ def _start(context):
             return []
         return fleet(scenario_file, robots, value("result_dir"), monitor, layout,
                      params_file, obstacles_file, check, scenario_seed, order, record,
-                     LaunchConfiguration("cleaners", default="").perform(context), bridge)
+                     LaunchConfiguration("cleaners", default="").perform(context), bridge,
+                     estop_stub, estop_required)
 
     actions += [wait, RegisterEventHandler(OnProcessExit(target_action=wait, on_exit=after_wait))]
     return actions

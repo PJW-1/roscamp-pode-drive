@@ -5,10 +5,12 @@ import {
   robotWord, productName, rejectMessage, modeText, centralText, commandRejectText, commandText,
   noticeText, SERVICE_PAUSED_TEXT, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT,
   holdReasonText, alertCodeText, alertBodyText, alertTimeText, CONFIRM_TEXT, pauseReasonText, COMMAND_LABEL, MARK_MISSING_LABEL,
+  rejectGuideText, MAP_TEXT,
 } from "../common/words.js";
 import * as words from "../common/words.js";
 
-test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null); });
+test("words: 진행 칸", () => { eq(progressIndex("준비 중"), 2); eq(progressIndex("일부 출고"), null);
+  eq(progressIndex("RL 상품 준비 중"), 3); });
 test("words: 관리자 칸 나누기", () => {
   eq(["FILLING_PAUSE","HELD","RECEIVED","ASSIGNED","FILLING","TRANSPORTING","SHIPPED","PARTIAL","CANCELLED"].map(adminColumn),
      ["action","action","received","progress","progress","progress","done","done","done"]);
@@ -64,6 +66,18 @@ test("words: 거절 까닭(detail)은 사유 글 뒤에 붙임", () => {
   eq(commandText({ phase: "rejected", reason: "ORDER_STATE", detail: "" }), "거절: 상태가 맞지 않음(ORDER_STATE)");
   eq(commandText({ phase: "rejected", reason: "ORDER_STATE" }), "거절: 상태가 맞지 않음(ORDER_STATE)");
   eq(commandText({ phase: "done", reason: "", detail: "무엇이든" }), "처리됨");   // 거절일 때만 붙임
+});
+
+test("words: 늦음 글은 보내는 중 · 기다리는 중에만 (C-2)", () => {
+  eq(words.COMMAND_TEXT.slow, "응답이 늦습니다. 다시 누르지 말고 기다려 주세요");
+  eq(commandText({ phase: "sending", slow: true }), words.COMMAND_TEXT.slow);
+  eq(commandText({ phase: "waiting", slow: true }), words.COMMAND_TEXT.slow);
+  eq(commandText({ phase: "sending", slow: false }), "보내는 중…");
+  eq(commandText({ phase: "waiting" }), "보내는 중…");
+  eq(commandText({ phase: "accepted", slow: true }), "로봇 관제가 받음 · 결과 기다림");
+  eq(commandText({ phase: "done", slow: true }), "처리됨");
+  eq(commandText({ phase: "error", reason: "BUSY", slow: true }), "보내지 못함: BUSY");
+  eq(commandText({ phase: "rejected", reason: "ORDER_STATE", slow: true }), "거절: 상태가 맞지 않음(ORDER_STATE)");
 });
 
 test("words: 주문 503 SERVICE_PAUSED", () => {
@@ -161,8 +175,83 @@ test("words: [중단] 확인 글", () => {
   eq(words.ABORT_CHECK_TEXT, "팔이 멈추고 작업 구역이 빈 것을 눈으로 확인함");
   eq(words.ABORT_INTRO_TEXT(3), "담은 것 3개는 출고, 0개면 취소");
   ok(!/fleet|central|bridge|DB/i.test(words.ABORT_INTRO_TEXT(0)));
-  eq(words.ABORT_REJECT_TEXT.FORCE_NOT_HELD, "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요");
-  eq(words.ABORT_REJECT_TEXT.FORCE_UNKNOWN_ORDER, words.ABORT_REJECT_TEXT.FORCE_NOT_HELD);
+  eq(words.ABORT_REJECT_TEXT.ORDER_STATE, "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요");
+  eq(words.ABORT_REJECT_TEXT.NOT_FOUND, words.ABORT_REJECT_TEXT.ORDER_STATE);
+});
+
+test("words: [중단] 거절 글의 키는 실제로 오는 까닭만", () => {
+  // fleet 거절 ORDER_STATE · NOT_FOUND(fleet_core commands.py), 웹 접수 404 UNKNOWN_TRIP. 옛 FORCE_* 키는 오지 않음
+  eq(Object.keys(words.ABORT_REJECT_TEXT).sort(), ["NOT_FOUND", "ORDER_STATE", "UNKNOWN_TRIP"]);
+  eq(words.ABORT_REJECT_TEXT.UNKNOWN_TRIP, words.ABORT_REJECT_TEXT.ORDER_STATE);
+});
+
+test("words: 다음 할 일 표는 사례 파일과 같음", async () => {
+  const cases = await (await fetch("./next_step_cases.json")).json();
+  ok(Array.isArray(cases), "사례 파일은 목록");
+  eq(Object.keys(words.NEXT_STEP_TEXT).sort(), cases.map(c => c.key).sort());
+  for (const c of cases) {
+    eq(words.NEXT_STEP_TEXT[c.key], c.text, c.key);
+    ok(/^pc\/[\w/.]+\.py:\d+$/.test(c.source), `${c.key} 근거: ${c.source}`);
+  }
+});
+
+test("words: 다음 할 일 표에 원인이 여럿인 까닭 · 내부 말 없음", () => {
+  for (const k of Object.keys(words.NEXT_STEP_TEXT)) {
+    ok(/^[a-z_]+:[A-Z_]+$/.test(k), `키 모양: ${k}`);
+    ok(!/:(ORDER_STATE|NOT_READY|INVALID_REQUEST)$/.test(k), `원인이 여럿인 까닭: ${k}`);
+  }
+  for (const t of Object.values(words.NEXT_STEP_TEXT)) ok(!/fleet|central|DB|[A-Z_]{4,}/.test(t), t);
+  // 표에 없는 짝은 할 일 없음 · 거절 글은 그대로
+  eq(words.nextStepText("reinstate", "ORDER_STATE"), null);
+  eq(words.nextStepText("reinstate", ""), null);
+  eq(commandText({ phase: "rejected", command: "reinstate", reason: "ORDER_STATE", detail: "x" }), "거절: 상태가 맞지 않음(ORDER_STATE) · x");
+});
+
+// 거절 안내 (B-07 설계 4-1 · 4-2). 사례 파일의 fleet 문장 조각은 tests/service_bridge/unit/test_reject_guide_source.py가 소스와 대조
+test("words: 거절 안내 — 사례마다 글 전체", async () => {
+  const cases = await (await fetch("./reject_guide_cases.json")).json();
+  ok(cases.length >= 20, "사례 수");
+  for (const c of cases) for (const cmd of c.commands)
+    eq(commandText({ command: cmd, phase: "rejected", reason: c.reason, detail: c.sample }), c.expected, `${cmd} ${c.match}`);
+});
+test("words: 거절 안내 — 표와 사례 파일이 서로 빠짐없이 맞음", async () => {
+  const cases = await (await fetch("./reject_guide_cases.json")).json();
+  const key = (reason, match) => JSON.stringify([reason, match]);
+  const caseCmds = new Map();
+  for (const c of cases) {
+    const k = key(c.reason, c.match);
+    caseCmds.set(k, new Set([...(caseCmds.get(k) || []), ...c.commands]));
+  }
+  const rowCmds = new Map(words.REJECT_GUIDE.map(r => [key(r.reason, r.match), new Set(r.commands)]));
+  eq([...rowCmds.keys()].sort(), [...caseCmds.keys()].sort());          // 표 줄마다 사례가 있고, 사례마다 표 줄이 있음
+  for (const [k, cmds] of rowCmds) eq([...cmds].sort(), [...caseCmds.get(k)].sort(), k);   // 명령도 합집합이 같음
+});
+test("words: 거절 안내 — 맞지 않으면 지금 그대로", () => {
+  eq(commandText({ command: "reinstate", phase: "rejected", reason: "NOT_READY", detail: "something new" }),
+     "거절: 준비 안 됨(NOT_READY) · something new");                        // 원문 유지
+  eq(commandText({ command: "reinstate", phase: "rejected", reason: "NOT_READY", detail: "" }),
+     "거절: 준비 안 됨(NOT_READY)");                                          // 빈 문장: 지금 글
+  eq(commandText({ command: "force_partial", phase: "rejected", reason: "ORDER_STATE", detail: "T-1: 담은 것이 없음" }),
+     "거절: 상태가 맞지 않음(ORDER_STATE) · T-1: 담은 것이 없음");             // 한국어 그대로
+  eq(rejectGuideText("confirm_clear", "NOT_READY", "pode1 is not on the map yet, wait until it reports"), null);  // 명령이 다름
+  eq(rejectGuideText("reinstate", "ORDER_STATE", "pode1 is not on the map yet, wait until it reports"), null);   // 코드가 다름
+  eq(rejectGuideText("reinstate", "NOT_READY", undefined), null);                                                // 문장 없음
+  eq(rejectGuideText("confirm_clear", "NOT_STOPPED", "it may still be driving to the end of its base"),
+     "아직 움직이고 있을 수 있습니다. 잠시 뒤 다시 누르세요.");                  // 초를 못 꺼냄
+  eq(rejectGuideText("confirm_clear", "NOT_STOPPED", "pode1: it may still be driving to the end of its base for 0 s"),
+     "아직 움직이고 있을 수 있습니다. 잠시 뒤 다시 누르세요.");                  // 0초는 "잠시 뒤"
+  eq(commandText({ command: "reinstate", phase: "rejected", reason: "NOT_STOPPED", detail: "pode1 is moving" }),
+     "거절: " + commandRejectText("NOT_STOPPED"));                            // 코드 글만
+  eq(commandText({ command: "reinstate", phase: "rejected", reason: "LOCK_RELEASED", detail: "pode1 has its lock released, lock it first" }),
+     "거절: " + commandRejectText("LOCK_RELEASED"));
+  // 좁은 조각이 먼저: 다시 투입 ORDER_STATE의 "bound, clear it first"는 NOT_READY ", clear it first"와 섞이지 않음
+  eq(rejectGuideText("reinstate", "NOT_READY", "pode1 is ERROR, clear it first"),
+     "로봇 장애가 남아 있습니다. 현장에서 로봇 상태를 확인하고 [운행 복귀 확인]을 먼저 하세요.");
+  // 안내 글에 영어 · 내부 이름 없음
+  for (const row of words.REJECT_GUIDE) {
+    const t = typeof row.text === "function" ? row.text("for 3 s") : row.text;
+    ok(!/[A-Za-z]/.test(t.replaceAll("Pode", "")), t);   // 로봇 이름 Pode만 화면 말
+  }
 });
 
 test("words: 시험 화면 글 (TM-13)", () => {
@@ -266,4 +355,29 @@ test("words: 재고 반출 창 글에 DB 없음", () => {
   const walk = (v) => { if (typeof v === "string") strs.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
   walk(words.OUTBOUND_TEXT); walk(words.MARK_MISSING_TEXT);
   for (const t of strs) ok(!/DB/.test(t), t);
+});
+
+test("words: 비상정지 거절 글에 코드 · 원문이 붙지 않음", () => {
+  eq(words.commandText({ phase: "rejected", reason: "ESTOP", detail: "estop active" }), "거절: 비상정지 중 · 해제 뒤 다시 누르세요");
+  ok(words.commandText({ phase: "rejected", reason: "ORDER_STATE", detail: "" }).includes("(ORDER_STATE)"));   // 다른 사유는 지금 그대로
+});
+
+test("words: 비상정지 화면 글에 내부 이름이 없음", () => {
+  const all = strings(words.ESTOP_TEXT);
+  ok(all.length > 20);
+  for (const t of all) ok(!/fleet|central|bridge|DB|ESTOP|HELD|PAUSE|UUID|브리지/i.test(t), t);
+  eq(words.HOLD_REASON_TEXT.ESTOP, "비상정지");
+  eq(words.FSM_TEXT.ESTOP, { text: "비상정지", tone: "bad" });
+  eq(words.holdReasonText("ESTOP"), "보류 · 비상정지");
+});
+
+test("words: 재고 이력 글에 DB · central 없음", () => {
+  const strs = [];
+  const walk = (v) => { if (typeof v === "string") strs.push(v); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
+  walk(words.LEDGER_TYPE_TEXT); walk(words.LEDGER_REASON_TEXT); walk(words.LEDGER_TEXT);
+  ok(strs.length > 20);
+  for (const t of strs) ok(!/DB|central/.test(t), t);
+});
+test("words: 지도 글", () => {
+  eq(MAP_TEXT.missing(["pode1", "pode3"]), "지도에 없는 Pode: pode1, pode3 (위치 모름)");
 });

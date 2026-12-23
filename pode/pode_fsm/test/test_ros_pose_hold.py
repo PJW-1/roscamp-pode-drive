@@ -1,4 +1,5 @@
 """자세가 낡았을 때 RobotState에 싣는 값(hold_last_pose, 기본 끔)과 낡은 자세 경고."""
+import math
 import time
 
 import pytest
@@ -90,6 +91,27 @@ def test_on_a_fresh_pose_is_sent_as_before(harness):
         msg = publish_once(fsm)
     assert xyt(msg) == pytest.approx(tuple(fake.pose), abs=1e-3)
     assert age(fsm, msg.stamp) < 0.5
+
+
+def test_on_a_stale_pose_is_not_used_to_look_for_the_obstacle(harness):
+    """장애물 좌표는 신선한 자세로만 찾는다. 마지막 자세를 보내도 좌표는 비운다."""
+    fake, fsm, _, _ = start(harness, hold_last_pose=True)
+    want = tuple(fake.pose)
+    fake.obstacle = (want[0], want[1] + 0.2)
+    assert wait_until(lambda: fsm._obstacle_ahead(fsm._pose()) is not None, 5.0)
+    fsm._fsm.state = lambda: RobotState.STATE_BLOCKED
+    try:
+        with fsm._lock:
+            assert not math.isnan(publish_once(fsm).obstacle_x)
+        fake.publish_tf = False
+        time.sleep(0.3)
+        with fsm._lock:
+            assert wait_until(lambda: fsm._pose() is None, 3.0)
+            msg = publish_once(fsm)
+    finally:
+        del fsm._fsm.state
+    assert xyt(msg) == pytest.approx(want, abs=1e-3)
+    assert math.isnan(msg.obstacle_x) and msg.obstacle_kind != RobotState.OBSTACLE_UNKNOWN
 
 
 # ---- 합격 2: 켬, LOCALIZING은 그대로 ----

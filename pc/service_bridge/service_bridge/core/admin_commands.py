@@ -1,5 +1,7 @@
 # ---- 관리 명령 접수 · 읽기 (설계 4.1 · 4.2 ①, ROS 의존 없음) ----
+import dataclasses
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import psycopg
@@ -7,6 +9,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
 from service_bridge.core.commands import write_final
+from service_bridge.core.estop import UNKNOWN, EStopView, record_estop_locked
 from service_bridge.core.hold_buttons import HOLD_COMMANDS, HoldView, hold_buttons
 from service_bridge.core.types import CommandIn, PlaceError
 
@@ -14,9 +17,10 @@ from service_bridge.core.types import CommandIn, PlaceError
 @dataclass(frozen=True)
 class CommandSpec:
     srv: str            # "TripCommand" · "RobotCommand" · "Reinstate" · "ForceInput" (srv 이름)
-    target_field: str   # "trip_id" · "robot_id"
+    target_field: str | None   # "trip_id" · "robot_id". 대상이 없는 명령(estop_release)은 None
     actions: tuple[str, ...]  # admin_action.action 후보. 첫째가 기본
     targets: frozenset[str] = frozenset()  # 로봇 명령이 받는 이름. 빈 값이면 trip 명령
+    final_on_reply: bool = False  # 접수 답이 곧 최종 결과(estop_release)
 
     @property
     def action(self) -> str:
@@ -55,6 +59,8 @@ COMMANDS: dict[str, CommandSpec] = {
     "reinstate": CommandSpec("Reinstate", "robot_id", ("REINSTATE",), targets=PODES),
     # 운행 복귀 확인(C-15 보완): 치운 Pode를 알리고 푸는 구역을 담아 /fleet/confirm_clear로. 역할은 reinstate와 같다
     "confirm_clear": CommandSpec("ConfirmClear", "robot_id", ("CONFIRM_CLEAR",), targets=PODES),
+    # 비상정지 해제(ES-04 4-3): 대상 없음. 접수 때 stamp를 고정해 /safety/release로 보내고, 답이 곧 최종 결과
+    "estop_release": CommandSpec("EStopRelease", None, ("ESTOP_RELEASE",), final_on_reply=True),
 }
 # ---- 시험 명령 (7회차 C-15 TM-13): 시험 API(POST /api/admin/test/*)만 받는다 ----
 # 일반 관리 명령 경로(POST /api/admin/commands/{command})는 COMMANDS만 읽으므로 시험 명령을 받지 않는다.
@@ -173,13 +179,14 @@ class AdminCommandView:
     final_result: str | None
     trip_status: str | None = None
     replayed: bool = False   # 같은 키로 다시 온 요청(아무것도 쓰지 않음)
+    detail: str = ""         # 최종 결과 command_result 사건의 fleet 문장(뷰에는 늘 있고 POST body()에서만 뺌). 없으면 ""
 
     def body(self) -> dict:
         return {"request_id": self.request_id, "command": self.command, "target": self.target,
                 "result": self.result, "reason": self.reason, "final_result": self.final_result}
 
     def get_body(self) -> dict:
-        return {**self.body(), "trip_status": self.trip_status}
+        return {**self.body(), "trip_status": self.trip_status, "detail": self.detail}
 
 
 class _KeyRace(Exception):
@@ -194,10 +201,17 @@ def check_key(key: str | None) -> PlaceError | None:
     return None
 
 
+def _target_of(spec: CommandSpec, trip_id: str | None, robot_id: str | None) -> str:
+    """명령의 대상 글. 대상이 없는 명령은 빈 글."""
+    if spec.target_field is None:
+        return ""
+    return trip_id if spec.target_field == "trip_id" else robot_id
+
+
 def _view_of(row: tuple, trip_status: str | None, replayed: bool) -> tuple[AdminCommandView, str]:
     request_id, action, _account, trip_id, robot_id, result, detail, final, _payload = row
     command = _COMMAND_OF_ACTION[action]
-    target = trip_id if ALL_COMMANDS[command].target_field == "trip_id" else robot_id
+    target = _target_of(ALL_COMMANDS[command], trip_id, robot_id)
     return AdminCommandView(request_id, command, target, result, detail or "", final,
                             trip_status, replayed), action
 
@@ -219,18 +233,54 @@ def _force_error(req: AdminCommandIn) -> PlaceError | None:
     return check_force(req.target, f["kind"], f["key"], f["value"])
 
 
-def place_command(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | PlaceError:
+def place_command(conn: psycopg.Connection, req: AdminCommandIn, *,
+                  estop: Callable[[], EStopView] = lambda: UNKNOWN) -> AdminCommandView | PlaceError:
     """관리 명령 하나를 접수한다(admin_action 행 SENT). 트랜잭션은 여기서 연다.
 
     잠금 대기 초과 예외는 그대로 올린다(웹이 503 BUSY로 바꿈). 역할은 보지 않는다(웹 몫).
+    estop은 estop_release만 읽는다(기본 = 모름, 안전한 쪽).
     """
     try:
         with conn.transaction():
+            if req.command == "estop_release":
+                return _place_release(conn, req, estop)
             return _place(conn, req)
     except _KeyRace:
         # 같은 키가 동시에 들어옴: 먼저 커밋된 쪽을 새 트랜잭션에서 읽어 답한다
         with conn.transaction():
             return _replay_or_conflict(conn, req)
+
+
+def _place_release(conn: psycopg.Connection, req: AdminCommandIn,
+                   estop: Callable[[], EStopView]) -> AdminCommandView | PlaceError:
+    """estop_release 접수 (설계 4-3). run_state 잠금 → 같은 키 확인 → 정지 값 확인 → 같은 잠금 아래
+    정지 기록(PAUSE · ESTOP 줄, 이미 있으면 안 씀) → 해제 줄. 한 트랜잭션이라 함께 커밋되거나 함께 되돌려진다."""
+    conn.execute("SELECT 1 FROM run_state WHERE id = 1 FOR UPDATE")
+    found = _replay_or_conflict(conn, req)
+    if found is not None:
+        return found
+    view = estop()
+    if view.active is None:
+        return PlaceError(409, "ESTOP", "비상정지 값을 아직 모름", {"estop": "UNKNOWN"})
+    if view.active is False:
+        return PlaceError(409, "NOT_ESTOP", "비상정지 중이 아님")
+    record_estop_locked(conn, view)
+    _insert_release(conn, req, view)
+    return AdminCommandView(req.request_id, "estop_release", "", "SENT", "", None)
+
+
+def _insert_release(conn: psycopg.Connection, req: AdminCommandIn, view: EStopView) -> None:
+    payload = {"via": req.via, "confirm": req.confirm, "stamp": view.stamp_json()}
+    try:
+        with conn.transaction():  # SAVEPOINT
+            conn.execute(
+                "INSERT INTO admin_action (account_id, action, order_id, trip_id, robot_id, "
+                "request_id, result, payload) VALUES (%s, 'ESTOP_RELEASE', NULL, NULL, NULL, %s, 'SENT', %s)",
+                (req.account_id, req.request_id, Jsonb(payload)))
+    except UniqueViolation as e:
+        if e.diag.constraint_name == "admin_action_request_id_key":
+            raise _KeyRace() from e
+        raise
 
 
 def _place(conn: psycopg.Connection, req: AdminCommandIn) -> AdminCommandView | PlaceError:
@@ -306,16 +356,24 @@ def _replay_or_conflict(conn: psycopg.Connection,
     return view
 
 
+# 최종 결과(final_result)와 같은 result의 command_result 사건 글만 (결과 모름 → 거절처럼 사건이 여럿일 때 가장 나중 것)
+_EVENT_DETAIL = ("coalesce((SELECT e.data->>'detail' FROM ws_event e "
+                 "WHERE e.type = 'command_result' AND e.data->>'request_id' = a.request_id::text "
+                 "AND e.data->>'result' = a.final_result ORDER BY e.seq DESC LIMIT 1), '')")
+
+
 def read_command(conn: psycopg.Connection, request_id: str) -> AdminCommandView | None:
-    row = conn.execute(f"SELECT {_COLUMNS} FROM admin_action WHERE request_id = %s",
-                       (request_id,)).fetchone()
+    row = conn.execute(
+        f"SELECT {_COLUMNS}, {_EVENT_DETAIL} FROM admin_action a WHERE a.request_id = %s",
+        (request_id,)).fetchone()
     if row is None or row[1] not in _COMMAND_OF_ACTION:
         return None
+    event_detail, row = row[-1], row[:-1]
     status = None
     if row[3] is not None:
         r = conn.execute("SELECT status FROM trip WHERE trip_id = %s", (row[3],)).fetchone()
         status = r[0] if r else None
-    return _view_of(row, status, False)[0]
+    return dataclasses.replace(_view_of(row, status, False)[0], detail=event_detail)
 
 
 # ---- 보내기 결과 쓰기 (설계 4.2 ②~⑦). 각 함수가 자기 트랜잭션을 연다 ----
@@ -329,6 +387,12 @@ class SendItem:
     basket: str = ""     # reinstate의 바구니 상태(BASKETS)
     force: dict = field(default_factory=dict)  # force_input의 {kind, key, value} (payload에서 다시 읽음)
     zone_ids: tuple[str, ...] = ()  # confirm_clear가 푸는 구역 (payload에서 다시 읽음)
+    stamp: tuple[int, int] | None = None  # estop_release가 접수 때 고정한 정지 stamp (sec, nanosec)
+
+
+def _stamp_of(payload: dict) -> tuple[int, int] | None:
+    st = payload.get("stamp")
+    return None if not st else (int(st["sec"]), int(st["nanosec"]))
 
 
 def pending_sends(conn: psycopg.Connection, window_s: float) -> list[SendItem]:
@@ -343,12 +407,12 @@ def pending_sends(conn: psycopg.Connection, window_s: float) -> list[SendItem]:
     out = []
     for request_id, action, trip_id, robot_id, expired, payload in rows:
         command = _COMMAND_OF_ACTION[action]
-        target = trip_id if ALL_COMMANDS[command].target_field == "trip_id" else robot_id
+        target = _target_of(ALL_COMMANDS[command], trip_id, robot_id)
         payload = payload or {}
         out.append(SendItem(request_id, command, target, expired,
                             dict(payload.get("mark_missing", {})), payload.get("basket", ""),
                             dict(payload.get("force") or {}),
-                            tuple(payload.get("zone_ids") or ())))
+                            tuple(payload.get("zone_ids") or ()), _stamp_of(payload)))
     return out
 
 
@@ -364,7 +428,7 @@ def _lock(conn: psycopg.Connection, request_id: str):
 
 def _report(request_id: str, row: tuple, result: str, reason: str, detail: str) -> CommandIn:
     command = _COMMAND_OF_ACTION[row[1]]
-    target = row[2] if ALL_COMMANDS[command].target_field == "trip_id" else row[3]
+    target = _target_of(ALL_COMMANDS[command], row[2], row[3])
     return CommandIn(request_id, command, target, result, reason, detail)
 
 
@@ -380,6 +444,8 @@ def record_reply(conn: psycopg.Connection, request_id: str, accepted: bool,
             if cur_result == "SENT":
                 conn.execute("UPDATE admin_action SET result = 'ACCEPTED' WHERE action_id = %s",
                              (action_id,))
+            if ALL_COMMANDS[_COMMAND_OF_ACTION[row[1]]].final_on_reply and cur_final is None:
+                write_final(conn, action_id, _report(request_id, row, "ACCEPTED", "", ""))
             return
         if cur_result == "SENT":
             conn.execute("UPDATE admin_action SET result = 'REJECTED', result_detail = %s "

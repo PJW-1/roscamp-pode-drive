@@ -3,8 +3,17 @@
 // ---- 고객 진행 막대 ----
 export const PROGRESS_STEPS = ["접수됨", "준비 중", "출고 중", "출고 완료"];
 
+// RL 상품 준비 중인 주문 카드 아래 받는 곳 안내 (rl_pickup 값별)
+export const RL_PICKUP_HINT = {
+  WITH_GENERAL: "먼저 나온 상품은 출고대에서 받으세요. 남은 상품은 준비되면 RL 적재대에서 받습니다.",
+  RL_ONLY: "상품은 준비되면 RL 적재대에서 받습니다.",
+};
+// 관리자 운반 건 줄 끝 표시: RL 상품 운반 건
+export const RL_PLACE_LABEL = "RL 적재대";
+
 // 상태 말 → 진행 칸(1~4). 표에 없으면 null
 export function progressIndex(statusText) {
+  if (statusText === "RL 상품 준비 중") return 3;  // 일반 상품은 출고됨, RL 상품만 남음: "출고 중" 자리
   const i = PROGRESS_STEPS.indexOf(statusText);
   return i < 0 ? null : i + 1;
 }
@@ -65,6 +74,7 @@ export const FSM_TEXT = {
   LOCALIZING: { text: "위치 확인 중", tone: "busy" },
   RECOVERING: { text: "복구 중", tone: "bad" },
   ERROR: { text: "오류", tone: "bad" },
+  ESTOP: { text: "비상정지", tone: "bad" },
 };
 
 // fault가 있고 NONE이 아니면 오류(없으면 정상), 아니면 표, 표에 없으면 원래 값
@@ -136,6 +146,7 @@ export function noticeText(notice) {
 export const COMMAND_TEXT = {
   sending: "보내는 중…", waiting: "보내는 중…", accepted: "로봇 관제가 받음 · 결과 기다림",
   done: "처리됨", unknown: "결과 모름 (확인 필요)",
+  slow: "응답이 늦습니다. 다시 누르지 말고 기다려 주세요",   // 보낸 뒤 5초가 지나도 결과 없음(C-2, sending · waiting에만)
 };
 export const REJECT_REASON_TEXT = {
   ORDER_STATE: "상태가 맞지 않음", NOT_FOUND: "운반 건 없음", NOT_IMPLEMENTED: "처리 없음",
@@ -148,6 +159,7 @@ export const REJECT_REASON_TEXT = {
 // 빈 사유 = fleet 서비스가 안 보여 보내지 않음. 표에 없으면 원래 값
 export function commandRejectText(reason) {
   if (!reason) return "로봇 관제와 연결 안 됨";
+  if (reason === "ESTOP") return REJECT_REASON_TEXT.ESTOP;   // 코드 괄호 없음(화면 글 규칙)
   return Object.hasOwn(REJECT_REASON_TEXT, reason) ? `${REJECT_REASON_TEXT[reason]}(${reason})` : reason;
 }
 
@@ -161,10 +173,92 @@ export function adminErrorText(code) {
   return Object.hasOwn(ADMIN_ERROR_TEXT, code) ? `${ADMIN_ERROR_TEXT[code]}(${code})` : code;
 }
 
-// 결과 글 한 줄: entry = {phase, reason, detail}. 거절이면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙임
+// 거절 뒤 다음에 할 일 (C-1 설계 4-3). 키 = "명령:거절 까닭". 원인이 하나로 정해지는 짝만 넣는다:
+// 그 명령이 그 까닭을 내는 곳이 코드에 한 곳이고, 사람이 할 일이 하나이며, 화면까지 그 코드 그대로 오는 짝.
+// ORDER_STATE · NOT_READY · INVALID_REQUEST · 빈 까닭은 원인이 여럿이라 넣지 않고, 글에 이미 할 일이 있는
+// NOT_STOPPED · LOCK_RELEASED · ESTOP도 넣지 않는다. 항목마다 근거(파일:줄)는 test/next_step_cases.json에 둔다.
+// 2026-12-17 코드로 확인한 짝 가운데 이 기준을 채우는 것이 없어 비어 있다
+export const NEXT_STEP_TEXT = {};
+export function nextStepText(command, reason) {
+  const k = `${command}:${reason}`;
+  return Object.hasOwn(NEXT_STEP_TEXT, k) ? NEXT_STEP_TEXT[k] : null;
+}
+
+// 거절 안내 (B-07 설계 4-1 · 4-2): fleet 영어 거절 문장 → 한국어 까닭과 다음 할 일. 한 줄 = {commands, reason, match, text}.
+// 명령이 commands에 있고 코드가 같은 줄 가운데 문장에 match가 들어 있는 첫 줄을 쓴다(좁은 조각이 먼저).
+// 안내에는 그 상황 화면에 있는 버튼 이름만 쓴다. 줄마다 출처(파일:줄)와 사례는 test/reject_guide_cases.json,
+// 조각이 fleet 소스에 그대로 있는지는 tests/service_bridge/unit/test_reject_guide_source.py가 본다
+const REINSTATE_KEYS = ["reinstate", "reinstate_empty", "reinstate_none"];
+const TRIP_KEYS = ["force_partial", "abort_trip", "resume_fill", "force_ship", "requeue_trip"];
+const WAIT_AGAIN = "잠시 뒤 다시 누르세요.";
+export const REJECT_GUIDE = [
+  { commands: REINSTATE_KEYS, reason: "ORDER_STATE", match: "still has a revived or estop hold, finish it first",
+    text: "이 Pode에 끝나지 않은 보류 건이 있습니다. 주문 관리에서 그 건을 먼저 정리한 뒤 다시 투입하세요." },
+  { commands: REINSTATE_KEYS, reason: "ORDER_STATE", match: "bound, clear it first",
+    text: "격리된 이 Pode의 운반 건이 아직 팔 결과를 기다리고 있습니다. 잠시 뒤 다시 누르거나, 결과가 오지 않으면 [운행 복귀 확인]을 먼저 하세요." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "is not on the map yet",
+    text: "로봇 위치가 아직 보고되지 않았습니다. 로봇이 켜져 위치를 보고하는지(도킹 · 위치 프로그램이 떠 있는지) 확인한 뒤 다시 누르세요." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "wait until it reports again",
+    text: "로봇 연결이 끊겼거나 막 돌아왔습니다. 로봇이 다시 보고할 때까지 기다린 뒤 누르세요." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: ", clear it first",
+    text: "로봇 장애가 남아 있습니다. 현장에서 로봇 상태를 확인하고 [운행 복귀 확인]을 먼저 하세요." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "not OUT_OF_SERVICE",
+    text: "이 Pode는 운행에서 빠진 상태가 아니라 다시 투입할 필요가 없습니다." },
+  { commands: REINSTATE_KEYS, reason: "NOT_READY", match: "confirm_clear them first",
+    text: "아직 차지한 구역이 있습니다. [운행 복귀 확인]을 먼저 하세요." },
+  { commands: ["confirm_clear"], reason: "NOT_STOPPED", match: "may still be driving to the end of its base",
+    text: (d) => {
+      const m = /for (\d+) s/.exec(d);
+      return m && Number(m[1]) > 0 ? `아직 움직이고 있을 수 있습니다. ${m[1]}초 뒤 다시 누르세요.`
+               : "아직 움직이고 있을 수 있습니다. 잠시 뒤 다시 누르세요.";
+    } },
+  { commands: ["confirm_clear"], reason: "NOT_READY", match: "no zones listed while it holds",
+    text: "확인할 구역 목록이 비어 있습니다. 화면을 새로 고쳐 쥔 구역을 다시 확인한 뒤 누르세요." },
+  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "dock or queue",
+    text: "Pode가 출고 자리(도킹 · 대기 줄)에 있지 않습니다. 출고 자리로 옮긴 뒤 누르세요." },
+  { commands: ["manual_ship"], reason: "NOT_READY", match: "is already in a manual ship",
+    text: "이미 수동 출고 확인을 기다리는 중입니다." },
+  { commands: ["manual_ship"], reason: "NOT_READY", match: "can still move: not ERROR",
+    text: "수동 출고는 출고 팔이 고장 났거나 락이 풀렸을 때, 또는 이 Pode의 교환이 실패했을 때만 쓸 수 있습니다." },
+  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "emergency stop hold, clear it with the hold buttons",
+    text: "비상정지 보류가 있습니다. 주문 관리의 정리 버튼으로 끝내고 다시 투입한 뒤 누르세요." },
+  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "is isolated",
+    text: "Pode가 격리되어 있습니다. [운행 복귀 확인] 뒤 [다시 투입]을 하고 누르세요." },
+  { commands: ["manual_ship"], reason: "NOT_READY", match: "manual ship pending",
+    text: "수동 출고 확인을 기다리는 중입니다." },
+  { commands: ["manual_ship"], reason: "ORDER_STATE", match: "is not on the outbound side",
+    text: "이 주문은 아직 출고 단계가 아닙니다." },
+  { commands: ["manual_ship", ...TRIP_KEYS], reason: "NOT_READY", match: "recovering after a fleet restart",
+    text: "로봇 관제가 다시 켜진 뒤 복구하는 중입니다. " + WAIT_AGAIN },
+  { commands: ["force_partial", "abort_trip"], reason: "ORDER_STATE", match: "isolated, waiting for the arm result",
+    text: "로봇이 격리되어 팔 결과를 기다리는 중입니다. " + WAIT_AGAIN + " 결과가 오지 않으면 그 Pode의 [운행 복귀 확인]을 먼저 하세요." },
+  { commands: ["force_partial", "abort_trip"], reason: "ORDER_STATE", match: "emergency stop, waiting for the arm answer",
+    text: "비상정지 뒤 팔 답을 기다리는 중입니다. " + WAIT_AGAIN },
+];
+// 표에 맞는 안내 글. 없으면 null
+export function rejectGuideText(command, reason, detail) {
+  if (typeof detail !== "string" || !detail) return null;
+  const row = REJECT_GUIDE.find(r => r.commands.includes(command) && r.reason === reason && detail.includes(r.match));
+  if (!row) return null;
+  return typeof row.text === "function" ? row.text(detail) : row.text;
+}
+// 코드 글에 이미 할 일이 있어 표에 맞지 않는 영어 문장을 붙이지 않는 코드 (설계 4-1 v0.2)
+const CODE_ONLY_REASONS = ["NOT_STOPPED", "LOCK_RELEASED"];
+
+// 결과 글 한 줄: entry = {command, phase, reason, detail, slow}. 보내는 중 · 기다리는 중에 slow면 늦음 글. 거절이면
+// 거절 안내 표에 맞을 때 그 안내만, 아니면 fleet이 보낸 까닭 글(detail)이 있을 때 뒤에 붙이고(NOT_STOPPED · LOCK_RELEASED는 코드 글만),
+// 명령 · 까닭 짝이 다음 할 일 표에 있으면 맨 끝에 붙임
 export function commandText(entry) {
-  if (entry.phase === "rejected") return "거절: " + commandRejectText(entry.reason) + (entry.detail ? ` · ${entry.detail}` : "");
+  if (entry.phase === "rejected") {
+    const guide = rejectGuideText(entry.command, entry.reason, entry.detail);
+    if (guide) return "거절: " + guide;
+    if (CODE_ONLY_REASONS.includes(entry.reason)) return "거절: " + commandRejectText(entry.reason);
+    const next = nextStepText(entry.command, entry.reason);
+    return "거절: " + commandRejectText(entry.reason) + (entry.detail && entry.reason !== "ESTOP" ? ` · ${entry.detail}` : "")
+      + (next ? ` · ${next}` : "");
+  }
   if (entry.phase === "error") return `보내지 못함: ${adminErrorText(entry.reason)}`;
+  if ((entry.phase === "sending" || entry.phase === "waiting") && entry.slow === true) return COMMAND_TEXT.slow;
   return Object.hasOwn(COMMAND_TEXT, entry.phase) ? COMMAND_TEXT[entry.phase] : entry.phase;
 }
 
@@ -192,6 +286,8 @@ export function parseHolds(message) {
 export const MARK_MISSING_LABEL = "보충 불가";
 // [다시 투입] 창에 덧붙는 줄: 그 Pode에 끝나지 않은 보류 건이 있을 때만(admin/state.js reinstateBlockedByHold)
 export const REINSTATE_HOLD_LINE = "이 Pode에 끝나지 않은 보류 건이 있습니다. 그 건을 먼저 끝내야 다시 투입할 수 있습니다.";
+// [다시 투입] 버튼을 끈 까닭 한 줄(C-1). 같은 판단(reinstateBlockedByHold)으로 창의 보내기도 막을 때 창에 보임
+export const REINSTATE_HOLD_NOTE = "끝나지 않은 보류 건이 있어 다시 투입할 수 없음 · 보류 건을 먼저 처리하세요";
 
 export const CONFIRM_TEXT = {
   force_partial: {
@@ -317,7 +413,7 @@ export function pauseReasonText(reason) {
 }
 
 // ---- 보류 사유 · 열린 알림 (S10) ----
-export const HOLD_REASON_TEXT = { ARM_FAULT: "팔 장애", ROBOT_FAULT: "Pode 장애", FLEET_RESTART: "관제 재시작" };
+export const HOLD_REASON_TEXT = { ARM_FAULT: "팔 장애", ROBOT_FAULT: "Pode 장애", FLEET_RESTART: "관제 재시작", ESTOP: "비상정지" };
 
 // 사유가 없거나 표에 없으면 "보류"만
 export function holdReasonText(reason) {
@@ -404,6 +500,19 @@ export function alertTimeText(iso, now) {
   return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${hm}`;
 }
 
+// ---- 재고 이력 (7회차 AW-07) ----
+export const LEDGER_TYPE_TEXT = { INBOUND: "입고", OUTBOUND: "반출", SHIP: "주문 출고", CLOSE_ADJUST: "마감 조정", SPOT_ADJUST: "수시 조정" };
+export const LEDGER_REASON_TEXT = {
+  REGULAR: "정기 입고", ADDITIONAL: "추가 입고", INPUT_ERROR: "입력 오류", OTHER: "기타",
+  LOST: "분실", DAMAGED: "파손", EXPIRED: "유통기한",
+  COUNT_DIFF: "셈 차이", RECOGNITION_ERROR: "인식 오류", DAMAGE_FOUND: "파손 발견", TEST_RUN: "운영 재개 마감",
+};
+export const LEDGER_TEXT = {
+  hidden: "가림", hiddenNote: "실사 중에는 남은 수량을 가립니다.", empty: "기록이 없습니다.",
+  failed: "재고 이력을 불러오지 못했습니다. [새로 고침]을 누르세요.", auto: "자동", none: "—",
+  reconnecting: "다시 연결되면 기록을 다시 읽습니다.",
+};
+
 // ---- 운영 모드 전환 (7회차 C-15 TM-01 · TM-05 · TM-06, 설계 3-4) ----
 // 화면 글은 모두 여기에 둔다(Ruling F14). 내부 이름 · 전문 용어를 쓰지 않음(words.test.js가 값을 검사)
 export const SWITCH_BUTTON_LABEL = { TEST: "시험 모드로", NORMAL: "정상 운영으로" };   // 키 = 바꿀 모드
@@ -478,9 +587,46 @@ export const ABORT_ERROR_TEXT = {
   CHECK: "팔이 멈추고 작업 구역이 빈 것을 확인해야 합니다.", STAGE: "멈춘 단계를 골라 주세요.",
   NOTE: "사유를 5글자 이상 적어 주세요.", NETWORK: "서버에 닿지 못했습니다. 같은 창에서 다시 보내세요.",
 };
+// [중단] 거절 · 오류 키는 실제로 오는 까닭만: fleet 거절 ORDER_STATE · NOT_FOUND(fleet_core commands.py의
+// FORCE_NOT_HELD · FORCE_UNKNOWN_ORDER가 이 값), 웹 접수에서 운반 건을 못 찾은 404 UNKNOWN_TRIP
 export const ABORT_REJECT_TEXT = {
-  FORCE_NOT_HELD: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
-  FORCE_UNKNOWN_ORDER: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
+  ORDER_STATE: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
+  NOT_FOUND: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
+  UNKNOWN_TRIP: "지금은 중단할 수 없는 상태입니다. 실행 안내의 손 정리를 따르세요",
+};
+
+// ---- 비상정지 (설계 6장). 화면 글에 내부 이름 · 전문 용어를 쓰지 않음 ----
+export const ESTOP_TEXT = {
+  runBlocked: "비상정지 중이라 작업을 시작할 수 없습니다. 먼저 비상정지를 해제하세요.",
+  runUnknown: "비상정지 상태를 아직 확인하지 못해 작업을 시작할 수 없습니다.",
+  noUrl: "비상정지 장치 주소가 설정되지 않았습니다.",
+  pressFailed: "비상정지 신호를 보내지 못했습니다. 다시 누르고, 그래도 안 되면 Pode는 전원을 끄세요. 팔은 전원을 끄지 말고 작업 구역에서 물러나세요.",
+  sent: "비상정지 요청을 보냈습니다. 로봇 상태 칸에서 멈췄는지 확인하세요.",
+  releaseConfirm: "비상정지를 해제합니다. 해제해도 서비스는 정지 상태로 남고, 위쪽 [작업 시작]을 눌러야 배정이 다시 시작됩니다.",
+  alreadyReleased: "비상정지는 이미 해제되어 있습니다.",
+  newStop: "새 비상정지가 있었습니다. 지금 상태를 확인하고 다시 해제하세요.",
+  releaseUnknown: "비상정지 상태를 아직 확인하지 못해 해제할 수 없습니다.",
+  releaseCheck: "비상정지 해제를 확인하지 못했습니다. 지금 상태를 확인하고 다시 누르세요.",
+  released: "비상정지를 해제했습니다. 서비스는 정지 상태입니다. 정리가 끝나면 [작업 시작]을 누르세요.",
+  armPair: "비상정지 중에는 팔 락을 풀 수 없습니다. 해제한 뒤 장애 처리로 정리합니다.",
+  armShip: "팔은 힘을 유지한 채 멈춰 있음. 바구니만 정리. 팔이 Pode 위에 있으면 Pode를 움직이지 않음. 해제 뒤 출고 팔이 고장으로 남으면 락을 풀었다가 다시 잠가야 대기로 돌아옵니다. 비상정지 중에 락을 바꿨어도 해제 뒤 한 번 더 합니다.",
+  armShipError: "바구니를 정리한 뒤 출고 팔 락을 풀었다가 다시 잠그면 대기로 돌아옵니다.",
+  emptyBasket: "되돌리기 전에 바구니가 비었는지 현장에서 확인하세요.",
+  abortHeld: "비상정지로 보류된 건은 중단할 수 없습니다. 주문 진행 칸의 정리 버튼으로 끝내세요.",
+  faultBlocked: "비상정지 중에는 누를 수 없습니다. 해제한 뒤 누르세요.",
+  notReported: "비상정지 보고 없음 · 현장에서 확인",
+  robotLost: "연결 끊김 · 멈췄는지 현장에서 확인",
+  robotsCaveat: "로봇 상태는 관제가 마지막으로 보낸 값입니다. 멈췄는지 현장에서도 확인하세요.",
+  source: { ADMIN: "관리자 화면", TABLET: "태블릿" },
+  lockOn: "락 잠김", lockOff: "락 풀림",
+  releaseLabel: "비상정지 해제",
+  // 장치 준비 확인(B-08, 설계 5-1 · 5-2): 누르지 않은 정지(장치 없음 · 켜질 때 정지)
+  deviceHead: "장치 준비를 확인해 주세요",
+  deviceNone: "비상정지 장치: 연결 안 됨", deviceUp: "비상정지 장치: 연결됨",
+  deviceLabel: "장치 준비 완료", deviceNoneNote: "비상정지 장치를 켜 주세요",
+  deviceConfirm: "장치가 준비되었는지 확인합니다. 로봇 주변에 사람이 없는지, 로봇 전원과 연결이 맞는지, 비상정지 버튼을 바로 누를 수 있는지 확인하세요. 태블릿이나 다른 관리자 화면에서 비상정지를 누른 사람이 없는지 확인하세요. 이전 상태를 확인할 수 없으니 현장을 확인하세요. 확인 뒤 [작업 시작]을 눌러야 운영이 시작됩니다.",
+  deviceReleased: "장치 준비를 확인했습니다. 서비스는 정지 상태입니다. [작업 시작]을 누르세요.",
+  deviceRunBlocked: "장치 준비를 확인한 뒤 시작할 수 있습니다.",
 };
 
 // ---- 시험 화면: 강제 입력 · 해제 · 충전 끝내기 (7회차 C-15 TM-13, 설계 3-6) ----
@@ -547,3 +693,12 @@ export function forceKeyText(key, value) {
   const t = FORCE_KEY_TEXT[key];
   return value ? t.replace("{n}", value) : t.replace(/\s*\{n\}회/, "");
 }
+
+// 관리자 지도 화면 글 (TT-123, 설계 4-5)
+export const MAP_TEXT = {
+  stale: "연결 끊김 · 마지막으로 받은 위치입니다",
+  imageError: "지도 그림을 불러오지 못했습니다. 새로 고쳐 주세요",
+  waiting: "Pode 위치 정보를 기다리는 중",
+  missing: (names) => `지도에 없는 Pode: ${names.join(", ")} (위치 모름)`,
+  last: "마지막으로 받은 위치",
+};

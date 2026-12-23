@@ -127,6 +127,7 @@ python -m pip install -r requirements-dev.txt  # ruff · pytest · numpy · PyYA
 ruff check .                                                     # 린트
 python -m pytest tests/service_bridge/unit -q                    # 서비스 브리지 단위(DB 없음)
 PYTHONPATH=pode/pode_fsm python -m pytest pode/pode_fsm/test -q  # pode_fsm 순수 시험
+PYTHONPATH=pc/estop python -m pytest pc/estop/test -q          # estop 순수 시험
 PYTHONPATH=pc/fleet_core python -m pytest pc/fleet_core/test -q  # fleet_core (2분 남짓)
 git fetch origin                                                 # 비교 기준(origin/dev)을 최신으로
 python tools/ci/check_contract.py --base origin/dev              # contract 준수 (1~2초)
@@ -189,9 +190,9 @@ GitHub 오른쪽 위 내 사진 → **Settings** → **Notifications** → **Sys
 | 검사 작업(job) | 무엇을 | 언제 | 걸리는 시간(어림) |
 |---|---|---|---|
 | `lint` | ruff 린트(지금은 표시만), contract 준수 검사, gitleaks 비밀 검사(새 커밋만) | `dev` · `main`으로 여는 PR, `dev` 푸시 | 1~2분 |
-| `pytest` | ROS 없이 도는 시험 6묶음: 서비스 브리지 단위(DB 없음), `pode_fsm` 순수 시험, 주문 DB, 서비스 브리지(DB 사용, PostgreSQL 16), `fleet_core`(계약 시험 포함), CI 도구 시험(`tools/ci`) | 위와 같음 | 5~6분 |
+| `pytest` | ROS 없이 도는 시험 7묶음: 서비스 브리지 단위(DB 없음), `pode_fsm` 순수 시험, `estop` 순수 시험, 주문 DB, 서비스 브리지(DB 사용, PostgreSQL 16), `fleet_core`(계약 시험 포함), CI 도구 시험(`tools/ci`) | 위와 같음 | 5~6분 |
 | `changes` | ROS 쪽 파일(`arm/`, `pc/`, `pode/`, `sim/`, `interfaces/`, `design/db/`, `bringup/`, `config/`, `requirements-dev.txt`, `.github/workflows/`)이 바뀌었는지 판단. PR이 아니면(`dev` 푸시) 늘 "바뀜"으로 봄 | 위와 같음 | 수 초 |
-| `ros` | ROS 2 Jazzy 컨테이너에서 rosdep → colcon build → colcon test(노드 시험, C++ gtest). 대상: `fleet_manager` `central` `service_bridge` `fake_robots` `pode_fsm` `pode_nav_config` `pode_follow_wall` `pode_timing_shim` `arm_control` `arm_vision`(빌드는 이들이 쓰는 패키지까지). `tools/ci/run_ros_local.sh`도 같은 목록 | **지금은 필요할 때만**: PR에 `ci-ros` 라벨을 붙이면 돎. 나중에 `CI_ROS_ENABLED`를 켜면 ROS 쪽이 바뀐 PR과 모든 `dev` 푸시에서 돎(6장) | 25~35분 |
+| `ros` | ROS 2 Jazzy 컨테이너에서 rosdep → colcon build → colcon test(노드 시험, C++ gtest). 대상: `fleet_manager` `central` `service_bridge` `fake_robots` `pode_fsm` `pode_nav_config` `pode_follow_wall` `pode_timing_shim` `arm_control` `arm_vision` `estop` `iponic_bringup`(빌드는 이들이 쓰는 패키지까지). `tools/ci/run_ros_local.sh`도 같은 목록 | **지금은 필요할 때만**: PR에 `ci-ros` 라벨을 붙이면 돎. 나중에 `CI_ROS_ENABLED`를 켜면 ROS 쪽이 바뀐 PR과 모든 `dev` 푸시에서 돎(6장) | 25~35분 |
 
 `lint`, `pytest`, `changes`는 동시에 돌고, `ros`는 `changes`가 끝나기를 기다렸다가 돕니다.
 

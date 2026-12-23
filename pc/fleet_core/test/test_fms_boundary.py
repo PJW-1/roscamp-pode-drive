@@ -34,6 +34,8 @@ TRAFFIC_VOCABULARY = {
     "BLOCKED_AT", "CLEAR", "CheckClearCmd", "NO_ANSWER",
     # 합류 감속(기본 끔): 구역을 기다릴 로봇의 속도 상한
     "PaceCmd",
+    # 비상정지: 이동 · 물러나기 결과 사유 ESTOP은 세지 않는다 (ES-09)
+    "RESULT_ESTOP",
 }
 
 

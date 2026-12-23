@@ -1,7 +1,8 @@
 # ---- WS 첫 메시지(snapshot) 내용 만들기 (설계 7.2 · 7.3, ROS 의존 없음) ----
 import psycopg
 
-from service_bridge.core.customer import status_text
+from service_bridge.core.customer import RlWait, rl_pickup, status_text
+from service_bridge.core.estop import UNKNOWN, EStopView
 from service_bridge.core.run_mode import RunModeView
 from service_bridge.core.stock import available
 
@@ -29,16 +30,16 @@ _ITEMS_SQL = """COALESCE((SELECT jsonb_agg(jsonb_build_object(
 
 
 def stock(conn: psycopg.Connection) -> dict:
-    """{"items": [{product_id, kind, name, stock_qty, available_qty}]} (N-05). 스냅샷 · WS stock이 같이 쓴다.
+    """{"items": [{product_id, kind, name, stock_qty, available_qty, handling}]} (N-05). 스냅샷 · WS stock이 같이 쓴다.
 
     stock_qty는 DB 재고, available_qty는 끝나지 않은 운반 건이 잡은 수를 뺀 가용(C-03 설계 4-3).
     화면 표시용이라 상품 줄을 잠그지 않는다.
     """
     rows = conn.execute(
-        "SELECT product_id, kind, name, stock_qty FROM product ORDER BY product_id").fetchall()
+        "SELECT product_id, kind, name, stock_qty, handling FROM product ORDER BY product_id").fetchall()
     avail = available(conn)
     return {"items": [{"product_id": p, "kind": k, "name": n, "stock_qty": q,
-                       "available_qty": avail.get(p, q)} for p, k, n, q in rows]}
+                       "available_qty": avail.get(p, q), "handling": hd} for p, k, n, q, hd in rows]}
 
 
 def limits(conn: psycopg.Connection) -> dict:
@@ -49,11 +50,18 @@ def limits(conn: psycopg.Connection) -> dict:
 
 
 def _orders(conn: psycopg.Connection, where: str, params: dict) -> list[tuple]:
-    """(order_id, status, created_at ISO 글, items) 줄. created_at은 WS JSON에 그대로 싣게 글로 바꾼다."""
+    """(order_id, status, created_at ISO 글, items, rl_wait) 줄. created_at은 WS JSON에 그대로 싣게 글로 바꾼다.
+
+    rl_wait: RL 상품 준비 중이면 (account_id, 일반 출고 있음), 아니면 None (v_order_rl_wait)."""
     rows = conn.execute(
-        f"SELECT o.order_id, o.status, o.created_at, {_ITEMS_SQL} FROM orders o "
+        f"SELECT o.order_id, o.status, o.created_at, {_ITEMS_SQL}, w.order_id, w.account_id, "
+        f"w.general_placed FROM orders o LEFT JOIN v_order_rl_wait w ON w.order_id = o.order_id "
         f"WHERE {where} ORDER BY o.created_at, o.order_id", params).fetchall()
-    return [(oid, st, created.isoformat(), items) for oid, st, created, items in rows]
+    out: list[tuple] = []
+    for oid, st, created, items, wid, wacc, wplaced in rows:
+        rl: RlWait | None = (wacc, wplaced) if wid is not None else None
+        out.append((oid, st, created.isoformat(), items, rl))
+    return out
 
 
 # ---- 고객 위쪽 안내 (시험 모드가 먼저, 정지 중이면 운영 준비 안내) ----
@@ -74,9 +82,15 @@ def customer_snapshot(conn: psycopg.Connection, account_id: int, mode: str,
                       run_mode: str) -> dict:
     rows = _orders(conn, f"o.account_id = %(a)s AND {_VISIBLE}",
                    {"a": account_id, "term": list(TERMINAL)})
+    orders = []
+    for oid, st, created, items, rl in rows:
+        o = {"order_id": oid, "status_text": status_text(st, rl is not None),
+             "created_at": created, "items": items}
+        if rl is not None:
+            o["rl_pickup"] = rl_pickup(rl)
+        orders.append(o)
     return {
-        "orders": [{"order_id": oid, "status_text": status_text(st), "created_at": created,
-                    "items": items} for oid, st, created, items in rows],
+        "orders": orders,
         "stock": stock(conn),
         "limits": limits(conn),
         "notice": customer_notice(mode, run_mode),
@@ -93,18 +107,20 @@ def alerts(conn: psycopg.Connection) -> list[dict]:
 
 # ---- 관리자 작업 상태: 스냅샷 안과 WS work_state가 같은 모양 ----
 def work_state(mode: str, central: str, run_mode: RunModeView, close: dict | None = None,
-               switch: dict | None = None) -> dict:
+               switch: dict | None = None, estop: EStopView = UNKNOWN) -> dict:
     """run_mode: 브리지가 DB에서 읽은 값과 central 반영 여부 (로드맵 #9).
     close: 가장 최근 마감(close_view.read_close_view), 없으면 None (7회차 C-13).
-    switch: 진행 중인 운영 모드 전환(ModeSwitcher.view), 없으면 None (7회차 C-15, 명세 3.1)."""
+    switch: 진행 중인 운영 모드 전환(ModeSwitcher.view), 없으면 None (7회차 C-15, 명세 3.1).
+    estop: 마지막으로 받은 비상정지 값(모르면 UNKNOWN, 7회차 ES-04)."""
     return {"system_mode": mode, "central": central,
             "run_mode": run_mode.run_mode, "run_mode_applied": run_mode.applied, "close": close,
-            "switch": switch}
+            "switch": switch, "estop": estop.body()}
 
 
 def admin_snapshot(conn: psycopg.Connection, mode: str, robots: list[dict], central: str,
                    run_mode: RunModeView, close: dict | None = None,
-                   close_counts: list[dict] | None = None, switch: dict | None = None) -> dict:
+                   close_counts: list[dict] | None = None, switch: dict | None = None,
+                   estop: EStopView = UNKNOWN, estop_url: str = "") -> dict:
     """central: 브리지가 본 central 상태 CONNECTING · SYNCING · RUNNING · LOST (재시작 설계 6.4).
 
     close · close_counts: 마감 단계와 진행 중 마감의 실사 저장 상태(close_view). 웹은 같은 연결로
@@ -117,11 +133,12 @@ def admin_snapshot(conn: psycopg.Connection, mode: str, robots: list[dict], cent
         f"WHERE {_VISIBLE} ORDER BY o.created_at, o.order_id, t.seq", params).fetchall()
     return {
         "orders": [{"order_id": oid, "status": st, "created_at": created, "items": items}
-                   for oid, st, created, items in orders],
+                   for oid, st, created, items, _rl in orders],
         "trips": [r[0] for r in trips],
         "robots": robots,
-        "work_state": work_state(mode, central, run_mode, close, switch),
+        "work_state": work_state(mode, central, run_mode, close, switch, estop),
         "stock": stock(conn),
         "alerts": alerts(conn),
         "close_counts": close_counts or [],
+        "estop_url": estop_url,
     }

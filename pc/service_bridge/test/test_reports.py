@@ -594,3 +594,49 @@ def test_parked_pause_reassigned_in_new_epoch_applies(pool, conn, seeded):
     assert apply_report(pool, rep_for(t)(1, "ASSIGNED", epoch=2, robot_id="pode2"), D()) == \
         ReportOut(True, "APPLIED")
     assert trip_state(conn, t)[:3] == ("ASSIGNED", 2, 1)
+
+
+def _estop_held(pool, conn, seeded, placed):
+    t = trip_of(seeded, conn, {"mentos": 2})
+    rep = rep_for(t)
+    apply_report(pool, rep(1, "FILLING", placed=placed), D())
+    assert apply_report(pool, rep(2, "HELD", reason="ESTOP", placed=placed), D()) == ReportOut(True, "APPLIED")
+    # 모르는 사유는 APPLIED로 받고 이력 reason만 NULL이 되므로, 이력 표의 사유까지 본다
+    assert _reasons(conn, t)[-1][2] == "ESTOP"
+    return t, rep
+
+
+def test_held_estop_report_is_applied_with_history_reason(pool, conn, seeded):
+    t, _ = _estop_held(pool, conn, seeded, {})
+    assert _reasons(conn, t)[-1] == ("FILLING", "HELD", "ESTOP")
+    data = conn.execute("select trip_event_data(%s)", (t,)).fetchone()[0]
+    assert (data["hold_reason"], data["held_from"]) == ("ESTOP", "FILLING")
+
+
+def test_estop_hold_cleanup_reports(pool, conn, seeded):
+    mentos = seeded["products"]["mentos"]
+
+    def stock():
+        return conn.execute("select stock_qty from product where product_id=%s", (mentos,)).fetchone()[0]
+
+    # [접수됨으로 되돌림]: 담은 수 0 -> RECEIVED, 로봇 비움, 재고 그대로
+    t, rep = _estop_held(pool, conn, seeded, {})
+    before = stock()
+    assert apply_report(pool, rep(3, "RECEIVED", robot_id=""), D()) == ReportOut(True, "APPLIED")
+    assert _robot(conn, t) == ("RECEIVED", None) and stock() == before
+    # [강제 출고 처리]: 담은 수 1 -> PARTIAL(남은 1, 사유 빈 글), 재고 차감 한 번. 같은 보고를 다시 받아도 그대로
+    t2, rep2 = _estop_held(pool, conn, seeded, {"mentos": 1})
+    before = stock()
+    ship = dict(placed={"mentos": 1}, missing={"mentos": 1})
+    assert apply_report(pool, rep2(3, "PARTIAL", **ship), D()) == ReportOut(True, "APPLIED")
+    assert apply_report(pool, rep2(4, "PARTIAL", **ship), D()) == ReportOut(True, "APPLIED")
+    assert stock() == before - 1
+
+
+def test_estop_hold_kept_on_late_report(pool, conn, seeded):
+    t, rep = _estop_held(pool, conn, seeded, {})
+    assert apply_report(pool, rep(3, "FILLING_PAUSE", reason="ESTOP", robot_id="pode1"), D()) == \
+        ReportOut(True, "LATE_REPORT", "NOT_ALLOWED")
+    data = conn.execute("select trip_event_data(%s)", (t,)).fetchone()[0]
+    assert (data["status"], data["hold_reason"]) == ("HELD", "ESTOP")
+    assert count(conn, "alert where code = 'LATE_REPORT'") == 1

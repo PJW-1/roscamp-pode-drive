@@ -1,7 +1,7 @@
 # 7회차 비상정지(B안) 설계안
 
-- **판** v0.2 (2026-12-16) · **상태** 2차 토의 사용자 결정 반영(12-16), 구현 전. 사용자 결정은 12-1에 모았습니다.
-- **작성일** 2026-12-15 · **고친 날** 2026-12-16 · **코드 기준** v0.1은 브랜치 `feat/sprint7-close` `b39bf2e`(팀 `dev` `09ab5dd` + 마감 C-13, PR 전). v0.2는 여기에 PR #73 `feat/e-stop-contract` `66b4002`(contract 1.10, `bfe781a` · `b5281f4` 위에 12-16 보탬), 본 checkout `feat/sprint7-close` `a7a79b0`, [시험 모드 설계](2026-12-16-sprint7-test-mode-design.md) v0.4(브랜치 `feat/sprint7-test-mode` `b2ea30b`)를 더합니다. **줄 번호는 v0.1 기준(`b39bf2e`)이고, 2차 토의가 준 곳만 새로 적었습니다**(`a7a79b0` · 시험 모드 작업 트리 기준). fleet · 로봇 쪽 줄 번호는 [fleet 개발 요청 AI용](../../../참고사항/스프린트_7회차/개발요청_fleet_7회차_2026-12-15_AI용.md)(`1cd3b4e` 기준)을 따르고, 여기서 다시 확인한 것만 이 커밋 줄로 적습니다.
+- **판** v0.3 (2026-12-17) · **상태** 2차 토의 사용자 결정 반영(12-16), 구현 계획 반영(12-17), 구현 중. 사용자 결정은 12-1에 모았습니다.
+- **작성일** 2026-12-15 · **고친 날** 2026-12-17 · **코드 기준** v0.1은 브랜치 `feat/sprint7-close` `b39bf2e`(팀 `dev` `09ab5dd` + 마감 C-13, PR 전). v0.2는 여기에 PR #73 `feat/e-stop-contract` `66b4002`(contract 1.10, `bfe781a` · `b5281f4` 위에 12-16 보탬), 본 checkout `feat/sprint7-close` `a7a79b0`, [시험 모드 설계](2026-12-16-sprint7-test-mode-design.md) v0.4(브랜치 `feat/sprint7-test-mode` `b2ea30b`)를 더합니다. **줄 번호는 v0.1 기준(`b39bf2e`)이고, 2차 토의가 준 곳만 새로 적었습니다**(`a7a79b0` · 시험 모드 작업 트리 기준). fleet · 로봇 쪽 줄 번호는 [fleet 개발 요청 AI용](../../../참고사항/스프린트_7회차/개발요청_fleet_7회차_2026-12-15_AI용.md)(`1cd3b4e` 기준)을 따르고, 여기서 다시 확인한 것만 이 커밋 줄로 적습니다.
 - **대상** [7회차 주문·운영 로드맵](../../../reports/스프린트_7회차/주문-운영-로드맵.md) v0.7 1-2절 ES-01 ~ ES-10. 개발 12-14 ~ 18, 예행 12-17, 5차 연동 시험 12-18(연장 시 12-19). contract 1.10은 PR #73(검토 중)입니다. PR 순서 · 일정은 9장입니다.
 - **적용 기준** 로드맵 v0.7 0장 결정(B안, U7-03 · U7-04, F-41 · F-42 · F-43, contract 1.10, 팔), 개발 요청 문서 세 개의 2장 "비상정지 공통 규칙" v4와 회신 절의 결정(F-41 ~ F-49 · H-12 ~ H-15 · S-4 ~ S-6), [7회차 마감 설계](2026-12-15-sprint7-closing-design.md) v0.5 부록 A. 비상정지 시나리오 (제안) v3(Confluence 13139970, P-01 ~ P-14)는 열어 보지 못해 저장소 사본(요청 문서 2장, [비상정지 순서도](../../../design/diagrams/비상정지_순서도.drawio) v1.5, [관리자 스토리보드](../../../design/diagrams/관리자_스토리보드.drawio) 9번 탭)으로 확인했습니다.
 - **토의 기록** [1차 토의](../../../reports/스프린트_7회차/토의_비상정지_설계_2026-12-15.md)(U-01 ~ U-09), [2차 토의](../../../참고사항/스프린트_7회차/토의_비상정지_설계_2차_2026-12-16.md)(codex 2차 검토 R2-01 ~ R2-14, 사용자 결정 1 ~ 5). 이 문서에서 "결정 1 ~ 5"는 2차 토의 5장의 사용자 결정(12-16)입니다.
@@ -36,7 +36,7 @@
 | 로봇 | `pode_fsm` · 가짜 Pode · Gazebo 도킹 대역(ES-06, 박정욱 님), 가짜 팔 둘(ES-08, 구현 주문·운영 관제 · 리뷰 박정욱 님), Phody · Phony 실물(ES-07, 다음 회차 확인) | 7장 |
 
 **정지.**
-1. 관리자가 어느 관리자 화면에서든 위쪽 [비상정지]를 누릅니다. 확인 창은 없습니다(스토리보드 9번 탭 장면 1). 브라우저가 estop 노드의 `POST /estop`(본문 `{"source": "ADMIN"}`)을 직접 부릅니다. 주소는 브리지 실행 인자 `--estop-url`을 관리자 스냅샷 칸 `estop_url`로 내려 받습니다. estop 노드는 다른 출처의 화면이 부르므로 CORS 답 머리를 냅니다. 이 HTTP는 **정지만** 받습니다(해제 · 락 길은 HTTP로 열지 않음).
+1. 관리자가 어느 관리자 화면에서든 위쪽 [비상정지]를 누릅니다. 확인 창은 없습니다(스토리보드 9번 탭 장면 1). 브라우저가 estop 노드의 `POST /estop`(본문 `{"source": "ADMIN"}`)을 직접 부릅니다. 주소는 브리지 ROS 매개변수 `estop_url`(예 `-p estop_url:=http://<PC>:8100/estop`, 사용자 결정 4 12-17)을 관리자 스냅샷 칸 `estop_url`로 내려 받습니다. estop 노드는 다른 출처의 화면이 부르므로 CORS 답 머리를 냅니다. 이 HTTP는 **정지만** 받습니다(해제 · 락 길은 HTTP로 열지 않음).
 2. estop 노드는 상태 파일에 `active=true` · `source` · `stamp`(앞 값보다 큼, 3장)를 먼저 쓰고(P-03) `/safety/estop`을 냅니다(P-02 QoS = contract `LATCHED`). 파일은 원자적으로 저장하고(임시 파일 → 이름 바꾸기), 켜질 때 읽지 못하면 `BOOT` 정지로 시작합니다(1차 C1). 이미 `active=true`면 파일 · 발행을 바꾸지 않고 200으로 답합니다. HTTP 200은 "정지 요청을 받음"일 뿐 "로봇이 멈춤"이 아닙니다. 로봇이 멈췄는지는 판의 로봇 줄로 따로 봅니다(6장).
 3. 로봇은 스스로 멈추고 `ESTOP`을 보고하고 유지합니다(요청 문서 2-2 규칙 1 ~ 3, 7장). fleet은 새 goal을 막고 Pode goal을 거둡니다(ES-09). 주문 코어는 Pode에 묶인 주문을 `HELD(ESTOP)`으로 보고합니다(5장). 브리지는 `run_state`를 PAUSE로 쓰고 central에 보냅니다(4-1).
 4. 화면은 WS `work_state.estop`으로 정지를 보고 비상조치 판을 엽니다(6장).
@@ -86,13 +86,14 @@
 
 브리지 노드는 `/safety/estop`을 구독해 메모리에 `estop`(`None` = 모름, `True`, `False`)과 `source` · `stamp`를 둡니다. 메모리 값을 먼저 바꾸고 DB를 씁니다(부록 A 1번). DB 쓰기는 1초 확인(지금 `RunModeSender._tick`, `ros/run_mode_sender.py:62-76`)에 붙여 **값이 `True`인 동안 매번** 봅니다.
 
-- `run_state FOR UPDATE`를 잡고, `run_mode`가 PAUSE가 아니면 기존 `write_run_mode(conn, "PAUSE", None, "estop")`(`core/run_mode.py:42-61`)로 씁니다. 이 함수가 바뀔 때만 `SERVICE_PAUSE` 줄(`payload.via = "estop"`)을 남깁니다. 따로 쓰는 길을 만들지 않습니다.
+- `run_state FOR UPDATE`를 잡은 **뒤 메모리 값을 다시 읽고**(`record_estop`에 읽는 함수를 넘김), 그때도 정지일 때만 씁니다. 잠금을 기다리는 사이 해제와 [작업 시작]의 RUN이 커밋되었으면 PAUSE로 되돌리지 않고, 그사이 새 정지가 왔으면 새 `stamp`로 씁니다. 해제 접수(4-3) · 마감 종료와 같은 "잠금 뒤 읽기" 순서입니다(시험 `test_release_while_waiting_for_lock_writes_no_pause` · `test_newer_stop_while_waiting_for_lock_uses_new_stamp`, 12-17 검토 의견 1).
+- `run_mode`가 PAUSE가 아니면 기존 `write_run_mode(conn, "PAUSE", None, "estop")`(`core/run_mode.py:42-61`)로 씁니다. 이 함수가 바뀔 때만 `SERVICE_PAUSE` 줄(`payload.via = "estop"`)을 남깁니다. 따로 쓰는 길을 만들지 않습니다.
 - 같은 트랜잭션에서 `payload.stamp`가 지금 `stamp`인 `ESTOP` 줄이 없으면 하나 씁니다(`result LOCAL`, `payload {source, stamp}`). 브리지나 estop 노드가 다시 켜져도 파일의 같은 `stamp`가 다시 오므로 줄이 겹치지 않습니다. `stamp`는 정지마다 다르므로(3장) **정지 전이당 `ESTOP` 줄이 하나**입니다. 누를 때마다가 아닙니다(시험 `test_estop_audit_row_per_transition`).
 - 그다음 `RunModeSender`를 깨워 central에 PAUSE를 보냅니다(지금 길 그대로).
 - 값을 **모를 때**는 쓰지 않습니다. 로봇과 fleet은 모름을 정지로 다루므로(규칙 1, F-42) 브리지가 켜질 때마다 서비스를 세울 까닭이 없습니다. 모름의 효과는 [작업 시작] 거절뿐입니다(4-2).
 - 값을 매초 보는 까닭: DB가 잠깐 실패해도 다음 초에 다시 쓰고, 마감 종료 같은 다른 트랜잭션이 정지 중 RUN을 커밋해도 1초 안에 PAUSE로 되돌립니다(부록 A의 경합 처리와 같은 효과).
 
-**정지 중 모드 전환과 겹칠 때(G-1).** `_tick`은 틱마다 지금 DB 묶음을 한 번만 읽고(`self._db.current()`, `run_mode_sender.py:68-72`) 그 묶음에 씁니다. 전환은 묶음을 바꾼 뒤(`mode_switch.py:373`) `run_state FOR UPDATE`(`:400`)를 잡으므로 둘은 기다릴 뿐 교착하지 않습니다. 틱이 먼저 PAUSE를 쓰면 전환 쪽은 같은 값이라 줄을 쓰지 않아(`run_mode.py:42-61`) `via=mode_switch` 줄이 빠지고 `via=estop` 줄로 남습니다. 감사 줄의 `via`만 다르고 결과는 같습니다. 도착 DB의 `ESTOP` 줄은 겹치지 않아야 합니다(시험 `test_estop_during_switch_no_dup_rows`). `mode_switch.py`는 시험 모드 Task 7 중이라 줄이 바뀔 수 있습니다.
+**정지 중 모드 전환과 겹칠 때(G-1).** `_tick`은 틱마다 지금 DB 묶음을 한 번만 읽고(`self._db.current()`, `run_mode_sender.py:68-72`) 그 묶음에 씁니다. 전환 ④는 도착 DB `_pause_and_bump`(`mode_switch.py:417-432`)에서 PAUSE를 커밋한 **뒤** 묶음을 바꿉니다(`:394`). 바꾸기 전에 옛 묶음을 잡은 틱은 바꾼 뒤에도 옛 DB에 쓰고(줄은 DB마다 stamp당 하나), 출발 DB에서 정지 기록이 먼저 PAUSE를 쓰면 전환 ①(`_begin_tx` `:241-262`)의 `via=mode_switch` 줄이 생략됩니다(같은 값이라 줄을 쓰지 않음, `run_mode.py:42-61`). 정지 기록은 새 연결의 자기 트랜잭션으로 커밋해 마감 ACK(`stock_close`)와 잇지 않습니다. 감사 줄의 `via`만 다르고 결과는 같습니다. 도착 DB의 `ESTOP` 줄은 겹치지 않아야 합니다(시험 `test_estop_during_switch_no_dup_rows`). 줄 번호는 `a7a79b0` 이후 작업 트리 기준입니다.
 
 **계정이 없는 문제(12장 D-02, 정함).** [비상정지]는 브리지를 거치지 않으므로(U7-04) 누가 눌렀는지 브리지는 모릅니다. 그런데 `admin_action.account_id`는 NOT NULL입니다(`design/db/order_db.sql:113`, `order_db.dbml:143`). 한편 `run_state`의 약속은 "바꿀 때마다 `SERVICE_PAUSE` · `SERVICE_RESUME` 한 줄"이고(`order_db.dbml:224`), 마감의 `release_acked_at` 판정도 이 줄의 번호에 기댑니다(마감 설계 3장). 부록 A 1번은 "줄을 쓰지 않음"으로 피했지만 그러면 이 약속이 깨집니다. 그래서 ES-04 마이그레이션에서 `account_id`의 NOT NULL을 풀고, 계정 없는 줄은 `request_id` 없음 · `LOCAL` · (`ESTOP`이거나 `via`가 `estop`인 `SERVICE_PAUSE`)에만 허용하는 좁힌 CHECK를 둡니다(식은 4-5, R2-03). `SERVICE_PAUSE` 전체를 열지 않고, `via`가 빠진 줄도 거절합니다. 이 줄들은 `request_id`가 없어 같은 키 재전송 판정에 걸리지 않습니다.
 
@@ -110,7 +111,7 @@
 | `estop_lock_release` · `estop_lock_engage` | `estop_set_lock` | `LOCK_RELEASE` · `LOCK_ENGAGE` | `robot_id`, `confirm`(→ `confirm_drop`) | 409 `NOT_ESTOP`(브리지 값이 `False`). 대상은 Pode 셋만(이번 회차). **결정 1 묶음을 넣을 때만 있음** |
 
 - `CommandSpec`에 두 칸을 더합니다: 대상 칸이 없을 수 있음(`target_field=None`), 그리고 **답이 곧 최종 결과**(`final_on_reply`). estop 노드는 답을 돌려주고 `ReportCommand`를 보내지 않으므로, 답을 받으면 `result`와 함께 `final_result`도 적습니다(`ACCEPTED` · `REJECTED`, 로봇이 답하지 않아 estop 노드가 `ROBOT_TIMEOUT`이면 `UNCONFIRMED`). 다섯 번 보내도 답이 없으면 지금처럼 `UNCONFIRMED`와 `COMMAND_UNCONFIRMED` 알림입니다.
-- 해제 트랜잭션은 `run_state FOR UPDATE` → 같은 키 → 거절 검사 → `write_run_mode(conn, "PAUSE", account_id, "estop_release")`(보통은 이미 PAUSE라 아무것도 쓰지 않음) → `ESTOP_RELEASE` 줄(SENT, `payload.stamp`) → 커밋 → `CommandSender` 깨움. DB가 먼저이고 estop 노드 호출은 커밋 뒤입니다(부록 A 2번).
+- 해제 트랜잭션은 `run_state FOR UPDATE` → 같은 키 → 거절 검사 → 그 정지의 PAUSE · `ESTOP` 줄을 (아직 없으면) 씀(4-1과 같은 길, 첫 틱이 늦어도 기록이 빠지지 않게) → `ESTOP_RELEASE` 줄 → 커밋 → `CommandSender` 깨움. DB가 먼저이고 estop 노드 호출은 커밋 뒤입니다(부록 A 2번).
 - **해제는 접수 때 고정한 `stamp`에 묶습니다(R2-01).** `CommandSender`는 처음 보낼 때와 다시 보낼 때 모두 `payload.stamp`만 씁니다. 그사이 브리지 메모리 값이 바뀌어도 따라가지 않습니다(시험 `test_release_resend_uses_stored_stamp`). 그래서 앞 정지의 해제 재전송이 새 정지를 풀지 못합니다(`test_release_bound_to_stamp`).
 - 답이 `INVALID_REQUEST`이고 브리지 값이 이미 `False`이거나 다른 `stamp`이면 최종 결과는 `REJECTED`입니다. 화면은 이 결과를 "해제 실패"로 보이지 않고 지금 값(해제됨 / 정지 중)으로 보입니다(6장).
 - estop 노드는 같은 `request_id`가 다시 오면 처음 답을 돌려줍니다(IR-20 · IR-21). 해제는 지금 값이 정지이고 `stamp`가 같을 때만 받고, 이미 풀렸거나 새 정지면 `INVALID_REQUEST`입니다(3장). v0.1의 "이미 풀렸으면 받음"은 지웠습니다. 처음 답을 파일에 남기지 않으므로, 해제 답이 사라진 뒤 estop 노드가 다시 켜지면 같은 키가 `INVALID_REQUEST`로 거절될 수 있습니다(한계 12). `test_release_replay_after_restart`가 실패할 때만 마지막 키 한 건을 저장합니다. 정지 중이 아닐 때의 `set_lock`은 `accepted=false`, `reason=INVALID_REQUEST`, `detail="not in estop"`(D-05). 모르는 로봇은 `UNKNOWN_TARGET`.
@@ -153,7 +154,7 @@
 
 ### 5-2. 정리 기준
 
-브리지 `hold_buttons`(`core/hold_buttons.py:33-43`)와 화면 `holdButtons`(`static/admin/state.js:194`)가 같은 표를 쓰고, 사례 파일 `web/static/test/hold_buttons_cases.json`이 둘을 함께 시험합니다. 바꾸는 것은 `ROBOT_FAULT`를 보는 두 분기 모두에 `ESTOP`을 더하는 것입니다(codex I2): 떨어진 보류 조건 `v.revived or v.hold_reason in ("ROBOT_FAULT", "ESTOP")`(`hold_buttons.py:35`, `state.js:195`)과 담은 수 0에 [강제 출고 처리]를 함께 보이는 분기(`hold_buttons.py:40`, `state.js:200`). `hold_buttons_cases.json`에 `ESTOP` 줄을 더합니다.
+브리지 `hold_buttons`(`core/hold_buttons.py:33-43`)와 화면 `holdButtons`(`static/admin/state.js:194`)가 같은 표를 쓰고, 사례 파일 `web/static/test/hold_buttons_cases.json`이 둘을 함께 시험합니다. 바꾸는 것은 `ROBOT_FAULT`를 보는 두 분기에 `ESTOP`을 더하는 것입니다(codex I2). 단 담은 수 0의 [강제 출고 처리] 분기는 `ESTOP`을 빼고 `ROBOT_FAULT`만 둡니다(Q6 결정 12-17): 떨어진 보류 조건 `v.revived or v.hold_reason in ("ROBOT_FAULT", "ESTOP")`(`hold_buttons.py:35`, `state.js:195`)과 담은 수 0에 [강제 출고 처리]를 함께 보이는 분기(`hold_buttons.py:40`, `state.js:200`). `hold_buttons_cases.json`에 `ESTOP` 줄을 더합니다.
 
 **`ESTOP` 보류는 확정 `placed`만 셉니다(1차 U-03 · 2차 쟁점 A, 5:0).** 주문 코어의 떨어진 보류 수 세기(`recovery.py:170`의 `_count(h.placed, h.uncertain)`)를 `ESTOP` 보류에서만 `placed`로 바꿉니다. 비상정지 때 팔은 쥔 채 멈추므로 쥔 상품은 바구니 밖이기 때문입니다. `ROBOT_FAULT` 보류는 바꾸지 않습니다. 수량 · 교환 단계가 미확정인 건을 보류로 남기는 안(R2-07)은 받지 않았습니다. 남은 보류는 `v_close_blocking`(`order_db_extra.sql:158-161`)으로 마감 · 전환을 막고 [중단]도 받지 않아 시험이 스스로 막히기 때문입니다. 대신 담은 수 0개 줄의 확인 창에 "되돌리기 전에 바구니가 비었는지 현장에서 확인하세요."를 두고(2차 토의 ②는 모든 비상정지 보류 확인 창에 같은 문구를 권함), 수량 미확정 건은 현장에서 확인합니다(한계 10). 시험 5는 수량이 확인된 건만 판정에 씁니다(9장).
 
@@ -161,11 +162,11 @@
 |---|---|---|---|
 | 운반 중 | 1 이상 | [강제 출고 처리](`force_ship`) | `SHIPPED` 또는 `PARTIAL`, 재고 차감 한 번 |
 | 운반 중 | 0 | [접수됨으로 되돌림](`requeue_trip`) | `RECEIVED`, PAUSE 동안 새 배정 없음 |
-| 배정됨 · 담는 중 · 담기 일시 중지 | 0 | [강제 출고 처리] · [접수됨으로 되돌림] | `ESTOP` 보류는 확정 `placed`만 셈(쥔 상품 `uncertain`은 세지 않음). 확인 창 문구는 위 |
+| 배정됨 · 담는 중 · 담기 일시 중지 | 0 | `ESTOP` 보류는 [접수됨으로 되돌림]만(`ROBOT_FAULT` 보류는 [강제 출고 처리]도 보임) | `ESTOP` 보류는 확정 `placed`만 셈(쥔 상품 `uncertain`은 세지 않음). fleet이 확정 `placed`만 세어 `ORDER_STATE`로 거절하므로 화면에서 숨김(Q6 결정 12-17). 확인 창 문구는 위 |
 | 담는 중 · 담기 일시 중지 | 1 이상 | [강제 출고 처리] · [일부 출고 강제 처리](`force_partial`) | `PARTIAL`(또는 다 담았으면 `SHIPPED`), 담은 수만 재고에 반영 |
 | 답을 기다리는 버튼 보고가 있음, 또는 브리지가 `LATE_REPORT`로 거절 | — | 보류 유지, 막는 까닭 표시 | Q-29 결정(결론 4)대로 알림을 보고 사람이 정리 |
 
-**[중단]은 출구가 아닙니다(R2-05).** `abort_trip`은 분리된 `HELD(ESTOP)`을 받지 않습니다. 떨어진 보류로 가는 길은 `force_partial` · `requeue_trip`뿐이고(`orchestrator.py:725`), 나머지는 `FORCE_NOT_HELD`(`:731`)입니다. 코드는 바꾸지 않고 위 정리 버튼이 출구입니다. 시험 → 정상 전환의 [중단]이 이 건을 거절할 때 까닭을 화면 말로 보이는 일은 시험 모드 PR 몫입니다(시험 `test_abort_trip_on_estop_hold_is_explained`). `abort_trip` 확장은 8회차입니다.
+**[중단]은 출구가 아닙니다(R2-05).** `abort_trip`은 분리된 `HELD(ESTOP)`을 받지 않습니다. 떨어진 보류로 가는 길은 `force_partial` · `requeue_trip`뿐이고(`orchestrator.py:725`), 나머지는 `FORCE_NOT_HELD`(`:731`)입니다. 코드는 바꾸지 않고 위 정리 버튼이 출구입니다. 시험 → 정상 전환의 [중단]이 이 건을 거절할 때 까닭을 화면 말로 보이는 일은 화면 PR `feat/e-stop-bridge-web` 몫입니다(시험 모드 PR에 없었음, 시험 `test_abort_trip_on_estop_hold_is_explained`). `abort_trip` 확장은 8회차입니다.
 
 로드맵 1-2 표와 다른 곳은 셋입니다. ① "운반 중 · 출고 대기, Pode에 묶임 → [수동 출고 완료]" 줄은 쓰지 않습니다. 정지 때 모든 주문이 Pode에서 떨어지므로 그 건은 [강제 출고 처리]로 같은 DB 결과(출고, 차감 한 번)를 얻고, Pode는 [다시 투입]으로 돌립니다. [수동 출고 완료](`on_manual_ship`, `orchestrator.py:992-1030`)는 묶인 주문이 있어야 하므로 정지 뒤에는 대상이 없습니다. ② 담는 중 줄에 [강제 출고 처리]가 함께 보입니다(치움 · 격리 보류와 같은 줄). ③ 로드맵 1-2 마지막 줄("수량 · 교환 단계 미확정이면 보류 유지")은 따르지 않고 위 "확정 `placed`만"으로 바꿉니다. 로드맵 줄은 수정 단계에서 이에 맞춥니다(1차 U-03). ① · ②는 D-03에서 확인받습니다.
 
@@ -173,7 +174,7 @@
 
 | 조작 | 비상정지 중 | 해제 뒤(PAUSE) |
 |---|---|---|
-| [작업 시작] | 꺼짐, 서버 409 `ESTOP` | 켜짐 |
+| [작업 시작] | 꺼짐, 서버 409 `ESTOP` | 켜짐. 앞서 받은 409 `ESTOP` 글(비상정지 중 · 모름)은 해제 값을 받으면 지움, 다른 오류 글은 그대로(12-17 검토 의견 2) |
 | 보류 정리 버튼(5-2) | 켜짐(보고만, 로봇은 움직이지 않음) | 켜짐 |
 | [담기 재개] · [보충 불가] | 재배정 대기 건만 대상(로봇 명령 없음). 작업대 대기 건은 이미 `HELD(ESTOP)` | 켜짐 |
 | [복구] · [장애 처리 완료] | 화면에서 끔. 로봇도 `ESTOP`으로 거절(규칙 3, Phody H-15) | 켜짐(H-15 정리 순서) |
@@ -189,7 +190,7 @@
 - **위쪽 배지.** 마감 보완 PR 1이 `runModeBadge`를 조각 목록(작업 모드 → 마감 → ③ 빈 자리)으로 바꿉니다([마감 보완 설계](2026-12-16-sprint7-closing-followup-design.md) 4-3). 이 설계는 배지 조각을 정하지 않습니다(비상조치 판이 현황 맨 위에 늘 열림). `feat/e-stop-bridge-web`이 "비상정지" 조각을 더하기로 하면 ③ 자리에 넣습니다(12-16 보탬).
 - **비상조치 판.** `work_state.estop.active`가 `false`가 아니면 현황 맨 위에 엽니다. 이번 회차 화면은 현황 한 쪽뿐이라 "다른 화면으로 나갈 수 없음"(장면 2)은 두지 않고, 판을 접을 수 없게만 합니다.
   - 머리: "비상정지 중 · 누른 곳: 관리자 화면 · 14:32:05"(`TABLET`은 "태블릿", `BOOT`는 "정지 상태로 시작함"), 값을 모를 때는 "비상정지 상태를 확인하는 중입니다".
-  - 로봇 줄(WS `robots`에 `lock` 칸을 더함, contract 변경 없음): 이름 · 상태(`ESTOP`은 "비상정지") · "락 잠김/락 풀림". 상태 칸이 로봇이 멈췄는지 확인하는 곳입니다(누름의 성공은 "정지 요청을 받음"일 뿐, 2장). Pode 줄에만 [락 해제] · [락 잠금](확인 창, 결정 1 묶음을 넣을 때만). [락 해제] 확인 창에 "출고 팔이 Pode 위에 있으면 Pode를 움직이지 마세요."(1차 쟁점 G). 양팔 줄 안내: "비상정지 중에는 팔 락을 풀 수 없습니다. 해제한 뒤 장애 처리로 정리합니다."(H-14). 출고 팔 줄 안내: "팔은 힘을 유지한 채 멈춰 있음. 바구니만 정리. 팔이 Pode 위에 있으면 Pode를 움직이지 않음"(S-6 정한 글). 이 줄 끝에 "해제 뒤 출고 팔이 고장으로 남으면 락을 풀었다가 다시 잠가야 대기로 돌아옵니다. 비상정지 중에 락을 바꿨어도 해제 뒤 한 번 더 합니다."를 붙입니다(12-16 PR #75 검토). Phony는 요청 문서 2장 4번 규칙대로 비상정지 중의 락 해제 → 잠금으로 `ERROR`를 지우지 않기 때문입니다(`swap_node.py` `_on_set_lock`은 상태가 `ERROR`일 때만 IDLE로 되돌리고, 비상정지 중 상태는 `ESTOP`).
+  - 로봇 줄(WS `robots`에 `lock` 칸을 더함, contract 변경 없음): 이름 · 상태(`ESTOP`은 "비상정지") · "락 잠김/락 풀림"(연결이 끊긴 로봇 줄에는 락 글을 붙이지 않음. 끊긴 로봇은 `lock=True`로 채워 오므로 확인한 값처럼 보이기 때문, 한계 11 · 12-17 검토 의견 3). 상태 칸이 로봇이 멈췄는지 확인하는 곳입니다(누름의 성공은 "정지 요청을 받음"일 뿐, 2장). Pode 줄에만 [락 해제] · [락 잠금](확인 창, 결정 1 묶음을 넣을 때만). [락 해제] 확인 창에 "출고 팔이 Pode 위에 있으면 Pode를 움직이지 마세요."(1차 쟁점 G). 양팔 줄 안내: "비상정지 중에는 팔 락을 풀 수 없습니다. 해제한 뒤 장애 처리로 정리합니다."(H-14). 출고 팔 줄 안내: "팔은 힘을 유지한 채 멈춰 있음. 바구니만 정리. 팔이 Pode 위에 있으면 Pode를 움직이지 않음"(S-6 정한 글). 이 줄 끝에 "해제 뒤 출고 팔이 고장으로 남으면 락을 풀었다가 다시 잠가야 대기로 돌아옵니다. 비상정지 중에 락을 바꿨어도 해제 뒤 한 번 더 합니다."를 붙입니다(12-16 PR #75 검토). Phony는 요청 문서 2장 4번 규칙대로 비상정지 중의 락 해제 → 잠금으로 `ERROR`를 지우지 않기 때문입니다(`swap_node.py` `_on_set_lock`은 상태가 `ERROR`일 때만 IDLE로 되돌리고, 비상정지 중 상태는 `ESTOP`).
   - 정리할 운반 건: `HELD`이고 `hold_reason`이 `ESTOP`인 건을 주문 진행 칸과 같은 카드 · 버튼(5-2)으로 모아 보임. 담은 수 0개 줄의 확인 창에 "되돌리기 전에 바구니가 비었는지 현장에서 확인하세요."(5-2).
   - [비상정지 해제]: 정지 중일 때 켬. 결정 1 묶음을 넣었으면 락이 풀린 Pode(로봇이 보고한 `lock=false`)가 있을 때 끄고, 버튼 아래 "락을 푼 Pode가 있습니다. 먼저 [락 잠금]을 누르세요."를 둠. 묶음을 넣지 않았으면 락 조건으로 끄지 않음(한계 11). 확인 창: "비상정지를 해제합니다. 해제해도 서비스는 정지 상태로 남고, 위쪽 [작업 시작]을 눌러야 배정이 다시 시작됩니다."
   - 해제 거절 문구는 "해제 실패"로 읽히지 않게 지금 값을 말합니다. 해제 요청이 거절됐는데 이미 해제된 값이면 "비상정지는 이미 해제되어 있습니다.", 그사이 새 비상정지가 있었으면 "새 비상정지가 있었습니다. 지금 상태를 확인하고 다시 해제하세요.", 값을 모를 때(409 `ESTOP` `UNKNOWN`)는 "비상정지 상태를 아직 확인하지 못해 해제할 수 없습니다."(4-3).
@@ -227,7 +228,7 @@
 
 **`feat/e-stop-core-fleet` 범위(결정 5).** `GATE_ESTOP` · `on_estop`과 아래 한 줄 셋(R2-04 · R2-09 · R2-10)만 담고 예행 1 ~ 4 직후 올립니다. 가짜 팔(ES-08)은 뒤 PR입니다. 락 길 · `LOCK_RELEASED` · F-36 ①은 결정 1의 조건부 묶음입니다. 리뷰 분량을 줄여 시험 5를 살리려는 것입니다.
 
-- **F-42 문구 두 줄(R2-04 · R2-10).** ① 모드 전환 완료 판정에서만 `GATE_ESTOP`을 뺍니다. 판정은 게이트의 모든 까닭을 보므로(`mode_switch.py:154`) `_switch.check`에 넘기는 인자에서만 빼고, 배정은 `GATE_ESTOP`으로 닫힌 채입니다. 그러지 않으면 전환 완료와 [작업 시작]이 서로 기다립니다. ② 비상정지가 모드 전환과 겹치면 출발 모드 주문판에서 본 PAUSE 관측을 버립니다. `_reset_for_switch`는 `GATE_RECOVERY`만 더하고 `core.reset_orders()`가 보관 판 · 보류를 비우므로(`recovery.py:119-126`), 막음 표시는 남기되 "해제 뒤 PAUSE를 봄"은 도착 모드 판에서 다시 봐야 합니다(`_reset_for_switch`에 한 줄, 단위 시험 필수, `test_estop_gate_survives_switch`). 박정욱 님께 알립니다.
+- **F-42 문구 두 줄(R2-04 · R2-10).** ① 모드 전환 완료 판정에서만 `GATE_ESTOP`을 뺍니다. 판정은 게이트의 모든 까닭을 보므로(fleet `fleet_manager/mode_switch.py:154`) `_switch.check`에 넘기는 인자에서만 빼고, 배정은 `GATE_ESTOP`으로 닫힌 채입니다. 그러지 않으면 전환 완료와 [작업 시작]이 서로 기다립니다. ② 비상정지가 모드 전환과 겹치면 출발 모드 주문판에서 본 PAUSE 관측을 버립니다. `_reset_for_switch`는 `GATE_RECOVERY`만 더하고 `core.reset_orders()`가 보관 판 · 보류를 비우므로(`recovery.py:119-126`), 막음 표시는 남기되 "해제 뒤 PAUSE를 봄"은 도착 모드 판에서 다시 봐야 합니다(`_reset_for_switch`에 한 줄, 단위 시험 필수, `test_estop_gate_survives_switch`). 박정욱 님께 알립니다.
 - **R2-09 한 줄.** `HELD(ESTOP)`이 남은 Pode의 [다시 투입] 거절(5-3).
 - **거절 순서.** fleet의 업무 목표 · 관리 명령 · 강제 입력 거절을 대상 → `ESTOP` → `MODE_MISMATCH` · `NOT_TEST_MODE` 순서로(3장, R2-02). 움직임을 일으키는 명령은 fleet과 로봇 양쪽에서 `ESTOP`을 먼저 봅니다(codex I1).
 - **정지 중 fleet `set_lock`.** 정지 중 fleet의 `/fleet/set_lock`(개발 도구 길)을 어떻게 다룰지는 박정욱 님과 협의합니다(12-2).
@@ -357,7 +358,7 @@ v0.1의 "PR 3을 한 PR로 묶어 리뷰 횟수를 줄임"은 결정 5로 바꿨
 | `test_release_resend_uses_stored_stamp` | 브리지 core · `feat/e-stop-bridge-web` | 다시 보낼 때 `payload.stamp`만 씀, 브리지 메모리 값이 바뀌어도 따라가지 않음 | R2-01 |
 | `test_estop_audit_row_per_transition` | 브리지 core · `feat/e-stop-bridge-web` | 정지 전이당 `ESTOP` 줄 하나 | R2-03, 4-1 |
 | `test_switch_completes_during_estop` | fleet · `feat/e-stop-core-fleet` | 정지 중 전환이 해제 전에 완료(`MODE_SWITCHED`), 배정은 `GATE_ESTOP`으로 닫힌 채 | R2-04 |
-| `test_abort_trip_on_estop_hold_is_explained` | 브리지 · 시험 모드 PR | 시험 → 정상 [중단]이 `HELD(ESTOP)`을 거절할 때 까닭을 화면 말로 보임 | R2-05 |
+| `test_abort_trip_on_estop_hold_is_explained` | 화면 · `feat/e-stop-bridge-web` | 시험 → 정상 [중단]이 `HELD(ESTOP)`을 거절할 때 까닭을 화면 말로 보임 | R2-05 |
 | `test_close_finish_keeps_pause_after_release` | 브리지 core · `feat/e-stop-bridge-web` | 마감 도중 정지 → 해제 → 확정 · 취소 뒤 PAUSE 유지(8-1 자동 시험 3건 가운데 하나) | R2-06, D-01 |
 | `test_dock_failure_after_release_not_counted` | fleet · `feat/e-stop-core-fleet` | 정지 전에 보낸 Dock의 `success=false`가 정지 중 · 해제 직후에 와도 `DOCK_FAILED` 셈 0, 재시도 · 격리 없음 | 12-16 박정욱 님 회신 |
 | `test_on_estop_arm_result_lost` | 주문 코어 · `feat/e-stop-core-fleet` | 팔 결과를 받지 못한 건에 거짓 출고 없음 | U-03 |
@@ -367,6 +368,8 @@ v0.1의 "PR 3을 한 PR로 묶어 리뷰 횟수를 줄임"은 결정 5로 바꿨
 | `test_stamp_unique_on_clock_back` | estop 노드 · `feat/e-stop-node` | 시계가 같거나 뒤로 가도 새 `stamp`는 앞 값 + 1 ns 이상 | R2-13, 결정 4 |
 | `test_release_replay_after_restart` | estop 노드 · `feat/e-stop-node` | 해제 답이 사라진 뒤 재시작해 같은 키가 와도 정지가 잘못 풀리지 않음. 실패하면 마지막 키 한 건 저장을 더함 | R2-13 |
 | `test_estop_during_switch_no_dup_rows` | 브리지 core · `feat/e-stop-bridge-web` | 정지 중 전환에 도착 DB `ESTOP` 줄 겹침 없음, 교착 없음 | G-1, 4-1 |
+| `test_release_while_waiting_for_lock_writes_no_pause` · `test_newer_stop_while_waiting_for_lock_uses_new_stamp` | 브리지 core · `feat/e-stop-bridge-web` | 정지 기록이 `run_state` 잠금을 기다리는 사이 해제 · RUN이 커밋되면 PAUSE로 되돌리지 않음, 새 정지가 오면 새 `stamp`로 씀 | 4-1, 12-17 검토 의견 1 |
+| 화면 `estop: 해제를 받으면 작업 시작의 비상정지 오류 글을 지움, 다른 오류는 남김` · `estop: 출고 팔 고장 안내 줄 · 판의 로봇 줄 · 장애 처리 완료 끔`(끊긴 로봇 줄 락 글 없음) | 화면 · `feat/e-stop-bridge-web` | 해제 값을 받으면 409 `ESTOP` 글만 지움. 연결 끊긴 로봇 줄에 락 글 없음 | 6장, 12-17 검토 의견 2 · 3 |
 | (결정 1 묶음을 넣으면) `test_release_blocked_when_lock_unobservable` | 브리지 · estop 노드 | 4-3 (A′) 판정대로: 이번 정지 중 [락 해제]가 있었거나 [락 잠금] 확인이 없는 Pode, 또는 로봇 보고 `lock=false`면 해제 409 `LOCK_RELEASED`. 통신 끊긴 Pode는 막지 않음(한계 11) | 결정 2 |
 
 ## 11. 알고도 두는 한계
@@ -389,6 +392,7 @@ v0.1의 "PR 3을 한 PR로 묶어 리뷰 횟수를 줄임"은 결정 5로 바꿨
 | 14 | 브리지가 내려간 뒤 **새로 연** 관리자 화면은 estop 노드 주소를 받지 못해 [비상정지]를 쓸 수 없습니다(주소는 스냅샷으로만 옴, 1차 C1). | 열려 있던 화면은 계속 누를 수 있게 버튼을 늘 켜 둠(6장). 2장 "하나씩 꺼졌을 때" 표 |
 | 15 | 해제 뒤 다시 투입 판정은 지금 위치 + 관련 보류만 봅니다. F-18 조건 밖에서 락을 풀고 옮긴 Pode는 자동으로 확인 대기가 되지 않습니다(1차 쟁점 C). | 운영 절차: 위치를 다시 넣기 전 [작업 시작] 금지, 다시 켠 Pode는 위치를 넣고 [다시 투입], 켜지 않을 Pode는 [치움](6장). 더 넓은 안은 D-06(8회차 후보) |
 | 16 | 관리 명령(해제 · 락 포함)의 관리자 확인은 본문 `account_id`의 역할만 봅니다(codex I1). | 지금 화면의 계정 확인 그대로(4-3). 이번 회차 범위 밖 |
+| 17 | 해제는 화면이 본 정지가 아니라 **접수 순간** 브리지 메모리의 정지 `stamp`에 묶입니다(4-3, 해제 본문은 `account_id`뿐). 관리자가 판을 보고 확인 창을 연 사이에 새 정지가 오면, 화면이 보지 못한 그 새 정지가 풀립니다(12-17 검토 의견 4). | 해제 뒤에도 작업 모드는 PAUSE로 남아 [작업 시작]을 누르기 전에는 배정이 다시 시작되지 않음(손 확인 5). 판 머리의 누른 곳 · 시각으로 새 정지를 볼 수 있음. 다음 판 후보: 해제 본문에 화면이 본 `stamp`를 받고 다르면 409로 거절(명세 · API 변경이라 이번에는 하지 않음) |
 
 ## 12. 사용자 결정과 담당자 협의
 
@@ -445,3 +449,4 @@ Confluence 원문으로만 확인할 수 있는 것: P-04의 1초 측정 방법 
 |---|---|---|
 | v0.1 | 2026-12-15 | 처음 씀(초안, codex 리뷰 전). 로드맵 v0.7 1-2 · 요청 문서 2장 v4 · 마감 설계 v0.5 부록 A · 코드 `b39bf2e` 기준. 구성 · 흐름, contract 1.10 변경분, 브리지 정지 기록(`write_run_mode` 재사용) · [작업 시작] 거절 · 해제 · 락 outbox, 마이그레이션, 떨어진 보류로 `HELD(ESTOP)`, 정리 표, 비상조치 화면, 로봇 쪽 담당, 마감 · 모드 전환, 작업 순서 · 연동 시험 5 · 6, 자동 시험, 한계, 사용자 결정 D-01 ~ D-05 |
 | v0.2 | 2026-12-16 | 2차 토의 반영. 근거: codex 2차 검토(R2-01 ~ R2-14), 토의자 5명 2라운드, 사용자 결정 1 ~ 5(12-16). 기준에 PR #73 `66b4002` · 본 checkout `a7a79b0` · 시험 모드 설계 v0.4(`b2ea30b`)를 더함(줄 번호는 v0.1 기준, 2차 토의가 준 곳만 새로). 바꾼 절: 머리, 1장(락 길 조건부 · contract · D-02 · 부록 A 상태), 2장(락 조건부, 해제 `stamp`), 3장(PR #73에 맞춤: `EStopRelease`, `/safety/*` 셋 `not_in_fake`, `StandBox` `REASON_ESTOP`, `BOOT`, `stamp` 단조 증가, 거절 순서 대상 → `ESTOP` → `MODE_MISMATCH` · `NOT_TEST_MODE`, `SetLock.stamp` 1.11 후보), 4-1(정지 전이당 줄 하나, G-1, D-02 좁힌 CHECK), 4-3(`RobotCommand` · "이미 풀렸으면 수락" 지움, `payload.stamp` 고정, 409 `ESTOP` `UNKNOWN`, `REJECTED` 처리, `LOCK_RELEASED` (A′)), 4-5(CHECK 식, 마이그레이션 차례), 5-1(팔 결과 유실 시험), 5-2(확정 `placed`만, 확인 창 문구, [중단]은 출구 아님), 5-3([다시 투입] 서버 거절 R2-09, 락 조건부), 6장(해제 켜짐 조건 · 거절 문구), 7장(ES-08 · ES-09 · ES-10 줄, `feat/e-stop-core-fleet` 범위, F-42 문구 두 줄, 정지 중 `set_lock` 협의), 8-1(되살림 · 위치 결정 3), 8-2(시험 모드 v0.4 결정 7로 다시 씀, 복제 정리 한 줄), 9장(PR 순서 · 일정 · 시험 5 진입 조건 · 끝 확인 6항목 · 시험 6 조건 · 판정 말), 10장(시험 14건 더함), 11장(한계 7 · 10 고침, 11 ~ 13 더함), 12장(D-01 ~ D-06 결과, 2차 결정 1 ~ 5, 협의 목록, 어긋남 두 줄). 같은 날 1차 토의 I · M · 쟁점 반영(codex I1 ~ I4 · M1 ~ M3, C1, 쟁점 B · C · D · G, 2장 9번 미룸, 5장 넣지 않음, 6장 위험 1 · 2 · 3 · 5): 2장(원자 저장 · HTTP 200 뜻, fleet 재시작, 하나씩 꺼졌을 때 표), 3장(상태 값 주석, 넣지 않음 목록, 사유 수 · CMake · 그래프 검사, `PICK_FAILED`), 4-2(M2), 4-3(estop 노드 기록 규칙 · 차례 처리, 관리자 확인 한계), 4-5(es04 함수 다시 만들지 않음), 5-1(값 모름은 새 goal만 막음, 되살린 보류 규칙), 5-2(두 분기에 `ESTOP`), 6장([비상정지] 늘 켬 · 안내 문구, 로봇 줄 정지 확인, [락 해제] 확인 창, 운영 절차, 팔 [복구] 미룸), 7장(ES-07 · ES-08 · ES-10, 막음 · 풂 규칙 7개, 다시 투입 판정, F-36 ① 시험), 9장(손 시험 둘, `ros2 bag`), 11장(한계 14 ~ 16), 12-2(신초희 님 알림) 사용자 결정(12-16): 담은 수 0개 줄 확인 창 문구를 "되돌리기 전에 바구니가 비었는지 현장에서 확인하세요"로(담은 것 0의 강제 출고는 주문 코어가 거절하므로). 사용자 결정(12-16): D-01 부록 A 되살림 확정. 사용자 결정(12-16): D-03 확정(확정 `placed`만 셈), 1차 쟁점 D fleet 막음 · 풂 규칙 확정(값 모름은 새 goal만 막음, `on_estop`은 `active=true`일 때만). 박정욱 님 PR #73 회신(12-16): 정지 시작 때 열려 있던 Dock의 실패는 해제 직후에 와도 세지 않음(7장 규칙 6, 10장 시험). 마감 보완 설계 codex 검토 보탬(12-16, 사용자 승인): 9장 PR 표 · 일정표의 마감 보완을 PR 1(예행 전) · PR 2(재고 이력)로 나눠 적음, 6장 위쪽 배지 한 줄. PR #75(Phony 비상정지) 검토 보탬(12-16, 사용자 요청): 6장 비상조치 판 출고 팔 줄 안내 끝 문장(해제 뒤 락 해제 → 잠금 한 번 더), "해제 뒤 출고 팔 `ERROR`" 항목(카드가 고장이면 늘 안내 줄, 팔 락 버튼이 없어 락은 `/fleet/set_lock` 명령줄, 가짜 출고 팔은 락 서버가 없어(F-43) 복귀 미확인), 10장 화면 시험 한 줄. |
+| v0.3 | 2026-12-17 | 구현 계획 반영: `estop_url` 매개변수(2장, 사용자 결정 4), G-1 순서(4-1, 코드대로), 해제 트랜잭션(4-3, 정지 기록을 같은 길로), 5-2 담은 수 0 줄의 `ESTOP` 보류에서 [강제 출고 처리]를 뺌(Q6), 시험 소속(5-2 · 10장 `test_abort_trip_on_estop_hold_is_explained`는 화면 · `feat/e-stop-bridge-web`). 같은 날 구현 검토 의견 반영(사용자 승인): 4-1 정지 기록은 `run_state` 잠금 뒤 값을 다시 읽음(의견 1), 6장 [작업 시작]의 비상정지 오류 글은 해제 값을 받으면 지움(의견 2) · 연결 끊긴 로봇 줄은 락 글 없음(의견 3), 10장 시험 두 줄, 11장 한계 17(해제가 접수 순간의 정지에 묶임, 의견 4) 더함 |

@@ -2,9 +2,10 @@
 from datetime import datetime, timezone
 
 from builtin_interfaces.msg import Time
-from fleet_interfaces.msg import OpenTrip, OrderItem, RobotStatusArray
+from fleet_interfaces.msg import EStop, OpenTrip, OrderItem, RobotStatusArray
 from fleet_interfaces.srv import (
     ConfirmClear,
+    EStopRelease,
     ForceInput,
     Hello,
     Reinstate,
@@ -18,7 +19,8 @@ from fleet_interfaces.srv import (
 
 from service_bridge.core.board_trips import BoardTrip
 from service_bridge.core.dispatch import DispatchItem
-from service_bridge.core.types import CommandIn, FleetEventIn, HelloIn, ReportIn
+from service_bridge.core.estop import EStopView
+from service_bridge.core.types import CommandIn, FleetEventIn, HelloIn, ReportIn, finite_or_none
 
 
 def items(items: list[OrderItem]) -> dict[str, int]:
@@ -102,7 +104,12 @@ def submit_request(item: DispatchItem) -> SubmitTrip.Request:
 # ---- 관리 명령 보내기 (같은 request_id로 다시 보냄, IR-40 · IR-41) ----
 def command_request(srv: str, request_id: str, target: str,
                     mark_missing: dict[str, int] | None = None, basket: str = "",
-                    force: dict | None = None, zone_ids: tuple[str, ...] = ()):
+                    force: dict | None = None, zone_ids: tuple[str, ...] = (),
+                    stamp: tuple[int, int] | None = None):
+    if srv == "EStopRelease":
+        # 접수 때 고정한 정지 stamp를 그대로(다시 보내도 같은 값)
+        sec, nanosec = stamp
+        return EStopRelease.Request(request_id=request_id, stamp=Time(sec=sec, nanosec=nanosec))
     if srv == "TripCommand":
         return TripCommand.Request(
             request_id=request_id, trip_id=target,
@@ -139,9 +146,19 @@ def open_trip(t: BoardTrip) -> OpenTrip:
 def robots(msg: RobotStatusArray) -> list[dict]:
     return [
         {"robot_id": r.robot_id, "fsm_state": r.fsm_state, "fault": r.fault,
-         "battery": float(r.battery), "x": float(r.x), "y": float(r.y), "trip_id": r.order_id,
+         # 숫자 칸이 NaN · inf면 JSON이 깨져 robots 메시지 전체가 버려짐(TT-123 설계 4-6)
+         "battery": finite_or_none(r.battery), "x": finite_or_none(r.x), "y": finite_or_none(r.y),
+         "yaw": finite_or_none(r.yaw), "trip_id": r.order_id,
          "kind": r.kind, "fault_reason": r.fault_reason,
          # 시험 화면의 로봇 줄 · 강제 값 제거 확인용 (7회차 C-15 TM-13)
-         "mode": r.mode, "forced": list(r.forced)}
+         "mode": r.mode, "forced": list(r.forced),
+         # 비상정지 중 락 표시 (7회차 ES-04)
+         "lock": bool(r.lock)}
         for r in msg.robots
     ]
+
+
+# ---- 비상정지 값 (/safety/estop) ----
+def estop(msg: EStop) -> EStopView:
+    return EStopView(active=bool(msg.active), source=msg.source,
+                     stamp=(msg.stamp.sec, msg.stamp.nanosec))

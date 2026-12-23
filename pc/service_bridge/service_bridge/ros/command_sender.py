@@ -235,9 +235,10 @@ class CommandSender:
             row.sent_at = now
             row.future = client.call_async(
                 convert.command_request(ALL_COMMANDS[item.command].srv, item.request_id,
-                                        item.target, item.mark_missing, item.basket, item.force, item.zone_ids))
+                                        item.target, item.mark_missing, item.basket, item.force, item.zone_ids,
+                                        item.stamp))
             # 대상이 주문(trip_id)인 명령은 ref(request_id)가 이미 식별자라 target을 비운다
-            log_target = "" if ALL_COMMANDS[item.command].target_field == "trip_id" else item.target
+            log_target = "" if ALL_COMMANDS[item.command].target_field in ("trip_id", None) else item.target
             self._comm.sent(row.future, item.command, target=log_target,
                             ref=item.request_id, limit_ms=int(REPLY_TIMEOUT_SEC * 1000))
             row.future.add_done_callback(lambda _f: self._guard.trigger())

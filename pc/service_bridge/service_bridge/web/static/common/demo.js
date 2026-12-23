@@ -1,5 +1,5 @@
-// ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · postRunMode · getCommand ·
-//      postOutbound · getAvailable · postSystemMode · cancelSystemMode · postTest · getSnapshot · reloadSnapshot · close) ----
+// ---- 가짜 데이터 출처: Source 모양(onMessage · onState · placeOrder · postCommand · postRunMode · postEstop · getCommand ·
+//      postOutbound · getAvailable · getLedger · postSystemMode · cancelSystemMode · postTest · getSnapshot · reloadSnapshot · close) ----
 import { SCENES } from "./demo_scenes.js";
 
 const realClock = { setTimeout: (fn, ms) => setTimeout(fn, ms), now: () => Date.now() };
@@ -12,8 +12,9 @@ export function createDemo({ view, scene }, clock = realClock) {
   const model = def.init(view);
   let seq = 0, connected = true, closed = false, orderEvents = 0, dropped = false;
 
-  const emitState = (s) => { if (!closed) stateHandlers.forEach(h => h(s)); };
-  const deliver = (m) => { msgHandlers.forEach(h => h(m)); };
+  let connectionId = 1, mode = model.data.work_state?.system_mode;
+  const emitState = (s) => { if (!closed) stateHandlers.forEach(h => view === "admin" ? h(s, { connectionId }) : h(s)); };
+  const deliver = (m, channel = "ws") => { msgHandlers.forEach(h => view === "admin" ? h(m, { channel, connectionId }) : h(m)); };
   const after = (ms, fn) => clock.setTimeout(() => { if (!closed) fn(); }, ms);
   const snapshot = () => ({ type: "snapshot", ts: new Date(clock.now()).toISOString(), data: JSON.parse(JSON.stringify(model.data)) });
 
@@ -21,10 +22,14 @@ export function createDemo({ view, scene }, clock = realClock) {
   function emit(type, data) {
     if (closed || !connected) return;
     deliver({ type, seq: ++seq, ts: new Date(clock.now()).toISOString(), data });
+    if (view === "admin" && type === "work_state" && data.system_mode && mode !== data.system_mode) {
+      mode = data.system_mode;
+      deliver(snapshot());
+    }
     if (type === "order_changed" && def.dropAfter && !dropped && ++orderEvents >= def.dropAfter) {
       dropped = true; connected = false;
       emitState("reconnecting");
-      after(def.dropMs, () => { connected = true; emitState("open"); deliver(snapshot()); });
+      after(def.dropMs, () => { connectionId++; connected = true; emitState("open"); deliver(snapshot()); });
     }
   }
 
@@ -52,6 +57,11 @@ export function createDemo({ view, scene }, clock = realClock) {
       if (!def.postCommand) return { status: 404, body: { code: "UNKNOWN_COMMAND", message: "열지 않은 명령", detail: null } };
       return def.postCommand(ctx, command, body, key);
     },
+    // 비상정지 누름: 장면에 맡김. 장면에 없으면 200
+    async postEstop(url) {
+      if (!def.postEstop) return { status: 200 };
+      return def.postEstop(ctx, url);
+    },
     // 작업 모드: 장면에 맡김. 장면에 없으면 404
     async postRunMode(body, key) {
       if (!def.postRunMode) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
@@ -70,6 +80,10 @@ export function createDemo({ view, scene }, clock = realClock) {
     async getAvailable(productId) {
       if (!def.getAvailable) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
       return def.getAvailable(ctx, productId);
+    },
+    async getLedger(accountId, productId, before) {
+      if (!def.getLedger) return { status: 404, body: { code: "NOT_FOUND", message: "열지 않은 기능", detail: null } };
+      return def.getLedger(ctx, accountId, productId, before);
     },
     async getCommand(requestId) {
       if (!def.getCommand) return { status: 404, body: { code: "UNKNOWN_REQUEST", message: "모르는 요청", detail: null } };
@@ -91,7 +105,7 @@ export function createDemo({ view, scene }, clock = realClock) {
     },
     // 역할 읽기: 스냅샷 본문 + role(장면의 role, 없으면 ADMIN)
     async getSnapshot() { return { status: 200, body: { ...snapshot().data, role: def.role || "ADMIN" } }; },
-    async reloadSnapshot() { if (!closed) deliver(snapshot()); },
+    async reloadSnapshot() { if (!closed && (connected || view !== "admin")) deliver(snapshot(), "rest"); },
     close() { closed = true; },
   };
 }

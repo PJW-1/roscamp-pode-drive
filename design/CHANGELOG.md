@@ -2,6 +2,36 @@
 
 새 항목은 위에 추가합니다. 형식: `## 날짜` 아래에 `- 문서 버전: 바뀐 내용`.
 
+## 2026-12-22
+
+- 인터페이스 명세 v0.28 · contract 1.11: RL 상품(`box_blue`) StandBox 적재(설계 6판, PR #96). `StandBox.action` 다시 씀(goal `kind`, 사유 상수 10개, result `box_at` · `home_pending`, 단계 6개), 새 토픽 `/arm_ship/stand_state`(`ArmState` 재사용), 새 관리 명령 `/fleet/rl_basket_ready`(`RobotCommand`), `stand_box`를 가짜 시스템에도 엶(가짜 출고 팔 `stand_box_enabled`). 명세 3.1에 PR #97이 요청한 고객 상태 말 "RL 상품 준비 중" · `rl_pickup` · 재고 줄 `handling`(병합 때 적용). 그림(인터페이스 명세 그림 · IFP 다이어그램)은 아직 고치지 않음
+- (판 번호) 설계 6판과 PR #97은 이 판을 "명세 v0.27"로 불렀으나, v0.27은 2026-12-21 #98이 먼저 씀
+- 설계 6판(`reports/스프린트_7회차/설계_RL상품_StandBox_적재_2026-12-19.md`, #96 병합): 구현과 맞춤. 명세 판 번호 v0.27 → v0.28, 5-4 `stand_state.lock`을 "Pi 잠금 확인"에서 관제 락 값으로(Pi 잠금 충돌은 `detail = ARM_IN_USE`), `IDLE` 기준에 `/system/mode` 받음 · 락 잠김, `detail` 12개. 설계와 달라진 점 표 12-1(D-1 ~ D-9) 더함. 백엔드 요청서 두 개의 판 번호도 v0.28로
+- launch: `fakes.launch.py` · `pc.launch.py`에 `fake_stand_box`(기본 true). false면 가짜 출고 팔이 `stand_box` · `stand_state`를 열지 않음(RL 운영, 실물 세우기 노드와 함께)
+
+## 2026-12-21
+
+12-08 개정(PR #40) 뒤 `dev`에 들어온 contract 1.7 ~ 1.10, 6회차 C-01, 7회차 구현을 그림에 반영 (TT-176). 기준은 `dev` `96ad366`, contract 1.10, 인터페이스 명세 v0.26. 열린 PR #97(RL 상품, contract 1.11)은 넣지 않음. 그림은 구현 · contract 기준이고, 명세 본문과 어긋나는 곳은 아래 "후속"에 적음.
+
+- SW 아키텍처 v1.16: 7회차 비상정지 장치(estop 노드)를 상품 작업 처리 서버(PC) 안에 더함. 관리자 화면 [비상정지]는 브리지를 거치지 않고 HTTP로 estop 노드에, 해제는 Service Bridge → estop 노드(ROS 2 서비스), 정지 상태는 estop 노드 → FMS · Service Bridge · 모든 로봇(ROS 2 토픽, 브리지와 오가는 선은 한 선으로 "Stop state · Release"). 로그 서비스는 그림 그대로 둠(기록 노드 · 로그 서버는 같은 "FMS Log Service" 안으로 봄)
+- 인터페이스 명세 그림 v0.6: 새 탭 "2-4. 구간: 안전 (estop 노드)"(`/safety/estop` `EStop`, `/safety/release` `EStopRelease`, `/safety/set_lock`(미구현, 회색), 화면 → estop 노드 HTTP [비상정지], 관리 명령 `estop_release`, WS `work_state.estop`). 1번 구성도에 estop 노드 · 안전 구간, `/central/state` → fleet, log_recorder. 2-1 구간 A에 `GET commands/{request_id}` · `run_mode` · `system_mode` · 시험 · 마감 5종 · 재고 줄, 구간 B `SetAssignHold` · 마감 상태 서비스는 "구현 없음"(회색), 구간 D에 `/central/state`. 2-2에 `/fleet/abort_trip` · `/fleet/manual_ship`(1.7), 강제 처리 · `reinstate`(`BASKET_CHECK`, 1.8) · `Hello`(F-14) · `report_*`(`late_report` 1.8, `ReportEvent` 1.9) 비고를 C-01 · C-03 · C-04 구현대로. 2-3에 `STATE_ESTOP` · `REASON_ESTOP` · 거절 순서, Phony `set_lock`, `BASKET_CHECK`. 3번에 `EStop` · `EStopRelease` · `Hello` 상자와 사유 값. 4-1에 409 · `ESTOP` 거절 가드, "강제 처리의 끝" 메모 다시 씀, 비상정지 해제 시퀀스. 4-2 fleet 부분을 C-01 구현대로 다시 그림(central · Pode 생명선, `list_open_trips` loop, 보류 버튼 표, 바구니 확인 대기 · [다시 투입])
+- IFP_다이어그램 v2.10: 0번 상태표를 contract 1.10 기준으로 다시 짜고 보류 사유 · 버튼, 담기 일시 중지 두 경우, 비상정지 값, fleet 배정 막음, 운영 모드 전환 단계, 관제가 본 Pode 표시(바구니 확인 대기 · 격리 · 운행 제외) 표를 더함. 2번 주문에 보류 사유 넷(`ESTOP` · `FLEET_RESTART` 포함)과 떨어진 보류 버튼 출구, 재배정 대기, 관리자 `force_partial` 0개 → 재배정 대기(0개 취소는 개발자 강제 종료만). 3 · 4 · 5번 비상정지 해제 뒤 갈래(대기 · 장애), 위치 자동 재설정 뺌, Phony는 [수동 출고 완료]. 6-1-x를 `SubmitTrip` · fleet → 브리지 `ReportTrip` 경로와 503 · 422 거절로. 6-2 · 6-5 · 6-6 · 6-7 다시 그림(결품 [보충 불가] · 재배정 대기, Pode 격리 → [운행 복귀 확인] → [다시 투입], Phody 장애 0개 → 재배정 대기, Phony [수동 출고 완료]). 6-8을 C-13대로(탭 이름 "6-8. 시퀀스: 마감" → "6-8. 시퀀스: 재고 마감"), 6-10을 C-15대로(탭 이름 "6-10. 시퀀스: 시험 모드" → "6-10. 시퀀스: 운영 모드 전환 · 시험"), 6-11 비상정지 B안으로 다시 그림. 6-9 [작업 시작] 거절 순서(`ESTOP` → `CLOSING` → `MODE_SWITCHING`). 6-12 `force_partial`과 `abort_trip`을 나눔. 새 탭 "6-13. 시퀀스: fleet 재시작 복구"(C-01). 다른 문서가 가리키는 메시지 번호는 유지하고 새 단계는 꼬리 번호(4a 등)
+- 비상정지_순서도 v1.6: 네 탭을 B안 · 7회차 구현으로 다시 그림. 0번 화면 → estop 노드 HTTP(정지만) · 해제는 브리지 → `/safety/release` · 켤 때 `BOOT`, 1번 파일 저장 → 발행 · 작업 모드 PAUSE · 배정 막음 · 보류(`ESTOP`), 2번 탭 이름 "현장 정리" → "보류 정리"(정지 중 보류 버튼과 거절 목록), 3번 stamp 확인 → 해제 → 바구니 확인 대기 → [작업 시작] → [다시 투입]. 태블릿 정지 · 체크리스트 · 1초 경고 · 위치 자동 재설정 · 해제 때 자동 주문 정리 · 비상정지 중 락 길은 "7회차에 없는 것" 메모로만 남김
+- 관리자 페이지 스토리보드 v1.6: 방침(사용자 결정 2026-12-21) — 구현이 설계를 바꾼 곳은 장면 글을 구현대로 고치고, 아직 만들지 않은 것(메뉴 분리 · 간편 처리 · 락 · [복구] · 알림 이동 버튼 · 입고 · 이력 화면)은 장면을 두고 "7회차 구현과 다른 점" 노트로 표시. 0번 장면 6을 현황 안 비상조치 판으로. 2번 [보충 불가] 수량 창과 반출 창, 3번 Pode 격리 · [운행 복귀 확인] → [다시 투입], 4번 강제 처리 0개 → 재배정 대기(손 배치 탭 2 · 3 · 4는 좌표 · 화살표를 지키고 글만 바꿈). 5번 [수동 출고 완료], 6번 반출 창 · 재고 이력 칸, 7번 마감을 C-13대로(블라인드 실사 · 처리할 알림 창), 8번 운영 모드 전환 칸 · [전환 취소] · [중단], 9번 비상정지 B안(체크리스트 없음, 보류 정리 → 해제 확인 창 → [작업 시작]), 10번 [조건 넣기] · [상태 넣기]. 새 탭 "11. 관제 재시작 · 떨어진 보류 · 다시 투입"(C-01 · C-02). `admin_build.py`가 손 배치 탭의 글만 새 빌드에서 옮기도록 바꾸고 검사기 필수 문구를 새 장면에 맞춤
+- 사용자 주문 페이지 스토리보드 v1.3: 재고 숫자를 가용 재고(주문 접수 때 바로 줄어듦) 기준으로. 0 · 5 · 6번에 "7회차 구현과 다른 점" 노트(마감 뒤 거절 없음, 점검 중은 위쪽 안내 줄, "운영 준비 중입니다.")
+- 명세 본문 정리 (같은 날 인터페이스 명세 v0.27에 반영): 3.1 표에 화면 → estop 노드 HTTP [비상정지] 줄 없음, 3.1 `work_state`의 복구 중 칸이 코드에 없음, 3.3 "로봇에 보내지 않는 명령"에 `manual_ship` 없음, `/safety/set_lock` · 비상정지 중 `/{robot}/set_lock` 미구현, `SetAssignHold` · 마감 상태 서비스 미구현(마감은 작업 모드 PAUSE), `requeue_trip` 보고는 사유 없이 `RECEIVED`
+- 같은 날 검토 반영 (AI 검토자 3명: UML 형식 · 표현, 구현 · 그림 간 대조, 문장 형식 · 용어 · 관리 규칙. 고쳐야 함 19건 모두 반영): alt 거절 피연산자 뒤 정상 흐름을 첫 피연산자 안으로(IFP 6-8 · 6-10 · 6-11 · 6-13, 명세 4-2), 응답이 있는 HTTP 요청을 동기 호출(채운 화살촉 + 실행 막대)로 하고 범례를 통일, IFP 0 central 상태도에 RUNNING → SYNCING, 순서도 갈라짐 · 합침과 끝 기호, IFP 2에 복합 상태 "로봇에 묶여 진행 중"과 테두리 전이(ESTOP · FLEET_RESTART · ROBOT_FAULT). [다시 투입] 거절 조건을 구현대로(Pode 장애 보류는 막지 않음, 격리 길은 `NOT_READY`), 비상정지 때 팔 장애 보류도 `ESTOP` 보류로 바뀜(격리 · 수동 출고 대기 Pode는 빠짐), Pode 격리 판단은 단계와 상관없이 팔 답을 기다린 뒤 담은 수(팔이 쥔 상품 포함)로, [작업 시작] 거절 순서 `ESTOP` → `CLOSING` → `MODE_SWITCHING`, IFP 6-12 `FORCE_NOT_HELD` → `ORDER_STATE`. 관리자 7 마감 장면을 작업 모드 PAUSE · "서비스 정지 · 마감"으로, 관리자 8 운영 모드 전환은 재시작 없이 DB만 바꿈, 관리자 11 [운행 복귀 확인] 설명, 사용자 5 마감 중 새 주문 503 거절. 용어 "운행 모드" → "작업 모드", "현장 정리" → "보류 정리", 조사 "[보충 불가]는". 반영하지 않은 것: 명세 4-2 아래 central 시퀀스의 생명선 순서 · sd 틀(이번에 내용을 바꾸지 않음), 이전 판부터 있던 작은 배치 문제(IFP 6-1-1 1b 겹침 등)
+
+- 주문 DB v1.5: `product.handling`(`PICK` 기본 · `STAND_LOAD`, CHECK `ck_product_handling`), 뷰 `v_rl_trip` · `v_rl_trip_held` · `v_order_rl_wait`, `v_in_flight`가 접수됨 RL 운반 건을 세지 않음, `fn_recheck_rejects`가 일반 운반 건이 모두 끝나고 접수됨 RL 운반 건만 남은 주문도 봄(접수됨 운반 건 품목 합으로 비교), 처음 설정 값에 상품 `box_blue`(파란 상자, `STAND_LOAD`, 재고 0). 마이그레이션 `migrate/2026-12-21-rl-product.sql`. 7회차 RL 주문 흐름
+
+## 2026-12-17
+
+- 주문 DB v1.4: 이력 사유 `ESTOP`(15개), `admin_action.account_id` NULL 허용(비상정지 기록 줄 `ESTOP` · 정지 때 `SERVICE_PAUSE`(via=estop)만, CHECK `ck_admin_action_account`). 마이그레이션 `migrate/2026-12-16-es04-estop.sql`(있는 서비스 계정에만 권한, 서비스 계정 확인은 미검증 · C-14에 넘김). 7회차 ES-04 · D-02
+
+## 2026-12-15
+
+- 주문 DB v1.3: 표 `stock_count_history`(실사 저장 이력), 마감 실사의 `book_qty`를 저장 때 트리거가 찍음, 마감 전이는 앱이 7001 배타를 먼저 잡고 트리거는 보유 확인, 뷰 `v_reassign_wait`, `admin_action` `CLOSE_COUNTING` · `ALERT_RESOLVE`. 7회차 C-13 (이 줄은 12-17에 뒤늦게 적음)
+
 ## 2026-12-08
 
 5회차 결정(contract 1.2 ~ 1.6, B 강제 종료, C 서비스 시작 · 정지, D-14 시험 모드, Q-27)을 그림에 반영 (로드맵 #14).

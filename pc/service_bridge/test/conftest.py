@@ -135,6 +135,25 @@ def log_of(caplog):
 
 
 @pytest.fixture(autouse=True)
+def bridge_log_dir(tmp_path, monkeypatch):
+    """브리지 로그 파일은 시험마다 임시 폴더에 쓴다 (~/iponic_logs/bridge를 어지럽히지 않게).
+    끝나면 로그 설정과 관련 로거 상태를 되돌려 다음 시험이 새 파일을 쓰게 한다."""
+    from service_bridge import logging_setup
+    d = tmp_path / "bridge_logs"
+    monkeypatch.setenv(logging_setup.ENV_DIR, str(d))
+    names = ("service_bridge", "uvicorn.error", "uvicorn.access", "psycopg")
+    saved = {n: (logging.getLogger(n).level, logging.getLogger(n).propagate,
+                 logging.getLogger(n).disabled) for n in names}
+    yield d
+    logging_setup._reset_for_tests()
+    for n, (level, propagate, disabled) in saved.items():
+        lg = logging.getLogger(n)
+        lg.setLevel(level)
+        lg.propagate = propagate
+        lg.disabled = disabled
+
+
+@pytest.fixture(autouse=True)
 def comm_dir(tmp_path, monkeypatch):
     """통신 로그는 시험마다 임시 폴더에 쓴다 (~/iponic_logs/comm을 어지럽히지 않게).
     CommLog는 만들 때 DEFAULT_DIR을 읽으므로 노드를 만들기 전에 바꿔 둔다."""
@@ -171,3 +190,13 @@ def revived_hold(conn, trip_id: str, held_from: str, placed: int, reason: str = 
                  (order_id, trip_id, held_from, reason))
     conn.execute("UPDATE trip_item SET qty_ordered = GREATEST(qty_ordered, %s), qty_placed = %s "
                  "WHERE trip_id = %s", (placed, placed, trip_id))
+
+
+def admin_action_count(conn, action: str, via: str | None = None) -> int:
+    """admin_action에서 action(과 payload의 via) 줄 수. 비상정지 · 작업 모드 시험이 함께 씀."""
+    sql = "select count(*) from admin_action where action = %s"
+    args = [action]
+    if via:
+        sql += " and payload->>'via' = %s"
+        args.append(via)
+    return conn.execute(sql, args).fetchone()[0]

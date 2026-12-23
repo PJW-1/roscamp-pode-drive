@@ -11,8 +11,10 @@ from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 
 from service_bridge.core.db import DbHolder, dsns_from_env, same_database
+from service_bridge.core.estop import EStopState
 from service_bridge.core.mode_switch import ModeSwitcher, SwitchPorts
 from service_bridge.core.run_mode import RunModeView
+from service_bridge.logging_setup import setup_logging
 from service_bridge.ros.bridge_node import BridgeNode
 from service_bridge.web.app import create_app
 
@@ -47,15 +49,17 @@ def build(db: DbHolder, **node_kwargs) -> tuple[BridgeNode, FastAPI]:
 
     # 전환 포트는 빈 채로 먼저 만들고, 노드 · 앱 · 전환기가 생긴 뒤 칸을 채운다(순환 끊기, Ruling F5)
     ports = SwitchPorts()
+    # 비상정지 값 칸은 하나: 노드가 쓰고(구독) 웹이 읽는다(ES-04)
+    estop = EStopState()
     node = BridgeNode(db, on_robots=on_robots, on_central=on_central,
-                      on_run_mode=on_run_mode, **node_kwargs)
+                      on_run_mode=on_run_mode, estop_state=estop, **node_kwargs)
     # 모드 전환 절차(TM-03): ②는 노드가 central을, ④는 웹이 리스너 · 화면을 맡는다.
     # 전환 · 취소 API(웹)가 쓰므로 앱보다 먼저 만들고, 포트 칸은 앱이 생긴 뒤 채운다
     sw = ModeSwitcher(db, ports)
     # 웹도 쥐개를 받는다: 요청마다 지금 묶음 · 모드를 한 번 읽는다(TM-04)
     app = create_app(db, node.wake_dispatch,
                      wake_commands=node.wake_commands, wake_run_mode=node.wake_run_mode,
-                     switcher=sw)
+                     switcher=sw, estop=estop, estop_url=node.estop_url)
     holder["app"] = app
     web = app.state.web_switch
     ports.pause_applied = node.pause_applied
@@ -74,23 +78,6 @@ def build(db: DbHolder, **node_kwargs) -> tuple[BridgeNode, FastAPI]:
 def _web_address() -> tuple[str, int]:
     return (os.environ.get("IPONIC_WEB_HOST", DEFAULT_WEB_HOST),
             int(os.environ.get("IPONIC_WEB_PORT", str(DEFAULT_WEB_PORT))))
-
-
-# ---- Python 로그 설정 ----
-def _setup_logging() -> None:
-    """`service_bridge` 로거를 INFO로 stderr에 내보낸다(여러 번 불려도 핸들러는 하나).
-
-    설정이 없으면 루트에 핸들러가 없어 WARNING 이상만 나가고 Hello · central 감시의 INFO가 버려진다.
-    ROS 로그와 눈으로 맞춰 읽히게 형식을 비슷하게 한다. propagate는 꺼서 중복 출력을 막는다.
-    """
-    lg = logging.getLogger("service_bridge")
-    lg.setLevel(logging.INFO)
-    lg.propagate = False
-    if not any(getattr(h, "_bridge_handler", False) for h in lg.handlers):
-        h = logging.StreamHandler()
-        h.setFormatter(logging.Formatter("[%(levelname)s] [%(asctime)s] [%(name)s]: %(message)s"))
-        h._bridge_handler = True
-        lg.addHandler(h)
 
 
 # ---- SIGTERM ----
@@ -129,7 +116,7 @@ def _spin(executor: MultiThreadedExecutor) -> None:
 
 
 def main(args=None):
-    _setup_logging()
+    setup_logging()
     # rclpy보다 먼저: 켜지 않을 때는 아무것도 만들지 않는다
     dsns = dsns_from_env()
     _check_two_dbs(dsns)
@@ -150,7 +137,7 @@ def main(args=None):
         thread.start()
         host, port = _web_address()
         # 끝나면 돌아온다: 앱 lifespan이 WS를 닫고 LISTEN을 멈춘 뒤
-        uvicorn.Server(uvicorn.Config(app, host=host, port=port)).run()
+        uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_config=None, access_log=False)).run()
     except (KeyboardInterrupt, _Terminated):
         # SIGINT는 KeyboardInterrupt, SIGTERM은 _Terminated로 (uvicorn이 다시 낸 신호)
         pass

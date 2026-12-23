@@ -1,4 +1,7 @@
 """가짜 로봇 쪽 관리 명령 판단: 강제 입력, 장애 처리 완료, 팔 락 (IR-21 · IR-61 · IR-63)."""
+import json
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("fleet_interfaces.srv")
@@ -12,6 +15,13 @@ from fake_robots.fake_admin import (  # noqa: E402
 )
 from fleet_interfaces.srv import ForceInput  # noqa: E402
 from pode_fsm import admin as pode_admin  # noqa: E402
+
+
+# 웹 · 서버와 같이 보는 강제 입력 사례 파일(명세 4.4 끝 "강제 입력 키" 표)
+CASES = (Path(__file__).parents[3] / "pc" / "service_bridge" / "service_bridge" / "web" / "static"
+         / "test" / "force_keys_cases.json")
+TABLES = {"pode1": PODE_KEYS, "pode2": PODE_KEYS, "pode3": PODE_KEYS,
+          "arm_left": PAIR_ARM_KEYS, "arm_right": PAIR_ARM_KEYS, "arm_ship": SHIP_ARM_KEYS}
 
 
 def admin(mode="TEST"):
@@ -255,3 +265,37 @@ def test_the_test_mode_check_and_the_hook_can_be_given():
     s = keyed(SHIP_ARM_KEYS)
     assert s.force("s1", "pode1", "CONDITION", "swap_fail", "TAKE_FULL", 0.0).accepted
     assert s.force("s2", "pode1", "CONDITION", "swap_fail", "BOTH", 0.0).reason == "NOT_FOUND"
+
+
+# ---- 사례 파일과 가짜 쪽 키 표 비교 ----
+
+def allowed(rule, value):
+    """사례 파일의 값 규칙. 서버 core/admin_commands.py _value_ok와 같은 뜻."""
+    if rule == "any":
+        return True
+    if rule == "empty":
+        return value == ""
+    if rule == "int>=1":
+        return value.isascii() and value.isdigit() and int(value) >= 1
+    assert rule.startswith("one_of:"), f"unknown rule {rule}"
+    return value in rule.removeprefix("one_of:").split(",")
+
+
+def test_the_fake_key_tables_match_the_shared_cases_file():
+    cases = json.loads(CASES.read_text(encoding="utf-8"))
+    wanted = {robot: {} for robot in TABLES}
+    for row in cases:
+        for robot in row["robots"]:
+            wanted[robot][(row["kind"], row["key"])] = row["rule"]
+    values = {"", "x", "0", "1", "3", "mnms"}
+    for rules in wanted.values():
+        for rule in rules.values():
+            values.update(rule.partition(":")[2].split(","))
+    for robot, table in TABLES.items():
+        assert {(kind, key) for key, (kind, _) in table.items()} == set(wanted[robot]), robot
+        for (kind, key), rule in wanted[robot].items():
+            for value in sorted(values):
+                a = FakeAdmin(robot, "boot-1", keys=table)
+                a.mode = "TEST"
+                assert a.force("f", robot, kind, key, value, 0.0).accepted == \
+                    allowed(rule, value), (robot, kind, key, value)

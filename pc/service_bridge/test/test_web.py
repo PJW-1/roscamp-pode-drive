@@ -1,6 +1,8 @@
 """웹: 주문 접수 API · 스냅샷 · WS · LISTEN 시험 (설계 5 · 7)."""
 import asyncio
 import json
+import logging
+import re
 import threading
 import time
 import uuid
@@ -18,7 +20,10 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from conftest import revived_hold  # noqa: E402
 from service_bridge.core.db import DbBundle, DbHolder  # noqa: E402
+from service_bridge.core.estop import EStopState, EStopView  # noqa: E402
 from service_bridge.core.events import Outgoing  # noqa: E402
+from service_bridge.core.reports import apply_report  # noqa: E402
+from service_bridge.core.types import ReportIn  # noqa: E402
 from service_bridge.core.run_mode import RunModeView  # noqa: E402
 from service_bridge.core.snapshot import SERVICE_PAUSED_NOTICE, customer_notice  # noqa: E402
 from service_bridge.tools.seed import seed  # noqa: E402
@@ -38,14 +43,23 @@ class Wake:
         self.count += 1
 
 
-def _make_client(pool, mode, with_run=True, holder=None):
-    """holder가 없으면 pool 하나를 그 모드로 쥔 쥐개(브리지 풀 · 웹 풀 같음)."""
+ESTOP_OFF = EStopView(False, "ADMIN", (1, 0))
+ESTOP_OFF_BODY = {"active": False, "source": "ADMIN", "stamp": {"sec": 1, "nanosec": 0}}
+
+
+def _make_client(pool, mode, with_run=True, holder=None, estop=None):
+    """holder가 없으면 pool 하나를 그 모드로 쥔 쥐개(브리지 풀 · 웹 풀 같음).
+    estop이 없으면 정지 없음(해제 값)을 넣은 칸(기존 시험이 그대로 통과). 값 모름은 EStopState()를 넘긴다."""
+    if estop is None:
+        estop = EStopState()
+        estop.put(ESTOP_OFF)
     wake = Wake()
     wake_cmd = Wake()
     wake_run = Wake()
     if holder is None:
         holder = DbHolder.fixed(pool, pool, pool.conninfo, mode=mode)
-    app = create_app(holder, wake, wake_commands=wake_cmd, wake_run_mode=wake_run)
+    app = create_app(holder, wake, wake_commands=wake_cmd, wake_run_mode=wake_run,
+                     estop=estop, estop_url="http://localhost:8100/estop")
     # 시험 틀은 RUN (브리지가 DB에서 RUN을 읽고 central이 받은 것으로 둔다, 설계 G5)
     if with_run:
         app.state.run_mode.put(RunModeView("RUN", True))
@@ -54,6 +68,7 @@ def _make_client(pool, mode, with_run=True, holder=None):
         c.wake = wake
         c.wake_cmd = wake_cmd
         c.wake_run = wake_run
+        c.estop = estop
         _wait_listener(app)
         yield c
 
@@ -247,7 +262,7 @@ def test_snapshot_rest(client, seeded):
     # 브리지가 /central/state를 아직 못 받음 = LOST (central 재시작 설계 6.4)
     assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
                                       "run_mode": "RUN", "run_mode_applied": True, "close": None,
-                                      "switch": None}
+                                      "switch": None, "estop": ESTOP_OFF_BODY}
     assert [o["order_id"] for o in r.json()["orders"]] == [oid]
 
 
@@ -280,7 +295,7 @@ def test_ws_first_message_is_snapshot(client, seeded):
         m = recv(ws)
         assert m["type"] == "snapshot" and "seq" not in m and m["ts"]
         assert set(m["data"]) == {"orders", "trips", "robots", "work_state", "stock", "alerts",
-                                  "close_counts"}
+                                  "close_counts", "estop_url"}
     acc = seeded["accounts"]["tester"]
     with client.websocket_connect(f"/ws/customer?account_id={acc}") as ws:
         m = recv(ws)
@@ -332,7 +347,7 @@ def test_customer_test_mode_notice(client_test_mode, seeded):
         m = recv(ws)
         assert m["data"]["work_state"] == {"system_mode": "TEST", "central": "LOST",
                                            "run_mode": "RUN", "run_mode_applied": True, "close": None,
-                                           "switch": None}
+                                           "switch": None, "estop": ESTOP_OFF_BODY}
         # 관리자에게는 customer_notice 없음 (첫 마감 읽기가 끝나며 work_state가 한 번 더 올 수 있음, R-02)
         assert [m["type"] for m in drain(ws, 0.2) if m["type"] != "work_state"] == []
 
@@ -353,7 +368,7 @@ def test_stock_sent_after_order(client, conn, seeded):
             # N-05: WS stock도 스냅샷과 같은 모양 {product_id, kind, name, stock_qty, available_qty}
             assert [(i["product_id"], i["kind"], i["stock_qty"], i["available_qty"]) for i in a] == [
                 (seeded["products"]["mentos"], "mentos", 18, 16)]
-            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty", "available_qty"}
+            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty", "available_qty", "handling"}
 
 
 def test_stock_sent_after_trip_changed(client, conn, seeded):
@@ -382,6 +397,18 @@ def test_stock_resend_coalesced_and_skipped_when_same(client, conn, seeded):
         assert [m["type"] for m in drain(wc, 0.7)] == ["stock"]
         conn.execute("UPDATE trip SET robot_id = 'pode1' WHERE order_id = %s", (oid,))
         assert drain(wc, 0.7) == []
+
+
+def test_admin_snapshot_carries_yaw_and_null(client, seeded):
+    client.app.state.robots.put([{"robot_id": "pode1", "kind": "POD", "fsm_state": "IDLE", "fault": "NONE",
+                                  "battery": None, "x": 0.12, "y": 0.103, "yaw": 1.57, "trip_id": ""}])
+    with client.websocket_connect("/ws/admin") as wa:
+        first = recv(wa)
+    assert first["type"] == "snapshot"
+    r = client.get("/api/snapshot?view=admin")
+    assert r.status_code == 200
+    for row in (first["data"]["robots"][0], r.json()["robots"][0]):   # WS · REST 둘 다
+        assert row["yaw"] == 1.57 and row["battery"] is None
 
 
 def test_robots_throttled(client, seeded):
@@ -426,7 +453,7 @@ def test_central_change_sends_work_state(client, seeded):
         assert "seq" not in m
         assert m["data"] == {"system_mode": "NORMAL", "central": "SYNCING",
                              "run_mode": "RUN", "run_mode_applied": True, "close": None,
-                             "switch": None}
+                             "switch": None, "estop": ESTOP_OFF_BODY}
         assert drain(wa, 0.4) == []  # 값이 안 바뀌면 다시 안 보냄
         assert drain(wc, 0.1) == []  # 고객 화면에는 central을 보이지 않음
     with client.websocket_connect("/ws/admin") as wa:
@@ -613,6 +640,17 @@ def test_admin_command_replay_same_answer_wakes_once(client, conn, seeded):
     assert _admin_actions(conn) == 1
 
 
+def test_admin_manual_ship_replay_same_answer_wakes_once(client, conn, seeded):
+    key = str(uuid.uuid4())
+    first = _cmd(client, seeded, command="manual_ship", key=key, robot_id="pode2")
+    again = _cmd(client, seeded, command="manual_ship", key=key, robot_id="pode2")
+    assert first.status_code == again.status_code == 202
+    assert again.json() == first.json()
+    assert first.json()["target"] == "pode2"
+    assert client.wake_cmd.count == 1
+    assert _admin_actions(conn) == 1
+
+
 @pytest.mark.parametrize("case, status, code", [
     ("no_key", 400, "BAD_REQUEST"), ("not_uuid", 400, "BAD_REQUEST"),
     ("no_trip_id", 400, "BAD_REQUEST"), ("extra_field", 400, "BAD_REQUEST"),
@@ -772,7 +810,8 @@ def test_get_admin_command(client, conn, seeded):
     posted = _cmd(client, seeded, key=key, trip_id=trip).json()
     r = client.get(f"/api/admin/commands/{key}")
     assert r.status_code == 200
-    assert r.json() == {**posted, "trip_status": "HELD"}
+    assert "detail" not in posted
+    assert r.json() == {**posted, "trip_status": "HELD", "detail": ""}
     r = client.get(f"/api/admin/commands/{uuid.uuid4()}")
     assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_REQUEST")
 
@@ -990,7 +1029,7 @@ def test_admin_work_state_has_run_mode(client, seeded):
     r = client.get("/api/snapshot", params={"view": "admin"})
     assert r.json()["work_state"] == {"system_mode": "NORMAL", "central": "LOST",
                                       "run_mode": "RUN", "run_mode_applied": True, "close": None,
-                                      "switch": None}
+                                      "switch": None, "estop": ESTOP_OFF_BODY}
     with client.websocket_connect("/ws/admin") as wa:
         recv(wa)
         client.app.state.run_mode.put(RunModeView("PAUSE", False))
@@ -1188,6 +1227,86 @@ def test_get_available(client, seeded):
     assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_PRODUCT")
     r = client.get("/api/admin/stock/available")
     assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+
+
+# ---- GET /api/admin/stock/ledger (재고 이력, AW-07 5-1, 명세 3.1) ----
+def _ledger(client, seeded, kind="mentos", account="admin", **params):
+    q = {"account_id": seeded["accounts"][account], "product_id": seeded["products"][kind]}
+    q.update(params)
+    return client.get("/api/admin/stock/ledger", params=q)
+
+
+def test_get_stock_ledger(client, conn, seeded):
+    pid = seeded["products"]["mentos"]
+    assert _outbound(client, _out_body(seeded, qty=3)).status_code == 200
+    r = _ledger(client, seeded)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["product_id"] == pid and body["next_before"] is None
+    first = body["items"][0]
+    assert first["entry_type"] == "OUTBOUND"
+    name = conn.execute("SELECT COALESCE(name, login_id) FROM account WHERE account_id = %s",
+                        (seeded["accounts"]["admin"],)).fetchone()[0]
+    assert first["actor"] == name
+    # 기록 없는 상품
+    other = conn.execute("INSERT INTO product (kind, name) VALUES ('ledger_none', '원장없는 상품') "
+                         "RETURNING product_id").fetchone()[0]
+    r = client.get("/api/admin/stock/ledger", params={
+        "account_id": seeded["accounts"]["admin"], "product_id": other})
+    assert r.status_code == 200
+    assert r.json() == {"product_id": other, "items": [], "next_before": None}
+
+
+def test_get_stock_ledger_bad_request(client, seeded):
+    admin = seeded["accounts"]["admin"]
+    pid = seeded["products"]["mentos"]
+    for params in ({"product_id": pid}, {"account_id": admin},
+                   {"account_id": admin, "product_id": "abc"},
+                   {"account_id": admin, "product_id": pid, "limit": 0},
+                   {"account_id": admin, "product_id": pid, "limit": 201},
+                   {"account_id": admin, "product_id": pid, "before": 0}):
+        r = client.get("/api/admin/stock/ledger", params=params)
+        assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST"), params
+    r = _ledger(client, seeded, limit=200)
+    assert r.status_code == 200
+
+
+def test_get_stock_ledger_errors(client, seeded):
+    pid = seeded["products"]["mentos"]
+    r = client.get("/api/admin/stock/ledger", params={"account_id": 99999, "product_id": pid})
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_ACCOUNT")
+    r = _ledger(client, seeded, account="tester")
+    assert (r.status_code, r.json()["code"]) == (403, "NOT_ADMIN")
+    r = client.get("/api/admin/stock/ledger", params={
+        "account_id": seeded["accounts"]["admin"], "product_id": 99999})
+    assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_PRODUCT")
+
+
+def test_get_stock_ledger_busy_is_503(client, seeded, monkeypatch):
+    from psycopg_pool import PoolTimeout
+    from service_bridge.web import app as app_mod
+
+    def busy(*_a, **_k):
+        raise PoolTimeout("풀 대기 초과 흉내")
+    monkeypatch.setattr(app_mod, "read_ledger", busy)
+    r = _ledger(client, seeded)
+    assert r.status_code == 503
+    assert r.json()["code"] == "BUSY"
+    assert r.headers["Retry-After"] == "1"
+
+
+def test_get_stock_ledger_reads_test_db_in_test_mode(client2, seeded, seeded2, conn, conn2):
+    pid = seeded["products"]["mentos"]
+    for c, memo in ((conn, "운영 줄"), (conn2, "시험 줄")):
+        c.execute("INSERT INTO stock_ledger (product_id, entry_type, change_qty, reason, note) "
+                  "VALUES (%s, 'INBOUND', 1, 'REGULAR', %s)", (pid, memo))
+    r = _ledger(client2, seeded)
+    notes = [i["note"] for i in r.json()["items"]]
+    assert "운영 줄" in notes and "시험 줄" not in notes
+    client2.holder.swap("TEST", client2.bundle2)
+    r = _ledger(client2, seeded)
+    notes = [i["note"] for i in r.json()["items"]]
+    assert "시험 줄" in notes and "운영 줄" not in notes
 
 
 # ---- 재고 마감 API · work_state.close · 스냅샷 복원 (7회차 C-13, 명세 3.1) ----
@@ -1395,7 +1514,9 @@ def test_close_full_flow(client, conn, seeded):
         c = _close_state(wa, _phase("COUNTING"))
         assert c["counting_started_at"] and c["blockers"] == ["NOT_COUNTED"]
 
-        items = [{"product_id": pid, "counted_qty": 20} for kind, pid in products.items()
+        # 장부 수량(book_qty)대로 센다: RL 상품 box_blue는 재고 0
+        books = dict(conn.execute("SELECT product_id, stock_qty FROM product").fetchall())
+        items = [{"product_id": pid, "counted_qty": books[pid]} for kind, pid in products.items()
                  if kind != "mentos"]
         items.append({"product_id": products["mentos"], "counted_qty": 18, "reason": "LOST"})
         r = _close(client, seeded, f"/{cid}/counts", "put", items=items)
@@ -2071,3 +2192,156 @@ def test_test_api_replay_is_answered_during_switch(client2, conn, conn2, seeded,
         (409, "IDEMPOTENCY_CONFLICT")
     assert _code(_test_api(client2, "force", dev, **FORCE)) == (409, "MODE_SWITCHING")
     assert _test_rows(conn2) == ["FORCE_STATE", "CHARGE_END"] and client2.wake_cmd.count == 2
+
+
+# ---- 비상정지 (7회차 ES-04, 웹 층) ----
+def test_run_mode_run_rejected_while_estop(client, seeded):
+    client.estop.put(EStopView(True, "ADMIN", (10, 0)))
+    r = _run(client, seeded, mode="RUN")
+    assert r.status_code == 409 and r.json()["code"] == "ESTOP" and r.json()["detail"] == {"estop": "ACTIVE"}
+
+
+def test_run_mode_run_rejected_while_unknown(pool, seeded):
+    for c in _make_client(pool, "NORMAL", estop=EStopState()):   # 값 모름
+        r = _run(c, seeded, mode="RUN")
+        assert (r.status_code, r.json()["detail"]) == (409, {"estop": "UNKNOWN"})
+
+
+def test_estop_release_command(client, conn, seeded):
+    client.estop.put(EStopView(True, "ADMIN", (11, 5)))
+    r = _cmd(client, seeded, "estop_release")
+    assert r.status_code == 202 and r.json()["target"] == "" and client.wake_cmd.count == 1
+    g = client.get(f"/api/admin/commands/{r.json()['request_id']}")
+    assert g.status_code == 200 and g.json()["target"] == "" and g.json()["trip_status"] is None
+    client.estop.put(EStopView(False, "ADMIN", (12, 0)))
+    r2 = _cmd(client, seeded, "estop_release")
+    assert (r2.status_code, r2.json()["code"]) == (409, "NOT_ESTOP")
+
+
+@pytest.mark.parametrize("extra", [{"robot_id": "pode1"}, {"trip_id": None}, {"via": "button"},
+                                   {"confirm": {}}])
+def test_estop_release_takes_account_only(client, seeded, extra):
+    client.estop.put(EStopView(True, "ADMIN", (14, 0)))
+    r = _cmd(client, seeded, "estop_release", **extra)
+    assert (r.status_code, r.json()["code"]) == (400, "BAD_REQUEST")
+
+
+def test_snapshot_has_estop_url_and_state(client, seeded):
+    d = client.get("/api/snapshot", params={"view": "admin"}).json()
+    assert d["estop_url"] == "http://localhost:8100/estop"
+    assert d["work_state"]["estop"] == ESTOP_OFF_BODY
+
+
+def test_estop_change_sends_work_state(client, seeded):
+    with client.websocket_connect("/ws/admin") as wa:
+        recv(wa)
+        t = threading.Thread(target=client.estop.put, args=(EStopView(True, "TABLET", (13, 0)),))
+        t.start()
+        t.join(2)
+        m = recv_until(wa, "work_state")
+        assert m["data"]["estop"] == {"active": True, "source": "TABLET",
+                                      "stamp": {"sec": 13, "nanosec": 0}}
+
+
+@pytest.mark.parametrize("active,want", [(False, "RUN"), (True, "PAUSE")])
+def test_close_cancel_run_mode_follows_estop(client, seeded, active, want):
+    # estop.get(EStopView)가 아니라 estop.active를 넘겼는지: 정지 없음이면 시작 전 값(RUN)으로 돌아간다
+    cid = _close(client, seeded).json()["close_id"]
+    client.estop.put(EStopView(active, "ADMIN", (20, 0)))
+    r = _close(client, seeded, f"/{cid}/cancel")
+    assert r.status_code == 202 and r.json()["run_mode"] == want
+
+
+@pytest.mark.parametrize("active,want", [(False, "RUN"), (True, "PAUSE")])
+def test_close_confirm_run_mode_follows_estop(client, conn, seeded, active, want):
+    cid = _counting_close(client, conn, seeded)
+    books = dict(conn.execute("SELECT product_id, stock_qty FROM product").fetchall())
+    items = [{"product_id": pid, "counted_qty": books[pid]} for pid in seeded["products"].values()]
+    r = _close(client, seeded, f"/{cid}/counts", "put", items=items)
+    assert r.status_code == 202, r.json()
+    client.estop.put(EStopView(active, "ADMIN", (21, 0)))
+    r = _close(client, seeded, f"/{cid}/confirm", alerts=[])
+    assert r.status_code == 202, r.json()
+    assert r.json()["run_mode"] == want
+
+
+# ---- 요청 줄 (C-3) ----
+def _http_lines(cap):
+    return [r.getMessage() for r in cap.records if r.name == "service_bridge.http"]
+
+
+def test_request_line_for_get(client, seeded, log_of):
+    with log_of("service_bridge.http", logging.INFO) as cap:
+        r = client.get("/api/snapshot", params={"view": "customer",
+                                                "account_id": seeded["accounts"]["tester"]})
+    assert r.status_code == 200
+    line, = _http_lines(cap)
+    assert line.startswith("GET /api/snapshot 200 ")
+    assert re.search(r"\d+\.\dms", line) and "key=" not in line
+
+
+def test_request_line_for_post_has_uuid_key(client, conn, seeded, log_of):
+    trip = _held(client, conn, seeded)
+    k = str(uuid.uuid4())
+    with log_of("service_bridge.http", logging.INFO) as cap:
+        r = _cmd(client, seeded, key=k, trip_id=trip)
+    assert r.status_code == 202
+    line, = _http_lines(cap)
+    assert "POST /api/admin/commands/force_partial 202 " in line
+    assert line.endswith(f" key={k}")
+
+
+def test_request_line_non_uuid_key_is_dash(client, conn, seeded, log_of):
+    trip = _held(client, conn, seeded)
+    with log_of("service_bridge.http", logging.INFO) as cap:
+        r = _cmd(client, seeded, key="abc", trip_id=trip)
+    assert r.status_code == 400
+    line, = _http_lines(cap)
+    assert " 400 " in line and line.endswith(" key=-")
+
+
+def test_request_line_on_unhandled_error_is_500(client, monkeypatch, log_of):
+    import service_bridge.web.app
+
+    def boom(*_a, **_k):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(service_bridge.web.app, "read_command", boom)
+    with log_of("service_bridge.http", logging.INFO) as cap:
+        r = TestClient(client.app, raise_server_exceptions=False).get(
+            f"/api/admin/commands/{uuid.uuid4()}")
+    assert r.status_code == 500
+    line, = _http_lines(cap)
+    assert "GET /api/admin/commands/" in line and " 500 " in line
+
+
+# ---- RL 상품 준비 중: 마지막 일반 운반 건이 출고돼도 주문 상태 코드는 그대로라 사건이 안 나온다 ----
+def test_ws_rl_wait_on_last_general_ship(client, pool, conn, seeded):
+    p = seeded["products"]
+    conn.execute("INSERT INTO stock_ledger (product_id, entry_type, change_qty, reason) "
+                 "VALUES (%s, 'INBOUND', 2, 'REGULAR')", (p["box_blue"],))
+    conn.execute("INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', 7, 'b-test')")
+    acc = seeded["accounts"]["tester"]
+    body = _body(seeded, items=(("mentos", 1), ("box_blue", 1)))
+    oid = _post(client, body).json()["order_id"]
+    general = f"{oid}-1"
+
+    def report(n, status, **kw):
+        out = apply_report(pool, ReportIn(trip_id=general, epoch=7, n=n, status=status, reason="",
+                                          robot_id="pode1", placed=kw.get("placed", {}), missing={}),
+                           time.monotonic() + 5)
+        assert out.accepted
+
+    for n, st in ((1, "ASSIGNED"), (2, "FILLING")):
+        report(n, st)
+    report(3, "TRANSPORTING", placed={"mentos": 1})
+    with client.websocket_connect(f"/ws/customer?account_id={acc}") as ws:
+        recv(ws)
+        drain(ws, 0.5)
+        report(4, "SHIPPED", placed={"mentos": 1})
+        got = [m for m in drain(ws, 1.0) if m["type"] == "order_changed"]
+        assert [(m["data"]["order_id"], m["data"]["status_text"], m["data"]["rl_pickup"])
+                for m in got] == [(oid, "RL 상품 준비 중", "WITH_GENERAL")]
+    with client.websocket_connect(f"/ws/customer?account_id={acc}") as ws:
+        o, = recv(ws)["data"]["orders"]
+        assert (o["status_text"], o["rl_pickup"]) == ("RL 상품 준비 중", "WITH_GENERAL")

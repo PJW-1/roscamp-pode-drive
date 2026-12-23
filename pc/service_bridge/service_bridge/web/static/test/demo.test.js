@@ -3,6 +3,7 @@ import { test, eq, ok } from "./harness.js";
 import { createDemo } from "../common/demo.js";
 import { SCENES } from "../common/demo_scenes.js";
 import { holdButtons } from "../admin/state.js";
+import { mapView } from "../admin/map.js";
 
 // ---- 가짜 시계: setTimeout을 모아 두고 advance(ms)로 시간 순서대로 돌림 ----
 function fakeClock() {
@@ -143,7 +144,7 @@ test("demo: many 관리자", async () => {
   const bigOrder = dd.trips.filter(t => t.order_id === dd.orders[big.indexOf(2)].order_id);
   eq(bigOrder.flatMap(t => t.items).reduce((s, i) => s + i.qty_ordered, 0), 8);
   ok(dd.trips.some(t => t.status === "FILLING_PAUSE") && dd.trips.some(t => t.status === "HELD"));
-  eq(dd.robots.length, 3); eq(dd.robots.filter(r => r.fault === "ERROR").length, 1);
+  eq(dd.robots.length, 6); eq(dd.robots.filter(r => r.fault === "ERROR").length, 1);
 });
 test("demo: 고객 메시지에 내부 상태 값 없음", async () => {
   const bad = ["RECEIVED", "ASSIGNED", "FILLING", "TRANSPORTING", "SHIPPED", "HELD", "PARTIAL", "CANCELLED", "배정", "운반", "보류", "일시", "결품", "장애"];
@@ -160,7 +161,7 @@ test("demo: 모르는 장면은 normal", async () => {
   eq(a.msgs[0].data, b.msgs[0].data);
 });
 test("demo: SCENES 이름과 화면", () => {
-  eq(Object.keys(SCENES).sort(), ["busy", "held", "maintenance", "many", "normal", "race", "reconnect", "recovery", "stock", "switching", "testing"]);
+  eq(Object.keys(SCENES).sort(), ["busy", "estop_device_boot", "estop_device_none", "estop_off_first", "estop_reject_first", "held", "maintenance", "many", "normal", "race", "reconnect", "recovery", "stock", "switching", "testing"]);
   eq(SCENES.stock.views, ["customer"]);
   eq(SCENES.many.views, ["customer", "admin"]);
 });
@@ -312,4 +313,54 @@ test("demo: testing 장면 — 시험 모드 · DEV · 로봇 여섯, ERROR 넣�
   eq([rej.result, rej.reason, rej.detail.split(" ")[0]], ["REJECTED", "ROBOT_REJECTED", "NOT_TEST_MODE"]);
   const c = await d.src.postTest("charge_end", { account_id: 1, robot_id: "pode2" }, "k4");
   eq([c.status, c.body.command], [202, "charge_end"]);
+});
+
+// ---- 비상정지 (ES-05): 누름 출처 · 해제 장면 ----
+test("demo: postEstop은 기본 200", async () => {
+  const d = open("admin", "normal");
+  eq((await d.src.postEstop("http://h:8100/estop")).status, 200);
+});
+for (const [scene, order] of [["estop_off_first", ["work_state", "command_result"]], ["estop_reject_first", ["command_result", "work_state"]]]) {
+  test(`demo: ${scene} 처음은 비상정지 중, 해제 뒤 메시지 순서`, async () => {
+    const d = open("admin", scene);
+    eq(d.msgs[0].data.work_state.estop.active, true);
+    ok(d.msgs[0].data.trips.some(t => t.status === "HELD" && t.hold_reason === "ESTOP"));
+    ok(typeof d.msgs[0].data.estop_url === "string" && d.msgs[0].data.estop_url !== "");
+    const r = await d.src.postCommand("estop_release", { account_id: 1 }, "r-1");
+    eq(r.status, 202);
+    d.clock.advance(1000);
+    eq(d.msgs.map(m => m.type).filter(t => order.includes(t)), order);
+    const res = d.msgs.find(m => m.type === "command_result");
+    eq(res.data.result, "REJECTED");
+    eq(res.data.reason, "NOT_ESTOP");
+    eq(d.msgs.find(m => m.type === "work_state").data.estop.active, false);
+  });
+}
+
+test("demo: 기본 관리자 장면의 Pode가 지도에 그려짐", async () => {
+  const d = open("admin", "normal");
+  d.clock.advance(3000 + 1500 * 5 + 10);   // 이동 한 바퀴
+  const seen = d.msgs.filter(m => m.type === "snapshot" || m.type === "robots").map(m => m.data.robots);
+  ok(seen.length >= 6, "스냅샷과 이동 메시지 다섯");
+  const at = (robots, id) => mapView(robots).markers.find(m => m.robotId === id);
+  for (const robots of seen) {
+    const v = mapView(robots);
+    eq(v.missing, []); eq(v.markers.length, robots.filter(r => r.kind === "POD").length);
+  }
+  ok(new Set(seen.map(r => at(r, "pode1").deg)).size >= 3, "pode1은 단계마다 방향이 바뀜");
+  eq(new Set(seen.map(r => JSON.stringify(at(r, "pode2")))).size, 1, "pode2는 서 있음");
+});
+test("demo: held의 arm_left는 팔이고 지도에 없음", () => {
+  const robots = open("admin", "held").msgs[0].data.robots, v = mapView(robots);
+  eq(robots.find(r => r.robot_id === "arm_left").kind, "ARM");
+  ok(!v.markers.some(m => m.robotId === "arm_left") && !v.missing.includes("arm_left"));
+});
+test("demo: many는 로봇 여섯 줄, 지도에 둘, 안내 줄에 pode3", () => {
+  const robots = open("admin", "many").msgs[0].data.robots, v = mapView(robots);
+  eq(robots.length, 6); eq(robots.filter(r => r.kind === "ARM").length, 3);
+  eq(v.markers.map(m => m.robotId).sort(), ["pode1", "pode2"]); eq(v.missing, ["pode3"]);
+});
+test("demo: recovery 장면 첫 메시지는 서비스 불가 pode2만 지도 밖", () => {
+  const v = mapView(open("admin", "recovery").msgs[0].data.robots);
+  eq(v.missing, ["pode2"]);
 });
