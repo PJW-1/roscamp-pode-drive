@@ -18,9 +18,14 @@ exec 8>>"$CAMP/.heavy_run.lock" 9>>"$CAMP/.heavy_run.lock2"
 flock -n 8 && flock -n 9 || { echo "another heavy run holds a lock"; exit 3; }
 { echo "ws $WS ovl $OVL"; sha256sum "$CONFIG" "$OVL/source.sha256" "$HERE"/{gate,gate_node,scene,bench}.py "$REPO"/tools/nav_bench/{bench_node,movers,metrics}.py \
     "$REPO"/tools/vision_stand_in/person_detections.py "$REPO"/learning/store_arena/{pilot_live,policy_live,vision_sim,person_velocity,symmetry_check,scan_follow,person_table,person_band,person_rule,arena_spec,route_spec}.py \
-    "$REPO"/learning/goal_reach/task_spec.py ${CKPT:+"$CKPT"}; } > "$OUT/config.new"
+    "$REPO"/learning/goal_reach/task_spec.py; } > "$OUT/config.new"
 [ -f "$OUT/config.txt" ] || cp "$OUT/config.new" "$OUT/config.txt"
 cmp -s "$OUT/config.new" "$OUT/config.txt" || { echo "the code or the config changed, see $OUT/config.new"; exit 4; }
+if [ -n "$CKPT" ]; then  # 정책은 뒤에 더할 수 있다. 더한 뒤로는 같은 체크포인트만
+  sha256sum "$CKPT" > "$OUT/policy.new"
+  [ -f "$OUT/policy.txt" ] || cp "$OUT/policy.new" "$OUT/policy.txt"
+  cmp -s "$OUT/policy.new" "$OUT/policy.txt" || { echo "another checkpoint, see $OUT/policy.new"; exit 4; }
+fi
 CHILD=; trap '[ -n "$CHILD" ] && { kill -TERM $CHILD; wait $CHILD; }; exit 130' INT TERM
 RC=0
 for scene in "$@"; do

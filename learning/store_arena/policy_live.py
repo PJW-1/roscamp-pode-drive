@@ -23,6 +23,8 @@ from symmetry_check import load_actor  # noqa: E402
 OBS = dict(prev_action_obs=1, critic_privileged=1, speed_cap_obs=1, lidar_frames=3, lidar_stride_steps=4, vision_obs=1, person_vel_obs=1, fusion_obs=1)
 LOOKAHEAD_M = 0.40  # arena_spec.ArenaSpec.lookahead_m
 JOIN_M = 0.15  # 붙잡은 물체와 같은 것으로 보는 거리
+HALF_FOV = math.radians(31)
+MISSES = 2  # 보여야 할 물체가 빈 프레임에 이만큼 이어 안 보이는 것까지는 카메라가 놓친 것으로 본다
 KIND = {"person": vsim.PERSON, "object": vsim.CART, "robot": vsim.ROBOT}
 
 
@@ -38,6 +40,7 @@ class LivePolicy:
         self.frames: deque = deque(maxlen=(self.spec.lidar_frames - 1) * self.spec.lidar_stride_steps + 1)  # 최신 먼저
         self.ranges = torch.full((1, 360), math.inf)
         self.held = None  # (찍은 시각, 종류, 거리, 방위, odom 자리)
+        self.missed = 0  # 이어서 놓친 프레임 수
         self.vel = pv.PersonVelocityTracker()
         self.got = -math.inf  # 마지막 검출 메시지를 받은 시각
 
@@ -46,13 +49,18 @@ class LivePolicy:
         self.ranges = r[None]
 
     def det(self, t: float, now: float, odom, items) -> None:
-        """찍은 시각 t, 그때의 odom 자세, items [(종류, x, y)] (그때의 로봇 기준). 비어 있으면 아무것도 안 보인 프레임이다."""
-        self.got = now
+        """찍은 시각 t, 그때의 odom 자세, items [(종류, x, y)] (그때의 로봇 기준). 빈 프레임은 붙잡은 물체가 그 자세의 시야 안이면
+        놓친 것이고 (vision_sim 처럼 붙들고 나이만 는다), 아니면 정말 아무것도 없는 것이다 (버린다)."""
         if self.held is not None and t < self.held[0]:
+            self.got = now
             return
         c, s = math.cos(odom[2]), math.sin(odom[2])
         rows = [(math.hypot(x, y), math.atan2(y, x), KIND[k], (odom[0] + c * x - s * y, odom[1] + s * x + c * y)) for k, x, y in items]
         rows = [r for r in rows if vsim.RANGE_M[0] <= r[0] <= vsim.RANGE_M[1]]
+        if not rows and self.held is not None and self.missed < MISSES and self._should_see(odom):
+            self.missed += 1
+            return
+        self.got, self.missed = now, 0
         if not rows:
             self.held = None
             return
@@ -64,6 +72,11 @@ class LivePolicy:
         self.held = (t, pick[2], pick[0], pick[1], pick[3])
         if pick[2] == vsim.PERSON:
             self.vel.add(t, *pick[3])
+
+    def _should_see(self, odom) -> bool:
+        x, y = self.held[4][0] - odom[0], self.held[4][1] - odom[1]
+        off = math.remainder(math.atan2(y, x) - odom[2], math.tau)
+        return abs(off) <= HALF_FOV and vsim.RANGE_M[0] <= math.hypot(x, y) <= vsim.RANGE_M[1]
 
     def _vision(self, now: float) -> torch.Tensor:
         t, kind, dist, bearing, _ = self.held or (now, 0, 0.0, 0.0, None)

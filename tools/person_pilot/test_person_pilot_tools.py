@@ -142,9 +142,11 @@ def test_the_score_skips_the_person_before_the_first_command():
 
 
 def test_only_the_judged_scenes_get_a_verdict():
-    rows = [{"scene": s, "arm": a, "repeat": k, "status": "person" if a == "stop3" else "ok"} for s in ("carry_along", "clean_cross") for a in ("stop3", "table") for k in range(10)]
+    rows = [{"scene": s, "arm": a, "repeat": k, "status": "person" if a == "stop3" else "ok"} for s in ("carry_along", "clean_cross") for a in ("stop3", "table") for k in range(20)]
     text = "\n".join(score.verdicts(rows))
-    assert "| clean_cross | table | 10 | 10 | 0 | 낫다" in text and "| carry_along | table | 10 | 10 | 0 | 기록만 |" in text
+    assert "| clean_cross | table | 20 | 20 | 0 | 낫다" in text and "| carry_along | table | 20 | 20 | 0 | 기록만 |" in text
+    text = "\n".join(score.verdicts([r for r in rows if (r["scene"], r["arm"], r["repeat"]) != ("clean_cross", "stop3", 7)]))
+    assert "| clean_cross | table | 19 | 19 | 0 | 판정 못 함 (20판 가운데 19판) |" in text
 
 
 def test_the_verdict_is_a_paired_sign_test():

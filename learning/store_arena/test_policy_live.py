@@ -62,6 +62,22 @@ def test_the_vision_blocks_equal_the_training_ones(ckpt):
     assert seen > 200
 
 
+def test_an_empty_frame_is_a_miss_while_the_target_should_be_in_view(ckpt):
+    """학습의 카메라는 놓친 프레임에서 물체를 붙들고 나이만 늘린다. 메시지로는 놓침도 빈 프레임이므로 자리로 가른다."""
+    live, here = pol.LivePolicy(ckpt, DT), (0.0, 0.0, 0.0)
+    live.det(0.0, 0.2, here, [("person", 0.6, 0.1)])
+    live.det(0.1, 0.3, here, [])
+    assert live.held is not None and live._vision(0.3)[0, 0] == 1 and live.got == 0.2  # 놓친 프레임은 받은 것으로 치지 않는다
+    live.det(0.2, 0.4, here, [("person", 0.6, 0.12)])
+    for k in range(pol.MISSES + 1):  # 이어서 놓칠 일은 드물다: 정말 없어진 것
+        assert live.held is not None
+        live.det(0.3 + 0.1 * k, 0.5 + 0.1 * k, here, [])
+    assert live.held is None
+    live.det(1.0, 1.2, here, [("person", 0.6, 0.1)])
+    live.det(1.1, 1.3, (0.0, 0.0, math.radians(-60)), [])  # 로봇이 돌아 시야 밖: 바로 버린다
+    assert live.held is None and live.got == 1.3
+
+
 def test_the_observation_has_the_trained_layout_and_history(ckpt):
     live = pol.LivePolicy(ckpt, DT)
     cap, dist, ang = torch.tensor([0.12]), torch.tensor([0.4]), torch.tensor([0.1])

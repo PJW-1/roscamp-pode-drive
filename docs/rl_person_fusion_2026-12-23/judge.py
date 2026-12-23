@@ -15,12 +15,15 @@ CELLS = ("carry_xcross", "clean_xcross", "carry_demo1b")
 SEEDS = (11, 12)  # 2.3절에 못 박은 것: 이 둘이 모두 있어야 판정한다
 MAX_PERSON, MAX_LATE, SLACK = 0.10, 0.10, 0.005
 NUM = 2048  # 판마다 env = 에피소드 수
+STAND = {"range_m": 0.65, "side_m": 0.12, "clear_s": 0.5, "wait_s": 3.0}  # stop3 (common.sh 의 ARM_stop3)
 
 
 def load(root, cell, arm, seed):
     d = os.path.join(root, f"{cell}_{arm}_s{seed}")
     z = np.load(os.path.join(d, "episodes.npz"), allow_pickle=False)
     k = np.argsort(z["env"], kind="stable")
+    if not np.array_equal(z["env"][k], np.arange(NUM)):
+        raise ValueError(f"{d}: not one episode for each of {NUM} envs")
     keys, kinds = [str(x) for x in z["keys"]], [str(x) for x in z["hit_kinds"]]
     code, hit = z["code"][k], z["hit_kind"][k]
     coll = code == keys.index("collision")
@@ -58,6 +61,22 @@ def read(root, name):
         return src, json.load(f)
 
 
+def wrong(name, ev, arm, policy):
+    """돌린 설정이 그 이름의 방식이 아니면 까닭. arm: none | stop3 | table, policy: track (경로만 따라감) | net."""
+    if (ev["num_envs"], ev["episodes"]) != (NUM, NUM):
+        return f"{name} 은 {NUM} 판이 아니라 env {ev['num_envs']}, 에피소드 {ev['episodes']} 이다"
+    if ev["policy"] != policy:
+        return f"{name} 의 주행이 {policy} 가 아니라 {ev['policy']} 다"
+    stand, table = ev["person_path_stop"], ev["person_table"]
+    if (stand is not None) != (arm == "stop3") or (table is not None) != (arm == "table"):
+        return f"{name} 이 {arm} 의 설정이 아니다 (서기 {stand}, 표 {table and table['source']})"
+    if stand and any(abs(stand[k] - v) > 1e-9 for k, v in STAND.items()):
+        return f"{name} 의 서기 값이 다르다: {stand}"
+    if table and table["source"] != "track":
+        return f"{name} 의 표가 추적이 아니라 {table['source']} 를 썼다"
+    return ""
+
+
 def why_not(root):
     """판정할 수 없는 까닭. 판정할 수 있으면 빈 글."""
     need = [f"{c}_{a}_s{s}" for c in CELLS for a in ARMS[:3] for s in SEEDS]
@@ -68,10 +87,9 @@ def why_not(root):
     for n in need:
         commit, ev = read(root, n)
         src.add(commit)
-        if ev["num_envs"] != NUM:
-            return f"{n} 은 {NUM} 판이 아니라 {ev['num_envs']} 판이다"
-        if "_table_" in n and ev["person_table"]["source"] != "track":
-            return f"{n} 의 표가 추적이 아니라 {ev['person_table']['source']} 를 썼다"
+        no = wrong(n, ev, n.split("_")[-2], "track")
+        if no:
+            return no
     return "" if len(src) == 1 else f"서로 다른 커밋의 판이 섞였다: {sorted(src)}"
 
 

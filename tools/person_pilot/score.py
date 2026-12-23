@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
 import scene as sc  # noqa: E402
 
-JUDGED = ("carry_cross", "clean_cross")  # 판정하는 장면. 나머지는 기록만 (docs/rl_person_fusion_2026-12-23.md 4절)
+JUDGED = {"carry_cross": 20, "clean_cross": 20}  # 판정하는 장면과 그 판 수. 나머지는 기록만 (docs/rl_person_fusion_2026-12-23.md 4절)
 
 
 def leg(rec):
@@ -72,7 +72,9 @@ def verdicts(legs, base="stop3"):
         pairs = [(hit[scene, base, k], v) for (s, a, k), v in hit.items() if (s, a) == (scene, arm) and (scene, base, k) in hit]
         less, more = sum(b and not v for b, v in pairs), sum(v and not b for b, v in pairs)
         word = "낫다" if sign_p(less, more) < 0.05 else "나쁘다" if sign_p(more, less) < 0.05 else "차이를 가려내지 못함"
-        word = f"{word} (p {min(sign_p(less, more), sign_p(more, less)):.3f})" if scene in JUDGED else "기록만"
+        word = f"{word} (p {min(sign_p(less, more), sign_p(more, less)):.3f})"
+        if len(pairs) != JUDGED.get(scene):
+            word = f"판정 못 함 ({JUDGED[scene]}판 가운데 {len(pairs)}판)" if scene in JUDGED else "기록만"
         out.append(f"| {scene} | {arm} | {len(pairs)} | {less} | {more} | {word} |")
     return out
 

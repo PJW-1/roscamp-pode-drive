@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -16,21 +17,23 @@ CARRY, CLEAN = ("carry_xcross", "carry_demo1", "carry_aisle"), ("clean_xcross",)
 
 def why_not(learn, rule, name, cells):
     """판정할 수 없는 까닭: 빠진 판, 판 수, 섞인 커밋, 다른 체크포인트. 판정할 수 있으면 빈 글."""
-    need = [(learn, f"{c}_{name}", f"/t_{name}_s") for c in cells]
-    need += [(learn, f"{c}_{a}", "/r0vpf_s") for c in cells if c in CARRY[1:] for a in ("start", "teacher")]
-    need += [(rule, f"{c}_{a}", "") for c in cells if c.endswith("xcross") for a in (("stop3", "table") if c in CLEAN else ("stop3",))]
-    need += [(learn, f"{c}_teacher", "/r0vpf_s") for c in cells if c == CARRY[0]]
+    begin = r"/r0vpf_s%d\.pt"  # (폴더, 이름, 방식, 체크포인트)
+    need = [(learn, f"{c}_{name}", "none", rf"/t_{name}_s%d/model_\d+\.pt") for c in cells]
+    need += [(learn, f"{c}_start", "none", begin) for c in cells if c in CARRY[1:]]
+    need += [(learn, f"{c}_teacher", "table", begin) for c in cells if c in CARRY]
+    need += [(rule, f"{c}_{a}", a, "") for c in cells if c.endswith("xcross") for a in (("stop3", "table") if c in CLEAN else ("stop3",))]
     src = {learn: set(), rule: set()}
-    left = [f"{n}_s{s}" for root, n, _ in need for s in J.SEEDS if not os.path.isfile(os.path.join(root, f"{n}_s{s}", ".done"))]
+    left = [f"{n}_s{s}" for root, n, _, _ in need for s in J.SEEDS if not os.path.isfile(os.path.join(root, f"{n}_s{s}", ".done"))]
     if left:
         return f"빠진 판 {left}"
-    for root, n, ckpt in need:
+    for root, n, arm, ckpt in need:
         for s in J.SEEDS:
             commit, ev = J.read(root, f"{n}_s{s}")
             src[root].add(commit)
-            if ev["num_envs"] != J.NUM:
-                return f"{n}_s{s} 은 {J.NUM} 판이 아니라 {ev['num_envs']} 판이다"
-            if ckpt and f"{ckpt}{s - 10}" not in ev["checkpoint"]:
+            no = J.wrong(f"{n}_s{s}", ev, arm, "net" if ckpt else "track")
+            if no:
+                return no
+            if ckpt and not re.search(ckpt % (s - 10) + "$", ev["checkpoint"]):
                 return f"{n}_s{s} 의 체크포인트가 다르다: {ev['checkpoint']}"
     return "" if max(map(len, src.values())) == 1 else f"서로 다른 커밋의 판이 섞였다: {[sorted(v) for v in src.values()]}"
 

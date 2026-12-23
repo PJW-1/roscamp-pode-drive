@@ -1,0 +1,93 @@
+"""로봇이 사람을 스스로 피하는 동안(RECOVERING + local_yield)의 관제: 격리하지 않고, 예약을 두며, 끝나면 이어 간다.
+
+로봇은 관제 goal을 쥔 채 온 길로 물러났다가 돌아온다(예약한 자리 밖일 수 있다). 피할 곳이 없으면 사람 앞 BLOCKED를
+보고하고, 에이전트 복구를 켰으면 사람 앞 대기(person_wait_s) 뒤에 에이전트가 맡는다. 청소 줄의 같은 보고는
+test_zone_cleaning.test_local_yield_is_not_counted 가 본다.
+"""
+import math
+from dataclasses import replace
+
+import pytest
+from fleet_core.agent_recovery import contract as C
+from fleet_core.common.commands import CancelCmd, RobotIsolated
+from fleet_core.common.params import load_params
+from test_agent_watch import Facing, give, on
+
+DODGE_S = 60.0  # 사람이 한참 비키지 않은 셈: 관제의 막힘 · 자가 복구 · 멈춤 시한보다 길다
+
+
+class Dodging(Facing):
+    """dodge 이면 pode1 이 말한 단계를 보고하며 온 길로 back_m 까지 물러나 선다. 아니면 하던 대로."""
+    dodge, said, back_m = False, ("RECOVERING", "backup"), 0.30
+
+    def __init__(self, **kw):
+        self.trail, self.gone = [], 0.0
+        super().__init__(**kw)
+
+    def _move(self, bot):
+        if bot.name != "pode1" or not self.dodge:
+            if bot.name == "pode1":
+                self.trail.append((bot.x, bot.y))
+            super()._move(bot)
+            return
+        while self.trail and self.gone < self.back_m and self.said[0] == "RECOVERING":
+            x, y = self.trail.pop()
+            step = math.dist((x, y), (bot.x, bot.y))
+            bot.x, bot.y = x, y
+            self.gone += step
+            if step > 1e-6:
+                break
+
+    def report(self):
+        for bot in self.bots.values():
+            mine = bot.name == "pode1" and self.dodge
+            state, step = self.said if mine else (self._state(bot), "")
+            ahead = (bot.x + 0.2 * math.cos(bot.yaw), bot.y + 0.2 * math.sin(bot.yaw), "person")
+            self.traffic.on_robot_state(bot.name, bot.x, bot.y, bot.yaw, state, local_yield=step,
+                                        obstacle=ahead if state == "BLOCKED" else None)
+        self.feed_local()
+
+
+def on_the_way(params, order, share):
+    """v7 에서 pode1 이 O 도크에서 W 까지 가는 길의 share 만큼 갔을 때."""
+    world = Dodging(layout="v7", starts={"pode1": "O", "pode2": "P-2"}, params=replace(params, use_order_model=order))
+    world.step()
+    world.call("WORK", "pode1")
+    far = math.dist(*(world.site.node_pose(n) for n in ("O", "W")))
+    here = world.bots["pode1"]
+    assert world.run_until(lambda: math.dist((here.x, here.y), world.site.node_pose("O")) > share * far, 60.0)
+    return world
+
+
+@pytest.mark.parametrize("order", [False, True])
+@pytest.mark.parametrize("share", [0.45, 0.7])
+def test_a_long_dodge_keeps_the_goal_and_the_reservation_and_then_goes_on(order, share):
+    world = on_the_way(on(), order, share)
+    give(world, [])
+    goal, held = world.view("pode1")["goal_id"], set(world.traffic.grants.held_by("pode1"))
+    cancels = len(world.sent(CancelCmd, "pode1"))
+    world.dodge = True
+    world.run(DODGE_S / 2)
+    world.said = ("RECOVERING", "wait")
+    world.run(DODGE_S / 2)
+    assert world.gone > 0.25
+    assert world.view("pode1")["goal_id"] == goal and len(world.sent(CancelCmd, "pode1")) == cancels
+    assert held <= set(world.traffic.grants.held_by("pode1"))
+    assert not {"AGENT_TRIGGER", "GOAL_FAILED", "GOAL_STALLED", "ZONE_MARKED_BLOCKED"} & set(world.codes("pode1"))
+    here = world.bots["pode1"]
+    assert min(world.site.distance_to_zone(here.x, here.y, z) for z in world.traffic.grants.held_by("pode1")) <= 0.05
+    world.dodge = False
+    assert world.run_until(lambda: world.phase("pode1") == "AT_STATION", 90.0)
+    assert not [c for c in world.commands if isinstance(c, RobotIsolated)]
+
+
+def test_nowhere_to_go_is_handed_to_the_agent_after_the_person_wait():
+    world = on_the_way(on(), True, 0.45)
+    advisor = give(world, [(C.WAIT, {"seconds": 1.0})])
+    world.dodge = True
+    world.run(5.0)
+    assert not advisor.asked
+    world.said, since = ("BLOCKED", ""), world.now
+    assert world.run_until(lambda: advisor.asked, 10.0)
+    assert load_params().person_wait_s - 0.6 <= world.now - since <= load_params().person_wait_s + 1.0
+    assert advisor.asked[0]["blockers"][0]["kind"] == "person"

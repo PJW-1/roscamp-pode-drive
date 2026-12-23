@@ -11,7 +11,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import judge as J  # noqa: E402
 import learn_judge as L  # noqa: E402
 
-N = 2000
+N = J.NUM
+STAND = {"range_m": 0.65, "side_m": 0.12, "clear_s": 0.5, "wait_s": 3.0}
 
 
 def run(person=0.0, wall=0.0, late=0.0, scene=0):
@@ -59,25 +60,43 @@ def test_only_the_same_scenes_are_compared():
         J.diff(run(0.05, scene=1), b, "person")
 
 
-def finished(tmp_path, seeds=(11, 12), src="abc", other=None, source="track", num=2048):
+def report(arm, num=N, source="track", **more):
+    return {"num_envs": num, "episodes": num, "policy": "track", "person_table": {"source": source} if arm == "table" else None,
+            "person_path_stop": STAND if arm == "stop3" else None, **more}
+
+
+def finished(tmp_path, seeds=(11, 12), src="abc", other=None, source="track", num=N, odd=None):
     for c in J.CELLS:
         for a in J.ARMS[:3]:
             for s in seeds:
                 d = tmp_path / f"{c}_{a}_s{s}"
                 d.mkdir()
                 (d / ".done").write_text(f"src={other if other and s == 12 and a == 'table' else src}\n")
-                (d / "eval.json").write_text(json.dumps({"num_envs": num, "person_table": {"source": source} if a == "table" else None}))
+                (d / "eval.json").write_text(json.dumps(report(a, num, source, **(odd or {}).get(a, {}))))
     return str(tmp_path)
 
 
 def test_a_verdict_needs_every_run_of_both_seeds_from_one_commit(tmp_path):
-    for name in "abcde":
+    for name in "abcdefgh":
         (tmp_path / name).mkdir()
     assert J.why_not(finished(tmp_path / "a")) == ""
     assert "s12" in J.why_not(finished(tmp_path / "b", seeds=(11,)))
     assert "커밋" in J.why_not(finished(tmp_path / "c", other="def"))
     assert "true" in J.why_not(finished(tmp_path / "d", source="true"))
     assert "64" in J.why_not(finished(tmp_path / "e", num=64))
+    assert "2047" in J.why_not(finished(tmp_path / "f", odd={"none": {"episodes": 2047}}))
+    assert "stop3" in J.why_not(finished(tmp_path / "g", odd={"stop3": {"person_path_stop": None}}))
+    assert "none" in J.why_not(finished(tmp_path / "h", odd={"none": {"policy": "net"}}))
+
+
+def test_every_env_counts_once(tmp_path):
+    d = tmp_path / "carry_xcross_none_s11"
+    d.mkdir()
+    env = np.arange(N)
+    env[3] = 4
+    np.savez(d / "episodes.npz", env=env, keys=["success"], hit_kinds=["mover"], code=np.zeros(N, int), hit_kind=np.zeros(N, int))
+    with pytest.raises(ValueError, match="one episode for each"):
+        J.load(str(tmp_path), "carry_xcross", "none", 11)
 
 
 def test_a_learned_policy_is_judged_against_the_stand_and_the_start_policy():
@@ -100,7 +119,7 @@ def test_equal_success_is_not_worse():
     assert all(r[-1] for r in L.verdict(got, stop, {(c, s): run(0.05) for c in L.CARRY[1:] for s in J.SEEDS}, "carry"))
 
 
-@pytest.mark.parametrize("bad", ["", "num", "src", "ckpt", "teacher"])
+@pytest.mark.parametrize("bad", ["", "num", "src", "ckpt", "ckpt10", "arm", "teacher"])
 def test_the_tables_are_written_from_saved_runs(tmp_path, monkeypatch, bad):
     learn, rule = tmp_path / "learn", tmp_path / "rule"
 
@@ -113,7 +132,16 @@ def test_the_tables_are_written_from_saved_runs(tmp_path, monkeypatch, bad):
                  env_scene_hash=np.arange(N), person_table_use=np.zeros((0, 7)))
         odd = name == "carry_demo1_imit_both_s12"
         (d / ".done").write_text("src=xyz" if bad == "src" and odd else "src=abc")
-        (d / "eval.json").write_text(json.dumps({"num_envs": 64 if bad == "num" and odd else 2048, "checkpoint": "other.pt" if bad == "ckpt" and odd else ckpt}))
+        if odd and bad == "ckpt":
+            ckpt = "other.pt"
+        if odd and bad == "ckpt10":
+            ckpt = ckpt.replace("_s2/", "_s20/")
+        ev = report("none", 64 if bad == "num" and odd else N, checkpoint=ckpt, policy="net" if root == learn else "track")
+        if "_stop3_" in name or "_teacher_" in name or "_table_" in name:
+            ev.update({k: v for k, v in report("stop3" if "_stop3_" in name else "table").items() if k.startswith("person_")})
+        if bad == "arm" and name == "carry_xcross_stop3_s11":
+            ev["person_path_stop"] = None
+        (d / "eval.json").write_text(json.dumps(ev))
 
     for s in J.SEEDS:
         for c in L.CARRY + L.CLEAN:
