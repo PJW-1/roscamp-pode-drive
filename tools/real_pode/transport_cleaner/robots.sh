@@ -70,11 +70,19 @@ place() {
 }
 PEERS=$(IFS=,; echo "${NAMES[*]}")
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5)
+# 따로 띄운 디스커버리 서버 · 도메인을 PC에 주었으면 로봇에도 같은 값을 준다(ssh는 PC 환경을 넘기지 않는다).
+# 틀린 값이면 start만 멈춘다. stop · status는 이 값 없이 계속한다
+NET=
+for v in DISCOVERY_SERVER NET_DOMAIN; do
+  [ -n "${!v:-}" ] || continue
+  if [[ $v == NET_DOMAIN && ${!v} =~ ^[0-9]{1,3}$ || $v == DISCOVERY_SERVER && ${!v} =~ ^(off|[0-9.]+:[0-9]+)$ ]]; then NET+="export $v=${!v}; "
+  elif [ "${1:-}" = start ]; then echo "bad $v: ${!v}"; exit 2; fi
+done
 # 로봇 하나에 명령을 보낸다. 폴더가 따로 있으면 그 폴더를 HOME으로 바꾼 뒤 돈다. 폴더가 없으면 홈으로 가지 않고 1로 끝낸다
 on() {
   local d=${RDIR[$1]:-} pre=
   [ -z "$d" ] || pre="[ -d ~/$d/nav2fleet_real ] || { echo '이 로봇에 ~/$d/nav2fleet_real이 없다'; exit 1; }; export HOME=\"\$HOME/$d\"; "
-  "${SSH[@]}" "${HOST[$1]}" "$pre$2"
+  "${SSH[@]}" "${HOST[$1]}" "$pre$NET$2"
 }
 IDLE_TIMEOUT=${IDLE_TIMEOUT:-90}
 IDLE_POLL=${IDLE_POLL:-2}

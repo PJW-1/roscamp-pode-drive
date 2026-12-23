@@ -7,6 +7,8 @@ B=$HOME/ros2camp/build_real1217   # PC 관제 빌드(run.sh pc-build)
 export NAV2FLEET_WS_SETUP=$B/install/setup.bash IPONIC_REPO=$KIT
 export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/real_1214/step6/shm16.xml
 PC_IP=192.168.2.252
+# 팀 통합 시험(서버 11811, 실물 팔 · central)과 섞이지 않게 서버와 도메인을 따로 쓴다(사용자 결정 12-23)
+export DISCOVERY_SERVER=$PC_IP:11812 NET_DOMAIN=16
 # 기록은 따로 된 가지에 모은다(큰 bag이 코드 가지에 섞이지 않게). 작업 폴더는 없으면 만든다
 DATA=${DATA:-$HOME/ros2camp/wt/data-real-1217} DATA_BRANCH=data/real-1217-3robot
 D=$DATA/results/2026-12-17/real_3robot RAW=$D/raw
@@ -40,7 +42,7 @@ pc_code() {  # PC 관제 빌드가 이 커밋의 코드인지. 빌드한 커밋�
 }
 pc_env() {  # ros2 명령 터미널은 전체 그래프를 봐야 하므로 SUPER=1 pc_env로 부른다(관제 · 수신은 그냥)
   cd "$KIT" && source tools/real_pode/pc_env.sh > /dev/null || return 1
-  [ "${ROS_DOMAIN_ID:-}" = 6 ] || { say "domain ${ROS_DOMAIN_ID:-?}"; return 1; }
+  [ "${ROS_DOMAIN_ID:-}" = "$NET_DOMAIN" ] && [ "${ROS_DISCOVERY_SERVER:-}" = "$DISCOVERY_SERVER" ] || { say "domain ${ROS_DOMAIN_ID:-?}, 서버 ${ROS_DISCOVERY_SERVER:-?}"; return 1; }
   [[ $(python3 -c 'import fleet_core; print(fleet_core.__file__)') == "$B/install/"* ]] || { say "fleet_core가 $B의 것이 아님"; return 1; }
 }
 state() { timeout 15 ros2 topic echo "/$1/state" --qos-reliability best_effort --once --timeout 10 2> /dev/null \
@@ -49,7 +51,7 @@ pid_up() { [ -e "$RAW/$1.pid" ] && kill -0 "$(cat "$RAW/$1.pid")" 2> /dev/null; 
 # 뒤에서 도는 명령은 SIGINT를 무시한 채 시작하므로 되돌려 준다(INT로 끝나야 bag이 닫히고 launch가 노드를 내린다)
 bg() { local n=$1; shift; setsid nohup env --default-signal=INT "$@" > "$RAW/$n.log" 2>&1 < /dev/null & echo $! > "$RAW/$n.pid"; }  # bg <이름> <명령...>
 bg_down() { local p; p=$(cat "$RAW/$1.pid" 2> /dev/null) || return 0; kill -"${2:-TERM}" -- "-$p" 2> /dev/null || kill -"${2:-TERM}" "$p" 2> /dev/null; rm -f "$RAW/$1.pid"; }
-ds_up() { pid_up ds && return 0; bg ds "$KIT/tools/net/discovery_server.sh" 0; sleep 3; }
+ds_up() { pid_up ds && return 0; bg ds "$KIT/tools/net/discovery_server.sh" 0 "${DISCOVERY_SERVER##*:}"; sleep 3; }
 camera_up() {  # 송출(로봇). 로봇에는 아무것도 깔지 않는다
   pid_up "camera_$1" && return 0
   setsid nohup ssh -tt "${SSH[@]}" "${ADDR[$1]}" "bash -s -- $PC_IP ${PORT[$1]}" \

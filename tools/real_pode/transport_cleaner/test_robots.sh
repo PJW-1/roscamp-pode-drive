@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u AMCL_REFRESH -u AMCL_ALPHA -u NAV_PROGRESS_S -u MPPI_REGEN -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u DISCOVERY_SERVER -u NET_DOMAIN -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u AMCL_REFRESH -u AMCL_ALPHA -u NAV_PROGRESS_S -u MPPI_REGEN -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -376,7 +376,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # pode2(robot-b)가 IDLE이 된 뒤의 정지 기록 확인만 실패시킨다(시작 · 정지 명령은 start.gate를 쓴다)
 if [ "$h" = robot-b ] && [[ $cmd == *estop.log* ]] && [[ $cmd != *start.gate* ]] && grep -q 'idle pode2' "$FAKE_ROOT/order" 2>/dev/null; then
   echo "estop_check_failed $h" >> "$FAKE_ROOT/order"; echo "ssh: connect to host $h: Connection timed out" >&2; exit 255; fi
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u DISCOVERY_SERVER -u NET_DOMAIN -u LOC_TRUST bash -c "$cmd"
 EOS
 chmod +x "$root/bin35/ssh"
 PATH="$root/bin35:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 IDLE_TIMEOUT=5 bash "$target" start t35 > "$root/out" 2>&1; rc=$?
@@ -1115,6 +1115,18 @@ check "틀린 EARLY_YIELD는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ]
 setup; sed -i 's/EARLY_YIELD/EARLY_X/g' "$k1/start.sh"
 EARLY_YIELD=1 run start t70c > "$root/out" 2>&1; rc=$?
 check "start.sh가 EARLY_YIELD를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 EARLY_YIELD를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+
+# 78. DISCOVERY_SERVER · NET_DOMAIN: 따로 띄운 서버를 쓰면 start가 로봇 셋 모두에 같은 값을 준다. 없으면 명령에 없다
+nets() { local h; for h in "${H[@]}"; do cat "$root/$h/nav2fleet_real/logs/net" 2>/dev/null || echo none; done | tr '\n' '|'; }
+net_setup() { setup; local h; for h in "${H[@]}"; do sed -i '2i echo "${DISCOVERY_SERVER-unset},${NET_DOMAIN-unset}" > "$(dirname "$0")/logs/net"' "$root/$h/nav2fleet_real/start.sh"; done; }
+net_setup; run start t71 > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1; got=$(nets)
+check "서버 · 도메인을 안 주면 로봇에 넘기지 않는다(rc $rc, $got)" "$([ $rc = 0 ] && [ "$got" = "unset,unset|unset,unset|unset,unset|" ] && echo 0 || echo 1)"
+net_setup; DISCOVERY_SERVER=192.168.2.252:11812 NET_DOMAIN=16 run start t71a > /dev/null 2>&1; rc=$?; got=$(nets); w=192.168.2.252:11812,16
+check "서버 · 도메인을 세 대 모두에 넘긴다(rc $rc, $got)" "$([ $rc = 0 ] && [ "$got" = "$w|$w|$w|" ] && echo 0 || echo 1)"
+DISCOVERY_SERVER='x;y' NET_DOMAIN=z run stop > /dev/null 2>&1; rc=$?
+check "틀린 서버 · 도메인이어도 정지는 된다(rc $rc)" "$([ $rc = 0 ] && none_started && echo 0 || echo 1)"
+setup; DISCOVERY_SERVER='x;y' run start t71b > "$root/out" 2>&1; rc=$?
+check "틀린 서버면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad DISCOVERY_SERVER' "$root/out" && echo 0 || echo 1)"
 
 echo "실패 $fails"
 exit $((fails > 0))
