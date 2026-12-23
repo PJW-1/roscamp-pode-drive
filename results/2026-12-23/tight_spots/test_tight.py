@@ -126,13 +126,15 @@ def test_the_story_keeps_to_the_robot_and_the_time_of_the_case(tmp_path, capsys)
 
 
 def test_runs_of_different_builds_are_not_compared(tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(j, "totals", lambda runs: {"solved": 1, "counted": 4, "contacts": 0, "new_while_moving": []})
+    monkeypatch.setattr(j, "totals", lambda runs: {"spots": {"L": "1/4"} if runs else {}, "solved": 1, "counted": 4, "contacts": 0, "new_while_moving": []})
     run(tmp_path, "R1", "rule", [("L", 0)])
     run(tmp_path, "K1", "back", [("L", 0)])
     run(tmp_path, "K2", "back", [("L", 0)], bad=["rtf 0.8"])
     screens = tmp_path / "screens"
-    assert j.four(tmp_path, screens) == 1 and "확인 판이 없다" in capsys.readouterr().out
-    run(screens, "S1", "back", [("L", 0)])
+    assert j.four(tmp_path, screens) == 1 and "확인을 통과하지 못한 자리" in capsys.readouterr().out
+    for k in "12":
+        run(screens, f"S{k}", "back", [("L", 0)])
+        run(screens, f"H{k}", "hand", [("L", 1)])
     assert j.four(tmp_path, screens) == 0
     said = capsys.readouterr().out
     assert "지금 규칙: 유효한 판 1개" in said and "K2 무효: rtf 0.8" in said and "판정 10 cm 후진 불합격" in said

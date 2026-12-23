@@ -195,7 +195,7 @@ def passed(t, rule):
 
 def arms_of(root, arms, screen_root):
     """칸마다의 셈을 찍고 (셈, 빌드 · 도구 묶음)을 돌려준다. 빌드 · 도구에는 확인 판의 것도 든다."""
-    got, tools, short = {}, {r["same"] for r in valid(screen_root, "SH")[0]} or {("no screen runs",)}, []
+    got, tools, short = {}, {r["same"] for r in valid(screen_root, "SH")[0]}, []
     for x, arm in arms.items():
         runs, bad = valid(root, x)
         for r in runs:
@@ -215,9 +215,13 @@ def arms_of(root, arms, screen_root):
     return got, tools
 
 
-def compare(got, tools, judged, pairs):
+def compare(got, tools, judged, pairs, screen_root):
+    unchecked = {s for t in got.values() for s in t["spots"]} - screen(screen_root)
+    if unchecked:
+        print("견주지 않음: 확인을 통과하지 못한 자리가 들어 있다", sorted(unchecked))
+        return 1
     if len(tools) != 1:
-        print("견주지 않음: 빌드나 도구가 다르거나 확인 판이 없다", sorted(tools))
+        print("견주지 않음: 빌드나 도구가 다르다", sorted(tools))
         return 1
     for x in judged:
         if got[x]["counted"] and got["R"]["counted"]:
@@ -230,7 +234,7 @@ def compare(got, tools, judged, pairs):
 
 
 def four(root, screen_root):
-    return compare(*arms_of(root, ARMS, screen_root), "KMG", ("KR", "MR", "GR", "MK", "GK", "GM"))
+    return compare(*arms_of(root, ARMS, screen_root), "KMG", ("KR", "MR", "GR", "MK", "GK", "GM"), screen_root)
 
 
 def three(root, screen_root, four_root):
@@ -239,7 +243,7 @@ def three(root, screen_root, four_root):
     for x, where in (("E", root), ("G", four_root), ("C", root)):
         print("고른 것과 까닭:", NAME[x])
         story(valid(where, x)[0])
-    return compare({**old, **new}, tools | more, "EC", ("ER", "CR", "CG", "CE", "GE", "CK", "CM"))
+    return compare({**old, **new}, tools | more, "EC", ("ER", "CR", "CG", "CE", "GE", "CK", "CM"), screen_root)
 
 
 def main():

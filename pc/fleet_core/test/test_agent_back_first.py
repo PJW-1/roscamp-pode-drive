@@ -96,10 +96,11 @@ def test_it_does_not_back_out_of_the_zones_it_holds():
     assert not [c for c in world.traffic.take_output() if isinstance(c, RetreatCmd)] and len(advisor.asked) == 1
 
 
-def test_it_does_not_back_from_a_pose_that_is_no_longer_reported():
-    world, m, advisor = driving([(C.WAIT, {"seconds": 1.0})], agent_back_first_m=0.10)
+@pytest.mark.parametrize("back", [0.0, 0.10])
+def test_nothing_is_taken_over_from_a_pose_that_is_no_longer_reported(back):
+    world, m, advisor = driving([(C.WAIT, {"seconds": 1.0})], agent_back_first_m=back)
     m.report.last_seen = world.now - world.params.comm_timeout_s - 0.1
-    plan_fails(world, m)
+    assert plan_fails(world, m) is None and not advisor.asked and m.attempts == 1  # 룰이 센다
     assert not [c for c in world.traffic.take_output() if isinstance(c, RetreatCmd)]
 
 
