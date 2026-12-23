@@ -1,0 +1,20 @@
+# 감시 · 복구를 관제까지 붙여 보는 판(W4): pode1만 진짜 pode_fsm이고 Nav2 · 팔 · central · 도킹은 대역이다
+map: v7
+seed: 65
+speed_factor: 1.0
+timeout_s: 420
+stock:
+  arm_left: {mentos: 10, choco_bar: 10, mygummy: 10, choco_ball: 10, bungeo_cake: 10}
+  arm_right: {mentos: 10, choco_bar: 10, mygummy: 10, choco_ball: 10, bungeo_cake: 10}
+orders:
+  - {at_s: 3, id: R-001, items: {mentos: 1}}
+  - {at_s: 5, id: R-002, items: {choco_bar: 1}}
+  - {at_s: 7, id: R-003, items: {mygummy: 1}}
+robots:
+  pode1: {start: P-1, speed_scale: 1.0, pose_noise_m: 0.03}
+arm: {seconds_per_item: 3.0, swap_seconds: 4.0, fail_rate: 0.0}
+dock: {duration_s: 2.0, error_cm: 1.0}
+faults: []
+expect:
+  all_orders_finished: true
+  orders_shipped: 3
