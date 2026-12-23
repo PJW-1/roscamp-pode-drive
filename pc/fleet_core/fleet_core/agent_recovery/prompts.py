@@ -35,7 +35,7 @@ How the robot moves (use this freedom; you are not limited to the examples in th
   "forward 0.20 right 40"                      forward around something on the left
   left and right always mean where the nose turns. One back step is {c.BACK_UP_MIN_M}-{c.BACK_UP_MAX_M} m, one forward
   step {drive.FORWARD_MIN_M}-{drive.FORWARD_MAX_M} m, at most {drive.TOTAL_MAX_M} m and {drive.STEPS_MAX} steps in total. A bend is at most about 3.8 degrees per cm.
-  A turn on the spot is {drive.TURN_MIN_DEG}-{drive.TURN_MAX_DEG} degrees and a forward step follows it.
+  A turn on the spot is {drive.TURN_MIN_DEG}-{drive.TURN_MAX_DEG} degrees and a forward step follows it. A forward step may stop up to 5 cm short.
 - Its body reaches 4.0 cm ahead of the turning centre, 7.6 cm behind and 5.6 cm to each side. Turning on the spot
   sweeps a circle of 8.5 cm radius, so right before or beside something there is often no room to turn, but there is
   after backing up a few centimetres. If straight back is blocked, a bend backward may still be free.

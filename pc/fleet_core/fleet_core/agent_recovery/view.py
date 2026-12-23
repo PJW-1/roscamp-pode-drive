@@ -394,7 +394,10 @@ def refusal(f: Frame, action: Action) -> str:
     elif action.tool == MOVE_TO:
         bad = _check_move(f, float(action.args["x"]), float(action.args["y"]))
     elif action.tool == DRIVE:
-        return drive.check(f, drive.parse(action.args["steps"]), inside_held)
+        try:
+            return drive.check(f, drive.parse(action.args["steps"]), inside_held)
+        except ValueError as exc:
+            return str(exc)
     else:
         bad = None
     return bad.detail if bad is not None else ""

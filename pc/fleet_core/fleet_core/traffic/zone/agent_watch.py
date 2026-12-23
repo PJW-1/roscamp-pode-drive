@@ -103,7 +103,7 @@ class Episode:
     goal_id: int = 0
     until: float = 0.0
     legs: tuple = ()  # 아직 안 보낸 단계(drive)
-    road: tuple = ()  # 지금 가는 단계가 지날 지도 자세(drive)
+    road: tuple = ()  # 지금 가는 단계에서 몸이 지날 지도 자세(drive). 제자리에서 도는 동안도 든다
     leg_done: float | None = None  # 앞 단계가 끝난 시각(이어서 갈 단계가 있을 때만)
     other: str = ""
     other_at: tuple | None = None
@@ -223,12 +223,19 @@ class AgentWatch:
                 continue
             if not m.available or m.health.fault or m.health.comm or not m.placed:
                 self._agent_drop(m, ep, now, "robot is not available")
+            elif m.goal is None and self._agent_barred(m):
+                self._agent_drop(m, ep, now, "the fleet sends no goals now")
             elif ep.phase == ASKING:
                 self._agent_poll(m, ep, now)
             elif ep.phase == ACTING:
                 self._agent_acting(m, ep, now)
             else:
                 self._agent_verifying(m, ep, now)
+
+    def _agent_barred(self, m) -> bool:
+        """관제가 이 로봇에 새 goal을 내지 않는 동안(STOP · PAUSE · 모드 대기 · 수동 보류, drive.step과 같다). 가던 goal은
+        관제의 다른 goal처럼 STOP만 거둔다."""
+        return not self.running or m.mode_wait or m.manual_hold
 
     # ---- 부르는 때 ----
     def _agent_may_start(self, m, now: float) -> bool:
@@ -393,6 +400,9 @@ class AgentWatch:
         return (str(view.station),) if view is not None and getattr(view, "station", "") else ()
 
     def _agent_ask(self, m, ep: Episode, now: float) -> None:
+        if self._agent_barred(m):  # 실패한 뒤 다시 묻는 길: 기억에서 꺼낸 행동은 틱을 기다리지 않고 나간다
+            self._agent_drop(m, ep, now, "the fleet sends no goals now")
+            return
         book = self._agent_book()
         frame = self._agent_frame(m, ep, now)
         snap = snapshot(frame)
@@ -529,12 +539,13 @@ class AgentWatch:
     def _agent_next_leg(self, m, ep: Episode, now: float) -> None:
         leg, ep.legs, ep.leg_done = ep.legs[0], ep.legs[1:], None
         at = (m.x, m.y, m.yaw)
-        ep.road = tuple(drive.place(at, q) for q in drive.road(leg))
+        ep.road = tuple(drive.place(at, q) for q in drive.shape(leg))
+        way = [drive.place(at, q) for q in drive.road(leg)]
+        path = tuple(way[:-1:2] + way[-1:]) if leg.bend else (way[0], way[-1])
         if leg.way < 0:
-            self._agent_back(m, ep, leg.m, now, ep.road[::2] + ep.road[-1:] if leg.bend else ())
+            self._agent_back(m, ep, leg.m, now, path if leg.bend else ())
             return
-        x, y, yaw = ep.road[-1]
-        path = ep.road[::2] + ep.road[-1:] if leg.bend else (ep.road[0], ep.road[-1])
+        x, y, yaw = way[-1]
         ep.goal_id = self._next_goal_id()
         self._out.append(MoveCmd(m.name, ep.goal_id, "AGENT", x, y, yaw, path, True, FOLLOW_PATH,
                                  self._goal_priority(m)))
@@ -554,11 +565,12 @@ class AgentWatch:
         self._agent_next_leg(m, ep, now)
 
     def _agent_watch_road(self, m, ep: Episode, now: float) -> str:
-        """가는 동안: 남은 길에 새로 들어온 것이 있으면 까닭, 없으면 빈 글."""
+        """가는 동안: 남은 길(도는 중이면 남은 각도까지)에 새로 들어온 것이 있으면 까닭, 없으면 빈 글."""
         near, at = self._agent_near(m, now), (m.x, m.y, m.yaw)
         if near is None:
             return "the robot's local costmap stopped coming"
-        k = min(range(len(ep.road)), key=lambda i: math.dist(ep.road[i][:2], at[:2]))
+        k = min(range(len(ep.road)), key=lambda i: math.dist(ep.road[i][:2], at[:2])
+                + BODY_RADIUS_M * abs(math.remainder(ep.road[i][2] - at[2], math.tau)))
         return near.sweep([(0.0, 0.0, 0.0), *(drive.body_frame(at, q) for q in ep.road[k:])], STOP_GAP_M)
 
     def _agent_detour(self, m, ep: Episode, now: float) -> None:

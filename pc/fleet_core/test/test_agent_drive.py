@@ -8,8 +8,9 @@ from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery import drive
 from fleet_core.agent_recovery.memory import action_of, method_of
 from fleet_core.agent_recovery.prompts import SYSTEM_PROMPT
-from fleet_core.agent_recovery.view import FrozenGateway, can_turn, inside_held, snapshot
+from fleet_core.agent_recovery.view import FrozenGateway, can_turn, inside_held, refusal, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
+from fleet_core.common.validate import RUN_MODES
 from fleet_core.traffic.zone.agent_watch import GO_ON_S, GO_ON_WAIT_S, Episode
 from test_agent_local_map import BOX_R, FRONT_M, box_behind, disc, frame
 from test_agent_watch import ROBOT_R, give, on, start
@@ -40,7 +41,9 @@ def test_steps_are_read_and_written_back(text, clean):
 
 @pytest.mark.parametrize("text, why", [
     ("", "steps"), ("slide left 0.1", "cannot read"), ("back 0.30", "0.15"), ("back 0.01", "0.03"),
-    ("forward 0.60", "0.45"), ("back 0.08 left 60", "at most 30"), ("turn left 20; forward 0.2", "bend"),
+    ("forward 0.60", "0.45"), ("back 0.08 left 60", "at most 30"), ("turn left 8; forward 0.2", "bend"),
+    ("forward 0.05", "0.1"),  # 로봇은 5 cm 안이면 다 온 것으로 본다
+    ("back 0.07 left 26.7", "at most 26"),  # 27도로 적히면 한계를 넘는다
     ("turn left 90", "forward step"), ("turn left 90; back 0.08", "bend while backing"),
     ("forward 0.45; forward 0.45", "0.8"), ("back 0.03; back 0.03; back 0.03; back 0.03; back 0.03", "1 to 4"),
     ("turn left 90; turn left 90; forward 0.2", "two turns"), ("back nan", "cannot read"),
@@ -50,7 +53,38 @@ def test_what_the_robot_cannot_do_comes_back_with_the_reason(text, why):
     assert result.status == C.REJECTED and why in result.detail
 
 
+def test_what_is_accepted_can_always_be_checked_again():
+    """받은 글은 고쳐 적혀 다시 검사된다(움직이기 직전, 기억에서 꺼낼 때). 그때 못 푸는 글이 되면 안 된다."""
+    f = hall()
+    for way, m in (("back", 0.05), ("back", 0.07), ("back", 0.1), ("forward", 0.13), ("forward", 0.25)):
+        for tenth in range(40, 1000, 7):
+            gate = FrozenGateway(f)
+            if gate.drive("pode1", f"{way} {m} left {tenth / 10}").ok:
+                assert refusal(f, gate.chosen) == "", gate.chosen
+    assert refusal(f, C.Action(C.DRIVE, {"steps": "back 0.07 left 27"}))  # 옛 기억의 어긋난 글도 예외가 아니라 거절
+
+
 # ---- 지나는 자리 ----
+def test_a_bend_forward_also_covers_the_turn_the_robot_starts_with():
+    """로봇의 AGENT 전진(FollowPathGuarded)은 0.15 rad만 어긋나도 제자리에서 앞보기 점(10 cm)을 보고 떠난다."""
+    leg, = drive.parse("forward 0.20 left 60")
+    start = [q[2] for q in drive.shape(leg) if math.hypot(*q[:2]) < 1e-9]
+    assert max(start) == pytest.approx(math.radians(60) * 0.05 / 0.20)
+    assert max(q[2] for q in drive.shape(leg)) == pytest.approx(math.radians(60))
+    assert drive.shape(leg)[-1] == drive.road(leg)[-1]
+    back, = drive.parse("back 0.10 left 30")
+    assert drive.shape(back) == drive.road(back)  # 후진은 돌지 않고 떠난다
+
+
+def test_a_half_turn_is_checked_on_both_sides():
+    """거의 반대쪽이면 로봇이 어느 쪽으로 돌지 모른다."""
+    leg, = drive.parse("turn left 180; forward 0.2")
+    turned = [q[2] for q in drive.shape(leg) if math.hypot(*q[:2]) < 1e-9]
+    assert min(turned) < -math.radians(170) and max(turned) > math.radians(170)
+    leg, = drive.parse("turn left 90; forward 0.2")
+    assert min(q[2] for q in drive.shape(leg)) == 0.0
+
+
 def test_left_means_the_nose_so_the_tail_goes_right_when_backing():
     leg, = drive.parse("back 0.10 left 30")
     x, y, yaw = drive.road(leg)[-1]
@@ -124,12 +158,13 @@ def test_a_driven_method_is_remembered_as_it_is():
 
 
 # ---- 관제 안에서: 단계마다 goal 하나 ----
-def driving(steps):
+def driving(steps, box=True):
     """pode1을 넓은 구역의 상자 바로 앞에 세우고 drive를 시작한다."""
     world, _ = start(on())
     give(world, [(C.WAIT, {"seconds": 2.0})] * 3)
     traffic = world.traffic
-    world.obstacles.append((WIDE[0] + FRONT_M + 0.005 + BOX_R, WIDE[1], BOX_R + ROBOT_R))
+    if box:
+        world.obstacles.append((WIDE[0] + FRONT_M + 0.005 + BOX_R, WIDE[1], BOX_R + ROBOT_R))
     traffic.grants.held_by = lambda name: ("HALL",)
     stand(world, WIDE)
     m = traffic._robots["pode1"]
@@ -231,3 +266,92 @@ def test_a_box_put_behind_on_the_way_stops_a_bend_backward():
     traffic._agent_acting(m, ep, world.now)
     assert ep.tries == 1 and "stopped on the way" in ep.tried[0]["result"]
     assert [c for c in traffic._out if isinstance(c, CancelCmd)]
+
+
+def map_with(local, points):
+    """같은 지도에 map 좌표 점의 칸을 더한다."""
+    lmap, (tx, ty, th) = local.lmap, local.tf
+    c, s = math.cos(th), math.sin(th)
+    odom = [((x - tx) * c + (y - ty) * s, -(x - tx) * s + (y - ty) * c) for x, y in points]
+    cells = {int((y - lmap.oy) / lmap.res) * lmap.width + int((x - lmap.ox) / lmap.res) for x, y in odom}
+    return replace(local, lmap=replace(lmap, cells=frozenset(lmap.cells | cells)))
+
+
+def test_something_that_comes_into_a_turn_stops_it():
+    """지금 각도와 다 돈 각도에서는 비어 있고 그 사이에서만 닿는 자리."""
+    world, traffic, m, ep = driving("turn left 90; forward 0.25", box=False)
+    traffic._agent_acting(m, ep, world.now)
+    assert ep.tries == 0
+    r, a = 0.093, math.radians(180 - 36.4 + 45)  # 뒤 왼쪽 모서리가 45도 돌았을 때의 자리
+    near = [(WIDE[0] + r * math.cos(a), WIDE[1] + r * math.sin(a))]
+    book = traffic._agent_book()
+    book.local["pode1"] = map_with(book.local["pode1"], near)
+    view = traffic._agent_near(m, world.now)
+    turned = [(0.0, 0.0, math.radians(d)) for d in range(0, 91, 3)]
+    assert view.sweep([turned[0]], 0.01) == "" and view.sweep([turned[0], turned[-1]], 0.01) == ""
+    assert view.sweep(turned, 0.01)
+    traffic._agent_acting(m, ep, world.now)
+    assert ep.tries == 1 and "stopped on the way" in ep.tried[0]["result"]
+
+
+# ---- 관제가 새 goal을 내지 않는 동안에는 에이전트도 내지 않는다 ----
+def stop(traffic, m):
+    traffic.on_run_mode(RUN_MODES[2])
+
+
+def pause(traffic, m):
+    traffic.on_run_mode(RUN_MODES[1])
+
+
+def manual_hold(traffic, m):
+    traffic.set_manual_hold("pode1", True)
+
+
+def mode_wait(traffic, m):
+    traffic.set_mode_wait("pode1", True)
+
+
+BARS = [stop, pause, manual_hold, mode_wait]
+
+
+def plan_back(traffic):
+    traffic._agent_book().runner._get().plan[:] = [(C.BACK_UP, {"distance_m": 0.05})] * 3
+
+
+def goals(traffic):
+    return [c for c in traffic._out if isinstance(c, (MoveCmd, RetreatCmd))]
+
+
+@pytest.mark.parametrize("bar", BARS)
+def test_no_next_step_while_the_fleet_sends_nothing(bar):
+    world, traffic, m, ep = driving("back 0.07; turn left 90; forward 0.25")
+    finish_leg(world, traffic, ep)
+    before = len(goals(traffic))
+    bar(traffic, m)
+    for k in range(60):
+        traffic._agent_tick(world.now + GO_ON_S + 0.1 * k)
+    assert len(goals(traffic)) == before and "pode1" not in traffic._agent_book().eps
+
+
+@pytest.mark.parametrize("bar", BARS)
+def test_an_answer_that_comes_while_the_fleet_sends_nothing_is_not_followed(bar):
+    world, traffic, m, ep = driving("back 0.07")
+    plan_back(traffic)
+    traffic._agent_result("pode1", ep.goal_id, False, "NAV_ABORTED")  # 다시 묻고, 0.5초 뒤 답이 온다
+    before = len(goals(traffic))
+    bar(traffic, m)
+    for k in range(60):
+        traffic._agent_tick(world.now + 0.1 * k)
+    assert len(goals(traffic)) == before and "pode1" not in traffic._agent_book().eps
+
+
+def test_stop_ends_a_running_step_and_nothing_follows():
+    world, traffic, m, ep = driving("back 0.07")
+    plan_back(traffic)
+    stop(traffic, m)
+    before = len(goals(traffic))
+    assert [c for c in traffic._out if isinstance(c, CancelCmd)]
+    traffic._agent_result("pode1", ep.goal_id, False, "CANCELED")
+    for k in range(300):
+        traffic._agent_tick(world.now + 0.1 * k)
+    assert len(goals(traffic)) == before and "pode1" not in traffic._agent_book().eps
