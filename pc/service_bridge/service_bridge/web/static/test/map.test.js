@@ -1,6 +1,7 @@
 // ---- admin/map.js 시험 (Task 3이 같은 파일에 DOM 시험을 더함) ----
 import { test, eq, ok } from "./harness.js";
-import { MAP, mapPoint, mapView, mapLive } from "../admin/map.js";
+import { MAP, mapPoint, mapView, mapLive, drawMap, MAP_IMAGE } from "../admin/map.js";
+import { MAP_TEXT } from "../common/words.js";
 const near = (a, b, m) => ok(Math.abs(a - b) < 1e-6, `${m}: 기대 ${b}, 실제 ${a}`);
 const pod = (id, o = {}) => ({ robot_id: id, kind: "POD", fsm_state: "IDLE", fault: "NONE", fault_reason: "",
   battery: 80, x: 0.12, y: 0.103, yaw: Math.PI / 2, trip_id: "", ...o });
@@ -67,3 +68,102 @@ test("map: mapLive — 연결됨이고 이번 연결에서 스냅샷을 받았�
   eq([[true, true], [true, false], [false, true], [false, false]].map(([conn, fresh]) => mapLive({ conn, fresh })),
      [true, false, false, false]);
 });
+
+// ---- drawMap: 실제 DOM · 관리자 스타일 (Task 3) ----
+const LIVE = { conn: true, fresh: true };
+let cssReady = null;   // 관리자 스타일 한 번만
+const withCss = () => cssReady ??= new Promise((res, rej) => {
+  const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../admin/style.css";
+  l.onload = res; l.onerror = () => rej(new Error("style.css 못 읽음")); document.head.append(l);
+});
+async function dom(fn) {   // 스타일을 불러 box를 만들고, 끝나면 지움
+  await withCss();
+  const b = document.createElement("div"); b.className = "map-box";
+  b.innerHTML = '<p class="map-wait">네비게이션 화면 준비 중</p>'; document.body.append(b);
+  try { await fn(b); } finally { b.remove(); }
+}
+const until = async (f, ms = 3000) => { const t0 = performance.now(); while (!f()) { if (performance.now() - t0 > ms) throw new Error("시간 초과"); await new Promise(r => setTimeout(r, 20)); } };
+const num = (s, name) => s.match(new RegExp(`${name}\\(([-\\d.e]+)(?:,\\s*([-\\d.e]+))?\\)`)).slice(1).filter(v => v != null).map(Number);
+const outer = (g) => num(g.getAttribute("transform"), "translate");
+const inner = (g) => num(g.querySelector(":scope > g").getAttribute("transform"), "rotate")[0];
+const status = (b) => { const p = b.querySelector(".map-status"); return p.hidden ? "" : p.textContent; };
+const hiddenMarks = (b) => getComputedStyle(b.querySelector(".map-marks")).display === "none";
+
+test("map: 실제 그림은 읽힘", () => dom(async (b) => {
+  drawMap(b, mapView([pod("pode1")]), LIVE);
+  await until(() => b.dataset.image !== "loading"); eq(b.dataset.image, "ok"); eq(status(b), ""); ok(!hiddenMarks(b));
+  ok(b.querySelector("image").getAttribute("href").endsWith("/img/arena_v7_a1.png") && MAP_IMAGE.endsWith("/img/arena_v7_a1.png"));
+}));
+test("map: 나쁜 주소는 오류, 다시 그려도 유지", () => dom(async (b) => {   // Review Focus 4
+  drawMap(b, mapView([pod("pode1")]), LIVE, "../img/없는_그림.png");
+  await until(() => b.dataset.image === "error");
+  const img = b.querySelector("image");
+  for (let i = 0; i < 5; i++) drawMap(b, mapView([pod("pode1", { x: 0.12 + i * 0.01 })]), LIVE, "../img/없는_그림.png");
+  eq(b.querySelectorAll("image").length, 1); ok(b.querySelector("image") === img);
+  eq(status(b), MAP_TEXT.imageError); ok(hiddenMarks(b), "표식이 실제 스타일로 숨음");
+}));
+test("map: <image> 하나, 두 번 그려도 같은 노드", () => dom((b) => {   // Review Focus 1
+  drawMap(b, mapView([pod("pode1")]), LIVE);
+  const img = b.querySelector("image"); drawMap(b, mapView([pod("pode1", { x: 0.38 })]), LIVE);
+  eq(b.querySelectorAll("image").length, 1); ok(b.querySelector("image") === img); ok(!b.querySelector(".map-wait"));
+  near(outer(b.querySelector("g.map-pode"))[0], 53, "새 자리");
+}));
+test("map: 표식 자리 · 회전 · 이름은 돌리지 않음", () => dom((b) => {
+  drawMap(b, mapView([pod("pode1", { yaw: 0 }), pod("pode2", { x: 0.38 })]), LIVE);
+  const gs = [...b.querySelectorAll("g.map-pode")]; eq(gs.length, 2);
+  const [x, y] = outer(gs[1]); near(x, 53, "px"); near(y, 102.7, "py");
+  near(inner(gs[0]), 0, "yaw 0"); near(inner(gs[1]), -90, "yaw π/2");
+  for (const g of gs) ok(g.querySelector("text:not(.map-last)").parentNode === g, "이름은 바깥 g 바로 아래");
+}));
+test("map: 가까운 세 대도 점 · 화살표가 셋", () => dom((b) => {   // 충전 자리 P-1 ~ P-3
+  drawMap(b, mapView([pod("pode1", { x: 0.64 }), pod("pode2", { x: 0.38 }), pod("pode3", { x: 0.12 })]), LIVE);
+  const gs = [...b.querySelectorAll("g.map-pode")]; eq(gs.length, 3);
+  for (const g of gs) ok(g.querySelector(":scope > g circle") && g.querySelector(":scope > g path, :scope > g polygon"), g.dataset.robot);
+}));
+test("map: 상태 줄 차례 — 끊김 > 그림 오류 > 기다림", () => dom((b) => {   // 오류 사건을 직접 냄
+  drawMap(b, mapView([]), LIVE, "../img/없는_그림.png"); eq(status(b), MAP_TEXT.waiting);   // 아직 읽는 중
+  b.querySelector("image").dispatchEvent(new Event("error")); eq(status(b), MAP_TEXT.imageError);
+  drawMap(b, mapView([]), { conn: false, fresh: false }, "../img/없는_그림.png"); eq(status(b), MAP_TEXT.stale);
+}));
+test("map: 흐림 · 또렷 — 다시 연결 뒤 첫 스냅샷까지 흐림(실제 스타일)", () => dom((b) => {
+  const flow = [[{ conn: false, fresh: false }, true], [{ conn: true, fresh: false }, true], [LIVE, false]];
+  for (const [live, dim] of flow) {   // 끊김 → 열림(스냅샷 전) → 스냅샷 받음
+    drawMap(b, mapView([pod("pode1")]), live);
+    eq(Number(getComputedStyle(b.querySelector(".map-svg")).opacity) < 1, dim, JSON.stringify(live));
+    eq(status(b), dim ? MAP_TEXT.stale : "");
+  }
+}));
+test("map: D-1 표식에 '마지막으로 받은 위치'", () => dom((b) => {
+  drawMap(b, mapView([pod("pode2", { fault: "COMM_LOST" })]), LIVE);
+  const g = b.querySelector("g.map-pode"); ok(g.classList.contains("dim"));
+  ok(Number(getComputedStyle(g).opacity) < 1); eq(g.querySelector(".map-last").textContent, MAP_TEXT.last);
+}));
+test("map: 목록 [] → 정상 → [], 안내 줄", () => dom((b) => {
+  drawMap(b, mapView([]), LIVE); eq(status(b), MAP_TEXT.waiting);
+  drawMap(b, mapView([pod("pode1"), pod("pode3", { fsm_state: "LOCALIZING" })]), LIVE);
+  eq(status(b), ""); eq(b.querySelector(".map-missing").textContent, MAP_TEXT.missing(["pode3"]));
+  drawMap(b, mapView([]), LIVE); eq(b.querySelectorAll("g.map-pode").length, 0); ok(b.querySelector(".map-missing").hidden);
+}));
+test("map: 빠진 Pode의 표식이 남지 않음", () => dom((b) => {   // Review Focus 2
+  drawMap(b, mapView([pod("pode1"), pod("pode2")]), LIVE);
+  drawMap(b, mapView([pod("pode1"), pod("pode2", { fault: "OUT_OF_SERVICE" })]), LIVE);
+  eq([...b.querySelectorAll("g.map-pode")].map(g => g.dataset.robot), ["pode1"]);
+  drawMap(b, mapView([pod("pode1")]), LIVE); ok(b.querySelector(".map-missing").hidden);
+}));
+test("map: 가장자리 이름 · 흐림 글은 그림 안", () => dom((b) => {
+  drawMap(b, mapView([pod("pode_east", { x: 2.12, y: 0.5, fault: "COMM_LOST" }), pod("pode_north", { x: 1.0, y: 1.12 })]), LIVE);
+  for (const g of b.querySelectorAll("g.map-pode")) {
+    const [px, py] = outer(g);
+    for (const t of g.querySelectorAll("text")) {
+      const bb = t.getBBox();
+      ok(px + bb.x >= -1e-6 && px + bb.x + bb.width <= 228 + 1e-6 && py + bb.y >= -1e-6 && py + bb.y + bb.height <= 128 + 1e-6, `${g.dataset.robot} ${t.textContent}`);
+    }
+  }
+  eq(b.querySelector('[data-robot="pode_east"] .map-last').textContent, MAP_TEXT.last);
+}));
+test("map: 화면 글 · 접근성 이름에 내부 이름 없음", () => dom((b) => {   // 반목표 2
+  drawMap(b, mapView([pod("pode1", { fsm_state: "LOCALIZING" }), pod("pode2", { fault: "COMM_LOST" }), pod("pode3", { fsm_state: "ESTOP" })]), { conn: false, fresh: false });
+  const txt = [b.textContent, ...[...b.querySelectorAll("[aria-label]")].map(e => e.getAttribute("aria-label")),
+               ...[...b.querySelectorAll("title")].map(e => e.textContent)].join(" ");
+  ok(!/LOCALIZING|COMM_LOST|OUT_OF_SERVICE|RECOVERING|ESTOP|yaw|map|fleet|central|DB|\d\.\d/.test(txt), txt);
+}));

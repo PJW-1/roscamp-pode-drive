@@ -202,6 +202,20 @@ main { padding: 22px 24px; }
 #estop-release { border-color: #ef4444; font-weight: 700; }
 #estop-notice { margin-bottom: 12px; }
 
-/* ---- 지도 자리 (TT-123 예약) ---- */
+/* ---- 지도 (TT-123) ---- */
 .map-box { min-height: 120px; margin-bottom: 28px; border: 1px dashed var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
 .map-wait { margin: 0; color: var(--sub); font-size: 13px; }
+.map-box.map-on { min-height: 0; flex-direction: column; justify-content: flex-start; padding: 8px; gap: 4px; }
+.map-svg { display: block; width: 100%; max-height: 240px; }
+.map-stale .map-svg { opacity: .45; }
+.map-pode.dim { opacity: .45; }
+.map-img-error .map-marks { display: none; }
+.map-status, .map-missing { margin: 0; font-size: 12px; color: var(--sub); }
+.map-name, .map-last { font-size: 7px; fill: #111418; stroke: #fff; stroke-width: 2px; paint-order: stroke; font-weight: 700; }
+.map-last { font-weight: 400; font-size: 6px; }
+.map-pode circle { stroke: #fff; stroke-width: 1.5px; }
+.map-pode polygon { stroke: #fff; stroke-width: 1px; }
+.map-tone-ok { fill: #16a34a; }
+.map-tone-busy { fill: #3b5bdb; }
+.map-tone-warn { fill: #d97706; }
+.map-tone-bad { fill: #dc2626; }

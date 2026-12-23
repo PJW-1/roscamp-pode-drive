@@ -2417,3 +2417,13 @@ test("admin: 최신 대상과 선택값으로 삭제·보류·바구니 확인 �
   ok(trip(held));
   eq(trip({ ...held, trips: {} }), null);
 });
+
+test("admin: REST 스냅샷은 로봇 줄을 두고 다른 칸만 바꿈", () => {
+  const R = (x) => ({ robot_id: "pode1", kind: "POD", fsm_state: "IDLE", fault: "NONE", battery: 80, x, y: 0.5, yaw: 0, trip_id: "" });
+  let s = applyMessage(initialState(), { type: "snapshot", data: { robots: [R(1.0)], orders: [] } });
+  s = applyMessage(s, { type: "robots", data: { robots: [R(2.0)] } });
+  const late = { type: "snapshot", data: { robots: [R(1.0)], orders: [{ order_id: "O-9", status_text: "접수됨", items: [] }] } };
+  const kept = applyMessage(s, late, { keepRobots: true });
+  eq(kept.robots[0].x, 2.0); ok(kept.orders["O-9"], "주문은 반영됨");
+  eq(applyMessage(s, late).robots[0].x, 1.0, "인자 없으면 지금처럼 바꿈");
+});

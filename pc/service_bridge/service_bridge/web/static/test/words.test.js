@@ -5,7 +5,7 @@ import {
   robotWord, productName, rejectMessage, modeText, centralText, commandRejectText, commandText,
   noticeText, SERVICE_PAUSED_TEXT, RUN_MODE_BUTTON, PAUSE_CONFIRM_TEXT,
   holdReasonText, alertCodeText, alertBodyText, alertTimeText, CONFIRM_TEXT, pauseReasonText, COMMAND_LABEL, MARK_MISSING_LABEL,
-  rejectGuideText,
+  rejectGuideText, MAP_TEXT,
 } from "../common/words.js";
 import * as words from "../common/words.js";
 
@@ -376,4 +376,7 @@ test("words: 재고 이력 글에 DB · central 없음", () => {
   walk(words.LEDGER_TYPE_TEXT); walk(words.LEDGER_REASON_TEXT); walk(words.LEDGER_TEXT);
   ok(strs.length > 20);
   for (const t of strs) ok(!/DB|central/.test(t), t);
+});
+test("words: 지도 글", () => {
+  eq(MAP_TEXT.missing(["pode1", "pode3"]), "지도에 없는 Pode: pode1, pode3 (위치 모름)");
 });
