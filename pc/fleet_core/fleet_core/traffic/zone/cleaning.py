@@ -1352,6 +1352,8 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             elif (other.name in held_by
                   and not (free and not self._will_stand(held_by[other.name], other.name))):
                 met, why = other, f"its band ahead reaches {held_by[other.name]} held by {other.name}"
+            elif self._meets_docking(m, job, other, gap, ahead):
+                met, why = other, f"its way meets {other.name} docking ({gap:.2f} m)"
             elif ahead is not None:
                 dt = now - seen_at if seen_at is not None else None
                 # 앞보기는 goal이 있는 로봇만: 선 로봇의 위치 흔들림은 다가옴이 아니다
@@ -1370,8 +1372,6 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
                   and self._ways_meet(rest, band)
                   and not self._comes_late(other, rest, band)):
                 met, why = other, f"its way meets {other.name}'s way"
-            elif self._meets_docking(m, job, other, gap, ahead):
-                met, why = other, f"its way meets {other.name} docking ({gap:.2f} m)"
             elif closing:
                 # 서 있을 때도 본다: 다가오는 동안 새 다리를 보내지 않고 기다린다
                 met, why = other, f"{other.name} closes in ({gap:.2f} m)"

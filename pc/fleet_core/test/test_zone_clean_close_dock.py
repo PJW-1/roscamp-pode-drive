@@ -168,3 +168,33 @@ def test_real_settings_stop_when_the_dock_is_across_the_way(monkeypatch):
     monkeypatch.setitem(t.site.nodes, "P-3", replace(t.site.nodes["P-3"], x=here[0], y=here[1] - sign * 0.10))
     other, why = t._clean_meeting(c, w.job)
     assert other is m and "docking" in why
+
+
+def test_real_settings_stop_when_the_dock_way_crosses_a_shared_line(monkeypatch):
+    """넓은 줄(앞 띠만 봄)에서도 로봇 자리는 띠 밖이지만 도크로 들어가는 길이 앞 띠를 가로지르면 선다."""
+    seen = 0
+    for k in range(14):
+        w = World({"pode1": "P-2", CLEANER_NAME: "P-1"}, _real(True))
+        _, a, b, _ = w.to_line(k)
+        t, job = w.t, w.job
+        c, m = t._robots[CLEANER_NAME], t._robots["pode1"]
+        here, end = w.at(a, b, 0.02), job.leg.points[-1]
+        w.pos[CLEANER_NAME] = here
+        w.now += 0.2
+        w.report()
+        if t._share_band(c, job) is None:
+            continue
+        span = math.dist(here, end)
+        u = ((end[0] - here[0]) / span, (end[1] - here[1]) / span)
+        side = 0.22
+        w.pos["pode1"] = (here[0] + u[0] * 0.10 - u[1] * side, here[1] + u[1] * 0.10 + u[0] * side)
+        m.goal, m.route, m.phase, m.dest = Goal(DOCK, 999), None, "TO_WORK", ""
+        w.report("pode1")
+        assert t._clean_meeting(c, job)[0] is None  # 도크가 없으면 옆에 선 로봇일 뿐이다
+        monkeypatch.setitem(t.site.nodes, "P-3", replace(
+            t.site.nodes["P-3"], x=here[0] + u[0] * 0.10 + u[1] * 0.10, y=here[1] + u[1] * 0.10 - u[0] * 0.10))
+        m.docking_to = "P-3"
+        other, why = t._clean_meeting(c, job)
+        assert other is m and "docking" in why, k
+        seen += 1
+    assert seen
