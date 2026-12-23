@@ -665,6 +665,37 @@ TEST(ClosingParity, MatchesThePythonGuardOnRecordedScenes)
 }
 
 // caught()는 판정을 만든 이어진 레이 무리(min_rays 이상)만 담는다. 따로 떨어진 레이 하나는 넣지 않는다
+// 걸린 뒤 레이가 빠지거나(mask) 모름이 되어도 유지는 마지막으로 걸린 때부터 hold_s까지만이고 늘지 않는다
+TEST(ClosingGuard, HoldEndsOnTimeWhenRaysTurnMaskedOrUnknownAfterAHit)
+{
+  const Twist2 fwd{0.12, 0.3};
+  std::vector<uint8_t> front(360, 0);
+  std::fill(front.begin() + 172, front.begin() + 189, 1);
+  for (const int how : {0, 1}) {
+    ClosingParams p;
+    p.stop_range = 0.26;
+    p.half_width_deg = 60.0;
+    p.lookback_s = 0.2;
+    p.spread_deg = 8.0;
+    p.closing_mps = 0.04;
+    p.min_rays = 1;
+    p.unknown_no_return = true;
+    ClosingGuard g(p);
+    std::vector<bool> blocked;
+    for (int i = 0; i < 30; ++i) {
+      const double t = i * kDt;
+      auto rays = ramp_scan(0.40 - 0.01 * std::min(i, 20));
+      if (i >= 16 && how == 1) {
+        std::fill(rays.begin() + 160, rays.begin() + 201, std::nanf(""));
+      }
+      g.add_scan(rays, 0.0, 0.0, 0.0, t, t, (i >= 16 && how == 0) ? &front : nullptr);
+      blocked.push_back(g.apply(fwd, t).v != fwd.v);
+    }
+    // 스텝 15에 걸리고 16부터는 걸리지 않으니 15 + 0.3 s(6 스텝)까지만 막는다
+    EXPECT_EQ(blocked, bools({{15, false}, {7, true}, {8, false}})) << how;
+  }
+}
+
 // ---- 빔 미반환 모름(A) · 지도 곁 레이 빼기(B)를 넣은 Python 재생과 같은 판정(실물 기록 c1b · c2c의 구간,
 // results/2026-12-23/closing_guard/replay/make_variant_fixture.py로 만든 기대값) ----
 TEST(ClosingParity, MatchesThePythonReplayWithUnknownNoReturnAndMask)

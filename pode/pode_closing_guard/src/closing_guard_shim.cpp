@@ -394,11 +394,17 @@ std::vector<Pt> ClosingGuardShim::threatPoints(const Pose2 & here) const
   if (!have_exec_) {
     return pts;
   }
+  // 걸린 레이 번호는 걸린 스캔의 것이고 exec_rays_는 가장 새 스캔이다. 그 사이 반환이 없어졌거나(nan, 모름) 먼 값(kRayFar,
+  // 모름을 끈 판의 반환 없음)이 된 레이는 위협점으로 쓰지 않는다(nan 점은 위협 중심을 망가뜨린다)
   for (const int k : guard_.caught()) {
     if (k < 0 || static_cast<size_t>(k) >= exec_rays_.size()) {
       continue;
     }
-    pts.push_back(movedPoint(static_cast<size_t>(k), exec_rays_[k], here));
+    const double r = exec_rays_[k];
+    if (!(r < kRayFar - 1e-6)) {
+      continue;
+    }
+    pts.push_back(movedPoint(static_cast<size_t>(k), r, here));
   }
   return pts;
 }

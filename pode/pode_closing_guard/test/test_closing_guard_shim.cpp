@@ -83,6 +83,25 @@ public:
     return plan ? planPoints(here) : execPoints(here);
   }
 
+  // 다가오는 앞 레이로 판정을 걸리게 한 뒤, 가장 새 스캔을 latest로 두고 위협점을 돌려준다(걸린 레이 번호는 그대로)
+  std::vector<pode_closing_guard::Pt> threatsAfter(const std::vector<float> & latest, size_t * caught = nullptr)
+  {
+    for (int i = 0; i < 40; ++i) {
+      std::vector<float> rays(pode_closing_guard::kRays, 1.0f);
+      std::fill(rays.begin() + 172, rays.begin() + 189, static_cast<float>(0.60 - 0.01 * i));
+      guard_.add_scan(rays, 0.0, 0.0, 0.0, 200.0 + 0.05 * i, 200.0 + 0.05 * i);
+    }
+    if (caught) {
+      *caught = guard_.caught().size();
+    }
+    exec_rays_ = latest;
+    have_exec_ = true;
+    scan_lx_ = 0.0;
+    scan_ly_ = 0.0;
+    scan_yaw_ = 0.0;
+    return threatPoints({0.0, 0.0, 0.0});
+  }
+
 protected:
   nav2_core::Controller::Ptr createInner(const std::string &) override {return fake;}
 };
@@ -961,6 +980,30 @@ TEST_F(ShimTest, NoReturnIsFarWhenSwitchedOff)
   shim->fake->v = 0.0;
   drive(*shim, Scene{{}, appearsAhead()}, 60);
   EXPECT_GE(shim->stops(), 1);
+}
+
+// 걸린 뒤 가장 새 스캔에서 걸린 레이가 반환 없음(nan)이나 먼 값이 되면 그 레이는 위협점에서 뺀다(nan 점이 비키기
+// 고르기의 위협 중심을 망가뜨리지 않게)
+TEST_F(ShimTest, ThreatPointsSkipRaysWithoutAReturnInTheLatestScan)
+{
+  auto shim = make("dodge");
+  size_t caught = 0;
+  std::vector<float> latest(pode_closing_guard::kRays, 1.0f);
+  std::fill(latest.begin() + 172, latest.begin() + 189, std::nanf(""));
+  auto pts = shim->threatsAfter(latest, &caught);
+  ASSERT_GE(caught, 2u);
+  EXPECT_TRUE(pts.empty());
+  // 절반만 nan · 먼 값이면 남은 레이만 위협점이 되고 모두 유한하다
+  for (int k = 172; k < 189; ++k) {
+    latest[k] = k % 3 == 0 ? std::nanf("") : (k % 3 == 1 ? 0.20f :
+      static_cast<float>(pode_closing_guard::kRayFar));
+  }
+  pts = shim->threatsAfter(latest);
+  EXPECT_FALSE(pts.empty());
+  for (const auto & q : pts) {
+    EXPECT_TRUE(std::isfinite(q.x) && std::isfinite(q.y));
+    EXPECT_LT(std::hypot(q.x, q.y), 0.30);
+  }
 }
 
 // 아주 낮은 속도 제한도 비키는 속도에 그대로 걸린다
