@@ -91,7 +91,8 @@ ROS를 쓰지 않는 시험 하나(`test_kill_fsm_kills_only_the_process_it_judg
 - 감시도 같은 라이브러리를 쓴다. 감시가 교착에 걸리면 되살리지 못한다.
 - Pi에서 gdb로 스레드를 뜨는 데 걸리는 시간은 재지 않았다(한도 60 s).
 - 고친 라이브러리를 로봇(aarch64)에서 빌드하거나 돌려 보지 않았다.
-- bag은 남기지 않았다. 판마다 남긴 기록은 `data/w_main_logs.tar.zst`에 있다.
+- bag은 남기지 않았다. 판마다 남긴 기록은 `data/`의 묶음에 있다: 본 시험 `w_main_logs`, 고친 뒤 `fix/w_fix_logs`,
+  라이브러리 20번 `batch20_logs`, 지연 크기를 바꿔 본 첫 재현 `out_logs`, 시운전 `smoke_logs` · `w_smoke_logs`(모두 `.tar.zst`).
 
 ## 다시 돌리기
 
