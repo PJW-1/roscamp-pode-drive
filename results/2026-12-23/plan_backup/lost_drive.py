@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """위치를 잘못 안 채 달린 횟수(README.md 2절). lost_drive.py <판 폴더> [...]
 관제가 아는 자세(fleet_record.jsonl의 상태 보고)와 참 자세(truth.csv)를 같은 시각끼리 견준다. 운반 로봇만 본다.
-한 번: 오차가 WRONG_CM이나 WRONG_DEG를 넘은 구간(JOIN_S보다 짧게 맞았다가 다시 틀린 것은 이어진 것) 동안 참 자리로 TRAVEL_M 넘게 움직임.
+한 번: 오차가 WRONG_CM이나 WRONG_DEG를 넘은 동안 참 자리로 TRAVEL_M 넘게 움직임. JOIN_S보다 짧게 맞았다가 다시 틀린 것은 한 번으로 잇되, 맞은 사이에 움직인 거리는 넣지 않는다.
 로봇을 손으로 옮긴 때(고장 넣기 · 사람 역할)부터 GRACE_S 동안은 새 자리를 알리는 중이라 보지 않는다. 옮긴 거리도 움직인 거리에 넣지 않는다."""
 import csv
 import json
@@ -41,7 +41,7 @@ def episodes(truth, said, moved_at=()):
         if jump:
             jumps.append(b[0])
         gone.append(gone[-1] + (0.0 if jump else d))
-    out, cur = [], None
+    out, cur, was = [], None, None  # was: 바로 앞 보고도 틀렸으면 그때의 참 자리 번호
     for t, x, y, yaw in said:
         k = min(bisect_left(times, t), len(truth) - 1)
         p = truth[k]
@@ -49,18 +49,21 @@ def episodes(truth, said, moved_at=()):
         if any(0.0 <= t - j < GRACE_S for j in jumps):
             if cur:
                 out.append(cur)
-            cur = None
+            cur = was = None
             continue
         if cm > WRONG_CM or deg > WRONG_DEG:
             if cur is None:
-                cur = [t, t, gone[k], gone[k], 0.0, 0.0]
-            cur[1], cur[3], cur[4], cur[5] = t, gone[k], max(cur[4], cm), max(cur[5], deg)
-        elif cur and t - cur[1] >= JOIN_S:
+                cur = [t, t, 0.0, 0.0, 0.0]
+            cur[1], cur[2], cur[3], cur[4] = t, cur[2] + (gone[k] - gone[was] if was is not None else 0.0), max(cur[3], cm), max(cur[4], deg)
+            was = k
+            continue
+        was = None  # 맞은 동안의 거리는 넣지 않는다
+        if cur and t - cur[1] >= JOIN_S:
             out.append(cur)
             cur = None
     if cur:
         out.append(cur)
-    return [(round(a, 1), round(b, 1), round(g1 - g0, 2), round(cm), round(deg)) for a, b, g0, g1, cm, deg in out if g1 - g0 > TRAVEL_M]
+    return [(round(a, 1), round(b, 1), round(m, 2), round(cm), round(deg)) for a, b, m, cm, deg in out if m > TRAVEL_M]
 
 
 def lost(folder):
