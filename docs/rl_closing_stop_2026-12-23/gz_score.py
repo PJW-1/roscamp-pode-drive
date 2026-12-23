@@ -95,14 +95,14 @@ def main() -> None:
             for scope in (*((s,) for s in scenes), scenes):
                 side = {}
                 for name in (off, on):
-                    got = [r for r in rows if r["controller"] == name and r["scenario"] in scope and r["walked"]]
+                    got = [r for r in rows if r["controller"] == name and r["scenario"] in scope]
                     if not got:
                         break
                     free = sum(r["ok"] and r["hit_s"] is None for r in got)
                     side[name] = (free, len(got))
                     met = [r for r in got if r["met"]]
                     t = sorted(r["time_s"] for r in got if r["ok"])
-                    print(f"{group:<10} {'+'.join(scope):<16} {name:<30} contact-free arrivals {free}/{len(got)} (of met {sum(r['ok'] and r['hit_s'] is None for r in met)}/{len(met)})  arrived "
+                    print(f"{group:<10} {'+'.join(scope):<16} {name:<30} contact-free arrivals {free}/{len(got)} (of met {sum(r['ok'] and r['hit_s'] is None for r in met)}/{len(met)}, person never walked {sum(not r['walked'] for r in got)})  arrived "
                           f"{sum(r['ok'] for r in got)}  person contact moving {sum(r['standing_at_hit'] is False for r in got)}"
                           f" standing {sum(r['standing_at_hit'] is True for r in got)}  other contact {sum(r['wall_hits'] > 0 for r in got)}"
                           f"  still {sum(r['still_s'] for r in got) / len(got):.1f} s, nobody near {sum(r['still_alone_s'] for r in got) / len(got):.1f} s,"
