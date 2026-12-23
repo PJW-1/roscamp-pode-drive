@@ -1,0 +1,31 @@
+RA1    rule  A1 solved 3/4 P4-1=13.068 P1-1=9.828 P4-2=fail:isolated P1-2=10.512 | whole {'pode2:walls': 90.32, 'pode2:pode3': 85.94} held [] before [] | shipped 12 isolated 1 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RB1    rule  B1 solved 4/4 P4-1=9.864 P1-1=10.656 P4-2=11.916 P1-2=11.196 | whole {'pode2:walls': 84.2} held [] before [] | shipped 12 isolated 0 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RA2    rule  A2 solved 4/4 P4-1=16.668 P1-1=9.648 P4-2=4.788 P1-2=9.432 | whole {'pode1:walls': 23.16, 'pode2:walls': 89.42} held [] before [] | shipped 12 isolated 1 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RB2    rule  B2 solved 4/4 P4-1=13.392 P1-1=9.972 P4-2=11.304 P1-2=10.08 | whole {'pode2:walls': 138.92} held [] before [] | shipped 12 isolated 0 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RA3b   rule  A3 solved 4/4 P4-1=9.972 P1-1=10.764 P4-2=12.204 P1-2=10.044 | whole {'pode2:walls': 92.1} held [] before [] | shipped 12 isolated 0 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RB3b   rule  B3 solved 4/4 P4-1=10.584 P1-1=9.828 P4-2=11.484 P1-2=10.08 | whole {'pode2:walls': 133.88} held [] before [] | shipped 12 isolated 0 | not counted [] | decisions {} llm 0 fake 0 usd 0
+  by kind {'P1': '12/12', 'P4': '11/12'}, whole-run contacts 8
+  time only recorded: median 10.5 s
+RA1 back-ups {'PLAN_BACKUP': 3, 'PLAN_BACKUP_DONE': 3, 'PLAN_BACKUP_FAILED': 0} new contacts while it moved the robot []
+RB1 back-ups {'PLAN_BACKUP': 5, 'PLAN_BACKUP_DONE': 5, 'PLAN_BACKUP_FAILED': 0} new contacts while it moved the robot []
+RA2 back-ups {'PLAN_BACKUP': 3, 'PLAN_BACKUP_DONE': 3, 'PLAN_BACKUP_FAILED': 0} new contacts while it moved the robot []
+RB2 back-ups {'PLAN_BACKUP': 4, 'PLAN_BACKUP_DONE': 4, 'PLAN_BACKUP_FAILED': 0} new contacts while it moved the robot []
+RA3b back-ups {'PLAN_BACKUP': 3, 'PLAN_BACKUP_DONE': 3, 'PLAN_BACKUP_FAILED': 0} new contacts while it moved the robot []
+RB3b back-ups {'PLAN_BACKUP': 3, 'PLAN_BACKUP_DONE': 3, 'PLAN_BACKUP_FAILED': 0} new contacts while it moved the robot []
+rule RA2 pode2 after P1-2: 213.0 ~ 228.2 s, drove 0.30 m, off by up to 20 cm 103 deg
+TOTAL rule {"solved": 8, "counted": 24, "by_kind": {"P1": "0/12", "P4": "8/12"}, "contacts": 10, "isolated": 16, "lost_drives": 1}
+agent GA1 pode1 after P4-1: 22.8 ~ 46.6 s, drove 0.60 m, off by up to 17 cm 58 deg
+agent GA1 pode2 after P4-2: 101.5 ~ 134.9 s, drove 0.72 m, off by up to 83 cm 180 deg
+agent GB1 pode2 after P4-1: 22.4 ~ 48.2 s, drove 0.60 m, off by up to 15 cm 51 deg
+agent GA2 pode1 after P4-1: 23.2 ~ 35.0 s, drove 0.67 m, off by up to 18 cm 48 deg
+agent GB2 pode2 after P4-1: 23.4 ~ 37.8 s, drove 0.77 m, off by up to 17 cm 53 deg
+agent GA3 pode1 after P4-1: 22.7 ~ 93.4 s, drove 1.28 m, off by up to 58 cm 105 deg
+agent GB3 pode2 after P4-1: 23.0 ~ 44.8 s, drove 0.37 m, off by up to 9 cm 44 deg
+agent GB3 pode2 after P4-2: 149.0 ~ 184.2 s, drove 1.26 m, off by up to 57 cm 93 deg
+TOTAL agent {"solved": 22, "counted": 24, "by_kind": {"P1": "11/12", "P4": "11/12"}, "contacts": 9, "isolated": 4, "lost_drives": 8}
+back-up RA1 pode2 after P4-2: 91.3 ~ 118.0 s, drove 0.59 m, off by up to 74 cm 180 deg
+back-up RA2 pode1 after P4-1: 23.2 ~ 34.2 s, drove 0.33 m, off by up to 8 cm 46 deg
+back-up RA2 pode2 after P4-2: 90.9 ~ 101.4 s, drove 0.24 m, off by up to 9 cm 39 deg
+back-up RB2 pode2 after P4-1: 24.1 ~ 34.6 s, drove 0.45 m, off by up to 13 cm 38 deg
+TOTAL back-up {"solved": 23, "counted": 24, "by_kind": {"P1": "12/12", "P4": "11/12"}, "contacts": 8, "isolated": 2, "lost_drives": 4}
+VERDICT {"to_rule": {"solved": {"back_up": 23.0, "other": 8, "band": 11.14, "is": "better"}, "contacts": {"back_up": 8, "other": 10, "band": 8.49, "is": "same"}, "isolated": {"back_up": 2, "other": 16, "band": 8.49, "is": "better"}, "lost_drives": {"back_up": 4, "other": 1, "band": 4.47, "is": "same"}}, "to_agent": {"solved": {"back_up": 23.0, "other": 22, "band": 13.42, "is": "same"}, "contacts": {"back_up": 8, "other": 9, "band": 8.25, "is": "same"}, "isolated": {"back_up": 2, "other": 4, "band": 4.9, "is": "same"}, "lost_drives": {"back_up": 4, "other": 8, "band": 6.93, "is": "same"}}, "new_contacts_while_moving": []}
