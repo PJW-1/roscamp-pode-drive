@@ -232,6 +232,8 @@ class AgentWatch:
             elif ep.phase == PLACING:  # 움직임을 보내지 않으므로 PAUSE 동안에도 마친다. 끝나면 거기서 놓는다
                 self._agent_placing(m, ep, now)
             elif m.goal is None and self._agent_barred(m):
+                if ep.moved and ep.phase == ACTING and ep.action.tool == C.RELOCALIZE and now < ep.until:
+                    continue  # 자세가 곧 바뀐다. 바뀐 뒤에 본다
                 if ep.moved:  # 움직이다 멈췄다: 자세가 맞는지 보고 놓는다
                     self._agent_place(m, ep, now, LET_GO, "the fleet sends no goals now")
                 else:
@@ -745,7 +747,7 @@ class AgentWatch:
         book.eps.pop(m.name, None)
         book.rest[m.name] = now + self.params.agent_rest_s
         book.still.pop(m.name, None)
-        if self._agent_pose_unknown(ep):
+        if self._agent_unsafe_to_hand_over(m, ep):
             self._agent_isolate(m, note)
         elif ep.resume is not None:
             ep.resume()  # 가로챈 실패를 룰 복구가 센다(_goal_failed)
@@ -764,7 +766,7 @@ class AgentWatch:
         book.still.pop(m.name, None)
         if ep.check is not None and ep.check.job is not None:
             ep.check.job.cancel()  # 줄 서 있던 찾기가 다른 로봇의 찾기를 막지 않게
-        if self._agent_pose_unknown(ep):
+        if self._agent_unsafe_to_hand_over(m, ep):
             self._agent_isolate(m, why)
         elif ep.resume is not None:
             ep.resume()  # 가로챈 실패를 룰 복구가 센다

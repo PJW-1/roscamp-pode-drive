@@ -246,6 +246,34 @@ def test_a_zone_it_cannot_take_keeps_the_route_back_in_a_later_try_too(monkeypat
     assert not after(world, ROUTE, mark)
 
 
+@pytest.mark.parametrize("ends", ["handoff", "hold"])
+def test_a_zone_it_cannot_take_keeps_the_rules_away_too(monkeypatch, ends):
+    """고친 자리의 구역을 못 쥔 채 끝나면 룰 복구도 거기서 길을 보내지 않게 세운다."""
+    world, advisor = blocked_and_wrong([(C.WAIT, {"seconds": 1.0})])  # 두 번째 물음에는 고르지 않는다
+    traffic = world.traffic
+    monkeypatch.setattr(traffic, "_take_where_it_stands", lambda m: None)
+    held = traffic.grants.held_by
+    monkeypatch.setattr(traffic.grants, "held_by", lambda name: ("WORK_DOCK",) if name == "pode1" else held(name))
+    mark, m = len(world.sent(ROUTE, "pode1")), traffic._robots["pode1"]
+    assert world.run_until(lambda: advisor.asked, 20.0)
+    m.manual_hold = ends == "hold"
+    assert world.run_until(lambda: not traffic._agent_holds(m), 60.0)
+    assert m.health.fault_reason == POSE_LOST and not after(world, ROUTE, mark)
+
+
+def test_a_hold_while_it_relocalizes_waits_for_the_new_pose():
+    world, _ = blocked_and_wrong([(C.RELOCALIZE, {})], slip=None, agent_relocalize=True)
+    assert world.run_until(lambda: "AGENT_ACT" in codes(world), 20.0)
+    m, ep = world.traffic._robots["pode1"], world.traffic._agent_book().eps["pode1"]
+    m.manual_hold = True
+    world.run(ep.until - world.now - 0.3)
+    assert world.traffic._agent_holds(m) and ep.phase == "acting" and ep.moved
+    world.slip("pode1", 0.06, 0.03, 45.0)  # 다시 잡은 자세가 틀렸다
+    world.run(10.0)
+    fixed = apart(world.told(world.bots["pode1"]), world.true(world.bots["pode1"]))[0] < 0.02
+    assert not world.traffic._agent_holds(m) and (fixed or m.health.fault_reason == POSE_LOST)
+
+
 def test_zero_switches_the_check_off():
     world, _ = blocked_and_wrong([BACK], slip=None, agent_pose_fit=0.0)
     mark = slips_while_acting(world)

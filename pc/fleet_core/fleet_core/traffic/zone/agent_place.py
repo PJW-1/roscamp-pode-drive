@@ -203,9 +203,10 @@ class AgentPlace:
             return ""
         return f"the route was not sent: it faces {math.degrees(off):.0f} deg away from the way and cannot turn there"
 
-    def _agent_pose_unknown(self, ep) -> bool:
-        """보고 자세가 틀렸거나, 에이전트가 움직인 뒤로 맞는지 못 봤다."""
-        return ep.lost or (ep.moved and self.params.agent_pose_fit > 0.0)
+    def _agent_unsafe_to_hand_over(self, m, ep) -> bool:
+        """보고 자세가 틀렸거나, 에이전트가 움직인 뒤로 맞는지 못 봤거나, 고친 자리의 구역을 못 쥐었다."""
+        return (ep.lost or (ep.moved and self.params.agent_pose_fit > 0.0)
+                or bool(ep.fixes and self._agent_stand_in_a_held_zone(m, ep)))
 
     def _agent_isolate(self, m, why: str) -> None:
         """자세를 모르는 채 끝났다. 룰 복구도 그 자세로 길을 보내므로 넘기지 않고 세운다. 쥔 구역은 그대로 둔다."""
