@@ -196,12 +196,19 @@ class AgentWatch:
                 continue
             if not m.available or m.health.fault or m.health.comm or not m.placed:
                 self._agent_drop(m, ep, now, "robot is not available")
+            elif m.goal is None and self._agent_barred(m):
+                self._agent_drop(m, ep, now, "the fleet sends no goals now")
             elif ep.phase == ASKING:
                 self._agent_poll(m, ep, now)
             elif ep.phase == ACTING:
                 self._agent_acting(m, ep, now)
             else:
                 self._agent_verifying(m, ep, now)
+
+    def _agent_barred(self, m) -> bool:
+        """관제가 이 로봇에 새 goal을 내지 않는 동안(STOP · PAUSE · 모드 대기 · 수동 보류, drive.step과 같다). 가던 goal은
+        관제의 다른 goal처럼 STOP만 거둔다."""
+        return not self.running or m.mode_wait or m.manual_hold
 
     # ---- 부르는 때 ----
     def _agent_may_start(self, m, now: float) -> bool:
@@ -365,6 +372,9 @@ class AgentWatch:
         return (str(view.station),) if view is not None and getattr(view, "station", "") else ()
 
     def _agent_ask(self, m, ep: Episode, now: float) -> None:
+        if self._agent_barred(m):  # 실패한 뒤 다시 묻는 길: 기억에서 꺼낸 행동은 틱을 기다리지 않고 나간다
+            self._agent_drop(m, ep, now, "the fleet sends no goals now")
+            return
         book = self._agent_book()
         frame = self._agent_frame(m, ep, now)
         snap = snapshot(frame)

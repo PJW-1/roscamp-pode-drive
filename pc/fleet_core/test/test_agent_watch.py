@@ -584,6 +584,59 @@ def test_losing_the_robot_while_acting_cancels_the_agent_goal():
     assert len(world.sent(CancelCmd, "pode1")) == cancels + 1
 
 
+def _stop(traffic):
+    traffic.on_run_mode("STOP")
+
+
+def _pause(traffic):
+    traffic.on_run_mode("PAUSE")
+
+
+def _manual_hold(traffic):
+    traffic.set_manual_hold("pode1", True)
+
+
+def _mode_wait(traffic):
+    traffic.set_mode_wait("pode1", True)
+
+
+def _agent_moves(world):
+    return len(world.sent(RetreatCmd, "pode1")) + len(world.sent(RelocalizeCmd, "pode1"))
+
+
+@pytest.mark.parametrize("bar", [_stop, _pause, _manual_hold, _mode_wait])
+@pytest.mark.parametrize("tool", [(C.BACK_UP, {"distance_m": 0.06}), (C.RELOCALIZE, {})])
+def test_an_answer_that_comes_while_the_fleet_sends_no_goals_is_not_followed(bar, tool):
+    world, _ = start(on())
+    give(world, [tool] * 3, latency=2.0)
+    world.obstacles.append(EXPRESS_BOX)
+    traffic = world.traffic
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 120.0)
+    before = _agent_moves(world)
+    bar(traffic)
+    world.run(8.0)
+    assert _agent_moves(world) == before
+    assert "pode1" not in traffic._agent_book().eps
+
+
+@pytest.mark.parametrize("bar", [_stop, _pause, _manual_hold, _mode_wait])
+def test_no_next_try_follows_a_failed_one_while_the_fleet_sends_no_goals(bar):
+    world, _ = start(on())
+    give(world, [(C.BACK_UP, {"distance_m": 0.06})] * 3)
+    world.obstacles.append(EXPRESS_BOX)
+    traffic = world.traffic
+    m = traffic._robots["pode1"]
+    assert world.run_until(lambda: m.goal is not None and m.goal.kind == "agent", 120.0)
+    goal_id = m.goal.id
+    before = _agent_moves(world)
+    bar(traffic)
+    if m.goal is not None:  # STOP만 가던 goal을 거둔다
+        traffic._agent_result("pode1", goal_id, False, "NAV_ABORTED")
+    world.run(8.0)
+    assert _agent_moves(world) == before
+    assert "pode1" not in traffic._agent_book().eps
+
+
 def test_an_answer_after_the_time_limit_is_not_acted_on():
     world, _ = start(on())
     give(world, [("late", {})])
