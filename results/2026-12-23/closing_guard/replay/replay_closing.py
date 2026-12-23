@@ -51,8 +51,9 @@ RUNS = {
     "1223_c2": ["pode1", "pode2", "pode3"],
     "1223_c2b": ["pode2"],
     "1223_c2c": ["pode1", "pode2", "pode3"],
+    "1223_c3": ["pode1", "pode2", "pode3"],  # 확인 전용(README 3.3절): 고르는 데 쓰지 않음
 }
-PC = {"1223_c1b": "pc_1223_c1b", "1223_c2c": "pc_1223_c2c"}
+PC = {"1223_c1b": "pc_1223_c1b", "1223_c2c": "pc_1223_c2c", "1223_c3": "pc_1223_c3"}
 P = ClosingParams()
 # 기록만(반사실): 환경 변수 CG_DROP_NO_RETURN=1이면 돌아오지 않은 레이를 obs_max 점으로 넣지 않는다(판정 바깥의 비교용)
 DROP_NO_RETURN = __import__("os").environ.get("CG_DROP_NO_RETURN") == "1"

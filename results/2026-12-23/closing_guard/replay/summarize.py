@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ORDER = ["1223_c1", "1223_c1b", "1223_c2", "1223_c2b", "1223_c2c"]
+ORDER = ["1223_c1", "1223_c1b", "1223_c2", "1223_c2b", "1223_c2c", "1223_c3"]
 CAUSES = ["turn_in_place", "wall_shelf", "self_return", "scan_gap", "other"]
 
 
