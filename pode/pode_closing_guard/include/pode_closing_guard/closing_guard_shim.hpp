@@ -154,7 +154,7 @@ protected:
 
   // ---- 알림 ----
   rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::String>::SharedPtr state_pub_;
-  std::string last_state_;  // 비어 있으면 첫 주기에 idle을 한 번 낸다(막기가 안 걸린 판도 글이 남게)
+  std::string last_state_;  // 비어 있으면 다음 주기에 지금 상태를 한 번 낸다(activate · reset 뒤, 막기가 안 걸린 goal도 글이 남게)
   int stops_{0}, dodges_total_{0}, no_room_{0}, aborts_{0};
   long blocked_cycles_{0};
   int sum_stops_{0}, sum_dodges_{0}, sum_no_room_{0}, sum_aborts_{0};

@@ -362,7 +362,7 @@ double dodgeSpeedMax(const Trace & r)
 }
 }  // namespace
 
-// 막기가 한 번도 걸리지 않은 판도 상태 글 하나(idle)는 남아, 판정이 "감싸개가 돌았다"를 볼 수 있다
+// 막기가 한 번도 걸리지 않은 goal도 상태 글 하나(idle)는 남아, 판정이 "감싸개가 돌았다"를 볼 수 있다
 TEST_F(ShimTest, PublishesIdleOnceOnTheFirstCycleSoAQuietRunIsStillSeen)
 {
   const std::string topic = "cg_state_" + tag_;
@@ -385,6 +385,14 @@ TEST_F(ShimTest, PublishesIdleOnceOnTheFirstCycleSoAQuietRunIsStillSeen)
   }
   ex.spin_some(std::chrono::milliseconds(200));
   EXPECT_EQ(*got, std::vector<std::string>{"idle"});
+  // goal이 끝나면 controller_server가 reset()을 부른다(publishZeroVelocity). 다음 goal도 조용하면 첫 주기에 idle 하나
+  shim->reset();
+  drive(*shim, sc, 20);
+  for (int i = 0; i < 100 && got->size() < 2; ++i) {
+    ex.spin_some(std::chrono::milliseconds(20));
+  }
+  ex.spin_some(std::chrono::milliseconds(200));
+  EXPECT_EQ(*got, (std::vector<std::string>{"idle", "idle"}));
 }
 
 TEST_F(ShimTest, StopModeIgnoresAWallTheRobotDrivesUpTo)

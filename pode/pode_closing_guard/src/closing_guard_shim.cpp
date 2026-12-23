@@ -241,6 +241,9 @@ void ClosingGuardShim::reset()
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
     endEpisode(clock_->now(), "reset");
+    // controller_server는 goal이 끝날 때마다 reset()을 부른다(publishZeroVelocity). 다음 goal 첫 주기에 지금 상태를
+    // 한 번 내서, 그 goal 내내 막기가 안 걸려도 상태 글이 남게 한다
+    last_state_.clear();
   }
   inner_->reset();
 }
