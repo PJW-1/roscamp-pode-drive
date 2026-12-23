@@ -206,7 +206,8 @@ main { padding: 22px 24px; }
 .map-box { min-height: 120px; margin-bottom: 28px; border: 1px dashed var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
 .map-wait { margin: 0; color: var(--sub); font-size: 13px; }
 .map-box.map-on { min-height: 0; flex-direction: column; justify-content: flex-start; padding: 8px; gap: 4px; }
-.map-svg { display: block; width: 100%; max-height: 240px; }
+/* 상한 240px. 낮은 화면(1366 x 768)에서 로봇 여섯 줄이어도 주문 진행 첫 줄이 첫 화면에 들도록 높이에 맞춰 줄임(최소 120px) */
+.map-svg { display: block; width: 100%; max-height: min(240px, max(120px, calc(100vh - 620px))); }
 .map-stale .map-svg { opacity: .45; }
 .map-pode.dim { opacity: .45; }
 .map-img-error .map-marks { display: none; }

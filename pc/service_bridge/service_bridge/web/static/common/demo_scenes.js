@@ -42,14 +42,14 @@ const trip = (trip_id, order_id, status, robot_id, items) => ({
   trip_id, order_id, status, robot_id,
   items: items.map(([product_id, q, placed]) => ({ product_id, qty_ordered: q, qty_placed: placed, qty_missing: 0 })),
 });
-const robot = (robot_id, fsm_state, fault, battery, x, y, trip_id, kind = "POD", fault_reason = "") => ({ robot_id, kind, fsm_state, fault, fault_reason, battery, x, y, trip_id });
+const robot = (robot_id, fsm_state, fault, battery, x, y, trip_id, kind = "POD", fault_reason = "", yaw = Math.PI / 2) => ({ robot_id, kind, fsm_state, fault, fault_reason, battery, x, y, yaw, trip_id });
 
 function adminModel() {
   return {
     data: {
       orders: [{ order_id: orderNo(1), status: "SHIPPED", created_at: at("09:10"), items: [{ product_id: 2, qty: 1 }] }],
       trips: [trip(tripNo(orderNo(1), 1), orderNo(1), "SHIPPED", "pode1", [[2, 1, 1]])],
-      robots: [robot("pode1", "IDLE", "NONE", 86, 1.2, 0.8, ""), robot("pode2", "IDLE", "NONE", 92, 2.4, 0.8, "")],
+      robots: [robot("pode1", "IDLE", "NONE", 86, 0.12, 0.103, ""), robot("pode2", "IDLE", "NONE", 92, 0.38, 0.103, "")],
       work_state: { system_mode: "NORMAL", central: "RUNNING" },
       stock: { items: clone(PRODUCTS) },
     },
@@ -92,11 +92,12 @@ function adminLoop(ctx) {
       if (i >= 1) t.robot_id = "pode1";
       if (status === "TRANSPORTING" || status === "SHIPPED") t.items.forEach(it => { it.qty_placed = it.qty_ordered; });
       Object.assign(pode, [
+        // 충전 자리 P-1 -> 남쪽 통로 -> 작업 도크 -> 급행 줄 -> P-1. 단계마다 방향이 다름
         { fsm_state: "IDLE", trip_id: "" },
-        { fsm_state: "MOVING", trip_id, x: 1.8 },
-        { fsm_state: "DOCKED", trip_id, x: 2.6, battery: pode.battery - 1 },
-        { fsm_state: "MOVING", trip_id, x: 3.4, battery: pode.battery - 2 },
-        { fsm_state: "IDLE", trip_id: "", x: 1.2 },
+        { fsm_state: "MOVING", trip_id, x: 1.2, y: 0.25, yaw: 0 },
+        { fsm_state: "DOCKED", trip_id, x: 1.887, y: 0.495, yaw: Math.PI / 2, battery: pode.battery - 1 },
+        { fsm_state: "MOVING", trip_id, x: 1.2, y: 0.88, yaw: Math.PI, battery: pode.battery - 2 },
+        { fsm_state: "IDLE", trip_id: "", x: 0.12, y: 0.103, yaw: Math.PI / 2 },
       ][i]);
       ctx.emit("order_changed", { order_id, status });
       ctx.emit("trip_changed", clone(t));
@@ -141,9 +142,12 @@ function manyAdmin() {
     trip(tripNo(orderNo(4), 1), orderNo(4), "SHIPPED", "pode2", [[2, 1, 1]]),
   ];
   d.robots = [
-    robot("pode1", "DOCKED", "NONE", 74, 2.6, 0.8, tripNo(orderNo(1), 1)),
-    robot("pode2", "MOVING", "NONE", 58, 3.4, 1.5, tripNo(orderNo(3), 1)),
-    robot("pode3", "ERROR", "ERROR", 31, 0.6, 2.0, ""),
+    robot("pode1", "DOCKED", "NONE", 74, 1.887, 0.495, tripNo(orderNo(1), 1)),
+    robot("pode2", "MOVING", "NONE", 58, 1.0, 0.58, tripNo(orderNo(3), 1), "POD", "", 0),
+    robot("pode3", "ERROR", "ERROR", 31, 0.6, 2.0, ""),   // 일부러 그림 밖: "지도에 없는 Pode" 줄이 보임
+    robot("arm_left", "IDLE", "NONE", 100, 0, 0, "", "ARM"),
+    robot("arm_right", "IDLE", "NONE", 100, 0, 0, "", "ARM"),
+    robot("arm_ship", "IDLE", "NONE", 100, 0, 0, "", "ARM"),
   ];
   m.nextNo = 5;
   return m;
@@ -161,7 +165,7 @@ function heldAdmin() {
   ];
   d.robots = [
     robot("pode1", "IDLE", "NONE", 86, 1.2, 0.8, ""), robot("pode2", "IDLE", "NONE", 92, 2.4, 0.8, ""),
-    robot("arm_left", "ERROR", "ERROR", 100, 0, 0, ""),
+    robot("arm_left", "ERROR", "ERROR", 100, 0, 0, "", "ARM"),
   ];
   d.alerts = [{ alert_id: 1, level: "ERROR", code: "NEGATIVE_STOCK", message: "미니멘토스 재고가 모자란 채 출고됐습니다", order_id: o1, trip_id: tripNo(o1, 1), robot_id: "pode1", product_id: 1, detail: null, created_at: at("09:35") }];
   m.nextNo = 3;
