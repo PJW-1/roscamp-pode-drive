@@ -71,6 +71,38 @@ def test_the_place_it_dodges_to_is_held_and_given_back():
     assert "O_IN" not in held(world)
 
 
+def yielding_at(x, y, zones=("HALL",)):
+    """pode1 이 zones 만 쥔 채 (x, y) 에 서서 비키는 중이라고 한 번 보고한 세계."""
+    world = Dodging(layout="v7", starts={"pode1": "P-1", "pode2": "P-2"}, params=replace(on(), yield_takes_nodes=True))
+    world.step()
+    grants = world.traffic.grants
+    for zone in grants.held_by("pode1"):
+        grants.release_zone("pode1", zone)
+    for node in grants.nodes_of("pode1"):
+        grants.release_node("pode1", node)
+    assert grants.force("pode1", list(zones), [])
+    bot = world.bots["pode1"]
+    bot.x, bot.y, world.dodge, world.said, world.trail = x, y, True, ("RECOVERING", "wait"), []
+    world.step()
+    return world
+
+
+def test_a_node_of_the_next_zone_is_held_too():
+    world = yielding_at(0.49, 0.882)  # 홀에 섰지만 급행의 O_X 에서 17 cm
+    assert world.site.zone_at(0.49, 0.882) == "HALL" and world.site.nodes["O_X"].zone != "HALL"
+    assert "O_X" in world.traffic.grants.nodes_of("pode1")
+
+
+def test_a_node_taken_outside_its_zones_is_given_back():
+    world = yielding_at(*yielding_at(0.49, 0.882).site.node_pose("GAP_S")[:2], zones=())
+    grants, bot = world.traffic.grants, world.bots["pode1"]
+    assert "GAP_S" in grants.nodes_of("pode1") and "HALL" in grants.held_by("pode1")  # 구역도 쥐어야 놓기가 돈다
+    world.dodge = False
+    bot.x -= 0.35
+    world.run(2.0)
+    assert "GAP_S" not in grants.nodes_of("pode1")
+
+
 def test_a_place_another_robot_holds_is_only_reported():
     def taken(world):
         assert world.traffic.grants.force("pode2", [], ["O_IN"])

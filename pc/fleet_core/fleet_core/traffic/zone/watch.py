@@ -90,15 +90,19 @@ class Watch:
         if zone is None or self.site.zones[zone].kind != SHARED:
             ep.clear()
             return
-        for node in self.site.nodes_in(zone):
+        near, zones = self.params.node_clear_m, [zone]  # 선 구역도 쥐어야 떠난 뒤 놓기가 돈다(_may_release)
+        if m.name in self._cleaners:  # 청소 로봇의 놓기(_clean_release)는 clean_reach_m 안에 들었던 지점만 보고, 구역은 보지 않는다
+            near, zones = min(near, self.params.clean_reach_m), []
+        for node in self.site.nodes:  # 옆 구역의 지점도 본다
             holder = self.grants.node_holder(node)
-            if holder == m.name or self._gap(m, node) >= self.params.node_clear_m:
+            if holder == m.name or self._gap(m, node) >= near:
                 continue
-            if self.grants.force(m.name, [], [node]):
+            if self.grants.force(m.name, zones, [node]):
                 self._event("INFO", "LOCAL_YIELD", f"holds {node} where it stands", m.name)
             elif node not in (ep.noted or ()):
                 ep.noted = (*(ep.noted or ()), node)
-                self._event("WARN", "LOCAL_YIELD", f"stands on {node}, which {holder} holds", m.name)
+                self._event("WARN", "LOCAL_YIELD", f"stands on {node}, which {holder or 'nobody'} holds"
+                            f"{'' if holder else f', and {zone} is full'}", m.name)
 
     # ---- NAV_GOAL로 붙어서 멈춘 두 로봇 떼어 놓기 ----
     def _watch_near(self, now: float) -> None:

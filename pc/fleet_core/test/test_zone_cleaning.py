@@ -265,17 +265,32 @@ def test_local_yield_is_not_counted():
     assert w.events("CLEAN_DETOUR")
 
 
+def test_a_dodging_cleaner_does_not_keep_a_node_at_the_edge_of_its_reach():
+    """clean_reach_m(0.18) 과 node_clear_m(0.20) 사이에서 쥔 지점은 청소의 놓기가 보지 않는다: 쥐지 않는다."""
+    w = World(params=replace(load_params(), yield_takes_nodes=True))
+    k, a, b, line = w.to_line()
+    grants, me = w.t.grants, CLEANER_NAME
+    node = next(n for n in w.site.nodes_in("HALL") if not grants.node_holder(n) and math.dist(w.site.node_pose(n)[:2], a) > 0.4)
+    x, y = w.site.node_pose(node)[:2]
+    w.t.on_robot_state(me, x + 0.19, y, 0.0, "RECOVERING", local_yield="backup")
+    w.pos[me] = w.at(a, b, 0.1)
+    for _ in range(10):
+        w.step()
+    assert node not in grants.nodes_of(me)
+
+
 @pytest.mark.parametrize("takes", [False, True])
 def test_a_dodging_cleaner_holds_the_node_it_stands_by_until_it_leaves(takes):
     w = World(params=replace(load_params(), yield_takes_nodes=takes))
     k, a, b, line = w.to_line()
     grants, me = w.t.grants, CLEANER_NAME
+    zones = grants.held_by(me)
     far = [n for n in w.site.nodes_in("HALL") if not grants.node_holder(n) and math.dist(w.site.node_pose(n)[:2], a) > 0.4]
     for _ in range(3):
         w.now += 0.1
         w.t.on_robot_state(me, *w.site.node_pose(far[0])[:2], 0.0, "RECOVERING", local_yield="backup")
         w.out += w.t.tick()
-    assert (far[0] in grants.nodes_of(me)) == takes
+    assert (far[0] in grants.nodes_of(me)) == takes and grants.held_by(me) == zones  # 구역은 하던 대로 둔다
     w.pos[me] = w.at(a, b, 0.1)
     for _ in range(10):
         w.step()
