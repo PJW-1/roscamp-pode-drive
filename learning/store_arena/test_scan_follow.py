@@ -211,3 +211,22 @@ def test_straighten_undoes_the_spin():
     skew = w[:, None] * tg.SPIN_S * (torch.arange(tg.RAYS) / tg.RAYS - 0.5)
     rel = tg.ray_angles(tg.RAYS)[None]
     assert torch.allclose(tg.straighten(rel - skew, w), rel, atol=1e-6)
+
+
+def test_one_camera_box_on_two_clusters_keeps_the_track():
+    """실물: 화면 상자 하나가 깊이가 다른 두 덩어리에 사람을 붙인다 (검출은 각도로만 짝지음)."""
+    fol = sf.ScanFollow(1, "cpu")
+    for i in range(30):
+        labels(fol, 0.1 * i, [(0.4, 0.0, True), (1.0, 0.05, True)])
+        scan(fol, 0.1 * i + 0.01, [(0.4, 0.0), (1.0, 0.05)])
+        xy, _, _, _ = fol.state(f64(0.1 * i + 0.02))
+        assert abs(float(xy[0, 0]) - 0.4) < 0.02
+
+
+def test_unknown_clusters_do_not_vote():
+    fol = sf.ScanFollow(1, "cpu")
+    t = born(fol)
+    before = fol.vote.clone()
+    fol.labels(f64(t + 0.1), torch.tensor([[[1.0, 0.0]]]), torch.zeros(1, 1, dtype=torch.bool),
+               torch.ones(1, 1, dtype=torch.bool), det_named=torch.zeros(1, 1, dtype=torch.bool))
+    assert torch.equal(fol.vote, before)

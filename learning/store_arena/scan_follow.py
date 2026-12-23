@@ -156,9 +156,13 @@ class ScanFollow:
         self.h_xy = torch.where(m[:, None, None], hx, self.h_xy)
 
     # ---- 카메라 검출: 종류표 · 새 추적 ----
-    def labels(self, det_t, det_xy, det_person, det_on) -> None:
-        """이번에 도착한 검출. det_t (n,) 찍힌 시각, det_xy (n, D, 2) odom, det_person · det_on (n, D)."""
+    def labels(self, det_t, det_xy, det_person, det_on, det_named=None) -> None:
+        """이번에 도착한 검출. det_t (n,) 찍힌 시각, det_xy (n, D, 2) odom, det_person · det_on (n, D).
+        가까운 순서로 준다 (새 추적은 앞의 것에서 시작). det_named (n, D): 카메라 상자와 짝지은 것
+        (실물의 unknown 은 False). 짝이 없는 덩어리는 놓침과 같으므로 종류표에 넣지 않는다."""
         det_xy = det_xy.double()
+        if det_named is not None:
+            det_on = det_on & det_named
         j = (self.h_t - det_t[:, None]).abs().argmin(1)
         rows = torch.arange(self.n, device=self.device)
         was = self.h_xy[rows, j]
@@ -180,6 +184,9 @@ class ScanFollow:
         self.far_xy = torch.where((same & det_person[rows, fk])[:, None], det_xy[rows, fk], self.far_xy)
         away = off & det_person
         first = away.float().argmax(1)
+        # 같은 프레임이 지금 추적도 사람이라고 하면 다른 자리는 세지 않는다 (상자 하나가 두 덩어리에 붙음)
+        away = away & ~(hit & person)[:, None]
+        self.far = torch.where(hit & person, 0, self.far)
         fresh = away.any(1) & (self.far == 0) & ~same
         self.far = torch.where(fresh, 1, self.far)
         self.far_xy = torch.where(fresh[:, None], det_xy[rows, first], self.far_xy)

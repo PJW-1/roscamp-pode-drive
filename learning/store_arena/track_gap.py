@@ -149,7 +149,8 @@ def replay(run_dir, seed, params=None, env0=0, max_env=None):
             hp = hist[src % cam.slots, rows]
             a = hp[:, 2:3] + bb
             dxy = hp[:, None, :2] + dd[..., None] * torch.stack((torch.cos(a), torch.sin(a)), -1)
-            fol.labels(src.double() * dt, dxy, person, on)
+            near = torch.where(on, dd, float("inf")).argsort(1)  # 가까운 순서 (참 물체 번호가 새지 않게)
+            fol.labels(src.double() * dt, dxy.gather(1, near[..., None].expand(-1, -1, 2)), person.gather(1, near), on.gather(1, near))
             last_cam = torch.where((on[:, 0] & person[:, 0]), src.double() * dt, last_cam)
         if t % SCAN_EVERY == 0:
             ang = yaw[:, None] + straighten(rel, w[t] * w_gain)
@@ -252,10 +253,15 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--env0", type=int, default=0, help="이 env 부터")
     ap.add_argument("--max_env", type=int, default=None, help="이 env 앞까지")
+    ap.add_argument("--pool", action="store_true", help="기록들을 합쳐 한 번에 채점")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     out = {}
-    for r in a.runs:
+    if a.pool:
+        gs = [replay(r, a.seed, env0=a.env0, max_env=a.max_env) for r in a.runs]
+        out["pooled"] = score({k: v if k == "dt" else np.concatenate([g[k] for g in gs], 1) for k, v in gs[0].items()})
+        print(a.runs, json.dumps(out["pooled"]), flush=True)
+    for r in () if a.pool else a.runs:
         out[os.path.basename(os.path.normpath(r))] = s = score(replay(r, a.seed, env0=a.env0, max_env=a.max_env))
         print(r, json.dumps(s), flush=True)
     if a.out:
