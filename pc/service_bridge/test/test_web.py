@@ -399,6 +399,18 @@ def test_stock_resend_coalesced_and_skipped_when_same(client, conn, seeded):
         assert drain(wc, 0.7) == []
 
 
+def test_admin_snapshot_carries_yaw_and_null(client, seeded):
+    client.app.state.robots.put([{"robot_id": "pode1", "kind": "POD", "fsm_state": "IDLE", "fault": "NONE",
+                                  "battery": None, "x": 0.12, "y": 0.103, "yaw": 1.57, "trip_id": ""}])
+    with client.websocket_connect("/ws/admin") as wa:
+        first = recv(wa)
+    assert first["type"] == "snapshot"
+    r = client.get("/api/snapshot?view=admin")
+    assert r.status_code == 200
+    for row in (first["data"]["robots"][0], r.json()["robots"][0]):   # WS · REST 둘 다
+        assert row["yaw"] == 1.57 and row["battery"] is None
+
+
 def test_robots_throttled(client, seeded):
     box = client.app.state.robots
     acc = seeded["accounts"]["tester"]
@@ -809,7 +821,8 @@ def test_get_admin_command(client, conn, seeded):
     posted = _cmd(client, seeded, key=key, trip_id=trip).json()
     r = client.get(f"/api/admin/commands/{key}")
     assert r.status_code == 200
-    assert r.json() == {**posted, "trip_status": "HELD"}
+    assert "detail" not in posted
+    assert r.json() == {**posted, "trip_status": "HELD", "detail": ""}
     r = client.get(f"/api/admin/commands/{uuid.uuid4()}")
     assert (r.status_code, r.json()["code"]) == (404, "UNKNOWN_REQUEST")
 
