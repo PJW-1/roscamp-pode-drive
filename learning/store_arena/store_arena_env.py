@@ -1320,9 +1320,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
                 self.person_vel_out = torch.zeros_like(out) if self.arena.person_vel_ablate else out
             if self.person_mem is not None:
                 vm = self.vision
-                det = vm.last_det & (vm.kind == vsim.PERSON)
                 self.person_mem_out = self.person_mem.step(
-                    self.episode_length_buf, xy, yaw, det, vm.stamp_step, vm.dist, vm.bearing
+                    self.episode_length_buf, xy, yaw, vm.last_det, vm.kind == vsim.PERSON, vm.stamp_step, vm.dist, vm.bearing
                 )
             self._vision_due = False
         return self.vision_out

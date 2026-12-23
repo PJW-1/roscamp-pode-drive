@@ -29,14 +29,20 @@ SPEC = dataclasses.replace(ts.SPEC, **FULL)
 OLD = dataclasses.replace(SPEC, person_mem_obs=0)
 
 
-def run(m, k, xy, yaw, det=False, src=0, dist=0.0, bearing=0.0):
+def run(m, k, xy, yaw, det=False, src=0, dist=0.0, bearing=0.0, person=True):
     n = len(m.at)
     one = lambda v, t: torch.full((n,), v, dtype=t)  # noqa: E731
     return m.step(one(k, torch.long), torch.tensor([xy] * n, dtype=torch.float32), one(yaw, torch.float32),
-                  one(det, torch.bool), one(src, torch.long), one(dist, torch.float32), one(bearing, torch.float32))
+                  one(det, torch.bool), one(person, torch.bool), one(src, torch.long), one(dist, torch.float32),
+                  one(bearing, torch.float32))
 
 
-def test_the_place_stays_put_in_the_world_while_the_robot_moves_and_turns():
+@pytest.fixture
+def one_is_enough(monkeypatch):
+    monkeypatch.setattr(pm, "VOTE_N", 1)  # 자리 계산만 보는 시험: 탐지 하나로도 기억함
+
+
+def test_the_place_stays_put_in_the_world_while_the_robot_moves_and_turns(one_is_enough):
     m = pm.PersonMemory(1, DT, 9, "cpu")
     assert torch.equal(run(m, 0, (0.0, 0.0), 0.0), torch.zeros(1, 4))  # 본 적 없음
     out = run(m, 1, (0.0, 0.0), 0.0, True, 1, 0.36, 0.0)  # 앞 0.36 m 표면 + 반지름 0.04 = 0.40
@@ -49,7 +55,7 @@ def test_the_place_stays_put_in_the_world_while_the_robot_moves_and_turns():
     assert torch.allclose(out[:, :2], torch.tensor([[0.2, 0.0]]), atol=1e-6)
 
 
-def test_a_late_frame_uses_the_pose_when_it_was_taken():
+def test_a_late_frame_uses_the_pose_when_it_was_taken(one_is_enough):
     m = pm.PersonMemory(1, DT, 9, "cpu")
     for k in range(6):
         run(m, k, (0.02 * k, 0.0), 0.0)
@@ -59,7 +65,7 @@ def test_a_late_frame_uses_the_pose_when_it_was_taken():
     assert again[0, 0].item() == pytest.approx(0.44, abs=1e-6)
 
 
-def test_it_is_forgotten_after_the_limit_and_at_a_reset():
+def test_it_is_forgotten_after_the_limit_and_at_a_reset(one_is_enough):
     m = pm.PersonMemory(2, DT, 9, "cpu")
     run(m, 0, (0.0, 0.0), 0.0, True, 0, 0.3, 0.0)
     last = round(ts.PERSON_MEM_MAX_S / DT)
@@ -73,7 +79,20 @@ def test_it_is_forgotten_after_the_limit_and_at_a_reset():
     assert out[1, 3] == 1
 
 
-def test_reset_works_after_a_step_in_inference_mode():
+def test_the_kind_is_decided_by_most_of_the_last_frames_at_the_same_place():
+    m = pm.PersonMemory(1, DT, 9, "cpu")
+    for k in range(5):
+        assert run(m, k, (0.0, 0.0), 0.0, True, k, 0.5)[0, 3] == 0  # 여섯째 탐지부터 믿음
+    assert run(m, 5, (0.0, 0.0), 0.0, True, 5, 0.5)[0, 3] == 1
+    for k in range(6, 26):  # 사람이 안 보이고 더 가까운 상자가 다섯 프레임에 한 번 사람으로 잘못 불림
+        out = run(m, k, (0.0, 0.0), 0.0, True, k, 0.2, 0.6, person=k % 5 == 0)
+    assert out[0, 0].item() == pytest.approx(1.08, abs=1e-5) and out[0, 1] == 0  # 앞 0.54 m 그대로
+    m.reset(torch.tensor([0]))
+    for k in range(5):
+        assert run(m, k, (0.0, 0.0), 0.0, True, k, 0.5)[0, 3] == 0  # 지난 에피소드의 표는 세지 않음
+
+
+def test_reset_works_after_a_step_in_inference_mode(one_is_enough):
     m = pm.PersonMemory(2, DT, 9, "cpu")
     with torch.inference_mode():
         run(m, 0, (0.0, 0.0), 0.0, True, 0, 0.3, 0.0)
@@ -96,11 +115,36 @@ def test_it_follows_the_noisy_vision_model_to_a_few_centimeters():
                                                   torch.ones(n, 1, dtype=torch.bool), lidar, vm.fov_half)
         step = torch.full((n,), k)
         vm.step(step, dist, bearing, vis, torch.zeros(n, 1, dtype=torch.long))
-        out = m.step(step, xy, yaw, vm.last_det & (vm.kind == vsim.PERSON), vm.stamp_step, vm.dist, vm.bearing)
+        out = m.step(step, xy, yaw, vm.last_det, vm.kind == vsim.PERSON, vm.stamp_step, vm.dist, vm.bearing)
     assert not vis.any() and (out[:, 3] == 1).all()
     err = out[:, :2] * ts.PERSON_MEM_SCALE_M - torch.tensor([0.1, 0.0])
     assert err.abs().quantile(0.95) < 0.03 and err.mean(0).abs().max() < 0.005
     assert (out[:, 2] > 0.1).all()  # 1 s 넘게 못 봄
+
+
+def test_a_box_that_is_sometimes_called_a_person_does_not_replace_the_person():
+    """Isaac 점검(12-23 09:10)에서 틀린 자리의 까닭: 사람이 안 보이는 동안 상자가 프레임의 5 ~ 15 % 에서 사람으로 불림."""
+    n = 256
+    vm = vsim.VisionModel(n, 2, DT, "cpu", seed=5)
+    vm.reset(torch.arange(n))
+    m = pm.PersonMemory(n, DT, vm.slots, "cpu")
+    lidar, two = torch.full((n, 360), 5.0), torch.zeros(n, 2)
+    on, radius = torch.ones(n, 2, dtype=torch.bool), torch.tensor([0.04, 0.07]).expand(n, 2)
+    xy, yaw = torch.zeros(n, 2), torch.zeros(n)
+    kind = torch.tensor([vsim.PERSON, vsim.CART]).expand(n, 2)
+    wrong = 0.0
+    for k in range(400):
+        side = 0.0 if k < 60 else 1.0  # 3 s 보인 뒤 옆으로 나가 안 보임
+        cen = torch.tensor([[0.5, side], [0.9, 0.1]]).expand(n, 2, 2)
+        dist, bearing, vis = vsim.candidate_truth(xy, yaw, cen, two, torch.zeros(n, 2, 2), radius, on, lidar, vm.fov_half)
+        step = torch.full((n,), k)
+        vm.step(step, dist, bearing, vis, kind)
+        out = m.step(step, xy, yaw, vm.last_det, vm.kind == vsim.PERSON, vm.stamp_step, vm.dist, vm.bearing)
+        if k == 60:
+            assert (out[:, 3] == 1).float().mean() > 0.99
+        if k > 80:
+            wrong += ((out[:, :2] * ts.PERSON_MEM_SCALE_M - torch.tensor([0.5, 0.0])).norm(dim=-1) > 0.15).float().mean().item() / 319
+    assert wrong < 0.03
 
 
 def test_layout_block_and_mirror():
@@ -170,7 +214,7 @@ def test_the_environment_feeds_resets_and_shows_the_block():
     assert re.search(r"if self\.person_mem is not None:\n\s+self\.person_mem\.reset\(env_ids\)", s)
     call = s[s.index("self.person_mem_out = self.person_mem.step(") :]
     names = re.findall(r"[\w.]+", call[call.index("step(") + 5 : call.index(")")])
-    assert names == ["self.episode_length_buf", "xy", "yaw", "det", "vm.stamp_step", "vm.dist", "vm.bearing"]
-    assert list(inspect.signature(pm.PersonMemory.step).parameters)[1:] == ["step", "xy", "yaw", "det", "src", "dist", "bearing"]
-    assert "det = vm.last_det & (vm.kind == vsim.PERSON)" in s
+    assert names == ["self.episode_length_buf", "xy", "yaw", "vm.last_det", "vm.kind", "vsim.PERSON", "vm.stamp_step", "vm.dist",
+                     "vm.bearing"]
+    assert list(inspect.signature(pm.PersonMemory.step).parameters)[1:] == ["step", "xy", "yaw", "det", "person", "src", "dist", "bearing"]
     assert "person_mem=self.person_mem_out if self.person_mem is not None else None" in s
