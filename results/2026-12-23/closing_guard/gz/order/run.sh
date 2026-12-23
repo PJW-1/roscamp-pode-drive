@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# 단계 4(README 2.4) 한 판: run.sh <판 이름> <자리 번호 1~5> <칸 off|stop|dodge> [view]   넷째 인자 view면 Gazebo 창과 rviz
+# 바탕은 test/real1217-gz-2026-12-18의 results/2026-12-18/real1217_gz/run.sh. 다른 점
+# - 코드는 SRC(감싸개 · closing_guard launch 인자 · 시뮬 연결(4152efb5b)이 든 병합 가지의 빌드). 칸은 closing_guard:=<칸>
+# - 프로필 real_1217.conf 그대로(오늘 값: EARLY_YIELD=1 · AMCL_REFRESH=1 · NAV_PROGRESS_S=3.0 · NAV_PLANNER=smac2d 포함)를
+#   시뮬 인자로 옮긴다. 시뮬이 따라 하지 못하는 실물 스위치: VISION_LINK(카메라 · 검출 노드 없음), IMU_REC(녹화만),
+#   CPU 줄이기 스위치(보드용), 도킹(시뮬 대역)
+# - 사람 모형 하나(person.py)가 남쪽 진열대 틈을 오간다. 자세는 <판>/person.csv
+# - bag에 /podeN/closing_guard/state를 더하고, 뜬 뒤 controller_server · planner_server의 실제 값을 live_params.txt에 적는다
+# 환경 값: SRC, GZ_OUT(기본 ~/gz_runs/closing_guard_1223/order), CG_DOMAIN(기본 63), CG_WALL_LIMIT_S(기본 2400),
+#   CG_PROFILE_SRC(프로필 · make_params를 읽을 저장소, 기본 SRC. 감싸개 없는 옛 빌드로 도구 확인할 때만 이 저장소로 준다)
+# 무거운 작업 잠금 둘(.heavy_run.lock, .heavy_run.lock2)을 판마다 함께 쥔다: Gazebo는 한 번에 하나
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+export SRC=${SRC:-$HOME/gg_build/closing_guard_1223/src}
+PSRC=${CG_PROFILE_SRC:-$SRC}
+ROOT=${GZ_OUT:-$HOME/gz_runs/closing_guard_1223/order}; NAME=$1; LAYOUT=$2; ARM=$3; GUI=false; RVIZ=none
+[ "${4:-}" = view ] && GUI=true RVIZ=fleet
+OUT=$ROOT/$NAME
+[ -n "$NAME" ] && [[ $LAYOUT =~ ^[1-5]$ ]] && [[ $ARM =~ ^(off|stop|dodge)$ ]] || { echo "usage: run.sh <name> <layout 1..5> <off|stop|dodge> [view]"; exit 2; }
+[ ! -e "$OUT" ] || { echo "$OUT already there"; exit 2; }
+mkdir -p "$ROOT"
+exec 7>>"$HOME/ros2camp/.heavy_run.lock" 6>>"$HOME/ros2camp/.heavy_run.lock2"
+echo "waiting for the heavy locks $(date +%T)"
+flock -w "${LOCK_WAIT_S:-86400}" 7 && flock -w "${LOCK_WAIT_S:-86400}" 6 || { echo "no heavy lock, stop"; exit 3; }
+echo "locks taken $(date +%T)"
+if pgrep -f "gz sim|ros2 launch" > /dev/null; then echo "another Gazebo is running without the lock:"; pgrep -af "gz sim|ros2 launch" | cut -c1-160; exit 3; fi
+source /mnt/c/Users/pjw/ros2camp/wt/w6_env.sh; source "$SRC/install/local_setup.bash" || exit 1
+unset ROS_LOCALHOST_ONLY ROS_STATIC_PEERS ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT FASTRTPS_DEFAULT_PROFILES_FILE RMW_IMPLEMENTATION
+export ROS_DOMAIN_ID=${CG_DOMAIN:-63} ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST GALLIUM_DRIVER=d3d12 GZ_PARTITION=closing_guard_$$
+# 실물 키트와 같은 차례로 읽는다: 설정 파일(청소 2바퀴) 다음에 프로필
+KIT=$PSRC/tools/real_pode/transport_cleaner
+export CONF=$PSRC/results/2026-12-17/real_3robot/hosts.conf PROFILE=$KIT/real_1217.conf
+source "$KIT/conf.sh" || exit 1; source "$KIT/fleet_params.sh" || exit 1
+# 프로필의 로봇 쪽 스위치가 아래 시뮬 인자와 같은지 본다(바뀌면 시뮬 인자를 고친 뒤 이 글을 고친다)
+cg=${CLOSING_GUARD:-}; [[ $cg =~ ^(0|off)$ ]] && cg=
+got="$NAV_CTL/${NAV_PLANNER:-}/${LOCAL_INFLATION:-}/$AISLE_FIRST$KEEP_TIMED$PLAN_FAIL_RETRY$RPP_CENTER$KEEPOUT_ESCAPE$CLEANER_NAV$POSE_HOLD$EKF$SCAN_DESKEW/$AMCL_ALPHA/${CLEANER_PLAN_KEEP:-}/$CLEAN_MAX_LAPS/${NAV_PROGRESS_S:-}/${MPPI_REGEN:-}/${EARLY_YIELD:-}${AMCL_REFRESH:-}${VISION_LINK:-}/$cg/${KEEP_NEAR_M:-}"
+[ "$got" = "a3g/smac2d//011111100/0.05//2/3.0/0/111//" ] || { echo "real profile changed: $got"; exit 1; }
+# 운반 로봇: A3g · Smac 2D · 진행 검사 3 s · 길 유지 시간 조건 · 길 실패 재시도 · 통로 가운데 · 금지 구역 탈출.
+# 청소 로봇: A3g(CLEANER_NAV=1), 길 유지 끔, NavFn. 모든 로봇: 마지막 자세 보내기 · 닿기 전 양보 · 서 있는 동안 AMCL 다시 맞추기
+DRIVE="goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g cleaner_goal_controller:=true plan_keep_timed:=true cleaner_plan_keep:=false
+  fsm_plan_fail_retry:=true rpp_center:=true keepout_escape:=true fsm_hold_last_pose:=true fsm_early_yield:=true fsm_amcl_refresh:=true
+  closing_guard:=$ARM"
+mkdir -p "$OUT" && cd "$OUT" || exit 1
+python3 "$HERE/layout.py" "$LAYOUT" > obstacles.yaml && SRC=$PSRC python3 "$HERE/nav_values.py" "$AMCL_ALPHA" nav.yaml &&
+  SRC=$PSRC python3 "$HERE/nav_after.py" "${NAV_PROGRESS_S:-}" "${MPPI_REGEN:-}" "${NAV_PLANNER:-}" after.yaml > after.txt &&
+  make_params "$PSRC/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$OUT/fleet_params.yaml" 2> params.txt || { cat params.txt; exit 1; }
+echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
+echo "$NAME layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head" 2>/dev/null) profile_src $PSRC script $(git -C "$HERE" rev-parse --short HEAD 2>/dev/null) start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
+setsid ros2 bag record -s mcap -o "$OUT/bag" --compression-mode file --compression-format zstd \
+  -e '^/pode[123]/(plan|plan_kept|move_plan|cmd_vel|amcl_pose|state|sim/truth|global_costmap/costmap|closing_guard/state)$|^/central/events$' > bag.log 2>&1 7>&- 6>&- & bag=$!
+setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$HERE/gz_v7_6.yaml" sim_dock_stub:=true cleaners:=pode3 \
+  gui:=$GUI rviz:=$RVIZ monitor:=false fleet_record:=true nav_log_level:=info fleet_params_file:="$OUT/fleet_params.yaml" \
+  nav_overrides:="$OUT/nav.yaml" transport_nav_after:="$OUT/after.yaml" result_dir:="$OUT" $DRIVE > launch.log 2>&1 7>&- 6>&- & lau=$!
+mon=; per=; echo "launch $lau bag $bag" > pids.txt
+stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
+               kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
+trap 'echo "signal: stopping"; stop_group "$per"; stop_group "$mon"; stop_group $lau; stop_group $bag; exit 130' INT TERM HUP
+python3 "$HERE/place.py" "$OUT" 90 > place.txt 2>&1 || { echo "no obstacles"; cat place.txt; stop_group $lau; stop_group $bag; exit 1; }
+setsid python3 "$HERE/person.py" "$OUT" 90 > person.log 2>&1 7>&- 6>&- & per=$!
+echo "person $per" >> pids.txt
+t0=$(date +%s); end=""; done_at=; limit=${CG_WALL_LIMIT_S:-2400}
+while kill -0 $lau 2>/dev/null; do
+  now=$(date +%s); avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); echo "$((now - t0)) $avail" >> mem.txt
+  if [ -z "$mon" ] && grep -q "fleet_manager_node-[0-9]*\]: process started" launch.log; then
+    setsid python3 "$HERE/monitor_laps.py" --ros-args -r __node:=scenario_monitor -p use_sim_time:=true -p map_file:=v7 \
+      -p scenario_file:="$HERE/gz_v7_6.yaml" -p params_file:="$OUT/fleet_params.yaml" -p result_dir:="$OUT" > monitor.log 2>&1 7>&- 6>&- & mon=$!
+    echo "monitor $mon" >> pids.txt; echo "fleet started at $((now - t0)) s"
+    # 로봇마다 실제로 뜬 값(유효 판 조건, judge.py live_problems): 감싸개 · 진행 검사 · 계획기. 20 s 뒤 묻고 못 찾으면 세 번까지 다시
+    ( sleep 20; for r in pode1 pode2 pode3; do
+        for k in controller_server:progress_checker.plugin controller_server:progress_checker.closing_guard_inner_progress_checker \
+            controller_server:progress_checker.movement_time_allowance controller_server:FollowPathMPPI_G_settle_A3_e_f_g.plugin \
+            controller_server:FollowPathMPPI_G_settle_A3_e_f_g.closing_guard_mode \
+            controller_server:FollowPathMPPI_G_settle_A3_e_f_g.closing_guard_inner_controller planner_server:GridBased.plugin; do
+          for try in 1 2 3 4; do got=$(timeout 20 ros2 param get /$r/${k%%:*} ${k#*:} 2>&1 | tr '\n' ' ')
+            [[ -z $got || $got == *"Node not found"* ]] || break; sleep 3; done
+          echo "$r $k $got"; done; done > live_params.txt 7>&- 6>&- ) &
+  fi
+  [ "$avail" -lt 1800 ] && { end="MEMSTOP $avail MB"; break; }
+  [ $((now - t0)) -ge "$limit" ] && { end="$limit s limit"; break; }
+  [ -z "$mon" ] && [ $((now - t0)) -ge 240 ] && { end="fleet did not start in 240 s"; break; }
+  if [ -n "$mon" ] && ! kill -0 "$mon" 2>/dev/null; then
+    [ -n "$done_at" ] || { done_at=$now; echo "monitor ended at $((now - t0)) s: $(grep -oE 'scenario (PASS|FAIL).*' monitor.log | cut -c1-120)"; }
+    [ $((now - done_at)) -ge $([ $GUI = true ] && echo 40 || echo 3) ] && { end="finished"; break; }
+  fi
+  sleep 1
+done
+[ -n "$end" ] || end="launch died"
+echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
+stop_group "$per"; stop_group "$mon"; stop_group $lau
+# 녹화기는 부하가 있으면 끝맺기(요약 · zstd 압축 · metadata.yaml)에 25 s보다 오래 걸린다(mppi_stuck p_2d 180 s 넘게)
+kill -INT -- "-$bag" 2>/dev/null; for _ in $(seq 300); do kill -0 $bag 2>/dev/null || break; sleep 1; done; stop_group $bag; sleep 5
+pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140
+python3 "$HERE/judge.py" "$OUT" > judge.txt 2>&1; tail -n 14 judge.txt
