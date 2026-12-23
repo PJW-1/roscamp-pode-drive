@@ -6,6 +6,8 @@
 
 [step1.sh](step1.sh) 하나를 관제 PC(192.168.2.252)에서 돌린다. 실물 판과 같은 `vision.sh run pode1`로 검출과 속도 계산을 띄우고, `pode/pode_vision/scripts/track_check.py`로 세 번 받는다: 아무도 없을 때 5 s, 서 있는 사람 12 s, 지나가는 사람 20 s. 끝나면 여기서 띄운 것만 끈다. 로봇에는 `~/nav2fleet_real`의 `bringup_only.launch.py`(라이다 · 바퀴 위치)와 카메라 송출만 켠다.
 
+pode1에서는 우리 묶음 `~/ifp_1216/nav2fleet_real`(12-16 배포)의 기본 노드만 켠다. 홈의 `~/nav2fleet_real`은 다른 사람 것이라 켜지 않고, 우리 묶음이 없으면 멈춘다(12-23에 고침. 그 전 `step1.sh`는 홈의 것을 켰다).
+
 ## 2. 판 전 기준 (결과를 본 뒤 바꾸지 않는다)
 
 값은 `pode/pode_vision/README.md` 5.2.1절 6 · 7번의 기대 값에서 왔다. 그 절의 `valid` `true`는 위치 추정(AMCL)이 있을 때의 기대라 이 단계에서는 보지 않는다(주행 노드를 띄우지 않아 틀은 `odom`, 유효는 0이 정상이다).
