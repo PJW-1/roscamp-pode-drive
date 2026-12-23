@@ -87,8 +87,8 @@ setsid ros2 bag record -s mcap -o "$OUT/bag" --compression-mode file --compressi
 setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$OUT/scenario.yaml" sim_dock_stub:=true cleaners:=pode3 \
   gui:=$GUI rviz:=$RVIZ monitor:=false fleet_record:=true nav_log_level:=info fleet_params_file:="$OUT/fleet_params.yaml" \
   nav_overrides:="$OUT/nav.yaml" transport_nav_after:="$OUT/after.yaml" result_dir:="$OUT" $DRIVE > launch.log 2>&1 7>&- 6>&- & lau=$!
-mon=; inj=; vis=; echo "launch $lau bag $bag gate $gate" > pids.txt
-trap 'echo "signal: stopping"; stop_group "$inj"; stop_group "$mon"; for v in $vis; do stop_group $v; done; stop_group $lau; stop_bag; stop_group $gate; exit 130' INT TERM HUP
+mon=; inj=; vis=; live=; echo "launch $lau bag $bag gate $gate" > pids.txt
+trap 'echo "signal: stopping"; stop_group "$inj"; stop_group "$mon"; for v in $vis; do stop_group $v; done; [ -z "$live" ] || kill "$live" 2>/dev/null; stop_group $lau; stop_bag; stop_group $gate; exit 130' INT TERM HUP
 python3 "$HERE/place.py" "$OUT" 90 > place.txt 2>&1 || { echo "no obstacles"; cat place.txt; stop_group $lau; stop_bag; stop_group $gate; exit 1; }
 t0=$(date +%s); end=""; done_at=
 while kill -0 $lau 2>/dev/null; do
@@ -101,12 +101,9 @@ while kill -0 $lau 2>/dev/null; do
       for r in pode1 pode2 pode3; do setsid $VISION_STANDIN_CMD $r > "vision_$r.log" 2>&1 7>&- 6>&- & vis="$vis $!"; done
     fi
     echo "monitor $mon inject $inj vision$vis" >> pids.txt; echo "fleet started at $((now - t0)) s"
-    # 운반 로봇 · 청소 로봇에 실제로 뜬 진행 검사 · 계획기 값(유효 판 조건, README 2.6)
-    ( sleep 20; for r in pode1 pode2 pode3; do for k in "controller_server progress_checker.plugin" "controller_server progress_checker.movement_time_allowance" \
-        "planner_server GridBased.plugin" "planner_server GridBased.cost_travel_multiplier" "${GUARD_LIVE[@]}"; do set -- $k
-        for try in 1 2 3 4; do got=$(timeout 20 ros2 param get /$r/$1 $2 2>&1 | tr '\n' ' ')
-          [[ $got != *"value is:"* ]] || break; sleep 3; done
-        echo "$r $1 $2 $got"; done; done > live_params.txt 7>&- 6>&- ) &
+    # 운반 로봇 · 청소 로봇에 실제로 뜬 진행 검사 · 계획기 값(유효 판 조건, README 2.6). 1분 안에 끝난다(live_params.py)
+    ( sleep 20; exec timeout -k 5 90 python3 "$HERE/live_params.py" pode1,pode2,pode3 "controller_server progress_checker.plugin" "controller_server progress_checker.movement_time_allowance" \
+        "planner_server GridBased.plugin" "planner_server GridBased.cost_travel_multiplier" "${GUARD_LIVE[@]}" ) > live_params.txt 2> live_params.log 7>&- 6>&- & live=$!
   fi
   [ $((now - t0)) -lt "${top:-0}" ] || { top=$((now - t0 + 60)); echo "$((now - t0)) s $(grep -E '^(AnonPages|Shmem|SUnreclaim|Cached):' /proc/meminfo | tr -s ' \n' ' ')"; ps -eo rss=,args= --sort=-rss | head -8 | cut -c1-120; } >> top.txt
   [ "$avail" -lt 1800 ] && { end="MEMSTOP $avail MB"; break; }
@@ -124,6 +121,8 @@ while kill -0 $lau 2>/dev/null; do
 done
 [ -n "$end" ] || end="launch died"
 echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
+# 일찍 끝난 판도 값을 다 적은 뒤에 끈다: 로봇이 바로 격리돼 짧게 끝난 판만 무효가 되면 못 푼 판을 골라 버리게 된다
+[ -z "$live" ] || wait "$live"
 stop_group "$inj"; for v in $vis; do stop_group $v; done; stop_group "$mon"; stop_group $lau
 stop_bag; stop_group $gate; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140

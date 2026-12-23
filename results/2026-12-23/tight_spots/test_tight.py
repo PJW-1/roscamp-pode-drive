@@ -8,6 +8,7 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import judge4 as j  # noqa: E402
+import live_params as lp  # noqa: E402  (judge4가 agent_gz를 길에 넣는다)
 
 
 def run(root, name, arm, faults, *, decisions=None, layout=None, gap=0.1, cost=None, build="abc+sim", bad=(), switches=None, held=None):
@@ -18,6 +19,7 @@ def run(root, name, arm, faults, *, decisions=None, layout=None, gap=0.1, cost=N
                                              "run_contacts": {}, "run_held": held or {}}), encoding="utf-8")
     (d / "meta.txt").write_text(f"{name} kind A layout {layout} arm {arm} gui false built {build} script s1 pick p1 start 2026\nend: x\n", encoding="utf-8")
     (d / "pick_judge.txt").touch()
+    (d / "live_params.txt").write_text("".join(f"{r} some_node {k} String value is: x\n" for r in ("pode1", "pode2") for k in j.LIVE), encoding="utf-8")
     on = switches or j.SWITCHES[arm]
     (d / "fleet_params.yaml").write_text("".join(f"{k}: {v}  # x\n" for k, v in [*zip(j.SWITCH_KEYS, on, strict=True), *j.AI_VALUES.items()]), encoding="utf-8")
     rec = [{"out": "EventOut", "t": 1.0, "robot": "pode1", "level": "I", "code": "AGENT_USAGE", "detail": f"calls=9 cost_usd={cost} timeouts=1 errors=0"}] if cost is not None else []
@@ -188,3 +190,36 @@ def test_box_angles_in_the_case_file_are_degrees():
     (_, own), box = w.solids({"objects": [{"kind": "box", "at": [1.0, 0.5, 90]}]}, {}), w.fl.BOX
     xs, ys = zip(*own[0], strict=True)
     assert max(xs) - min(xs) == pytest.approx(box[1]) and max(ys) - min(ys) == pytest.approx(box[0])
+
+
+@pytest.mark.parametrize(("name", "arm"), [("R1", "rule"), ("S1", "back")])
+def test_a_rule_run_without_the_live_values_is_not_counted_either(tmp_path, name, arm):
+    d = run(tmp_path, name, arm, [("L", 0)])
+    assert j.load(d)["bad"] == []
+    lines = (d / "live_params.txt").read_text(encoding="utf-8").splitlines(keepends=True)
+    (d / "live_params.txt").write_text("".join(lines[:-1]), encoding="utf-8")
+    assert j.load(d)["bad"] == ["live pode2 GridBased.cost_travel_multiplier not recorded"]
+    (d / "live_params.txt").unlink()
+    assert len(j.load(d)["bad"]) == 8
+
+
+def test_the_live_values_are_asked_all_at_once_and_again_until_they_are_there():
+    clock, said, up = [0.0], [], {"a": 0.0, "b": 5.0, "never": 1e9}
+
+    class Answer:
+        def __init__(self, row):
+            self.row, self.t = row, clock[0]
+
+        def value(self):
+            return clock[0] > self.t, {"set": True, "late": 3.0 if self.t > 9 else None}.get(self.row[2])
+
+    def spin():
+        clock[0] += 0.1
+
+    rows = [("pode1", n, k) for n in up for k in ("set", "late", "none")]
+    lp.record(rows, lambda row: Answer(row) if clock[0] >= up[row[1]] else None, spin, lambda line: said.append((round(clock[0], 1), line)), now=lambda: clock[0])
+    assert said[0][1] == "pode1 a set Boolean value is: True" and said[0][0] < 1
+    at = {line: t for t, line in said}
+    assert at["pode1 b set Boolean value is: True"] < 8 and at["pode1 a late Double value is: 3.0"] < 13
+    assert "pode1 a none Parameter not set" in at and "pode1 never set Node not found" in at
+    assert len(said) == len(rows) and clock[0] < lp.WAIT_S + 1

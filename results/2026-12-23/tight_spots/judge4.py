@@ -39,7 +39,15 @@ SWITCHES = {"rule": ("0", "false", "false", "0", "false", '""'), "back": ("0.10"
             "hand": ("0", "true", "false", "0", "false", '""'), "rl": ("0", "true", "false", "0", "true", "store_arena_escape_E1"),
             "choose": ("0", "true", "false", "0.10", "false", "store_arena_escape_E1")}
 AI_VALUES = {"agent_timeout_s": "7.0", "agent_pose_fit": "0.18", "agent_model": "claude-opus-5-5", "agent_effort": "low", "agent_fake": "false"}
+LIVE = ("progress_checker.plugin", "progress_checker.movement_time_allowance", "GridBased.plugin", "GridBased.cost_travel_multiplier")
 NAME = {"R": "지금 규칙", "K": "10 cm 후진", "M": "정해 둔 움직임", "G": "AI", "E": "탈출 RL만", "C": "후진 뒤 AI가 고름"}
+
+
+def unrecorded(folder):
+    """실제로 뜬 값이 적히지 않은 것. fault_judge.py는 규칙 칸(rule · back)에서 이것을 보지 않아, 일찍 끝난 판이 다른 칸에서만 무효가 됐다(12-24 시험 판)."""
+    f = folder / "live_params.txt"
+    seen = {(p[0], p[2]) for p in (line.split() for line in f.read_text(encoding="utf-8").splitlines()) if len(p) > 3} if f.exists() else set()
+    return [f"live {r} {k} not recorded" for r in ("pode1", "pode2") for k in LIVE if (r, k) not in seen]
 
 
 def load(folder):
@@ -60,6 +68,7 @@ def load(folder):
     bad += [f"{r} was left where it failed" for r in pick["left_in_place"]]
     bad += [f"{f['id']} {f['recheck']} on the record, not {f['outcome']}" for f in pick["faults"] if f.get("recheck_differs")]
     bad += sorted({n["what"] for n in pick["notes"] if n["what"] in SPOILED}) + [f"{f['id']} cut after it was put in" for f in pick["faults"] if f.get("cut_after_injection")]
+    bad += unrecorded(folder) if m[3] in ("rule", "back") else []
     if m[3] in ASKS:
         rc, why = check(folder)
         bad += [why] if rc == 7 else []
