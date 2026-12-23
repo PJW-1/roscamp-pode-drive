@@ -1,0 +1,204 @@
+{
+ "valid": false,
+ "why": [
+  "no summary"
+ ],
+ "contacts": [
+  "pode1:walls",
+  "pode3:walls"
+ ],
+ "isolated": 1,
+ "arm": "dodge",
+ "mutual_block": [],
+ "face_meets": 8,
+ "face_meet_list": [
+  [
+   "pode1:pode2",
+   79.8,
+   0.5
+  ],
+  [
+   "pode1:pode3",
+   49.0,
+   3.2
+  ],
+  [
+   "pode1:pode3",
+   92.8,
+   2.2
+  ],
+  [
+   "pode1:pode3",
+   101.2,
+   3.0
+  ],
+  [
+   "pode1:pode3",
+   125.9,
+   2.9
+  ],
+  [
+   "pode1:pode3",
+   170.1,
+   5.2
+  ],
+  [
+   "pode2:pode3",
+   26.4,
+   2.5
+  ],
+  [
+   "pode2:pode3",
+   75.8,
+   0.0
+  ]
+ ],
+ "stall_misjudged": 2,
+ "stall_after_cap": 2,
+ "person_track": true,
+ "person_pose_failed": 0,
+ "person_contacts": {
+  "pode1": 4,
+  "pode2": 0,
+  "pode3": 11
+ },
+ "person_contact_times": {
+  "pode1": [
+   132.77,
+   146.59,
+   146.66,
+   200.38
+  ],
+  "pode2": [],
+  "pode3": [
+   80.75,
+   145.87,
+   153.36,
+   160.81,
+   328.32,
+   329.26,
+   335.74,
+   343.12,
+   343.19,
+   349.78,
+   357.16
+  ]
+ },
+ "guard": {
+  "pode1": {
+   "stop": 25,
+   "dodge": 6,
+   "stop_s": 57.0,
+   "dodge_s": 17.0,
+   "wait_s": 4.2,
+   "misjudged": {
+    "fsm": [],
+    "fsm_after_cap": [
+     159.4
+    ],
+    "progress": [
+     130.2,
+     134.7
+    ],
+    "progress_after_cap": [
+     171.0
+    ],
+    "progress_within_1s_after": [
+     139.2
+    ]
+   },
+   "log": {
+    "CLOSING_STOP": 23,
+    "CLOSING_NO_ROOM": 16,
+    "CLOSING_GO": 23,
+    "CLOSING_DODGE": 6,
+    "kind=back": 3,
+    "CLOSING_DODGE_DONE": 2,
+    "CLOSING_PROGRESS_CAP": 7,
+    "kind=back_right": 1,
+    "CLOSING_DODGE_ABORT": 4,
+    "kind=side_right": 2
+   },
+   "guard_msgs": 1602,
+   "progress_failed": 4
+  },
+  "pode2": {
+   "stop": 1,
+   "dodge": 1,
+   "stop_s": 1.1,
+   "dodge_s": 1.9,
+   "wait_s": 0.0,
+   "misjudged": {
+    "fsm": [],
+    "fsm_after_cap": [],
+    "progress": [],
+    "progress_after_cap": [],
+    "progress_within_1s_after": []
+   },
+   "log": {
+    "CLOSING_STOP": 1,
+    "CLOSING_DODGE": 1,
+    "kind=back": 1,
+    "CLOSING_DODGE_DONE": 1,
+    "CLOSING_GO": 1
+   },
+   "guard_msgs": 70,
+   "progress_failed": 0
+  },
+  "pode3": {
+   "stop": 38,
+   "dodge": 11,
+   "stop_s": 41.9,
+   "dodge_s": 16.4,
+   "wait_s": 1.2,
+   "misjudged": {
+    "fsm": [],
+    "fsm_after_cap": [],
+    "progress": [],
+    "progress_after_cap": [],
+    "progress_within_1s_after": []
+   },
+   "log": {
+    "CLOSING_STOP": 51,
+    "CLOSING_DODGE": 11,
+    "kind=back": 7,
+    "CLOSING_GO": 51,
+    "CLOSING_NO_ROOM": 7,
+    "CLOSING_DODGE_DONE": 7,
+    "CLOSING_PROGRESS_CAP": 8,
+    "kind=back_left": 2,
+    "kind=side_right": 2,
+    "CLOSING_DODGE_ABORT": 1
+   },
+   "guard_msgs": 1269,
+   "progress_failed": 3
+  }
+ },
+ "live_problems": [],
+ "contact_events": {
+  "pode1:walls": 4,
+  "pode3:walls": 8
+ },
+ "fails": [
+  "접촉",
+  "격리",
+  "정체 잘못"
+ ],
+ "min_cm": {
+  "pode1:walls": 0.0,
+  "pode1:middle_1": 1.6,
+  "pode1:south": 4.2,
+  "pode1:yard": 9.2,
+  "pode2:walls": 2.7,
+  "pode2:middle_1": 14.5,
+  "pode2:south": 2.4,
+  "pode2:yard": 5.4,
+  "pode3:walls": 0.0,
+  "pode3:middle_1": 1.4,
+  "pode3:south": 2.2,
+  "pode3:yard": 2.5,
+  "pode1:pode2": 12.8,
+  "pode1:pode3": 13.7,
+  "pode2:pode3": 14.8
+ }
+}

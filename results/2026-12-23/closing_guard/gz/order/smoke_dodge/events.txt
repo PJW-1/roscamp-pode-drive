@@ -1,0 +1,391 @@
+[component_container_isolated-5] [WARN] [1798029523.685181609] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.230 bearing=62 rays=11
+[pode_fsm_node-7] [INFO] [1798029523.702447910] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029524.790752481] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=2 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=block
+[component_container_isolated-5] [WARN] [1798029524.835313484] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=1.15s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029524.853252985] [pode1.pode_fsm]: GUARD_EXCUSE end after=1.1s
+[sim_stand_in-18] [INFO] [1798029539.973052392] [sim_stand_in]: pode1: dock WORK ok (-7.3, -5.5) cm
+[component_container_isolated-15] [WARN] [1798029555.108597239] [pode3.controller_server]: CLOSING_STOP id=FollowPath range=0.232 bearing=-52 rays=6
+[pode_fsm_node-17] [INFO] [1798029555.139984239] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029556.217852343] [pode3.controller_server]: CLOSING_DODGE id=FollowPath kind=back m=0.15 to=(-0.15, 0.00) score=0.119 n=1
+[component_container_isolated-15] [WARN] [1798029557.557934948] [pode3.controller_server]: CLOSING_GO id=FollowPath why=cancel after=2.45s dodges=1 moved=0.10
+[pode_fsm_node-17] [INFO] [1798029557.589697748] [pode3.pode_fsm]: GUARD_EXCUSE end after=2.4s
+[sim_stand_in-18] [INFO] [1798029558.355954550] [sim_stand_in]: pode2: dock WORK ok (-7.0, -6.1) cm
+[component_container_isolated-15] [WARN] [1798029559.018759053] [pode3.controller_server]: CLOSING_STOP id=FollowPath range=0.214 bearing=-12 rays=9
+[pode_fsm_node-17] [INFO] [1798029559.038488753] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029559.369095754] [pode3.controller_server]: CLOSING_GO id=FollowPath why=clear after=0.35s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029559.540297955] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.5s
+[component_container_isolated-15] [WARN] [1798029560.018829456] [pode3.controller_server]: CLOSING_STOP id=FollowPath range=0.211 bearing=-9 rays=16
+[pode_fsm_node-17] [INFO] [1798029560.038576956] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029560.769154962] [pode3.controller_server]: CLOSING_GO id=FollowPath why=clear after=0.75s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029560.789013662] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.8s
+[component_container_isolated-15] [WARN] [1798029562.628471187] [pode3.controller_server]: CLOSING_STOP id=FollowPath range=0.226 bearing=17 rays=8
+[pode_fsm_node-17] [INFO] [1798029562.639853587] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029563.735318603] [pode3.controller_server]: CLOSING_DODGE id=FollowPath kind=back m=0.15 to=(-0.15, 0.00) score=0.078 n=1
+[component_container_isolated-15] [WARN] [1798029564.727282216] [pode3.controller_server]: CLOSING_GO id=FollowPath why=cancel after=2.07s dodges=1 moved=0.07
+[pode_fsm_node-17] [INFO] [1798029564.739602816] [pode3.pode_fsm]: GUARD_EXCUSE end after=2.1s
+[component_container_isolated-15] [WARN] [1798029566.160541236] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.163 bearing=-1 rays=7
+[pode_fsm_node-17] [INFO] [1798029566.188687736] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029567.214546251] [pode3.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=19 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=blo
+[component_container_isolated-15] [WARN] [1798029568.219251065] [pode3.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back m=0.15 to=(-0.15, 0.00) score=0.126 n=1
+[sim_stand_in-18] [INFO] [1798029569.327352470] [sim_stand_in]: pode1: dock OUTBOUND ok (10.6, -8.5) cm
+[component_container_isolated-15] [WARN] [1798029570.160523072] [pode3.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back moved=0.15
+[component_container_isolated-15] [WARN] [1798029570.210445372] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=4.05s dodges=1 moved=0.15
+[pode_fsm_node-17] [INFO] [1798029570.238458272] [pode3.pode_fsm]: GUARD_EXCUSE end after=4.0s
+[component_container_isolated-15] [WARN] [1798029571.160509174] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.234 bearing=-23 rays=2
+[pode_fsm_node-17] [INFO] [1798029571.191166474] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029572.265888776] [pode3.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=18 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=blo
+[component_container_isolated-15] [WARN] [1798029572.916078977] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=1.76s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029572.938353177] [pode3.pode_fsm]: GUARD_EXCUSE end after=1.7s
+[component_container_isolated-15] [WARN] [1798029572.961360077] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.220 bearing=-12 rays=14
+[component_container_isolated-15] [WARN] [1798029572.964798577] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029573.010442277] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.220 bearing=-13 rays=14
+[component_container_isolated-15] [WARN] [1798029573.014154877] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029573.060568577] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.213 bearing=-15 rays=12
+[component_container_isolated-15] [WARN] [1798029573.065142677] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.01s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029573.110642877] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.213 bearing=-15 rays=12
+[pode_fsm_node-17] [INFO] [1798029573.138494877] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029574.217649679] [pode3.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back m=0.15 to=(-0.15, 0.00) score=0.042 n=1
+[component_container_isolated-15] [WARN] [1798029575.260407481] [pode3.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-10] [WARN] [1798029575.969760382] [pode2.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.244 bearing=-65 rays=2
+[pode_fsm_node-12] [INFO] [1798029576.033156482] [pode2.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029576.165166183] [pode3.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back moved=0.15
+[component_container_isolated-15] [WARN] [1798029576.210458083] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.08s dodges=1 moved=0.15
+[pode_fsm_node-17] [INFO] [1798029576.238487083] [pode3.pode_fsm]: GUARD_EXCUSE end after=3.1s
+[component_container_isolated-10] [WARN] [1798029577.133782285] [pode2.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back m=0.15 to=(-0.15, 0.00) score=0.149 n=1
+[component_container_isolated-15] [WARN] [1798029577.960796287] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.226 bearing=-28 rays=12
+[pode_fsm_node-17] [INFO] [1798029577.989854487] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029578.010443287] [pode3.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-10] [WARN] [1798029579.069296290] [pode2.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back moved=0.15
+[component_container_isolated-15] [WARN] [1798029579.118186890] [pode3.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back m=0.15 to=(-0.15, 0.00) score=0.077 n=1
+[component_container_isolated-10] [WARN] [1798029579.119424890] [pode2.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.13s dodges=1 moved=0.15
+[pode_fsm_node-12] [INFO] [1798029579.134309890] [pode2.pode_fsm]: GUARD_EXCUSE end after=3.1s
+[component_container_isolated-15] [WARN] [1798029581.047129296] [pode3.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back moved=0.15
+[component_container_isolated-15] [WARN] [1798029581.144588296] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.16s dodges=1 moved=0.15
+[pode_fsm_node-17] [INFO] [1798029581.189695096] [pode3.pode_fsm]: GUARD_EXCUSE end after=3.2s
+[component_container_isolated-15] [WARN] [1798029582.094182999] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.234 bearing=-12 rays=8
+[pode_fsm_node-17] [INFO] [1798029582.138971099] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029582.844400101] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.75s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029582.892478201] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.8s
+[pode_fsm_node-12] [INFO] [1798029587.631708801] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 0)
+[pode_fsm_node-12] [INFO] [1798029590.635345896] [pode2.pode_fsm]: state RECOVERING -> RECOVERING retry (self-recovery attempts used 0)
+[pode_fsm_node-12] [INFO] [1798029590.682256496] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[component_container_isolated-5] [WARN] [1798029592.504617094] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.215 bearing=-40 rays=6
+[pode_fsm_node-7] [INFO] [1798029592.552995094] [pode1.pode_fsm]: GUARD_EXCUSE start
+[pode_fsm_node-17] [INFO] [1798029592.794139493] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 0)
+[component_container_isolated-5] [WARN] [1798029593.716490890] [pode1.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back m=0.15 to=(-0.15, 0.00) score=0.082 n=1
+[pode_fsm_node-17] [INFO] [1798029595.194422986] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[component_container_isolated-5] [WARN] [1798029596.904651782] [pode1.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back moved=0.25 extended
+[component_container_isolated-5] [WARN] [1798029596.954536281] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=4.44s dodges=1 moved=0.25
+[pode_fsm_node-7] [INFO] [1798029597.003226381] [pode1.pode_fsm]: GUARD_EXCUSE end after=4.4s
+[pode_fsm_node-7] [INFO] [1798029598.002351778] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-7] [INFO] [1798029598.702273276] [pode1.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[sim_stand_in-18] [INFO] [1798029599.068128975] [sim_stand_in]: pode2: dock OUTBOUND FAILED (10.9, -14.4) cm
+[component_container_isolated-5] [WARN] [1798029600.028606173] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.222 bearing=-23 rays=3
+[pode_fsm_node-7] [INFO] [1798029600.054333773] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029600.084490573] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.234 bearing=66 rays=4
+[pode_fsm_node-17] [INFO] [1798029600.140044372] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029600.484358171] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.40s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029600.488794271] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.3s
+[component_container_isolated-5] [WARN] [1798029602.438064850] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=26 back=no_room_beyond back_right=blocked back_left=blocked side_left=blocked side_rig
+[sim_stand_in-18] [INFO] [1798029604.103508531] [sim_stand_in]: pode2: dock OUTBOUND FAILED (10.9, -14.4) cm
+[pode_fsm_node-17] [INFO] [1798029604.338327828] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-15] [WARN] [1798029605.084469120] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.203 bearing=-60 rays=8
+[pode_fsm_node-17] [INFO] [1798029605.139476919] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029605.478399015] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=5.44s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029605.502553815] [pode1.pode_fsm]: GUARD_EXCUSE end after=5.4s
+[component_container_isolated-15] [WARN] [1798029606.150503408] [pode3.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back_left m=0.15 to=(-0.12, 0.08) score=0.065 n=1
+[pode_fsm_node-17] [INFO] [1798029606.889592499] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-5] [WARN] [1798029607.628533191] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.213 bearing=-62 rays=3
+[pode_fsm_node-7] [INFO] [1798029607.652427691] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029608.084423286] [pode3.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back_left moved=0.15
+[component_container_isolated-15] [WARN] [1798029608.134353785] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.04s dodges=1 moved=0.15
+[pode_fsm_node-17] [INFO] [1798029608.138699085] [pode3.pode_fsm]: GUARD_EXCUSE end after=3.0s
+[sim_stand_in-18] [INFO] [1798029609.222337869] [sim_stand_in]: pode2: dock OUTBOUND FAILED (10.9, -14.4) cm
+[fleet_manager_node-20] [ERROR] [1798029609.302668267] [fleet_manager]: GOAL_FAILED DOCK_FAILED after 3 attempts
+[fleet_manager_node-20] [ERROR] [1798029609.303253267] [fleet_manager]: ROBOT_ISOLATED DOCK_FAILED; holds ['HALL', 'OUT_DOCK']
+[component_container_isolated-5] [WARN] [1798029611.183208635] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=13 back=blocked back_right=no_room_beyond back_left=blocked side_left=blocked side_rig
+[component_container_isolated-5] [WARN] [1798029612.628671810] [pode1.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-5] [WARN] [1798029613.178462300] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=5.55s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029613.204103700] [pode1.pode_fsm]: GUARD_EXCUSE end after=5.6s
+[component_container_isolated-5] [WARN] [1798029615.028559468] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.223 bearing=23 rays=7
+[pode_fsm_node-7] [INFO] [1798029615.053318068] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029615.078397167] [pode1.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-5] [WARN] [1798029616.084549650] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=18 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=bloc
+[component_container_isolated-5] [WARN] [1798029620.578393895] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=5.55s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029620.602916295] [pode1.pode_fsm]: GUARD_EXCUSE end after=5.6s
+[component_container_isolated-5] [WARN] [1798029622.328564175] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.191 bearing=33 rays=3
+[pode_fsm_node-7] [INFO] [1798029622.352104775] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029622.378404175] [pode1.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-5] [WARN] [1798029623.484323662] [pode1.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back_right m=0.15 to=(-0.12, -0.08) score=0.094 n=1
+[component_container_isolated-5] [WARN] [1798029626.478910240] [pode1.controller_server]: CLOSING_DODGE_ABORT id=FollowPathMPPI_G_settle_A3_e_f_g why=blocked moved=0.21
+[component_container_isolated-5] [WARN] [1798029626.928509337] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=4.60s dodges=1 moved=0.24
+[pode_fsm_node-7] [INFO] [1798029626.952079537] [pode1.pode_fsm]: GUARD_EXCUSE end after=4.6s
+[component_container_isolated-5] [WARN] [1798029629.928483422] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.230 bearing=-17 rays=4
+[pode_fsm_node-7] [INFO] [1798029629.954003422] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029629.978387722] [pode1.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-5] [WARN] [1798029630.982317216] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=13 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=bloc
+[component_container_isolated-5] [WARN] [1798029631.378389914] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=1.45s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029631.402408514] [pode1.pode_fsm]: GUARD_EXCUSE end after=1.5s
+[component_container_isolated-5] [WARN] [1798029632.628655008] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.172 bearing=63 rays=3
+[pode_fsm_node-7] [INFO] [1798029632.653933308] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029632.678389408] [pode1.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-5] [WARN] [1798029633.686684605] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=14 back=no_room_beyond back_right=blocked back_left=blocked side_left=blocked side_rig
+[component_container_isolated-5] [WARN] [1798029635.781308700] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=reset after=3.16s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029635.805431999] [pode1.pode_fsm]: GUARD_EXCUSE end after=3.2s
+[component_container_isolated-5] [WARN] [1798029635.920192699] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.248 bearing=-17 rays=7
+[pode_fsm_node-7] [INFO] [1798029635.955605399] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029636.030834999] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.11s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029636.052259699] [pode1.pode_fsm]: GUARD_EXCUSE end after=0.1s
+[component_container_isolated-5] [WARN] [1798029637.330858295] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.173 bearing=-58 rays=3
+[pode_fsm_node-7] [INFO] [1798029637.352041095] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029637.380714395] [pode1.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-5] [WARN] [1798029638.435755592] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=33 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=bloc
+[component_container_isolated-5] [WARN] [1798029638.535782992] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=1.20s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029638.552724992] [pode1.pode_fsm]: GUARD_EXCUSE end after=1.2s
+[component_container_isolated-5] [WARN] [1798029638.580799992] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.051 bearing=-53 rays=34
+[pode_fsm_node-7] [INFO] [1798029638.602411092] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029640.283838587] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=reset after=1.70s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029640.304240187] [pode1.pode_fsm]: GUARD_EXCUSE end after=1.7s
+[component_container_isolated-5] [WARN] [1798029640.939884787] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.091 bearing=-13 rays=5
+[pode_fsm_node-7] [INFO] [1798029641.004059487] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029641.994850287] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=34 back=no_room_beyond back_right=blocked back_left=blocked side_left=blocked side_rig
+[component_container_isolated-5] [WARN] [1798029642.999231587] [pode1.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back m=0.15 to=(-0.15, 0.00) score=0.131 n=1
+[component_container_isolated-5] [WARN] [1798029643.540979188] [pode1.controller_server]: CLOSING_DODGE_ABORT id=FollowPathMPPI_G_settle_A3_e_f_g why=blocked moved=0.04
+[component_container_isolated-5] [WARN] [1798029644.090038988] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.15s dodges=1 moved=0.04
+[pode_fsm_node-7] [INFO] [1798029644.102766288] [pode1.pode_fsm]: GUARD_EXCUSE end after=3.1s
+[component_container_isolated-15] [WARN] [1798029644.201678188] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.126 bearing=-41 rays=6
+[pode_fsm_node-17] [INFO] [1798029644.238660288] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029644.551626888] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.35s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029644.588320188] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.3s
+[component_container_isolated-5] [WARN] [1798029644.920236088] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.166 bearing=-52 rays=4
+[pode_fsm_node-7] [INFO] [1798029644.951857288] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029648.192176989] [pode1.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=side_right m=0.12 to=(0.00, -0.12) score=0.132 n=1
+[pode_fsm_node-7] [INFO] [1798029649.151791087] [pode1.pode_fsm]: GUARD_EXCUSE limit
+[pode_fsm_node-7] [INFO] [1798029650.802413177] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029651.934182071] [pode1.controller_server]: CLOSING_DODGE_ABORT id=FollowPathMPPI_G_settle_A3_e_f_g why=blocked moved=0.13
+[component_container_isolated-5] [WARN] [1798029655.186645653] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=14 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=bloc
+[component_container_isolated-5] [WARN] [1798029655.693333451] [pode1.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=side_right m=0.12 to=(0.00, -0.12) score=0.127 n=2
+[component_container_isolated-5] [WARN] [1798029657.683026642] [pode1.controller_server]: CLOSING_DODGE_ABORT id=FollowPathMPPI_G_settle_A3_e_f_g why=blocked moved=0.00
+[component_container_isolated-5] [WARN] [1798029658.741508839] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=13 back=no_room_beyond back_right=blocked back_left=blocked side_left=blocked side_rig
+[component_container_isolated-5] [WARN] [1798029660.737888432] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=15.82s dodges=2 moved=0.13
+[pode_fsm_node-7] [INFO] [1798029660.753116732] [pode1.pode_fsm]: GUARD_EXCUSE end after=10.0s
+[component_container_isolated-5] [WARN] [1798029660.782662032] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.068 bearing=-39 rays=36
+[pode_fsm_node-7] [INFO] [1798029660.802433132] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029662.335731027] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=16 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=bloc
+[component_container_isolated-5] [WARN] [1798029663.382633423] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=2.60s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029663.402863223] [pode1.pode_fsm]: GUARD_EXCUSE end after=2.6s
+[component_container_isolated-5] [WARN] [1798029663.433923423] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.144 bearing=37 rays=5
+[pode_fsm_node-7] [INFO] [1798029663.453718523] [pode1.pode_fsm]: GUARD_EXCUSE start
+[pode_fsm_node-7] [INFO] [1798029664.152254921] [pode1.pode_fsm]: GUARD_EXCUSE limit
+[component_container_isolated-5] [WARN] [1798029664.487154720] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=30 back=blocked back_right=costmap back_left=blocked side_left=blocked side_right=bloc
+[pode_fsm_node-7] [INFO] [1798029664.903128918] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-5] [WARN] [1798029666.882656410] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.45s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029666.952448110] [pode1.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[component_container_isolated-5] [WARN] [1798029667.132772109] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.141 bearing=-67 rays=4
+[component_container_isolated-5] [WARN] [1798029667.938233206] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.81s dodges=0 moved=0.00
+[component_container_isolated-5] [WARN] [1798029667.982631806] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.090 bearing=-50 rays=31
+[component_container_isolated-5] [WARN] [1798029669.036502002] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=28 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=bloc
+[component_container_isolated-5] [WARN] [1798029670.882646794] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=2.90s dodges=0 moved=0.00
+[component_container_isolated-5] [WARN] [1798029670.934773494] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.155 bearing=-34 rays=5
+[component_container_isolated-5] [WARN] [1798029671.983716890] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=27 back=blocked back_right=blocked back_left=blocked side_left=costmap side_right=bloc
+[pode_fsm_node-7] [INFO] [1798029673.952040277] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029674.582642272] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.65s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029674.602940372] [pode1.pode_fsm]: GUARD_EXCUSE end after=0.7s
+[component_container_isolated-5] [WARN] [1798029674.635238772] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.151 bearing=29 rays=3
+[pode_fsm_node-7] [INFO] [1798029674.654124172] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029675.688523564] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=30 back=blocked back_right=blocked back_left=no_room_beyond side_left=blocked side_rig
+[component_container_isolated-5] [WARN] [1798029676.635115856] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=reset after=2.00s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029676.652542056] [pode1.pode_fsm]: GUARD_EXCUSE end after=2.0s
+[component_container_isolated-5] [WARN] [1798029679.043831538] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.129 bearing=66 rays=2
+[component_container_isolated-5] [WARN] [1798029679.093718837] [pode1.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[pode_fsm_node-7] [INFO] [1798029679.102673037] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029680.098303830] [pode1.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=29 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=bloc
+[component_container_isolated-5] [WARN] [1798029681.493706523] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=2.45s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029681.502890823] [pode1.pode_fsm]: GUARD_EXCUSE end after=2.4s
+[component_container_isolated-15] [WARN] [1798029688.491986202] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.170 bearing=-65 rays=17
+[pode_fsm_node-17] [INFO] [1798029688.538990302] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029689.605229003] [pode3.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back m=0.15 to=(-0.15, 0.00) score=0.147 n=1
+[component_container_isolated-15] [WARN] [1798029691.541908806] [pode3.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back moved=0.15
+[component_container_isolated-15] [WARN] [1798029691.591984306] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.10s dodges=1 moved=0.15
+[pode_fsm_node-17] [INFO] [1798029691.659624406] [pode3.pode_fsm]: GUARD_EXCUSE end after=3.1s
+[pode_fsm_node-17] [INFO] [1798029694.188287410] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798029695.288594312] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-15] [WARN] [1798029695.491980212] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.238 bearing=-50 rays=6
+[pode_fsm_node-17] [INFO] [1798029695.539066813] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029696.604458114] [pode3.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back m=0.15 to=(-0.15, 0.00) score=0.116 n=1
+[component_container_isolated-15] [WARN] [1798029698.541916210] [pode3.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back moved=0.15
+[component_container_isolated-15] [WARN] [1798029698.591977609] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.10s dodges=1 moved=0.15
+[pode_fsm_node-17] [INFO] [1798029698.639023109] [pode3.pode_fsm]: GUARD_EXCUSE end after=3.1s
+[component_container_isolated-5] [WARN] [1798029700.143822506] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.231 bearing=24 rays=11
+[pode_fsm_node-7] [INFO] [1798029700.153058306] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029700.793721404] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.65s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029700.803519804] [pode1.pode_fsm]: GUARD_EXCUSE end after=0.7s
+[component_container_isolated-5] [WARN] [1798029700.843764204] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.235 bearing=10 rays=2
+[pode_fsm_node-7] [INFO] [1798029700.855436704] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029701.793710201] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.95s dodges=0 moved=0.00
+[pode_fsm_node-7] [INFO] [1798029701.802660401] [pode1.pode_fsm]: GUARD_EXCUSE end after=1.0s
+[pode_fsm_node-7] [INFO] [1798029703.002656998] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-7] [INFO] [1798029703.252311298] [pode1.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-5] [WARN] [1798029704.843827994] [pode1.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.194 bearing=-64 rays=2
+[pode_fsm_node-7] [INFO] [1798029704.852811694] [pode1.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-5] [WARN] [1798029705.950647093] [pode1.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back m=0.15 to=(-0.15, 0.00) score=0.157 n=1
+[component_container_isolated-5] [WARN] [1798029710.393728489] [pode1.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back moved=0.35 extended
+[component_container_isolated-5] [WARN] [1798029710.443808889] [pode1.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=5.60s dodges=1 moved=0.35
+[pode_fsm_node-7] [INFO] [1798029710.452104589] [pode1.pode_fsm]: GUARD_EXCUSE end after=5.6s
+[sim_stand_in-18] [INFO] [1798029723.788233565] [sim_stand_in]: pode3: dock P-1 ok (3.0, 0.5) cm, min gap shelf 0.002 m wall 0.023 m
+[sim_stand_in-18] [INFO] [1798029741.156228201] [sim_stand_in]: pode1: dock WORK ok (-5.4, -7.1) cm
+[component_container_isolated-15] [WARN] [1798029831.975149550] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.201 bearing=-32 rays=3
+[pode_fsm_node-17] [INFO] [1798029831.988895650] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029833.079608345] [pode3.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=25 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=blo
+[component_container_isolated-15] [WARN] [1798029834.378999440] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=2.40s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029834.389216840] [pode3.pode_fsm]: GUARD_EXCUSE end after=2.4s
+[component_container_isolated-15] [WARN] [1798029834.425126340] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.053 bearing=68 rays=27
+[component_container_isolated-15] [WARN] [1798029834.430387940] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.01s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029834.475181240] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.051 bearing=75 rays=18
+[component_container_isolated-15] [WARN] [1798029834.478245239] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029834.525132139] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.051 bearing=76 rays=18
+[pode_fsm_node-17] [INFO] [1798029834.538666339] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029834.679825339] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.16s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029834.689383539] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.2s
+[component_container_isolated-15] [WARN] [1798029834.725134938] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.059 bearing=71 rays=6
+[component_container_isolated-15] [WARN] [1798029834.728585438] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029834.775159738] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.065 bearing=73 rays=2
+[pode_fsm_node-17] [INFO] [1798029834.788209538] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029835.125274737] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.35s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029835.138930637] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.4s
+[component_container_isolated-15] [WARN] [1798029835.475199335] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.082 bearing=33 rays=5
+[pode_fsm_node-17] [INFO] [1798029835.489736435] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029837.076126829] [pode3.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=10 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=blo
+[component_container_isolated-15] [WARN] [1798029837.825165226] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=2.35s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029837.838812226] [pode3.pode_fsm]: GUARD_EXCUSE end after=2.3s
+[pode_fsm_node-17] [INFO] [1798029838.788179022] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-15] [WARN] [1798029839.475145519] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.221 bearing=-21 rays=3
+[pode_fsm_node-17] [INFO] [1798029839.488547619] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029840.579151714] [pode3.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=23 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=blo
+[component_container_isolated-15] [WARN] [1798029845.182915126] [pode3.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=side_right m=0.12 to=(0.00, -0.12) score=0.118 n=1
+[component_container_isolated-15] [WARN] [1798029845.275288025] [pode3.controller_server]: CLOSING_DODGE_ABORT id=FollowPathMPPI_G_settle_A3_e_f_g why=blocked moved=0.00
+[component_container_isolated-15] [WARN] [1798029846.175173806] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=6.70s dodges=1 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029846.188221406] [pode3.pode_fsm]: GUARD_EXCUSE end after=6.7s
+[pode_fsm_node-17] [INFO] [1798029846.839599193] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-15] [WARN] [1798029846.975193090] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.180 bearing=-27 rays=8
+[pode_fsm_node-17] [INFO] [1798029846.988370590] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029848.080204768] [pode3.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=26 back=blocked back_right=no_room_beyond back_left=blocked side_left=blocked side_ri
+[component_container_isolated-15] [WARN] [1798029849.129223548] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=2.16s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029849.138734548] [pode3.pode_fsm]: GUARD_EXCUSE end after=2.2s
+[component_container_isolated-15] [WARN] [1798029849.175157847] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.047 bearing=68 rays=32
+[component_container_isolated-15] [WARN] [1798029849.179144247] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029849.226001146] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.047 bearing=69 rays=32
+[component_container_isolated-15] [WARN] [1798029849.241023746] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.01s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029849.275150645] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.043 bearing=57 rays=26
+[component_container_isolated-15] [WARN] [1798029849.278510045] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029849.325147544] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.043 bearing=58 rays=26
+[pode_fsm_node-17] [INFO] [1798029849.338921844] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029850.129093230] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.80s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029850.138796430] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.8s
+[component_container_isolated-15] [WARN] [1798029850.175184829] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.053 bearing=73 rays=4
+[pode_fsm_node-17] [INFO] [1798029850.189219429] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029850.278637127] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.10s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029850.288589527] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.1s
+[component_container_isolated-15] [WARN] [1798029850.326588426] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.064 bearing=68 rays=4
+[component_container_isolated-15] [WARN] [1798029850.330781526] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029850.375163426] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.064 bearing=20 rays=4
+[pode_fsm_node-17] [INFO] [1798029850.388973525] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029850.429492325] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.05s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029850.438723025] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.1s
+[component_container_isolated-15] [WARN] [1798029850.475189624] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.060 bearing=28 rays=13
+[component_container_isolated-15] [WARN] [1798029850.478549724] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029850.525554723] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.060 bearing=28 rays=13
+[pode_fsm_node-17] [INFO] [1798029850.538875523] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029852.075102795] [pode3.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-15] [WARN] [1798029852.127324294] [pode3.controller_server]: CLOSING_NO_ROOM id=FollowPathMPPI_G_settle_A3_e_f_g threat_rays=7 back=blocked back_right=blocked back_left=blocked side_left=blocked side_right=bloc
+[component_container_isolated-15] [WARN] [1798029852.825529282] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=2.30s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029852.838703682] [pode3.pode_fsm]: GUARD_EXCUSE end after=2.3s
+[component_container_isolated-15] [WARN] [1798029854.475179253] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.140 bearing=-34 rays=19
+[pode_fsm_node-17] [INFO] [1798029854.490470352] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029854.525384052] [pode3.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-15] [WARN] [1798029856.125137223] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=1.65s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029856.139126223] [pode3.pode_fsm]: GUARD_EXCUSE end after=1.7s
+[component_container_isolated-15] [WARN] [1798029856.875187010] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.233 bearing=-30 rays=7
+[pode_fsm_node-17] [INFO] [1798029856.938756710] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029857.225136208] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.35s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029857.238749908] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.3s
+[component_container_isolated-15] [WARN] [1798029858.975149000] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.035 bearing=27 rays=6
+[pode_fsm_node-17] [INFO] [1798029858.990672800] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029859.025129600] [pode3.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-15] [WARN] [1798029859.377810498] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=reset after=0.40s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029859.388780098] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.4s
+[component_container_isolated-15] [WARN] [1798029861.961242986] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.135 bearing=13 rays=18
+[pode_fsm_node-17] [INFO] [1798029861.989031985] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029862.011122085] [pode3.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-15] [WARN] [1798029863.611131678] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=1.65s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029863.639253978] [pode3.pode_fsm]: GUARD_EXCUSE end after=1.7s
+[component_container_isolated-15] [WARN] [1798029864.161256875] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.219 bearing=-55 rays=3
+[pode_fsm_node-17] [INFO] [1798029864.189021575] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029864.711134172] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.55s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029864.739075872] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.6s
+[component_container_isolated-15] [WARN] [1798029866.161560366] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.036 bearing=-31 rays=2
+[pode_fsm_node-17] [INFO] [1798029866.188482166] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029866.211133466] [pode3.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-15] [WARN] [1798029866.375794965] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.21s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029866.389431265] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.2s
+[component_container_isolated-15] [WARN] [1798029866.411084265] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.038 bearing=-48 rays=47
+[component_container_isolated-15] [WARN] [1798029866.415367065] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029866.461475465] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.047 bearing=-30 rays=44
+[component_container_isolated-15] [WARN] [1798029866.465685665] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=inner_failed after=0.00s dodges=0 moved=0.00
+[component_container_isolated-15] [WARN] [1798029866.511171164] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.047 bearing=-28 rays=44
+[pode_fsm_node-17] [INFO] [1798029866.539354564] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029867.611090060] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=1.10s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029867.639355160] [pode3.pode_fsm]: GUARD_EXCUSE end after=1.1s
+[component_container_isolated-15] [WARN] [1798029869.461460152] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.188 bearing=-56 rays=16
+[pode_fsm_node-17] [INFO] [1798029869.489272551] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029869.511068451] [pode3.controller_server]: CLOSING_PROGRESS_CAP progress_checker: the closing guard held over 20.0 s, progress is checked again
+[component_container_isolated-15] [WARN] [1798029869.961853349] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=0.50s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798029869.988677249] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.5s
+[pode_fsm_node-17] [INFO] [1798029874.389965034] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798029874.888868333] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[pode_fsm_node-17] [INFO] [1798029877.839233828] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798029879.839595024] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798029890.490745700] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798029891.289545297] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798029941.288456170] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798029943.039733169] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[pode_fsm_node-17] [INFO] [1798029944.088435068] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798029945.588159069] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-15] [WARN] [1798029984.319678256] [pode3.controller_server]: CLOSING_STOP id=FollowPathMPPI_G_settle_A3_e_f_g range=0.072 bearing=34 rays=2
+[pode_fsm_node-17] [INFO] [1798029984.388646556] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798029985.379081655] [pode3.controller_server]: CLOSING_DODGE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back_left m=0.15 to=(-0.12, 0.08) score=0.165 n=1
+[component_container_isolated-15] [WARN] [1798029987.319583154] [pode3.controller_server]: CLOSING_DODGE_DONE id=FollowPathMPPI_G_settle_A3_e_f_g kind=back_left moved=0.15
+[component_container_isolated-15] [WARN] [1798029987.369635954] [pode3.controller_server]: CLOSING_GO id=FollowPathMPPI_G_settle_A3_e_f_g why=clear after=3.05s dodges=1 moved=0.15
+[pode_fsm_node-17] [INFO] [1798029987.388950554] [pode3.pode_fsm]: GUARD_EXCUSE end after=3.0s
+[pode_fsm_node-17] [INFO] [1798030001.040915402] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798030001.339969803] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798030025.838968628] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798030027.839341524] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[component_container_isolated-15] [WARN] [1798030039.683589116] [pode3.controller_server]: CLOSING_STOP id=FollowPath range=0.222 bearing=-60 rays=7
+[pode_fsm_node-17] [INFO] [1798030039.688678816] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798030040.744328917] [pode3.controller_server]: CLOSING_DODGE id=FollowPath kind=side_right m=0.12 to=(0.00, -0.12) score=0.132 n=1
+[component_container_isolated-15] [WARN] [1798030041.033464017] [pode3.controller_server]: CLOSING_GO id=FollowPath why=cancel after=1.35s dodges=1 moved=0.00
+[pode_fsm_node-17] [INFO] [1798030041.041139217] [pode3.pode_fsm]: GUARD_EXCUSE end after=1.4s
+[component_container_isolated-15] [WARN] [1798030174.485899005] [pode3.controller_server]: CLOSING_STOP id=FollowPath range=0.198 bearing=65 rays=7
+[pode_fsm_node-17] [INFO] [1798030174.540806805] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798030175.035828205] [pode3.controller_server]: CLOSING_GO id=FollowPath why=clear after=0.55s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798030175.041131205] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.5s
+[component_container_isolated-15] [WARN] [1798030188.364898625] [pode3.controller_server]: CLOSING_STOP id=FollowPath range=0.232 bearing=-53 rays=5
+[pode_fsm_node-17] [INFO] [1798030188.388709025] [pode3.pode_fsm]: GUARD_EXCUSE start
+[pode_fsm_node-17] [INFO] [1798030188.989696826] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.6s
+[component_container_isolated-15] [WARN] [1798030189.014794126] [pode3.controller_server]: CLOSING_GO id=FollowPath why=cancel after=0.65s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798030189.045640626] [pode3.pode_fsm]: state IDLE -> RECOVERING wait (self-recovery attempts used 1)
+[component_container_isolated-15] [WARN] [1798030190.089375327] [pode3.controller_server]: CLOSING_STOP id=FollowPath range=0.079 bearing=-23 rays=27
+[pode_fsm_node-17] [INFO] [1798030190.090680727] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798030190.139419928] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798030190.839436629] [pode3.controller_server]: CLOSING_GO id=FollowPath why=clear after=0.75s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798030190.889555329] [pode3.pode_fsm]: GUARD_EXCUSE end after=0.8s
+[component_container_isolated-15] [WARN] [1798030191.089471329] [pode3.controller_server]: CLOSING_STOP id=FollowPath range=0.154 bearing=1 rays=8
+[pode_fsm_node-17] [INFO] [1798030191.141469529] [pode3.pode_fsm]: GUARD_EXCUSE start
+[component_container_isolated-15] [WARN] [1798030192.139397831] [pode3.controller_server]: CLOSING_GO id=FollowPath why=clear after=1.05s dodges=0 moved=0.00
+[pode_fsm_node-17] [INFO] [1798030192.188710931] [pode3.pode_fsm]: GUARD_EXCUSE end after=1.0s
+[pode_fsm_node-17] [INFO] [1798030204.639896241] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798030205.440772140] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[pode_fsm_node-17] [INFO] [1798030214.089171742] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-17] [INFO] [1798030216.140219345] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[sim_stand_in-18] [INFO] [1798030252.840105911] [sim_stand_in]: pode3: dock P-1 ok (1.9, 0.5) cm, min gap shelf 0.015 m wall 0.023 m

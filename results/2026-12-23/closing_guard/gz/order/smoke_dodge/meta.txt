@@ -1,0 +1,2 @@
+smoke_dodge layout 1 arm dodge gui false built 113ab5845 profile_src /home/pjw/gg_build/closing_guard_1223/src script  start 2026-12-23T21:38:17+09:00
+end: MEMSTOP 1793 MB 2026-12-23T21:59:06+09:00
