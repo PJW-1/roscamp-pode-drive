@@ -73,8 +73,8 @@ def test_the_same_route_is_sent_at_once_after_the_back_up():
 def test_a_back_up_that_cannot_run_leaves_the_old_rule(how):
     world, m = start()
     (back,) = of(fail(world, m), RetreatCmd)
-    traffic, retry_at = world.traffic, m.retry_at
-    assert retry_at == pytest.approx(world.now + world.params.move_retry_wait_s)
+    traffic = world.traffic
+    world.now += 3.0  # 처음 실패 때 잡은 기다림이 지난 뒤에 못 물러남
     if how == "behind":
         traffic.on_retreat_result(NAME, back.goal_id, False, "OBSTACLE_BEHIND")
     elif how == "rejected":
@@ -82,7 +82,7 @@ def test_a_back_up_that_cannot_run_leaves_the_old_rule(how):
     else:
         traffic.on_goal_not_sent(NAME, back.goal_id)
     assert m.goal is None and m.attempts == 1, "the failure is counted once"
-    assert m.retry_at == retry_at, "waits as before"
+    assert m.retry_at == pytest.approx(world.now + world.params.move_retry_wait_s), "waits as before"
     assert codes(traffic.take_output()) == ["PLAN_BACKUP_FAILED"]
     traffic.step(NAME)
     assert not of(traffic.take_output(), MoveOrderCmd)
@@ -95,6 +95,8 @@ def test_a_lost_back_up_is_canceled_on_the_robot():
     out = world.traffic.take_output()
     assert [c.goal_id for c in of(out, CancelCmd)] == [back.goal_id]
     assert m.goal is None and m.result_lost_at is None and m.attempts == 1
+    # 취소가 닿지 않아도 로봇의 후진은 제 시한(거리/속도의 두 배 + 2 s)에 끝난다. 그 전에는 새 명령을 내지 않는다
+    assert m.retry_at >= world.now + 0.10 / world.params.retreat_speed_mps * 2 + 2.0
 
 
 def test_the_limit_is_the_old_one():
@@ -139,6 +141,13 @@ def test_nothing_moves_while_the_fleet_sends_no_goals(bar):
     else:
         getattr(world.traffic, f"set_{bar}")(NAME, True)
     world.traffic.take_output()
+    assert not of(fail(world, m), RetreatCmd)
+
+
+def test_a_robot_that_went_silent_is_not_backed():
+    """오래된 자리와 방향으로 뒤를 정하지 않는다."""
+    world, m = start()
+    m.health.comm = "COMM_LOST"
     assert not of(fail(world, m), RetreatCmd)
 
 
