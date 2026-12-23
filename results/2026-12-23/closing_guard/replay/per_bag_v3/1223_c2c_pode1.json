@@ -31,18 +31,18 @@
    "dur": 1.81,
    "n_hits": 15,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 1.81,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     15,
-    16,
-    19
+    16
    ],
    "ranges": [
     0.258,
-    0.253,
-    0.215
+    0.253
    ],
    "v": 0.0,
    "w": 0.0,
@@ -53,14 +53,13 @@
     0.228,
     2.8
    ],
-   "map_dist": 0.199,
-   "foot_dist": 0.147,
+   "map_dist": 0.238,
+   "foot_dist": 0.187,
    "max_gap": 0.205,
    "cause": "other",
    "still": [
     0.932,
-    0.936,
-    0.948
+    0.936
    ],
    "revealed": 1.0,
    "old_view": "saw_past",
@@ -71,9 +70,11 @@
    "dur": 1.1,
    "n_hits": 9,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 1.1,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     2,
     3
@@ -108,17 +109,17 @@
    "dur": 2.2,
    "n_hits": 18,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 2.2,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
-    14,
     16,
     17,
     18
    ],
    "ranges": [
-    0.257,
     0.239,
     0.255,
     0.255
@@ -137,7 +138,6 @@
    "max_gap": 0.111,
    "cause": "other",
    "still": [
-    0.92,
     0.921,
     0.924,
     0.926
@@ -151,9 +151,11 @@
    "dur": 1.1,
    "n_hits": 9,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 1.1,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     0,
     1,

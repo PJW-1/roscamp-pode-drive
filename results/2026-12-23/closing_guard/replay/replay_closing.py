@@ -13,15 +13,20 @@
   TF를 스캔 stamp에서 선형 보간, base -> rplidar_link는 tf_static)와 base yaw로 ClosingGuard.add_scan(stamp, now=bag 수신
   시각)을 부른다. 스캔은 수신 차례로 넣고, controller가 돌지 않던 때도 늘 넣는다(늘 켜 둔 것과 같다).
 - 걸림을 0.3 s 유지로 이어 한 덩이로 묶는다(덩이 = 첫 걸림부터 마지막 걸림 + 0.3 s).
-- 멈춤: 덩이 안 어느 때라도 마지막 cmd_vel(0.5 s 안에 받은 것)의 전진 > 0.01 m/s. 멈춘 시간 = 덩이 길이.
+- 전진 명령 구간: 전진 > 0.01 m/s인 cmd_vel을 받은 때부터 다음 cmd_vel까지(길어야 0.5 s).
+- 멈춤: 덩이의 걸림 가운데 하나라도 전진 명령 구간 안. 멈춘 시간 = 덩이와 전진 구간의 겹침. 정당함은 그 걸림으로만.
 - 비키기 후보: 덩이와 "선 채"(odom |v| < 0.02 m/s) 구간이 1.0 s 넘게 겹침(controller가 돌았는지는 따지지 않는다).
-- 정당함: 덩이의 걸림 가운데 하나라도 (1) 다른 로봇(그 로봇 bag의 map -> odom -> base_footprint)이 내 라이다(내 bag의
+  정당함은 그 1 s 넘는 겹침 안의 걸림으로만.
+- 걸린 레이: 나란히 min_rays개 이상인 줄에 든 레이만(closing_guard.caught_rays).
+- 정당함: 그 셈에 드는 걸림 가운데 하나라도 (1) 다른 로봇(그 로봇 bag의 map -> odom -> base_footprint)이 내 라이다(내 bag의
   같은 사슬)에서 정면 +-60도 안 0.45 m 안이고 1 s 전보다 0.05 m 넘게 가까워졌거나 (2) 관제 bag의 /<pode>/vision/detections
-  'person'(내 base_footprint 좌표, stamp가 걸림 0.5 s 전 ~ 0.1 s 뒤)이 걸린 레이 점에서 0.3 m 안.
+  'person'(검출마다의 header stamp = 자리를 잰 스캔 시각. 검출은 그 시각의, 걸린 점은 걸린 때의 map 자세로 지도에 옮김,
+  검출 시각이 걸림 0.5 s 전 ~ 0.1 s 뒤)이 지도에서 걸린 레이 점 0.3 m 안.
 - 괜히 멈춘 것의 까닭(기록만, 덩이의 첫 걸림으로, 앞에서부터 처음 맞는 것): 스캔 끊김(기준 ~ 지금 사이 스캔 간격
   > 0.25 s) · 자기 몸(걸린 점이 모두 자기 몸 칸(+-1 칸) 위: 자기 몸 칸 = 로봇이 도는(|w| > 0.3) 동안에도
   base 좌표 1 cm 칸에 그 스캔의 20 % 넘게 점이 남는 base 중심 0.20 m 안 칸) ·
-  제자리 회전(odom |w| > 0.3) · 벽 · 진열대(걸린 점이 지도 arena_v7_fine 점유 칸 0.05 m 안이고 로봇 몸에서 0.15 m 안) · 그 밖.
+  제자리 회전(odom |w| > 0.3) · 벽 · 진열대(map_dist = 첫 걸림의 걸린 레이 점 가운데 지도 arena_v7_fine 점유 칸에 가장
+  가까운 것의 거리 <= 0.05 m이고, 그 점들 가운데 몸에 가장 가까운 것이 0.15 m 안) · 그 밖.
 - 덧붙여 적는 것(기록만): revealed = 걸린 레이 가운데 "서 있었다면 보일 거리"가 0.5 m보다 먼 비율(1 s 전 스캔에서 그
   자리에 아무 점도 없었다), old_view = 걸린 점을 1 s 전 라이다에서 본 방향의 빔이 무엇을 보았나(no_return ·
   saw_past · occluded · seen, 레이 다수결), peer_in_cone = 가장 가까운 다른 로봇이 정면 +-60도 0.45 m 안(가까워지지
@@ -184,13 +189,13 @@ def read_persons(pc_dir):
     while r.has_next():
         topic, raw, ns = r.read_next()
         m = deserialize_message(raw, get_message(ty[topic]))
-        st = tsec(m.header.stamp)
-        if st <= 0:
-            continue
         pode = topic.strip("/").split("/")[0]
         for d in m.detections:
             if any(h.hypothesis.class_id == "person" for h in d.results):
-                out.setdefault(pode, []).append((st, d.bbox.center.position.x, d.bbox.center.position.y))
+                # 자리를 잰 때 = 검출마다의 header stamp(detector.py detections_msg: 스캔 시각, 없으면 묶음 stamp)
+                st = tsec(d.header.stamp) or tsec(m.header.stamp)
+                if st > 0:
+                    out.setdefault(pode, []).append((st, d.bbox.center.position.x, d.bbox.center.position.y))
     for v in out.values():
         v.sort()
     return out
@@ -412,12 +417,60 @@ def move_time(odom):
     return sum(min(b[0] - a[0], CMD_FRESH) for a, b in zip(odom, odom[1:]) if abs(a[1]) >= STAND_V)
 
 
-def fwd_time(cmd):
-    tot = 0.0
+def fwd_intervals(cmd):
+    """전진 명령 구간: 전진 > CMD_FWD인 cmd_vel을 받은 때부터 다음 cmd_vel 또는 CMD_FRESH 뒤까지."""
+    out = []
     for a, b in zip(cmd, cmd[1:] + [None]):
         if a[1] > CMD_FWD:
-            tot += min((b[0] - a[0]) if b else 0.1, CMD_FRESH)
-    return tot
+            end = a[0] + CMD_FRESH if b is None else min(b[0], a[0] + CMD_FRESH)
+            if out and a[0] <= out[-1][1] + 1e-9:
+                out[-1] = (out[-1][0], max(out[-1][1], end))
+            else:
+                out.append((a[0], end))
+    return out
+
+
+def inside(t, ivs):
+    return any(a <= t <= b for a, b in ivs)
+
+
+def overlap_s(a, b, ivs):
+    return sum(max(0.0, min(b, y) - max(a, x)) for x, y in ivs)
+
+
+def stop_eval(e, fwd_ivs):
+    """멈춤 = 덩이의 걸림 가운데 하나라도 전진 명령 구간 안. 멈춘 시간 = 덩이와 전진 구간의 겹침.
+    정당함은 전진 구간 안의 걸림으로만 본다."""
+    hits = [h for h in e["hits"] if inside(h["t"], fwd_ivs)]
+    stop = bool(hits)
+    return dict(stop=stop, stop_s=overlap_s(e["t0"], e["t1"], fwd_ivs) if stop else 0.0, hits=hits)
+
+
+def dodge_eval(e, stands):
+    """비키기 후보 = 덩이와 선 채 구간의 겹침 > DODGE_S. 정당함은 그 긴 겹침 안의 걸림으로만 본다."""
+    segs = [(max(e["t0"], a), min(e["t1"], b)) for a, b in stands]
+    ov = max([y - x for x, y in segs] + [0.0])
+    long_segs = [(x, y) for x, y in segs if y - x > DODGE_S]
+    hits = [h for h in e["hits"] if inside(h["t"], long_segs)]
+    return dict(dodge=bool(long_segs), overlap=ov, hits=hits)
+
+
+def to_map(pose, px, py):
+    px, py = np.asarray(px, dtype=float), np.asarray(py, dtype=float)
+    c, s_ = math.cos(pose[2]), math.sin(pose[2])
+    return pose[0] + px * c - py * s_, pose[1] + px * s_ + py * c
+
+
+def person_reason(hit_pose, px, py, dets):
+    """dets: (검출 자리를 잰 때의 로봇 map 자세, base x, y) 목록. 걸린 점(base)은 걸린 때 map 자세로, 검출은 잰 때
+    map 자세로 지도에 옮겨 견준다. 사람이 걸린 점에서 PERSON_R 안이면 이유 글."""
+    hx, hy = to_map(hit_pose, px, py)
+    for det_pose, x, y in dets:
+        dx, dy = to_map(det_pose, x, y)
+        dd = float(np.min(np.hypot(hx - dx, hy - dy)))
+        if dd <= PERSON_R:
+            return f"person d={dd:.2f}"
+    return None
 
 
 def analyse_run(run, bags, grid, out_dir):
@@ -432,41 +485,60 @@ def analyse_run(run, bags, grid, out_dir):
         stl = Lookup(rb["state"])
         stands = stand_intervals(rb["odom"])
         eps = episodes(hits)
+        fwd_ivs = fwd_intervals(rb["cmd"])
+        mine = persons.get(pode, []) if persons is not None else []
+        mine_t = [d[0] for d in mine]
+
+        def justify(h):
+            """걸림 하나의 정당함(이유 글 또는 None)과 그때 가장 가까운 다른 로봇."""
+            why, near = None, None
+            me = map_pose(rb, h["stamp"], lidar=True)
+            me0 = map_pose(rb, h["stamp"] - PEER_LOOK, lidar=True)
+            mb = map_pose(rb, h["stamp"])
+            if me is None or mb is None:
+                return None, None
+            for other, ob in robots.items():
+                if other == pode:
+                    continue
+                op = map_pose(ob, h["stamp"])
+                op0 = map_pose(ob, h["stamp"] - PEER_LOOK)
+                if op is None:
+                    continue
+                d = math.hypot(op[0] - me[0], op[1] - me[1])
+                brg = math.degrees(wrap(math.atan2(op[1] - me[1], op[0] - me[0]) - mb[2]))
+                if near is None or d < near[1]:
+                    near = (other, round(d, 3), round(brg, 1))
+                if why is None and op0 is not None and me0 is not None and abs(brg) <= PEER_HALF and d <= PEER_R:
+                    d0 = math.hypot(op0[0] - me0[0], op0[1] - me0[1])
+                    if d0 - d > PEER_CLOSER:
+                        why = f"robot {other} d={d:.2f} brg={brg:.0f} closer={d0 - d:.2f}"
+            if why is None and mine:
+                lo = bisect_left(mine_t, h["stamp"] - PERSON_BEFORE)
+                hi = bisect_right(mine_t, h["stamp"] + PERSON_AFTER)
+                dets = []
+                for st, x, y in mine[lo:hi]:
+                    dp = map_pose(rb, st)
+                    if dp is not None:
+                        dets.append((dp, x, y))
+                why = person_reason(mb, h["px"], h["py"], dets) if dets else None
+            return why, near
+
         events = []
         for e in eps:
-            last = cmd.last(e["t0"], CMD_FRESH)
-            seq = ([last] if last else []) + cmd.between(e["t0"], e["t1"])
-            fwd = any(c[1] > CMD_FWD for c in seq)
-            overlap = max([min(e["t1"], b) - max(e["t0"], a) for a, b in stands] + [0.0])
-            dodge = overlap > DODGE_S
-            # 정당함
-            why, peer_near = None, None
-            for h in e["hits"]:
-                me = map_pose(rb, h["stamp"], lidar=True)
-                me0 = map_pose(rb, h["stamp"] - PEER_LOOK, lidar=True)
-                mb = map_pose(rb, h["stamp"])
-                for other, ob in robots.items():
-                    if other == pode or me is None or mb is None:
-                        continue
-                    op = map_pose(ob, h["stamp"])
-                    op0 = map_pose(ob, h["stamp"] - PEER_LOOK)
-                    if op is None:
-                        continue
-                    d = math.hypot(op[0] - me[0], op[1] - me[1])
-                    brg = math.degrees(wrap(math.atan2(op[1] - me[1], op[0] - me[0]) - mb[2]))
-                    if peer_near is None or d < peer_near[1]:
-                        peer_near = (other, round(d, 3), round(brg, 1))
-                    if op0 is not None and me0 is not None and abs(brg) <= PEER_HALF and d <= PEER_R:
-                        d0 = math.hypot(op0[0] - me0[0], op0[1] - me0[1])
-                        if d0 - d > PEER_CLOSER:
-                            why = why or f"robot {other} d={d:.2f} brg={brg:.0f} closer={d0 - d:.2f}"
-                if persons is not None and why is None:
-                    for st, x, y in persons.get(pode, []):
-                        if h["stamp"] - PERSON_BEFORE <= st <= h["stamp"] + PERSON_AFTER:
-                            dd = min(math.hypot(x - a, y - b) for a, b in zip(h["px"], h["py"]))
-                            if dd <= PERSON_R:
-                                why = f"person d={dd:.2f}"
-                                break
+            se = stop_eval(e, fwd_ivs)
+            de = dodge_eval(e, stands)
+            fwd, dodge, overlap = se["stop"], de["dodge"], de["overlap"]
+            memo = {}
+
+            def reason(h):
+                if id(h) not in memo:
+                    memo[id(h)] = justify(h)
+                return memo[id(h)]
+            # 정당함은 그 셈에 드는 걸림으로만(멈춤: 전진 구간 안, 비키기 후보: 1 s 넘는 선 채 겹침 안)
+            why = next((reason(h)[0] for h in se["hits"] if reason(h)[0]), None)
+            dodge_why = next((reason(h)[0] for h in de["hits"] if reason(h)[0]), None)
+            # 기록만: 가장 가까운 다른 로봇은 덩이의 모든 걸림 가운데 가장 가까운 것
+            peer_near = min((reason(h)[1] for h in e["hits"] if reason(h)[1]), key=lambda x: x[1], default=None)
             h0 = e["hits"][0]
             o = od.last(h0["t"])
             v, w = (o[1], o[2]) if o else (float("nan"), float("nan"))
@@ -495,7 +567,8 @@ def analyse_run(run, bags, grid, out_dir):
                 cause = "other"
             events.append(dict(
                 t0=round(e["t0"] - rb["first"], 2), dur=round(e["t1"] - e["t0"], 2), n_hits=len(e["hits"]),
-                stop=fwd, dodge=dodge, stand_overlap=round(overlap, 2), justified=why,
+                stop=fwd, stop_s=round(se["stop_s"], 2), dodge=dodge, stand_overlap=round(overlap, 2),
+                justified=why, dodge_justified=dodge_why,
                 bearings=[i - 180 for i in h0["idx"]], ranges=h0["r"], v=round(v, 3), w=round(w, 3),
                 cmd_v=round(c[1], 3) if c else None, state=s[1] if s else None, peer=peer_near,
                 map_dist=None if wall_d is None else round(wall_d, 3), foot_dist=round(fd, 3),
@@ -506,12 +579,13 @@ def analyse_run(run, bags, grid, out_dir):
         bad = [x for x in stops if not x["justified"]]
         dodges = [x for x in events if x["dodge"]]
         res = dict(run=run, robot=pode, scans=len(rb["scans"]), tf_miss=tf_miss, hits=len(hits),
-                   episodes=len(events), fwd_s=round(fwd_time(rb["cmd"]), 1),
+                   episodes=len(events), fwd_s=round(sum(b - a for a, b in fwd_intervals(rb["cmd"])), 1),
                    cmd_msgs=len(rb["cmd"]), odom_move_s=round(move_time(rb["odom"]), 1),
                    bag_s=round(rb["scans"][-1][0] - rb["first"], 1) if rb["scans"] else 0.0,
                    stops=len(stops), justified_stops=len(stops) - len(bad), unjustified_stops=len(bad),
-                   unjustified_stop_s=round(sum(x["dur"] for x in bad), 2),
-                   dodge_candidates=len(dodges), unjustified_dodges=sum(1 for x in dodges if not x["justified"]),
+                   unjustified_stop_s=round(sum(x["stop_s"] for x in bad), 2),
+                   dodge_candidates=len(dodges),
+                   unjustified_dodges=sum(1 for x in dodges if not x["dodge_justified"]),
                    peers_known=sorted(o for o in robots if o != pode), persons_known=persons is not None,
                    lidar=[round(x, 4) for x in rb["lidar"]], events=events, self_points=selfp)
         results[pode] = res
@@ -547,11 +621,12 @@ def write_outputs(res, out_dir):
              f"{res['unjustified_stop_s']} s), dodge candidates {res['dodge_candidates']} "
              f"(unjustified {res['unjustified_dodges']}), peers {res['peers_known']}, persons {res['persons_known']}, "
              f"map fit {res.get('map_fit')}",
-             "t0\tdur\thits\tstop\tdodge\tstand\tjustified\tcause\tbearings\tranges\tv\tw\tcmd_v\tstate\tpeer\t"
+             "t0\tdur\thits\tstop\tstop_s\tdodge\tstand\tjustified\tdodge_justified\tcause\tbearings\tranges\tv\tw\tcmd_v\tstate\tpeer\t"
              "map_d\tfoot_d\tmax_gap\trevealed\told_view\tpeer_in_cone\tstill"]
     for e in res["events"]:
         lines.append("\t".join(str(x) for x in (
-            e["t0"], e["dur"], e["n_hits"], int(e["stop"]), int(e["dodge"]), e["stand_overlap"], e["justified"] or "-",
+            e["t0"], e["dur"], e["n_hits"], int(e["stop"]), e["stop_s"], int(e["dodge"]), e["stand_overlap"],
+            e["justified"] or "-", e["dodge_justified"] or "-",
             e["cause"], e["bearings"], e["ranges"], e["v"], e["w"], e["cmd_v"], e["state"], e["peer"], e["map_dist"],
             e["foot_dist"], e["max_gap"], e["revealed"], e["old_view"], int(e["peer_in_cone"]), e["still"])))
     (out_dir / f"{name}.txt").write_text("\n".join(lines) + "\n", newline="\n")

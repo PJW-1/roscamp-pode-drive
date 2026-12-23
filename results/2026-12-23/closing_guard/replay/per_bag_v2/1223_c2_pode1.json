@@ -5,7 +5,7 @@
  "tf_miss": 50,
  "hits": 0,
  "episodes": 0,
- "fwd_s": 0.0,
+ "fwd_s": 0,
  "cmd_msgs": 0,
  "odom_move_s": 0,
  "bag_s": 172.1,

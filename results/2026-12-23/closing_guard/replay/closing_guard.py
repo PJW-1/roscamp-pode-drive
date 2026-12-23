@@ -55,6 +55,22 @@ def static_ranges(rays, x, y, yaw, x_now, y_now, yaw_now, spread_bins):
     return out
 
 
+def caught_rays(near, min_rays):
+    """걸림을 만든 레이 번호: 나란히 min_rays개 이상인 줄에 든 레이만(떨어진 낱 레이는 뺌, 배열 끝은 이어 보지 않음).
+    비어 있지 않으면 걸린 것이다(C++ judge의 run >= min_rays와 같다)."""
+    near = np.asarray(near, dtype=bool)
+    out, start = [], None
+    for i in range(near.size + 1):
+        on = i < near.size and near[i]
+        if on and start is None:
+            start = i
+        elif not on and start is not None:
+            if i - start >= min_rays:
+                out.extend(range(start, i))
+            start = None
+    return np.array(out, dtype=np.int64)
+
+
 class _Frame:
     __slots__ = ("rays", "x", "y", "yaw", "stamp")
 
@@ -136,12 +152,10 @@ class ClosingGuard:
                 bx = self.lidar_xy[0] + r * np.cos(th)
                 by = self.lidar_xy[1] + r * np.sin(th)
                 near &= (bx > 0.0) & (np.abs(by) <= self.path_y)
-        run = 0
-        for i in np.flatnonzero(near):
-            run = run + 1 if (i > 0 and near[i - 1]) else 1
-            if run >= self.p.min_rays:
-                self.last_judge = np.flatnonzero(near)
-                return True
+        caught = caught_rays(near, self.p.min_rays)
+        if caught.size:
+            self.last_judge = caught
+            return True
         return False
 
     def holding(self, now):

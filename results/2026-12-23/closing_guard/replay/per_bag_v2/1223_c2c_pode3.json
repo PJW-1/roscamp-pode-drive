@@ -31,18 +31,18 @@
    "dur": 1.0,
    "n_hits": 7,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 1.0,
-   "justified": "robot pode2 d=0.26 brg=29 closer=0.07",
+   "justified": null,
+   "dodge_justified": "robot pode2 d=0.26 brg=29 closer=0.07",
    "bearings": [
     21,
-    22,
-    25
+    22
    ],
    "ranges": [
     0.256,
-    0.248,
-    0.226
+    0.248
    ],
    "v": -0.001,
    "w": -0.013,
@@ -54,13 +54,12 @@
     22.1
    ],
    "map_dist": 0.165,
-   "foot_dist": 0.153,
+   "foot_dist": 0.177,
    "max_gap": 0.106,
    "cause": "other",
    "still": [
     0.944,
-    0.952,
-    0.963
+    0.952
    ],
    "revealed": 1.0,
    "old_view": "saw_past",
@@ -71,9 +70,11 @@
    "dur": 0.4,
    "n_hits": 2,
    "stop": true,
+   "stop_s": 0.4,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     40,
     41,
@@ -114,9 +115,11 @@
    "dur": 1.2,
    "n_hits": 10,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 1.2,
-   "justified": "robot pode1 d=0.29 brg=-6 closer=0.07",
+   "justified": null,
+   "dodge_justified": "robot pode1 d=0.29 brg=-6 closer=0.07",
    "bearings": [
     -4,
     -3,
@@ -157,9 +160,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.3,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     4,
     5
@@ -194,9 +199,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.3,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -1,
     0
@@ -231,9 +238,11 @@
    "dur": 0.8,
    "n_hits": 4,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.8,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -8,
     -7
