@@ -4,9 +4,11 @@
 #   fake 모드 검사(scripts/check_interfaces.py --mode fake)는 건너뛰고 real 모드는 검사한다.
 # SubmitOrder.srv(0.6 파일)는 쓰지 않는다. SubmitTrip으로 대신한다.
 
-version: "1.12"   # 따옴표 필수: 없으면 YAML이 1.10을 수 1.1로 읽어 1.1판과 같아짐
+version: "1.13"   # 따옴표 필수: 없으면 YAML이 1.10을 수 1.1로 읽어 1.1판과 같아짐
 
 # ---- 변경 이력 (IR-02: 바꾼 구역) ----
+# 1.13 (2026-12-23): 로봇 ↔ fleet(E) — 에이전트 복구(fleet agent_recovery, 기본 끔)가 로봇의 틀린 위치를 고칠 때 쓰는 토픽.
+#   /{pode}/initialpose(geometry_msgs/PoseWithCovarianceStamped, Nav2 AMCL 표준 토픽, real_only). 새 형 없음 — 다시 빌드 필요 없음
 # 1.12 (2026-12-23): 로봇 ↔ fleet(E) — 복구 에이전트를 로봇에서 돌릴 때(fleet agent_on_robot, 기본 빈 글)만 쓰는 글 둘.
 #   /{pode}/agent/down(fleet → 로봇: 물음 · 도구 답) · /{pode}/agent/up(로봇 → fleet: 살아 있음 · 도구 호출 · 판단).
 #   std_msgs/String JSON, 형식은 fleet_core/agent_recovery/remote.py 머리 주석. 새 형 없음 — 다시 빌드 필요 없음
@@ -104,6 +106,7 @@ topics:
   - {key: vision_tracks, name: "/{pode}/vision/tracks", type: std_msgs/msg/String, qos: STATE, not_in_fake: true}
   - {key: agent_down, name: "/{pode}/agent/down", type: std_msgs/msg/String, qos: EVENT, not_in_fake: true}
   - {key: agent_up, name: "/{pode}/agent/up", type: std_msgs/msg/String, qos: EVENT, not_in_fake: true}
+  - {key: initialpose, name: "/{pode}/initialpose", type: geometry_msgs/msg/PoseWithCovarianceStamped, qos: EVENT, real_only: true}
   - {key: arm_state, name: "/{arm}/state", type: fleet_interfaces/msg/ArmState, qos: STATE}
   - {key: heartbeat, name: "/fleet/heartbeat", type: std_msgs/msg/Header, qos: HEARTBEAT}
   # ---- 브리지 ↔ central ----

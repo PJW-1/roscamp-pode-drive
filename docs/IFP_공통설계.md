@@ -88,6 +88,7 @@ FMS는 컴포넌트 1개 = 프로세스 1개 = 노드 1개(`fleet_manager`, 실�
 |---|---|---|
 | `ERROR` | `STALLED` | 멈춤 감시로 재시도를 다 썼다(`GOAL_FAILED`) |
 | `ERROR` | `NOT_AT_TARGET` | 성공 결과 뒤 위치가 목표에서 멀어 재시도를 다 썼다 |
+| `ERROR` | `POSE_LOST` | 에이전트 복구(기본 끔)가 맡은 로봇의 보고 자세가 지도와 맞지 않고, 끝까지 확실히 고치지 못했다. 원래 길을 다시 보내지 않는다 |
 | `ERROR` | `REJECTED`, `DOCK_FAILED` | 목표 거절, 도킹 실패로 재시도를 다 썼다 |
 | `ERROR` | 이동 결과의 reason(`NAV_ABORTED`, `TIMEOUT`, `CANCELED` 등) | 이동 실패로 재시도를 다 썼다. Pode가 보낸 값 그대로 |
 | `ERROR` | `BLOCKED` | 막힘이 `blocked_timeout_s`에 닿았다(`BLOCKED_TOO_LONG`) |

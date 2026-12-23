@@ -7,7 +7,7 @@
 # 없거나 오래되면 "모름"이고 후진 · 이동은 거절한다. 고른 움직임은 보내기 직전에 새 지도로 한 번 더 검사한다.
 # 후진은 길 없이 거리만 보내 로봇의 Nav2 BackUp이 뒤를 보며 가고, 곧은 이동은 target_id "AGENT"를 달아 로봇이
 # 앞의 물체를 보면 서게 한다(로봇 쪽 agent_guard. 꺼진 로봇은 그 이동을 거절한다).
-# 풀림 확인 동안에만, 제자리에서 돌 자리가 있을 때만 원래 길을 다시 달린다.
+# 풀림 확인 동안에만, 보고 자세가 지도와 맞고(agent_place.py) 제자리에서 돌 자리가 있을 때만 원래 길을 다시 달린다.
 # 에이전트가 못 하면(시간 초과 · 오류 · 호출 상한 · 도구 안 고름 · 횟수) 맡기를 풀고, 가로챈 실패가 있으면 룰 복구가 세는 자리(_count_failure)를 그대로 부른다.
 # 끼어드는 자리는 원래 메서드 안에 있다: step(drive.py) · _watch_stall(watch.py) · _goal_failed(base.py) ·
 # on_move_result · on_retreat_result(results.py). 믹스인끼리 같은 메서드를 정의하지 않는다(test_zone_mixins).
@@ -62,6 +62,7 @@ from fleet_core.traffic.mission import (
     SELF_RECOVERING,
 )
 
+from .agent_place import ASK, GIVE_UP, GO, PLACING, PoseCheck
 from .robots import Goal
 
 AGENT_GOAL = "agent"  # 에이전트 행동 goal의 종류(관제의 다른 결과 처리가 손대지 않는다)
@@ -110,6 +111,9 @@ class Episode:
     goal_edges: int | None = None  # 맡을 때 취소한 원래 goal이 덮은 다리 끝(돌아가기가 막힌 다리를 찾는 범위)
     verify_at: tuple | None = None
     calls: int = 0
+    check: PoseCheck | None = None  # 위치를 보는 중(PLACING)
+    lost: bool = False  # 마지막으로 본 때 보고 자세가 지도와 안 맞았다
+    fixes: int = 0  # 자세를 고쳐 보낸 횟수
 
 
 @dataclass
@@ -119,6 +123,7 @@ class AgentBook:
     rest: dict = field(default_factory=dict)  # 이름 -> 이 시각까지 다시 맡지 않음
     fails: dict = field(default_factory=dict)  # 이름 -> 마지막 실패 사유
     runner: Runner | None = None
+    finder: object = None  # 자세를 찾는 일꾼 스레드(agent_place)
     desk: RemoteDesk | None = None  # 로봇에서 도는 에이전트에 묻는 창구(agent_on_robot)
     memory: Memory | None = None
     run_id: str = ""
@@ -223,6 +228,8 @@ class AgentWatch:
                 continue
             if not m.available or m.health.fault or m.health.comm or not m.placed:
                 self._agent_drop(m, ep, now, "robot is not available")
+            elif ep.phase == PLACING:  # 움직임을 보내지 않으므로 PAUSE 동안에도 마친다. 끝나면 거기서 놓는다
+                self._agent_placing(m, ep, now)
             elif m.goal is None and self._agent_barred(m):
                 self._agent_drop(m, ep, now, "the fleet sends no goals now")
             elif ep.phase == ASKING:
@@ -329,7 +336,7 @@ class AgentWatch:
                             resume()
                     ep.resume = both  # 가로챈 실패와 확인 중 실패를 룰이 모두 센다
                 self._agent_failed_try(m, ep, now, f"{reason} while checking")
-            elif ep.phase == ASKING and ep.resume is None:
+            elif ep.phase in (ASKING, PLACING) and ep.resume is None:
                 ep.failure, ep.resume = reason, resume  # 묻는 사이 원래 goal이 끝났다: 넘기면 룰이 센다
             return True
         if not self._agent_may_start(m, now):
@@ -359,7 +366,7 @@ class AgentWatch:
         why = (f"{failure} " if failure else f"still {still_s:.1f} s " if still_s
                else f"reports BLOCKED ({_blocker_kind(m) or 'unknown'}) " if trigger == C.BLOCKED_NOW else "")
         self._event("WARN", C.EV_TRIGGER, f"{trigger}: {why}at ({m.x:.3f}, {m.y:.3f})", m.name)
-        self._agent_ask(m, ep, now)
+        self._agent_place(m, ep, now, ASK, since=now - self.params.agent_map_age_s, wait_s=0.0)
 
     def _agent_frame(self, m, ep: Episode, now: float) -> Frame:
         p, book = self.params, self._agent_book()
@@ -656,7 +663,10 @@ class AgentWatch:
             f"the route was not sent: no room to turn on the spot ({max(0.0, TURN_ROOM_M - room) * 100:.1f} cm short)")
 
     def _agent_verify(self, m, ep: Episode, now: float) -> None:
-        trouble = self._agent_cannot_turn(m, now)
+        self._agent_place(m, ep, now, GO)
+
+    def _agent_resume(self, m, ep: Episode, now: float) -> None:
+        trouble = self._agent_cannot_turn(m, now) or (self._agent_faces_away(m, now) if ep.fixes else "")
         if trouble:
             self._agent_failed_try(m, ep, now, trouble)
             return
@@ -715,10 +725,10 @@ class AgentWatch:
             self._cancel_goal(m)
         ep.tries += 1
         if ep.tries >= p.agent_max_tries:
-            self._agent_handoff(m, ep, now, C.TRIES, f"{ep.tries} tries: {why}")
+            self._agent_place(m, ep, now, GIVE_UP, f"{ep.tries} tries: {why}")
             return
         self._event("WARN", C.EV_RETRY, f"try {ep.tries + 1}: {why}", m.name)
-        self._agent_ask(m, ep, now)
+        self._agent_place(m, ep, now, ASK)
 
     # ---- 넘기기 ----
     def _agent_handoff(self, m, ep: Episode, now: float, why: str, note: str) -> None:
@@ -729,7 +739,9 @@ class AgentWatch:
         book.eps.pop(m.name, None)
         book.rest[m.name] = now + self.params.agent_rest_s
         book.still.pop(m.name, None)
-        if ep.resume is not None:
+        if ep.lost:
+            self._agent_isolate(m, note)
+        elif ep.resume is not None:
             ep.resume()  # 가로챈 실패를 룰 복구가 센다(_goal_failed)
         elif m.goal is None:
             m.retry_at = now  # 행동으로 멈춘 원래 길을 다시 보낸다(이제 룰 복구가 지켜본다)
@@ -744,18 +756,25 @@ class AgentWatch:
         book.eps.pop(m.name, None)
         book.rest[m.name] = now + self.params.agent_rest_s
         book.still.pop(m.name, None)
-        if ep.resume is not None:
+        if ep.lost:
+            self._agent_isolate(m, why)
+        elif ep.resume is not None:
             ep.resume()  # 가로챈 실패를 룰 복구가 센다
 
     def open_agent(self) -> None:
         """관제 노드가 뜰 때 부른다: 켰으면 에이전트를 미리 띄운다. 끄면 할 일 없음."""
         if self._agent_on():
             self._agent_runner().warm()
+            if self.params.agent_pose_fit > 0.0:
+                from fleet_core.agent_recovery import pose_fit
+                pose_fit.walls_of(self.site)  # 처음 맡을 때 틱이 0.3 s 멈추지 않게
 
     def close_agent(self) -> None:
         book = self.__dict__.get("_agent_bk")
         if book is not None and book.runner is not None:
             book.runner.close()
+        if book is not None and book.finder is not None:
+            book.finder.shutdown(wait=False, cancel_futures=True)
 
 
 def _moved(a, b, reach: float) -> bool:

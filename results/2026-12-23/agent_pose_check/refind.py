@@ -53,6 +53,11 @@ for l in open(f'{B}/{run}/fleet_record.jsonl'):
             e=lambda x:(math.dist(x[:2],p[1:3])*100,math.degrees(abs(math.remainder(x[2]-p[3],math.tau))))
             now=float(np.exp(-(look(mp+np.array(q[:2]))/0.03)**2).mean())
             gap=best[0][0]-(other[0] if other else 0.0); call='FIX' if now<LOST_FIT and gap>=SURE_GAP else 'LOST' if now<LOST_FIT else 'keep'
+            if os.environ.get('MODULE'):  # 관제 코드(agent_recovery/pose_fit.py)가 같은 순간에 같은 판정을 내나
+                from fleet_core.agent_recovery import pose_fit as PF; from fleet_core.agent_recovery.local_map import LocalMap, NearView
+                n=NearView(LocalMap(m,tuple(tf)),q); f2=PF.fit(n,PF.walls_of(site)); (b2,g2)=PF.search(n,PF.walls_of(site))
+                c2='FIX' if f2<LOST_FIT and g2>=PF.SURE_GAP else 'LOST' if f2<LOST_FIT else 'keep'
+                print('ROW MODULE',run,x[2],robot,'t=%.1f'%t,'SAME' if c2==call else 'DIFFERENT',call,c2,'fit %.4f %.4f gap %.4f %.4f'%(now,f2,gap,g2),'pose apart %.1f cm %.1f deg'%(100*math.dist(b[1:3],b2[:2]),math.degrees(abs(math.remainder(b[3]-b2[2],math.tau)))),'err %.1f cm %.1f deg'%e(b2)); continue
             print('ROW',run,x[2],robot,'t=%.1f'%t,'known err %.0f cm %.0f deg (fit %.2f)'%(*e(q),now),'| refound err %.1f cm %.0f deg (fit %.2f, 2nd %.2f)'%(*e(b[1:]),best[0][0],other[0]),'cells',len(body),call,'%.1f s'%(time.time()-t0),flush=True)
     elif WHEN=='end' and '"on_retreat_result"' in l:
         d=json.loads(l); r,t=d['args'][0],d['t']

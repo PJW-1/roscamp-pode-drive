@@ -130,6 +130,15 @@ class RelocalizeCmd:
     updates: int = 3
 
 
+# ---- 로봇 AMCL에 지금 자세를 알려 준다(map 틀): local costmap을 지도에 대 보고 찾은 자세(agent_recovery) ----
+@dataclass(frozen=True)
+class SetPoseCmd:
+    robot: str
+    x: float
+    y: float
+    yaw: float
+
+
 @dataclass(frozen=True)
 class CancelCmd:
     robot: str

@@ -133,6 +133,8 @@ def test_only_the_transports_are_listened_to_and_only_when_it_is_on(on, tmp_path
         made = FleetManagerNode()
         try:
             topics = {s.topic_name for s in made.subscriptions}
+            sends = {p.topic_name for p in made.publishers if p.topic_name.endswith("/initialpose")}
+            assert sends == ({"/pode1/initialpose"} if on else set())  # 청소 로봇(pode3)에는 넣지 않는다
             book = made.core.traffic.__dict__.get("_agent_bk")
             assert (book is not None and book.runner is not None) is on  # 켰으면 뜰 때 에이전트를 준비한다
         finally:

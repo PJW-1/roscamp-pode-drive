@@ -37,7 +37,7 @@ from fleet_interfaces.srv import (
     ReportTrip,
     TripCommand,
 )
-from geometry_msgs.msg import Pose, PoseStamped
+from geometry_msgs.msg import Pose, PoseStamped, PoseWithCovarianceStamped
 from nav_msgs.msg import Path
 
 # ---- 공통 상수와 시간·주문 품목 변환 ----
@@ -335,6 +335,19 @@ def _poses(path) -> list[Pose]:
         pose.orientation.z, pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
         poses.append(pose)
     return poses
+
+
+# ---- agent_recovery: 고친 자세를 로봇 AMCL에 넣는 메시지. 퍼짐은 pose_fit이 찾은 자세의 오차에 맞춘다 ----
+INITIAL_POSE_M, INITIAL_POSE_RAD = 0.03, math.radians(5)
+
+
+def initial_pose(cmd, stamp) -> PoseWithCovarianceStamped:
+    msg = PoseWithCovarianceStamped()
+    msg.header.frame_id, msg.header.stamp = "map", stamp
+    (msg.pose.pose,) = _poses([(cmd.x, cmd.y, cmd.yaw)])
+    msg.pose.covariance[0] = msg.pose.covariance[7] = INITIAL_POSE_M ** 2
+    msg.pose.covariance[35] = INITIAL_POSE_RAD ** 2
+    return msg
 
 
 def move_goal(cmd) -> MoveTo.Goal:

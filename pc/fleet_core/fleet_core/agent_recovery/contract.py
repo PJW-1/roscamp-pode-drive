@@ -66,6 +66,7 @@ EV_SOLVED = "AGENT_SOLVED"  # 풀림 확인(맡은 때부터 걸린 시간)
 EV_RETRY = "AGENT_RETRY"  # 안 풀려 다른 방법으로 다시
 EV_HANDOFF = "AGENT_HANDOFF"  # 룰 복구로 넘김(사유)
 EV_RELEASED = "AGENT_RELEASED"  # 확인 끝에 정상 대기로 서 있어 맡기를 풂(풀림으로 세지 않음)
+EV_POSE = "AGENT_POSE"  # 보고 자세가 지도와 안 맞음: 다시 찾아 고쳤거나, 못 찾았거나
 EV_USAGE = "AGENT_USAGE"  # 판의 호출 수 · 토큰 · 비용 누계
 
 

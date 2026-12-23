@@ -30,6 +30,7 @@ from fleet_core.common.commands import (
     ReportOrderCmd,
     ReportTripCmd,
     RetreatCmd,
+    SetPoseCmd,
     SwapCmd,
 )
 from fleet_core.common.contract import load_contract, to_ros_qos
@@ -68,6 +69,7 @@ from fleet_interfaces.srv import (
     SetPause,
     TripCommand,
 )
+from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import OccupancyGrid
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.action import ActionClient
@@ -331,6 +333,7 @@ class FleetManagerNode(Node):
         self._retreat = {}
         self._check_clear = {}
         self._relocalize = {}
+        self._initial_pose = {}  # agent_recovery: 로봇 -> initialpose 발행자
         self._map_odom = {}  # agent_recovery: 로봇 -> (받은 시각, map -> odom)
         self._odom_clock = {}  # 로봇 -> (받은 시각, 그때의 로봇 시계 = odom -> 몸의 시각)
         self._near_map = {}  # 로봇 -> (마지막 local costmap, 그것을 놓은 map -> odom)
@@ -362,6 +365,10 @@ class FleetManagerNode(Node):
                     String, name("vision_tracks", pode=robot),
                     partial(self._post, self._on_vision_tracks, robot), self._qos("vision_tracks"),
                     callback_group=inbox)
+                # 틀린 위치를 고칠 때 AMCL에 자세를 넣는다(contract 1.13, agent_pose_fit 0이면 열지 않는다)
+                if params.agent_pose_fit > 0.0:
+                    self._initial_pose[robot] = self.create_publisher(
+                        PoseWithCovarianceStamped, name("initialpose", pode=robot), self._qos("initialpose"))
                 # 운반 로봇의 local costmap(odom 틀)과 map -> odom: 에이전트의 여유 · 후진 · 곧은 이동 검사에 쓴다.
                 # 둘 다 Nav2 · AMCL이 이미 내는 토픽이다(rviz_pc.sh도 받는다)
                 self.create_subscription(
@@ -1485,6 +1492,8 @@ class FleetManagerNode(Node):
                                           "limit is not sent", once=True)
             case RelocalizeCmd():
                 self._ask_relocalize(command)
+            case SetPoseCmd():
+                self._set_pose(command)
             case CancelCmd():
                 if not self._drop_held_arm_goal(command):
                     self._goals.cancel((command.robot, command.goal_id), now)
@@ -1670,6 +1679,14 @@ class FleetManagerNode(Node):
             self.core.on_clear_check(command.robot, command.check_id, NO_ANSWER)
             return
         future.add_done_callback(partial(self._post, self._clear_answered, command))
+
+    # ---- agent_recovery 위치 고치기: 찾은 자세를 AMCL에 넣는다. 로봇이 받았는지는 코어가 보고 자세와 지도로 확인한다 ----
+    def _set_pose(self, command) -> None:
+        pub = self._initial_pose.get(command.robot)
+        if pub is None:
+            self.get_logger().warning(f"no initialpose publisher for {command.robot}: the pose is not sent")
+            return
+        pub.publish(adapters.initial_pose(command, self.get_clock().now().to_msg()))
 
     # ---- agent_recovery 위치 다시 잡기: AMCL에 제자리 갱신을 updates번 청한다(답을 기다리지 않음) ----
     def _ask_relocalize(self, command) -> None:

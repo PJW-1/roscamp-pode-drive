@@ -15,7 +15,7 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_hold", "clean_avoid_sweep")
 # 에이전트 복구(agent_recovery, 기본 끔)의 키. 모두 yaml에 없어도 된다
 AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_call_cap",
-              "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s",
+              "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s", "agent_pose_fit",
               "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path",
               "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
@@ -332,6 +332,9 @@ class FleetParams:
     agent_rest_s: float = 20.0  # 넘긴 로봇은 이만큼 다시 맡지 않는다
     # 막힌 로봇의 local costmap(2 Hz)이 이보다 오래되면 둘레를 모르는 것으로 보고 후진 · 이동을 거절한다
     agent_map_age_s: float = 1.5
+    # 로봇이 보는 벽 · 진열대가 지도와 맞는 정도(0 ~ 1)가 이보다 낮으면 보고 자세가 틀린 것으로 보고 다시 찾는다. 확실히 못 찾으면
+    # 원래 길을 보내지 않는다(traffic/zone/agent_place.py). 0이면 보지 않는다. 값의 근거는 results/2026-12-23/agent_pose_check
+    agent_pose_fit: float = 0.18
     agent_model: str = "claude-opus-5-5"
     agent_effort: str = "low"
     agent_fake: bool = False  # 켜면 키가 있어도 가짜 응답(시험). 키가 없으면 늘 가짜

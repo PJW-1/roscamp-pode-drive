@@ -14,6 +14,7 @@ from fleet_core.traffic.mission import (
     LOCALIZING,
     NOT_AT_TARGET,
     OUT_OF_SERVICE,
+    POSE_LOST,
     RUN,
 )
 from fleet_core.traffic.selector import RobotSelector
@@ -211,7 +212,7 @@ class ZoneBase:
         first = m.health.fault != ERROR
         if first:
             m.health.fault_xy = (m.x, m.y)
-        m.health.pose_doubt = m.health.pose_doubt or reason == NOT_AT_TARGET
+        m.health.pose_doubt = m.health.pose_doubt or reason in (NOT_AT_TARGET, POSE_LOST)
         m.health.fault = ERROR
         m.health.fault_reason = reason
         m.called = False

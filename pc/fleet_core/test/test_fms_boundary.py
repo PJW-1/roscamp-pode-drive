@@ -36,6 +36,8 @@ TRAFFIC_VOCABULARY = {
     "PaceCmd",
     # 에이전트 복구(기본 끔): 로봇 AMCL에 제자리 갱신을 청한다
     "RelocalizeCmd",
+    # 에이전트 복구(기본 끔): 확실히 다시 찾은 자세를 로봇 AMCL에 넣는다(agent_place.py)
+    "SetPoseCmd",
 }
 
 

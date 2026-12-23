@@ -751,7 +751,7 @@ def test_detour_marks_the_edge_of_the_goal_it_took_over():
 
 
 def test_a_second_failure_while_checking_is_counted_too():
-    world = Seeing(starts={"pode1": "W", "pode2": "P-2", "pode3": "P-3"}, params=on())
+    world = Facing(starts={"pode1": "W", "pode2": "P-2", "pode3": "P-3"}, params=on())
     give(world, [(C.WAIT, {"seconds": 1.0})])
     world.report()
     traffic = world.traffic
