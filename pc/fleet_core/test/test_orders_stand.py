@@ -403,13 +403,62 @@ def test_mode_switch_waits_and_reset():
     assert o._stand.retry_trip == ""
 
 
-def test_board_drop_clears_paused_and_retry():
-    o, now = ready([RL1])
+def test_board_drop_keeps_paused_rl_trip():
+    # 주문판이 한 번 비어 와도 멈춘 건은 남음: [담기 재개] 없이 다시 보내지 않고 S-7도 그대로
+    o, now = ready([RL1, RL2])
     pause(o, now)
     o.on_order_board("RUN", [])
-    assert not o._stand_paused
-    o, now = ready([RL1])
+    o.on_order_board("RUN", [RL1, RL2])
+    o.on_rl_basket_ready()
+    o.take_output()
+    o.step_stand(now[0])
+    assert o.take_output() == []
+    assert o.on_trip_command("resume_fill", "T-5", {}) == (True, "", "")
+    assert sent(o, now) == StandCmd("T-5", 2, "box_blue")
+    o.on_stand_result("T-5", 2, True, "", "BASKET", False)
+    assert reports(o.take_output()) == [
+        ReportOrderCmd("T-5", RL_ARM, SHIPPED, {"box_blue": 1}, {}, "")]
+
+
+def test_board_drop_keeps_retry_trip():
+    o, now = ready([RL1, RL2])
     sent(o, now)
     o.on_stand_result("T-5", 1, False, "NOT_READY", "PLATE", False)
+    o.step_stand(now[0])  # 재시도 대기를 세기 시작
+    now[0] += o.params.arm_retry_wait_s
     o.on_order_board("RUN", [])
-    assert o._stand.retry_trip == ""
+    o.step_stand(now[0])
+    assert o.take_output() == []
+    # 기다리는 건이 빠진 주문판: 다른 RL 건을 대신 보내지 않음(S-7)
+    o.on_order_board("RUN", [RL2])
+    o.take_output()
+    o.step_stand(now[0])
+    assert o.take_output() == []
+    o.on_order_board("RUN", [RL2, RL1])
+    o.take_output()
+    assert sent(o, now) == StandCmd("T-5", 2, "box_blue")
+
+
+def test_abort_then_no_result_holds():
+    # [강제 종료] 뒤 결과를 잃으면 상자가 바구니에 들었는지 모름: 취소가 아니라 보류
+    o, now = ready([RL1, RL2])
+    sent(o, now)
+    assert o.on_trip_command("abort_trip", "T-5", {}) == (True, "", "")
+    o.take_output()
+    o.on_stand_result("T-5", 1, False, "NO_RESULT", "", False)
+    detail = "no result phase= box_at="
+    assert o.take_output() == [
+        ReportOrderCmd("T-5", RL_ARM, HELD, {}, {"box_blue": 1}, detail, HOLD_ARM_FAULT),
+        EventOut("ERROR", "FILL_FAILED", detail, RL_ARM, "T-5")]
+    assert "T-5" not in o._final
+    o.step_stand(now[0])
+    assert o.take_output() == []  # S-7
+
+
+def test_estop_then_no_result_holds_estop():
+    o, now = ready()
+    sent(o, now)
+    o.on_estop()
+    o.take_output()
+    o.on_stand_result("T-5", 1, False, "NO_RESULT", "", False)
+    assert [(c.status, c.hold_reason) for c in reports(o.take_output())] == [(HELD, HOLD_ESTOP)]

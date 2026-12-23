@@ -66,7 +66,8 @@ def judge_stand(success: bool, reason: str, box_at: str, cancel_why: str, timed_
         detail = f"no result phase={phase} box_at={box_at}"
     if cancel_why == CANCEL_ESTOP:
         return HOLD, HOLD_ESTOP, detail
-    if cancel_why == CANCEL_ABORT:
+    # 결과를 잃으면 팔 상태를 모름(상자가 바구니에 들었을 수 있음): 강제 종료 뒤여도 취소로 끝내지 않음
+    if cancel_why == CANCEL_ABORT and reason != NO_RESULT:
         return ABORTED, "", detail
     if timed_out or reason == NO_RESULT:
         return HOLD, HOLD_ARM_FAULT, detail
@@ -193,8 +194,6 @@ class StandFlow:
             self.job = None
             kind, reason, detail = judge_stand(False, NO_RESULT, "", job.cancel_why,
                                                job.timed_out, job.phase)
-            if kind == ABORTED:  # 강제 종료 뒤 결과가 없으면 팔 상태를 모름
-                kind, reason = HOLD, HOLD_ARM_FAULT
             out.append(StandOutcome(job.trip_id, kind, reason, detail))
         return out
 

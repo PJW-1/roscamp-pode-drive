@@ -279,13 +279,10 @@ class OrderOrchestrator(OrderRecovery):
         self._detached = {k: v for k, v in self._detached.items() if k in keep}
         self._parked = {k: v for k, v in self._parked.items() if k in keep}
         self._carry_missing = {k: v for k, v in self._carry_missing.items() if k in on_board}
-        # RL: 멈춘 건과 다시 보내기를 기다리는 건도 지운다. 지금 작업은 그대로 결과를 기다린다.
-        self._stand_paused &= on_board
-        if self._stand.retry_trip not in on_board:
-            self._stand.take_retry()
-        job = self._stand.job.trip_id if self._stand.job is not None else ""
-        self._stand_items = {k: v for k, v in self._stand_items.items()
-                             if k in on_board or k == job}
+        # RL: 멈춘 건(_stand_paused) · 다시 보내기를 기다리는 건(retry_trip)과 그 품목도 같은 까닭으로
+        # 여기서 지우지 않는다. 지우면 다시 들어올 때 [담기 재개] 없이 다시 보내거나 다른 RL 건이 같은
+        # 작업대를 쓴다. 끝 보고 · [강제 종료] · 리셋 · 비상정지 보류로만 빠진다. 지금 작업도 그대로 결과를
+        # 기다린다. 감수하는 값: central이 다른 길로 그 건을 닫으면 리셋까지 S-7이 막는다(판단 8의 RL 보류와 같음).
         # ---- 설계 4.6: held 로봇의 주문이 빠지면 로봇의 주문만 비움 ----
         # 로봇은 붙잡은 채 둔다. 풀기는 2차의 치움 몫이라 여기서 하지 않는다.
         for rec in self._robots.values():
@@ -1515,12 +1512,13 @@ class OrderOrchestrator(OrderRecovery):
     def _stand_candidate(self):
         """보낼 RL 건. 다시 보내기를 기다리는 건이 먼저다. 그다음 주문판 차례대로 품목이 모두 RL 상품이고
         끝 · 보류 · 재배정 대기 · 멈춤이 아니며 Pode에 묶이지 않은 건. 복구 목록에서는 고르지 않는다.
-        멈춘 RL 건이나 RL 보류가 있으면 새 건을 고르지 않는다(S-7)."""
+        멈춘 RL 건이나 RL 보류, 다시 보내기를 기다리는 건(주문판에서 잠시 빠져도)이 있으면 새 건을
+        고르지 않는다(S-7)."""
         retry = self._stand.retry_trip
         for o in self._board:
             if retry and o.order_id == retry:
                 return o
-        if self._stand_paused or any(h.robot == RL_ARM for h in self._detached.values()):
+        if retry or self._stand_paused or any(h.robot == RL_ARM for h in self._detached.values()):
             return None
         kinds = self.params.stand_kinds
         bound = {r.order.order_id for r in self._robots.values() if r.order is not None}

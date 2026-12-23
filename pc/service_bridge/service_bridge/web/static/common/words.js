@@ -271,7 +271,7 @@ export const CONFIRM_TEXT = {
             "팔이 HOME인지 확인한 뒤 바구니를 비우고 누릅니다"],
     check: "위 순서를 마쳤습니다",
   },
-  // RL 운반 건의 requeue_trip · resume_fill · resume_fill(보충 불가): 명령 이름은 같고 창 글만 다름(detached_partial처럼)
+  // RL 운반 건의 requeue_trip · resume_fill · mark_missing(보충 불가): 명령 이름은 같고 창 글만 다름(detached_partial처럼)
   rl_requeue_trip: {
     lines: ["이 운반 건을 접수됨으로 되돌립니다. RL 바구니가 준비되면 다시 싣습니다.", RL_RECOVER_LINE,
             "상자를 쥐고 있으면 빼서 작업대 시작 위치에 둡니다."],
