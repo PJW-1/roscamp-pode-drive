@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles"><participant profile_name="p" is_default_profile="true"><rtps><builtin><discovery_config>
+<leaseDuration><sec>20</sec></leaseDuration><leaseAnnouncement><sec>@S@</sec><nanosec>@N@</nanosec></leaseAnnouncement>
+</discovery_config></builtin></rtps></participant></profiles>
