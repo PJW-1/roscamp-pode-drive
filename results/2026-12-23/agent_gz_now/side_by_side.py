@@ -10,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "2026-12-22/agent_gz")]
 import compare as cp  # noqa: E402
+from budget import MIN_CALLS  # noqa: E402
 from lost_drive import lost  # noqa: E402
 
 RULE, AGENT = [[f"{arm}{k}{n}" for n in "123" for k in "AB"] for arm in "RG"]
@@ -44,17 +45,19 @@ def load(root, names):
     return out
 
 
-def problems(rule, now):
-    """지금 칸을 셀 수 없는 까닭. 빌드는 여섯 판이 같고, 도구 · 고장 차례는 지난 규칙 칸과 같아야 한다."""
-    out = [f"{r['name']}: {'; '.join(r['bad'])}" for r in now if r["bad"]]
+def problems(rule, before, back, now):
+    """셀 수 없는 까닭. 지금 칸의 빌드는 여섯 판이 같고, 도구 · 고장 차례는 네 칸이 모두 같아야 한다."""
+    out = cp.problems(rule, before)
+    out += [f"{r['name']}: {'; '.join(r['bad'])}" for r in back + now if r["bad"]]
     if len(now) != len(cp.CELLS) or {r["cell"] for r in now} != cp.CELLS or any(r["arm"] != "agent" for r in now):
         out.append("needs one valid agent run for each of A1..A3, B1..B3")
     if len({r["same"][0] for r in now}) != 1:
         out.append("the builds differ: " + str(sorted({r["same"][0] for r in now})))
-    if {r["same"][1:] for r in now} != {r["same"][1:] for r in rule}:
+    if {r["same"][1:] for r in now + back} != {r["same"][1:] for r in rule}:
         out.append("the tools are not those of the earlier runs")
     plans = {r["cell"]: r["plan"] for r in rule}
-    out += [f"{r['name']}: faults {r['plan']}" for r in now if r["plan"] != plans.get(r["cell"])]
+    out += [f"{r['name']}: faults {r['plan']}" for r in now + back if r["plan"] != plans.get(r["cell"])]
+    out += [f"{r['name']}: asked no more than {r['values']['agent_call_cap']} times" for r in now if int(r["values"]["agent_call_cap"]) < MIN_CALLS]
     out += [f"{r['name']}: {k} is {r['values'].get(k)}, not {v}" for r in now for k, v in NOW_VALUES.items() if r["values"].get(k) != v]
     out += [f"{r['name']}: fake answers" for r in now if r["decisions"].get("fake") or r["usage"].get("fake_calls", 0)]
     return out
@@ -106,7 +109,8 @@ def main():
     sums = {title: totals(runs) for title, runs in cols.items()}
     for title, t in sums.items():
         print("TOTAL", title, json.dumps(t))
-    why = problems(cols["rule"], now)
+    print("BUILD now", sorted({r["same"][0] for r in now}), "before", sorted({r["same"][0] for r in cols["rule"]}))
+    why = problems(*cols.values())
     if why:
         print("NOT COMPARED", json.dumps(why, ensure_ascii=False))
         sys.exit(1)

@@ -5,4 +5,4 @@ export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/agenttrial3} SRC=${SRC:-$HOME/gg_build/age
 setsid bash "$ARM/guard.sh" $$ >> "$GZ_OUT/guard.log" 2>&1 < /dev/null &
 /mnt/c/Windows/System32/wsl.exe -u root -e sh "$ARM/drop_cache.sh" $$ >> "$GZ_OUT/drop_cache.log" 2>&1 < /dev/null &
 CMP=$(sed -n 's/^A3  *//p' "$HERE/../../2026-12-22/agent_gz/cmp_plan.txt") bash "$HERE/../../2026-12-22/agent_gz/run.sh" "${1:-TA3}" A 3 fake
-echo "trial exit $? $(date +%T)"
+rc=$?; echo "trial exit $rc $(date +%T)"; exit $rc
