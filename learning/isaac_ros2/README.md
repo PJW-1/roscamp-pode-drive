@@ -288,6 +288,7 @@ colcon build --executor sequential --packages-up-to fleet_gz_sim fake_robots fle
 echo "21068314b+sim.patch(877e00a9af)" > install/.built_head
 ```
 
+- 12-23부터 이 빌드에는 e7adae582의 `advisor.py`(요청마다 연결을 닫음)를 더 얹고 `fleet_core`만 다시 빌드했다. 빌드 이름은 `21068314b+sim.patch(877e00a9af)+e7adae582`다.
 - 그 커밋의 지도는 우리 것과 도크 마커, 그 둘레 지점(W_F가 1 cm), 구역 하나가 다르다. 벽 · 진열대 · 경기장 크기는 같아 Isaac의 상자와 닿음 판정은 그대로 쓴다.
 - 운반 로봇의 계획기(Smac 2D)와 진행 검사(3 s)는 실물 키트 값에서 뽑아 덮는다. 다른 Nav2 값은 fleet_2와 같고, 실물의 나머지 스위치(목표 controller A3g, `EARLY_YIELD` 따위)는 켜지 않는다.
 - 에이전트를 켜는 관제 값은 `agent_recovery`, `agent_fake`, `agent_run_id`, `agent_memory_path`, `agent_env_dir`이다(`fleet.launch.py`가 결과 폴더에 사본을 만든다). 기억은 판마다 빈 채로 시작한다.
@@ -416,6 +417,23 @@ P-3에서 E-3로 나오는 고정 경로는 충돌 검사를 하지 않아 로�
 - 계획기 기록에 계산 로봇 판과 같은 `Start occupied`가 있다. 믿는 자리 − 참 자리도 0.5 s에 +76 · −523 mm, 2 s에 +44 · +9 mm로 계산 로봇 판과 1 mm 안팎으로 같다(2 s 뒤 기준).
 - `--video`로 돌렸지만 **영상은 저장되지 않았다**(그림 0장). 판의 기록으로 다시 그렸다(아래 "영상").
 
+### Isaac 판의 기록: 진짜 에이전트 (12-23)
+
+11:33 ~ 11:34, 커밋 8649604b9, 원본 `D:/isaac/runs/isaac_ros2/isaac_p1_llm_1`, 빌드 `21068314b+sim.patch(877e00a9af)+e7adae582`. 모델은 `claude-opus-5-5`이고 행동은 모두 모델이 골랐다. **한 판뿐이라 성공률은 말할 수 없다.**
+
+| 판 | 칸 | 막힌 자리 | 받아들여진 도구와 움직인 거리 | 푼 쪽 · 시간 | 가장 좁은 틈 · 닿음 | 판정 |
+|---|---|---|---|---|---|---|
+| isaac_p1_llm_1 | 진짜 에이전트 | (0.606, 0.704) | `relocalize`(움직임 0) → `back_up` 10 cm → 10.3 cm | `agent` · 17.9 s | 12.7 mm · 0번 | PASS |
+
+- **첫 판단은 풀지 못했다.** 막힌 뒤 1.6 s에 관제가 에이전트를 불렀고, 1.86 s 뒤 `relocalize`(위치 다시 잡기)를 골랐다. 까닭은 "앞과 왼쪽의 빈 거리가 0으로 나와 위치가 틀린 것 같다"였다.
+  해 본 뒤에도 `NAV_ABORTED`가 다시 나서, 3.07 s 뒤 두 번째 판단으로 뒤쪽이 0.52 m 비었다고 보고 10 cm 후진을 골라 풀었다. 그 뒤 로봇은 W_F까지 갔다(참 자세로 17 mm 안).
+- 영상은 `replay.mp4`(35초, 판의 기록을 다시 그림)다.
+- 손으로 정한 후진(10.35 s)보다 7.6 s 길다. 첫 판단이 빗나간 만큼이다.
+- 질문 2번, 입력 6143 · 출력 297 토큰, 관제가 센 비용 0.031달러. 오류와 시간 초과는 0번이다.
+- 실시간 비 0.996. 판정 항목 열 개를 모두 지켰다. 믿는 자리 − 참 자리는 5 s에도 +43 · +8 mm로 그대로였다.
+- **e7adae582가 필요했다.** 그 전 빌드는 `Advisor` 하나에 두 번째로 물으면 `APIConnectionError`로 실패한다(다른 세션이 찾아 고침). 이 판은 두 번째 판단으로 풀었다.
+- Isaac에서 룰만(`AGENT=off`)인 판은 돌리지 않았다. 룰만으로는 6.1 s 만에 격리된 것은 계산 로봇 판(`standin_p1_rule_1`)의 결과다.
+
 ### 돌리는 법 (Git Bash)
 
 ```bash
@@ -424,7 +442,7 @@ bash C:/Users/pjw/ros2camp/isaac_scripts/60854b7e1/gpu_run.sh "isaac-ros2 bridge
 
 - `AGENT=hand`면 손으로 짠 행동, `AGENT=off`면 룰만, `AGENT=llm AGENT_ENV_DIR=<.env가 있는 폴더의 WSL 경로>`면 진짜 모델이다. 키는 사용자가 넣는다.
 - 결과: `agent.json`(판정), `fleet_record.jsonl`, `truth.csv`(참 자세 33 Hz).
-- **Isaac에서 아직 안 돌려 봄:** `--box`, `AGENT=off`, `AGENT=llm`.
+- **Isaac에서 아직 안 돌려 봄:** `--box`, `AGENT=off`.
 
 ### 영상
 
