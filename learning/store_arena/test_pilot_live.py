@@ -20,7 +20,7 @@ START = (0.30, 0.55, 0.0)  # 가운데 통로의 서쪽 끝, 동쪽을 봄
 LID = (-0.017, 0.0, 0.3)  # 라이다가 돌아가 달려 있어도 된다
 
 
-def drive(person_at, seconds=12.0, odom0=(0.0, 0.0, 0.0), slip=0.0, blind=False):
+def drive(person_at, seconds=12.0, odom0=(0.0, 0.0, 0.0), slip=0.0, blind=False, rays=360):
     """map 의 START 에서 통로를 따라 동쪽으로. person_at(t) → (x, y). 반환: 스텝마다 (t, x, y, yaw, 답)."""
     pilot = pl.LivePilot()
     pilot.path([[0.30, 0.55], [0.9, 0.55], [1.60, 0.55]])
@@ -41,8 +41,8 @@ def drive(person_at, seconds=12.0, odom0=(0.0, 0.0, 0.0), slip=0.0, blind=False)
             r = arena.raycast_rects(torch.tensor([o[:2]]), torch.tensor([o[2]]), boxes[None], max_range=3.0)
             ang = o[2] + arena.ray_angles()[None]
             r = torch.minimum(r, tg.ray_cylinder(torch.tensor([o[:2]]), ang, p, 0.04))[0]
-            ray = [None if v_ >= 3.0 else float(v_) for v_ in r]
-            pilot.scan(t, odom, est, ray, -math.pi, 2 * math.pi / 360, LID)
+            ray = [None if r[round(j * 360 / rays) % 360] >= 3.0 else float(r[round(j * 360 / rays) % 360]) for j in range(rays)]
+            pilot.scan(t, odom, est, ray, -math.pi, 2 * math.pi / rays, LID)
             b = pl.compose(pl.inverse((x, y, yaw)), (*p[0].tolist(), 0.0))
             d = math.hypot(b[0], b[1])
             if not blind and d < 1.04 and abs(math.atan2(b[1], b[0])) < math.radians(31):
@@ -78,6 +78,31 @@ def test_the_person_moves_with_a_corrected_position_estimate():
     rows = drive(lambda t: (1.15, 0.55), slip=0.03, seconds=8.0)
     a, b = ([r for r in rows if lo < r[0] < hi][-1][4]["person"] for lo, hi in ((3.0, 4.0), (7.0, 8.0)))
     assert b[0] - a[0] == pytest.approx(0.03, abs=0.01)
+
+
+@pytest.mark.parametrize("rays", [360, 640, 811])
+def test_it_backs_away_from_an_oncoming_person_whatever_the_lidar_resolution(rays):
+    """Gazebo 와 실물의 라이다는 360 줄이 아니다. 회피 계산은 사람이 다가올 때에만 돈다."""
+    rows = drive(lambda t: (max(1.3 - 0.10 * t, 0.2), 0.55), seconds=8.0, rays=rays)
+    assert {"back", "side"} & {r[4]["mode"] for r in rows}
+    assert min(r[4]["v"] for r in rows) < -0.05
+
+
+def test_a_corrected_position_estimate_moves_what_the_table_remembers():
+    pilot = pl.LivePilot()
+    pilot.path([[0.30, 0.55], [1.60, 0.55]])
+    pilot.step(0.0, (0.0, 0.0, 0.0), START)
+    t = pilot.table
+    t.anchor = torch.tensor([[1.15, 0.55]])
+    t.band.p, t.band.first = torch.tensor([[1.15, 0.55]]), torch.tensor([[1.15, 0.45]])
+    t.band.u, t.band.turn = torch.tensor([[0.0, 1.0]]), torch.tensor([[[1.15, 0.40], [1.15, 0.69]]])
+    ends = (t.anchor[0].clone(), t.band.turn[0, 1].clone())
+    fix = (START[0] + 0.03, START[1] - 0.01, START[2] + 0.1)
+    pilot.step(0.05, (0.0, 0.0, 0.0), fix)
+    move = pl.compose(fix, pl.inverse(START))
+    for got, was in zip((t.anchor[0], t.band.turn[0, 1]), ends, strict=True):
+        assert math.dist(got.tolist(), pl.compose(move, (*was.tolist(), 0.0))[:2]) < 1e-5
+    assert math.atan2(*t.band.u[0].flip(0).tolist()) == pytest.approx(math.pi / 2 + 0.1, abs=1e-5)
 
 
 def test_a_person_only_the_lidar_sees_is_not_a_person():

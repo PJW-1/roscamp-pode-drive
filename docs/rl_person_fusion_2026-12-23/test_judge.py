@@ -1,9 +1,11 @@
 """judge.py 시험: 손으로 만든 결과의 판정."""
 
+import json
 import os
 import sys
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import judge as J  # noqa: E402
@@ -48,7 +50,29 @@ def test_each_condition_can_fail_and_robots_are_judged_apart():
     assert ok(d) == {"carry": False, "clean": True}
 
 
-def test_the_same_scenes_are_compared_in_pairs():
+def test_only_the_same_scenes_are_compared():
     a, b = run(0.05), run(0.30)
     d, se = J.diff(a, b, "person")
-    assert abs(d + 0.25) < 1e-9 and se < J.diff(run(0.05, scene=1), b, "person")[1]
+    assert abs(d + 0.25) < 1e-9 and 0 < se < 0.011
+    with pytest.raises(ValueError):
+        J.diff(run(0.05, scene=1), b, "person")
+
+
+def finished(tmp_path, seeds=(11, 12), src="abc", other=None, source="track"):
+    for c in J.CELLS:
+        for a in J.ARMS[:3]:
+            for s in seeds:
+                d = tmp_path / f"{c}_{a}_s{s}"
+                d.mkdir()
+                (d / ".done").write_text(f"src={other if other and s == 12 and a == 'table' else src}\n")
+                (d / "eval.json").write_text(json.dumps({"person_table": {"source": source} if a == "table" else None}))
+    return str(tmp_path)
+
+
+def test_a_verdict_needs_every_run_of_both_seeds_from_one_commit(tmp_path):
+    for name in "abcd":
+        (tmp_path / name).mkdir()
+    assert J.why_not(finished(tmp_path / "a")) == ""
+    assert "s12" in J.why_not(finished(tmp_path / "b", seeds=(11,)))
+    assert "커밋" in J.why_not(finished(tmp_path / "c", other="def"))
+    assert "true" in J.why_not(finished(tmp_path / "d", source="true"))

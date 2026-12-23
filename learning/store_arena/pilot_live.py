@@ -3,6 +3,7 @@
 WSL 에는 torch 가 없어 Windows 파이썬으로 돌리고, ROS 노드 (tools/person_pilot/person_pilot_node.py) 와 표준 입출력으로
 한 줄에 JSON 하나씩 주고받는다. 시각은 초, 각은 rad, 자세는 [x, y, yaw].
     {"k": "start", "cap": 0.12, "set": "NAME=VALUE,...", "source": "track|movers"}   맨 처음 한 번
+    {"k": "reset"}                                         추적과 표를 처음부터 (로봇을 옮겨 놓았을 때)
     {"k": "path", "p": [[x, y], ...], "new": true}         map 틀의 길. new: 목표가 바뀜 (표의 상태를 지운다)
     {"k": "scan", "t", "odom", "map", "r": [...], "a0", "da", "lid"}   odom · map: 찍은 때의 base, lid: base 에서 본 라이다
     {"k": "det", "t", "odom", "d": [["person", x, y], ...]}   odom: 찍은 때의 base, x · y: 그때의 base 틀
@@ -30,6 +31,7 @@ import task_spec as ts  # noqa: E402
 
 FOLLOW_M = 0.10  # person_pilot.FOLLOW_M (그 모듈은 Isaac env 를 부른다)
 PATH_STEP_M = 0.025  # 경로표의 점 간격
+RAYS = 360  # Isaac env 의 줄 수. 덩어리 묶기 (gap_rays) 와 표의 부채꼴이 이 수를 전제로 한다
 KINDS = ("person", "object", "robot")  # 이름 없는 덩어리 (unknown) 는 놓침과 같다
 
 
@@ -73,10 +75,17 @@ class LivePilot:
         self.follow = sf.ScanFollow(1, "cpu", self.p, still)
         self.table = pt.PersonTable(1, dt, "cpu", self.boxes, cfg)
         self.cap = torch.tensor([float(cap)])
-        self.t0 = None  # 처음 map → odom: 추적의 틀 = t0 · odom
+        self.t0 = self.fix = None  # 처음 map → odom: 추적의 틀 = t0 · odom, fix: 추적의 틀 → 지금 map
         self.path_ = None
         self.robots = torch.full((1, 1, 2), 1e3)
-        self.points = torch.full((1, 360, 2), 1e6)
+        self.points = torch.full((1, RAYS, 2), 1e6)
+
+    def reset(self) -> None:
+        one = torch.zeros(1, dtype=torch.long)
+        self.follow.reset(one)
+        self.table.reset(one)
+        self.t0 = self.fix = self.path_ = None
+        self.points = torch.full((1, RAYS, 2), 1e6)
 
     def _track(self, odom):
         return compose(self.t0, odom)
@@ -100,8 +109,12 @@ class LivePilot:
         r = torch.tensor([math.inf if v is None else v for v in r], dtype=torch.float32)
         rel = a0 + da * torch.arange(len(r), dtype=torch.float32) + lid[2]  # base 기준 각
         rel = torch.atan2(torch.sin(rel), torch.cos(rel))
-        order = rel.argsort()  # -180 도부터 (cluster_points 는 각도 순서를 쓴다)
-        r, rel = r[order], rel[order]
+        # -180 도부터 고른 RAYS 줄로: 줄마다 각이 가장 가까운 점 (cluster_points 는 각도 순서를 쓴다)
+        want = -math.pi + 2 * math.pi / RAYS * torch.arange(RAYS)
+        off = (want[:, None] - rel[None] + math.pi).remainder(2 * math.pi) - math.pi
+        near_off, pick = off.abs().min(-1)
+        r = torch.where(near_off <= max(math.pi / RAYS, abs(da)), r[pick], math.inf)  # 라이다가 안 보는 쪽은 빈 것으로
+        rel = rel[pick]
         r = torch.where(torch.isfinite(r) & (r > 0.05), r, math.inf)
         far = torch.where(torch.isfinite(r), r, 1e6)
 
@@ -134,6 +147,11 @@ class LivePilot:
         self._frame(odom, map_)
         pos, vel, known, unseen = self.follow.fitted(torch.tensor([t], dtype=torch.float64))
         fix = compose(map_, inverse(self._track(odom)))  # 추적의 틀 → 지금 map
+        if self.fix is not None:  # 위치 추정이 고쳐진 만큼 표가 기억한 자리도 옮긴다
+            d = compose(fix, inverse(self.fix))
+            cd, sd = math.cos(d[2]), math.sin(d[2])
+            self.table.shift(torch.tensor([[cd, sd], [-sd, cd]]), torch.tensor(d[:2]))
+        self.fix = fix
         c, s = math.cos(fix[2]), math.sin(fix[2])
         turn = torch.tensor([[c, s], [-s, c]])
 
@@ -167,6 +185,8 @@ def serve(lines, write, log) -> None:
             pilot = LivePilot(m.get("dt", 0.05), m.get("cap", ts.ACTION_LIMITS.v_max), pt.parse(m.get("set", "")), m.get("source", "track"),
                               None if m.get("boxes") is None else torch.tensor(m["boxes"], dtype=torch.float32))
             write(json.dumps({"ready": True}))
+        elif k == "reset":
+            pilot.reset()
         elif k == "path":
             pilot.path(m["p"], m.get("new", True))
         elif k == "robots":

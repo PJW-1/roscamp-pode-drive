@@ -139,6 +139,8 @@ def main():
     env_cfg = sae.StoreArenaEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
     env_cfg.seed = args_cli.seed
+    if args_cli.device:  # 배선 확인을 GPU 잠금 없이 CPU 에서 할 때
+        env_cfg.sim.device = args_cli.device
     env_cfg.spec_overrides = task_over
     env_cfg.arena_overrides = arena_over
     os.makedirs(args_cli.out, exist_ok=True)
@@ -161,6 +163,8 @@ def main():
         agent_cfg.experiment_name = "pode_store_arena"
         agent_cfg.max_iterations = args_cli.max_iterations
         agent_cfg.seed = args_cli.seed
+        if args_cli.device:
+            agent_cfg.device = args_cli.device
         if args_cli.gamma > 0:
             agent_cfg.algorithm.gamma = args_cli.gamma
         if args_cli.entropy_coef >= 0:
@@ -236,7 +240,9 @@ def main():
             runner.alg.start(env.unwrapped, args_cli.max_iterations, args_cli.imitate_huber, args_cli.imitate_table)
         t1 = time.time()
         runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
-        torch.cuda.synchronize()
+        gpu = "cuda" in str(env.unwrapped.device)
+        if gpu:
+            torch.cuda.synchronize()
         t_learn = time.time() - t1
         steps = agent_cfg.max_iterations * agent_cfg.num_steps_per_env * args_cli.num_envs
         info = {
@@ -261,7 +267,7 @@ def main():
             "learn_s": round(t_learn, 1),
             "env_steps": steps,
             "env_steps_per_s_incl_update": round(steps / t_learn, 0),
-            "cuda_max_mem_alloc_MB": round(torch.cuda.max_memory_allocated() / 2**20, 1),
+            "cuda_max_mem_alloc_MB": round(torch.cuda.max_memory_allocated() / 2**20, 1) if gpu else None,
             # S+ 학습 섞기 (mover_splus_prob): [S+ 자리 있는 리셋, 쓸 수 있는 리셋, 켠 리셋, 모든 리셋]
             "splus_counts": env.unwrapped.splus_counts.tolist(),
         }

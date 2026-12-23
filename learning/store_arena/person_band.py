@@ -175,6 +175,11 @@ class BandRule:
             v[env_ids] = 0
             setattr(self, name, v)
 
+    def shift(self, turn, move) -> None:
+        """기억한 자리와 방향을 새 틀로 옮김: 새 자리 = 옛 자리 @ turn + move (위치 추정이 고쳐졌을 때)."""
+        self.p, self.first, self.turn = (v @ turn + move for v in (self.p, self.first, self.turn))
+        self.u = self.u @ turn
+
     def set_known(self, known) -> None:
         """기록의 known 칸만 바꿈 (watch: 정책이 지금 사람을 보는지)."""
         k = STATE.index("known")

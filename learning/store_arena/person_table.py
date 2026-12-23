@@ -132,6 +132,12 @@ class PersonTable:
         if self.band is not None:
             self.band.reset(ids)
 
+    def shift(self, turn, move) -> None:
+        """기억한 자리를 새 틀로 옮김 (BandRule.shift)."""
+        self.anchor = torch.where(self.anchor[:, :1] > 1e5, self.anchor, self.anchor @ turn + move)
+        if self.band is not None:
+            self.band.shift(turn, move)
+
     def _walking(self, person, known) -> None:
         """추적의 속도는 서 있는 사람에게도 0.03 m/s 를 넘나들어, 자리가 실제로 옮겨 갔는지로 가린다."""
         c = self.cfg

@@ -12,6 +12,7 @@ import numpy as np
 
 ARMS = ("none", "stop3", "table", "movers")
 CELLS = ("carry_xcross", "clean_xcross", "carry_demo1b")
+SEEDS = (11, 12)  # 2.3절에 못 박은 것: 이 둘이 모두 있어야 판정한다
 MAX_PERSON, MAX_LATE, SLACK = 0.10, 0.10, 0.005
 
 
@@ -42,11 +43,28 @@ def mean(x):
 
 
 def diff(a, b, key):
-    """a - b 와 표준오차. 장면이 같으면 짝지어 본다."""
-    if len(a[key]) == len(b[key]) and (a["scene"] == b["scene"]).all():
-        return mean(a[key] - b[key])
-    (ma, sa), (mb, sb) = mean(a[key]), mean(b[key])
-    return ma - mb, float(np.hypot(sa, sb))
+    """a - b 와 짝지은 차이의 표준오차 (같은 env 의 같은 장면끼리)."""
+    if len(a[key]) != len(b[key]) or not (a["scene"] == b["scene"]).all():
+        raise ValueError("the two runs do not have the same scenes")
+    return mean(a[key] - b[key])
+
+
+def why_not(root):
+    """판정할 수 없는 까닭. 판정할 수 있으면 빈 글."""
+    need = [f"{c}_{a}_s{s}" for c in CELLS for a in ARMS[:3] for s in SEEDS]
+    left = [n for n in need if not os.path.isfile(os.path.join(root, n, ".done"))]
+    if left:
+        return f"빠진 판 {left}"
+    src = set()
+    for n in need:
+        with open(os.path.join(root, n, ".done"), encoding="utf-8") as f:
+            src.add(f.read().strip())
+        if "_table_" in n:
+            with open(os.path.join(root, n, "eval.json"), encoding="utf-8") as f:
+                source = json.load(f)["person_table"]["source"]
+            if source != "track":
+                return f"{n} 의 표가 추적이 아니라 {source} 를 썼다"
+    return "" if len(src) == 1 else f"서로 다른 커밋의 판이 섞였다: {sorted(src)}"
 
 
 def verdict(data, seeds):
@@ -97,17 +115,17 @@ def table(data, seeds):
 
 def main():
     root, out, *seeds = sys.argv[1:]
-    seeds = [int(s) for s in seeds] or [11, 12]
+    seeds = [int(s) for s in seeds] or list(SEEDS)
     data = {(c, a, s): load(root, c, a, s) for c in CELLS for a in ARMS for s in seeds
             if os.path.isfile(os.path.join(root, f"{c}_{a}_s{s}", ".done"))}
     lines = table(data, seeds)
-    need = [(c, a, s) for c in CELLS for a in ARMS[:3] for s in seeds]
-    if all(k in data for k in need):
-        for robot, rows in verdict(data, seeds).items():
+    no = why_not(root)
+    if not no and set(seeds) >= set(SEEDS):
+        for robot, rows in verdict(data, SEEDS).items():
             lines += ["", f"**{robot}: {'합격' if all(r[-1] for r in rows) else '불합격'}**", "", "| 조건 | seed | 값 | 한도 | |", "|---|---|---|---|---|"]
             lines += [f"| {n} | {s} | {100 * v:+.2f} % | {100 * lim:+.2f} % | {'채움' if good else '**못 채움**'} |" for n, s, v, lim, good in rows]
     else:
-        lines += ["", f"판정 못 함: 빠진 판 {[k for k in need if k not in data]}"]
+        lines += ["", f"판정 못 함: {no or 'seed 를 골라 표만 냄'}"]
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
     print(json.dumps({"runs": len(data), "out": out}))

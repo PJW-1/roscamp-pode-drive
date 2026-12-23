@@ -38,7 +38,10 @@ for seed in "$@"; do
     for arm in ${ARMS:-none stop3 table movers}; do
       tag=${cell}_${arm}_s$seed
       O=$ROOT/runs/$tag
-      [ -f "$O/.done" ] && { echo "$tag skip (done)"; continue; }
+      if [ -f "$O/.done" ]; then
+        [ "$(cat "$O/.done")" = "src=$SHA" ] || { echo "$O was run from another commit: $(cat "$O/.done")"; exit 2; }
+        echo "$tag skip (done)"; continue
+      fi
       [ -e "$O" ] && { echo "$O exists without .done"; exit 2; }
       mkdir -p "$O"
       cargs=CELL_$cell rule=ARM_$arm
