@@ -97,6 +97,14 @@ def test_an_arm_passes_only_with_all_three():
         assert list(j.passed({**good, **worse}, rule).values()).count(False) == 1
 
 
+def test_the_test_runs_are_added_up_for_the_third_comparison(tmp_path, monkeypatch, capsys):
+    run(tmp_path, "C1", "choose", [("L", 1)], cost=0.10)
+    monkeypatch.setattr(j.sys, "argv", ["judge4.py", "--paid", str(tmp_path)])
+    j.main()
+    assert float(capsys.readouterr().out) == pytest.approx(j.paid(tmp_path)) and j.paid(tmp_path) > 0.10
+    assert j.paid(tmp_path / "none") == 0
+
+
 def test_a_question_nobody_waited_for_is_still_paid(tmp_path):
     d = run(tmp_path, "G1", "agent", [("L", 1)], cost=0.10)
     before = j.paid(tmp_path)

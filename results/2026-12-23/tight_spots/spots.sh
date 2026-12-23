@@ -13,6 +13,8 @@ for run; do [[ $run =~ ^[RKMGSHEC][1-6]$ ]] || { echo "not a run name: $run"; ex
 [ "$MODE" = screen ] || { unset PLAN; python3 "$HERE/judge4.py" --ready "${SCREEN:-$HOME/gz_runs/tightpick}" "$HERE/plan.txt" || exit 2; }
 # 카메라 대역: 모든 칸에서 운반 로봇의 추적을 "보이는 사람 없음"으로 준다(탈출 RL은 추적이 끊기면 쓰지 않는다)
 export VISION_STANDIN_CMD="python3 $HERE/no_people.py"
+# 셋째 비교의 1.5달러에는 세지 않는 시험 판의 비용도 든다(--cap이 읽는다)
+[ "$MODE" != three ] || { PAID_BEFORE=$(python3 "$HERE/judge4.py" --paid "$HOME/gz_runs/tightsmoke") && [ -n "$PAID_BEFORE" ] || { echo "could not add up the test runs"; exit 2; }; export PAID_BEFORE; echo "the test runs cost $PAID_BEFORE USD"; }
 mkdir -p "$GZ_OUT"; MEM=$GZ_OUT/agent_memory.jsonl; PARAMS=$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml
 setsid bash "$ARMS/guard.sh" $$ >> "$GZ_OUT/guard.log" 2>&1 < /dev/null &
 /mnt/c/Windows/System32/wsl.exe -u root -e sh "$ARMS/drop_cache.sh" $$ >> "$GZ_OUT/drop_cache.log" 2>&1 < /dev/null &

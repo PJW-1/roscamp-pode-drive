@@ -2,6 +2,7 @@
 """새 자리의 셈(README.md 3 · 4절). 막힘 · 풀림 · 접촉은 agent_pick/pick_judge.py가 판마다 낸 pick.json, 위치 틀림은 plan_backup/lost_drive.py 그대로다.
 judge4.py --why <판 폴더>            무효인 까닭 한 줄(유효하면 빈 줄 없음)
 judge4.py --cap <판들의 뿌리> <yaml>  쓴 돈을 더해 다음 판의 요청 상한을 적는다. 다섯 번을 못 물으면 exit 8
+judge4.py --paid <판들의 뿌리>        쓴 돈(달러)
 judge4.py --screen <판들의 뿌리>      자리 확인 판의 표
 judge4.py --ready <확인 판들의 뿌리> <plan.txt>   비교에 넣을 자리가 모두 확인을 통과했는가(아니면 exit 1)
 judge4.py --four <판들의 뿌리> <확인 판들의 뿌리>   네 칸의 표와 판정. 확인 판까지 빌드나 도구가 다르면 견주지 않고 exit 1
@@ -21,6 +22,7 @@ from budget import MIN_CALLS, put_cap, spent  # noqa: E402
 from check_run import REFUSED, agent_events, check  # noqa: E402
 
 LIMIT_USD, CAP = 1.5, 20
+SMOKE = Path("~/gz_runs/tightsmoke").expanduser()  # 세지 않는 시험 판. 쓴 돈은 셋째 비교에 넣는다
 ASK_USD = 0.06  # 다음 판의 요청 하나에 잡는 돈: 답이 상한(1,024토큰)까지 차고 글이 7,900토큰이어도 안 넘는다. 지난 물음 101번에서 가장 비싼 것은 0.027이었다
 COUNTED = ("solved", "fail")
 SPOILED = ("partial", "remove_failed", "plan_stopped", "operator_gave_up")
@@ -241,6 +243,7 @@ def four(root, screen_root):
 def three(root, screen_root, four_root):
     old, tools = arms_of(four_root, ARMS, screen_root)
     new, more = arms_of(root, MORE, screen_root)
+    print(f"시험 판에서 쓴 돈 {paid(SMOKE):.3f}달러, 상한에 견줄 합 {paid(root) + paid(SMOKE):.3f}달러")
     for x, where in (("E", root), ("G", four_root), ("C", root)):
         print("고른 것과 까닭:", NAME[x])
         story(valid(where, x)[0])
@@ -254,6 +257,8 @@ def main():
         print("; ".join(why)) if why else None
     elif what == "--cap":
         sys.exit(cap(root, Path(sys.argv[3])))
+    elif what == "--paid":
+        print(f"{paid(root):.4f}")
     elif what == "--screen":
         screen(root)
     elif what == "--ready":
