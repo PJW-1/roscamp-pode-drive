@@ -1,7 +1,8 @@
 """로봇이 받는 것만으로 사람을 추적하는 묶음: 카메라 검출 (vision_all) + 라이다 스캔 → 융합 추적 (scan_follow).
 
 Isaac env 와 가벼운 시뮬레이터 (lite_env) 가 같이 쓴다. 넣는 라이다 거리는 시뮬의 참 거리이고, 잡음 · 반환 없음 ·
-도는 동안의 비뚤어짐 · 위치 추정 오차 · 다른 로봇 자리의 늦음은 여기서 넣는다 (track_gap.py 와 같은 값).
+도는 동안의 비뚤어짐 · 위치 추정 오차 · 다른 로봇 자리의 늦음은 여기서 넣는다 (track_gap.py 와 같은 값). 다른 로봇의
+자리는 관제가 알려 주는 값이라 그 로봇의 위치 추정 오차도 갖는다 (에피소드마다 한 값).
 사람의 참 위치는 카메라 모델이 검출을 만드는 데에만 들어가고, 추적과 규칙에는 검출만 간다.
 """
 
@@ -29,6 +30,7 @@ class PersonSense:
         self.err, self.w_gain = torch.zeros(n, 3, **f32), torch.ones(n, **f32)
         self.rob = torch.full((tg.ROBOT_LAG_STEPS + 1, n, max(robots, 1), 2), 1e3, **f32)
         self.rob_on = torch.zeros((tg.ROBOT_LAG_STEPS + 1, n, max(robots, 1)), dtype=torch.bool, device=device)
+        self.rob_err = torch.zeros(n, max(robots, 1), 2, **f32)
         self.sigma = torch.tensor(tg.POSE_SIGMA, **f32)
         self.ranges = torch.full((n, tg.RAYS), float("inf"), **f32)  # 마지막 스캔 (잡음 포함, base 기준 각)
         self.points = torch.full((n, tg.RAYS, 2), 1e6, **f32)  # 그 점의 env 틀 자리 (편 것)
@@ -43,7 +45,9 @@ class PersonSense:
         err, gain = self.err.clone(), self.w_gain.clone()
         err[ids] = torch.randn((len(ids), 3), generator=self.gen, device=self.device) * self.sigma
         gain[ids] = 1 + tg.SPIN_GAIN_SIGMA * torch.randn(len(ids), generator=self.gen, device=self.device)
-        self.err, self.w_gain = err, gain
+        rob_err = self.rob_err.clone()
+        rob_err[ids] = torch.randn((len(ids), *rob_err.shape[1:]), generator=self.gen, device=self.device) * self.sigma[:2]
+        self.err, self.w_gain, self.rob_err = err, gain, rob_err
         on = self.rob_on.clone()
         on[:, ids] = False
         self.rob_on = on
@@ -58,7 +62,7 @@ class PersonSense:
         pose[ep % self.cam.slots, rows] = torch.cat((xy, yaw[:, None]), -1)
         self.pose = pose
         if robots is not None and robots.shape[1]:
-            self.rob = torch.cat((self.rob[1:], robots[None]), 0)
+            self.rob = torch.cat((self.rob[1:], (robots + self.rob_err)[None]), 0)
             self.rob_on = torch.cat((self.rob_on[1:], robots_on[None]), 0)
         dist, bearing, vis, kind = seen
         got, src, on, person, dd, bb = self.cam.step(ep, dist, bearing, vis, kind)

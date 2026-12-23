@@ -467,16 +467,10 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             self._new_w0 = torch.where(ho, w0, 0.0)
         if self.arena.ego_cleaner == 2 and not self.arena.mover_splus_only:
             meets = self.splus["ok"] & (self.splus["s_gap"] >= ms.SPLUS_TRIGGER_M[0])
-            on, pick = clean_routes.draw(n, self.r_clean, meets, torch.rand(n, 3, device=self.device))
-            carry = torch.nonzero(~self.r_clean)[:, 0]
-            again = carry[torch.randint(0, len(carry), (n,), device=self.device)]
-            stay = ~self.r_clean[self._new_route]  # 위에서 고른 것이 운반 경로면 그대로 (구석 · 인계 시작 포함)
-            self._new_route = torch.where(on, pick, torch.where(stay, self._new_route, again))
-            plain = on | ~stay
-            self._new_corner, self._new_handover = self._new_corner & ~plain, self._new_handover & ~plain
-            self._new_w0 = torch.where(plain, 0.0, self._new_w0)
-            jit = (2 * torch.rand(n, device=self.device) - 1) * clean_routes.YAW_JITTER
-            yaw = torch.where(on, arena.path_heading(self.r_path[self._new_route]) + jit, yaw)
+            self._new_route, yaw, self._new_corner, self._new_handover, self._new_w0 = clean_routes.mix(
+                self._new_route, yaw, self._new_corner, self._new_handover, self._new_w0, self.r_clean, meets,
+                lambda r: arena.path_heading(self.r_path[r]), torch.rand(n, 6, device=self.device),
+            )
         self._new_splus_d = None
         if self.arena.mover_splus_only:  # x_cross: d 를 먼저 뽑고 틈 앞 경로가 d 이상인 경로를 고름
             lo, hi = ms.SPLUS_TRIGGER_M

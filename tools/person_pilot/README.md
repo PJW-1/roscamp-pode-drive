@@ -7,7 +7,7 @@
 | `stop3` | Nav2(MPPI `a3g`). 로봇의 3초 서기(`pode_fsm.person_moves.PersonMoves`)가 서라는 동안 0, Nav2 목표도 거두고 다시 보낸다 | 카메라 검출 자리만(지금 실물과 같음) |
 | `predict` | Nav2(MPPI `a3g`) | 추적한 사람이 2초 안에 있을 자리를 두 costmap에 장애물로 넣는다 |
 | `table` | 대응표 규칙이 직접 낸다 | 카메라 + 라이다 추적 |
-| `policy` | 학습한 정책이 직접 낸다(학습 뒤에 더한다) | 카메라 + 라이다 추적 |
+| `policy` | 학습한 정책이 직접 낸다(`PP_POLICY`로 체크포인트를 준다) | 카메라 + 라이다 추적 |
 
 - `gate_node.py`가 방식을 고른다. 시뮬 로봇은 `one_pode.launch.py cmd_from:=cmd_vel_gated`로 이 노드의 명령만 받는다.
 - 추적과 규칙은 Isaac 판과 같은 코드(`learning/store_arena/pilot_live.py`)이고, torch가 있는 Windows 파이썬에서 돈다(`PILOT_PYTHON`).
@@ -20,6 +20,7 @@
 tools/person_pilot/build.sh ~/gg_build/person_pilot
 PP_REPEATS=1 PP_CONFIG=$PWD/tools/person_pilot/scenes.yaml tools/person_pilot/run.sh ~/gz_runs/person_pilot_try ~/gg_build/person_pilot carry_none
 tools/person_pilot/run.sh ~/gz_runs/person_pilot ~/gg_build/person_pilot
+# 학습 뒤: PP_ARMS="stop3 table predict policy" PP_POLICY=D:/isaac/runs/person_fusion/.../model_2642.pt tools/person_pilot/run.sh ...
 python3 tools/person_pilot/score.py ~/gz_runs/person_pilot/legs
 ```
 

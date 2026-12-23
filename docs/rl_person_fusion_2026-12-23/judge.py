@@ -14,6 +14,7 @@ ARMS = ("none", "stop3", "table", "movers")
 CELLS = ("carry_xcross", "clean_xcross", "carry_demo1b")
 SEEDS = (11, 12)  # 2.3절에 못 박은 것: 이 둘이 모두 있어야 판정한다
 MAX_PERSON, MAX_LATE, SLACK = 0.10, 0.10, 0.005
+NUM = 2048  # 판마다 env = 에피소드 수
 
 
 def load(root, cell, arm, seed):
@@ -49,6 +50,14 @@ def diff(a, b, key):
     return mean(a[key] - b[key])
 
 
+def read(root, name):
+    """(소스 커밋 줄, eval.json)."""
+    with open(os.path.join(root, name, ".done"), encoding="utf-8") as f:
+        src = f.read().strip()
+    with open(os.path.join(root, name, "eval.json"), encoding="utf-8") as f:
+        return src, json.load(f)
+
+
 def why_not(root):
     """판정할 수 없는 까닭. 판정할 수 있으면 빈 글."""
     need = [f"{c}_{a}_s{s}" for c in CELLS for a in ARMS[:3] for s in SEEDS]
@@ -57,13 +66,12 @@ def why_not(root):
         return f"빠진 판 {left}"
     src = set()
     for n in need:
-        with open(os.path.join(root, n, ".done"), encoding="utf-8") as f:
-            src.add(f.read().strip())
-        if "_table_" in n:
-            with open(os.path.join(root, n, "eval.json"), encoding="utf-8") as f:
-                source = json.load(f)["person_table"]["source"]
-            if source != "track":
-                return f"{n} 의 표가 추적이 아니라 {source} 를 썼다"
+        commit, ev = read(root, n)
+        src.add(commit)
+        if ev["num_envs"] != NUM:
+            return f"{n} 은 {NUM} 판이 아니라 {ev['num_envs']} 판이다"
+        if "_table_" in n and ev["person_table"]["source"] != "track":
+            return f"{n} 의 표가 추적이 아니라 {ev['person_table']['source']} 를 썼다"
     return "" if len(src) == 1 else f"서로 다른 커밋의 판이 섞였다: {sorted(src)}"
 
 

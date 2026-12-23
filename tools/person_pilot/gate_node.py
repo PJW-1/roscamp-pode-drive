@@ -97,7 +97,8 @@ class GateNode(Node):
 
         self.dt = 1.0 / float(param("rate_hz", 20.0))
         self.base = param("base_frame", "base_footprint")
-        self.pilot = Pilot(cap=float(param("cap", 0.12)), set=param("table_set", ""), source=param("source", "track"), dt=self.dt)
+        self.policy = param("policy", "")  # torch 쪽 파이썬이 읽는 경로 (Windows 파이썬이면 D:/...)
+        self.pilot = Pilot(cap=float(param("cap", 0.12)), set=param("table_set", ""), source=param("source", "track"), dt=self.dt, policy=self.policy)
         self.stand = gate.Stand()
         self.arm, self.cmd, self.sent = gate.HOLD, None, (0.0, 0.0)
         self.odoms, self.speed, self.lidar = gate.PoseLog(), (0.0, 0.0), None
@@ -134,6 +135,8 @@ class GateNode(Node):
     def on_arm(self, m):
         if m.data not in (*gate.ARMS, gate.HOLD):
             raise ValueError(f"unknown arm {m.data!r}, expected one of {gate.ARMS}")
+        if m.data == "policy" and not self.policy:
+            raise ValueError("the policy arm needs the parameter policy (a checkpoint)")
         self.arm = m.data
         self.get_logger().info(f"arm {self.arm}")
 
@@ -199,7 +202,7 @@ class GateNode(Node):
         items = vision_msg.read(m, self.stand.host.pp.score_min)
         if m.header.frame_id != self.base or items is None:
             return
-        self.pilot.tell(k="det", t=stamp, odom=odom, d=[(d.kind, d.x, d.y) for d in items])
+        self.pilot.tell(k="det", t=stamp, now=self.now(), odom=odom, d=[(d.kind, d.x, d.y) for d in items])
         self.stand.see(self.now(), vision_msg.to_map(items, gate.compose(fix, self.odoms.at(self.now()))))  # 로봇 노드처럼 지금 자세로 옮긴다
 
     # ---- 스텝마다 ----
@@ -209,11 +212,12 @@ class GateNode(Node):
         if fix is None or odom is None:
             return
         pose = gate.compose(fix, odom)
-        ans = self.pilot.ask(k="step", t=now, odom=odom, map=pose)
+        ans = self.pilot.ask(k="step", t=now, odom=odom, map=pose, vel=self.speed)
         nav = self.cmd[1:] if self.cmd is not None and now - self.cmd[0] <= STALE_S else (0.0, 0.0)
         standing = self.have_path and self.stand.standing(now, pose, self.speed, self.obstacle)
         if self.arm in gate.OWN:
-            target = (ans["v"], ans["w"]) if self.have_path else (0.0, 0.0)
+            v, w = ("pv", "pw") if self.arm == "policy" else ("v", "w")
+            target = (ans[v], ans[w]) if self.have_path else (0.0, 0.0)
             self.sent = gate.limit(self.sent, target, self.dt)
         elif self.arm == gate.HOLD or (self.arm == "stop3" and standing):
             self.sent = gate.limit(self.sent, (0.0, 0.0), self.dt)

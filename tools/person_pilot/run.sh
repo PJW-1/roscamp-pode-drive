@@ -2,7 +2,8 @@
 # 사람 앞 네 방식 비교 판(README.md). 사용(WSL): run.sh <OUT> <OVL 폴더> [장면 ...]
 # 무거운 작업 잠금 둘을 쥐고 돈다. 끝난 판은 건너뛰므로 끊기면 같은 명령으로 잇는다. 코드 · 설정이 처음과 다르면 잇지 않는다(4).
 # Gazebo가 메모리를 계속 먹으므로 bench.py가 여유가 모자라면 스스로 끝내고, 여기서 Gazebo를 새로 띄워 이어 간다.
-# 환경 변수: PP_REPEATS(판 수, 기본 scenes.yaml), PP_ARMS("stop3 table predict"), PP_CONFIG
+# 환경 변수: PP_REPEATS(판 수, 기본 scenes.yaml), PP_ARMS("stop3 table predict"), PP_CONFIG,
+# PP_POLICY(policy 방식의 체크포인트, D:/... 처럼 torch 쪽 파이썬이 읽는 경로)
 set -o pipefail
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); REPO=$(cd "$HERE/../.." && pwd)
 OUT=${1:?out}; OVL=${2:?overlay}; shift 2; CAMP=/mnt/c/Users/pjw/ros2camp
@@ -11,12 +12,13 @@ CONFIG=${PP_CONFIG:-$HERE/scenes.yaml}
 [ $# = 0 ] && set -- carry_cross clean_cross carry_along clean_along
 source /opt/ros/jazzy/setup.bash; source "$WS/install/setup.bash"; source "$OVL/install/local_setup.bash"
 export PILOT_PYTHON=${PILOT_PYTHON:-/mnt/c/Users/pjw/AppData/Local/Programs/Python/Python312/python.exe}
+export PP_POLICY=${PP_POLICY:-}; CKPT=; [ -z "$PP_POLICY" ] || CKPT=$(wslpath -u "$PP_POLICY") || exit 2
 mkdir -p "$OUT/legs"
 exec 8>>"$CAMP/.heavy_run.lock" 9>>"$CAMP/.heavy_run.lock2"
 flock -n 8 && flock -n 9 || { echo "another heavy run holds a lock"; exit 3; }
 { echo "ws $WS ovl $OVL"; sha256sum "$CONFIG" "$OVL/source.sha256" "$HERE"/{gate,gate_node,scene,bench}.py "$REPO"/tools/nav_bench/{bench_node,movers,metrics}.py \
-    "$REPO"/tools/vision_stand_in/person_detections.py "$REPO"/learning/store_arena/{pilot_live,scan_follow,person_table,person_band,person_rule,arena_spec,route_spec}.py \
-    "$REPO"/learning/goal_reach/task_spec.py; } > "$OUT/config.new"
+    "$REPO"/tools/vision_stand_in/person_detections.py "$REPO"/learning/store_arena/{pilot_live,policy_live,vision_sim,person_velocity,symmetry_check,scan_follow,person_table,person_band,person_rule,arena_spec,route_spec}.py \
+    "$REPO"/learning/goal_reach/task_spec.py ${CKPT:+"$CKPT"}; } > "$OUT/config.new"
 [ -f "$OUT/config.txt" ] || cp "$OUT/config.new" "$OUT/config.txt"
 cmp -s "$OUT/config.new" "$OUT/config.txt" || { echo "the code or the config changed, see $OUT/config.new"; exit 4; }
 CHILD=; trap '[ -n "$CHILD" ] && { kill -TERM $CHILD; wait $CHILD; }; exit 130' INT TERM

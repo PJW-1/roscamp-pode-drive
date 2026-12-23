@@ -187,6 +187,7 @@ class PersonBench(bn.Bench):
     def cancel(self, handle, res):
         if handle is not None and not res.done():
             self.until(handle.cancel_goal_async())
+            self.until(res)  # 거둔 목표가 끝날 때까지: 새 목표와 겹치지 않게
 
     def send(self, path):
         """Nav2에 맡긴다: 운반은 목표, 청소는 줄."""
@@ -266,7 +267,8 @@ def free_mb():
 def helpers(ns, seed):
     """관문 노드와 카메라 대역. 우리 프로세스의 자식이라 run_bench.sh가 BENCH_RUN으로 함께 정리한다."""
     ros = ["--ros-args", "-r", f"__ns:=/{ns}", "-p", "use_sim_time:=true"]
-    return [subprocess.Popen([sys.executable, str(HERE / "gate_node.py"), *ros, "-r", "/tf:=tf", "-r", "/tf_static:=tf_static"]),
+    policy = ["-p", f"policy:={os.environ['PP_POLICY']}"] if os.environ.get("PP_POLICY") else []
+    return [subprocess.Popen([sys.executable, str(HERE / "gate_node.py"), *ros, "-r", "/tf:=tf", "-r", "/tf_static:=tf_static", *policy]),
             subprocess.Popen([sys.executable, str(ROOT / "tools" / "vision_stand_in" / "person_detections.py"), *ros, "-p", f"seed:={seed}"])]
 
 
@@ -282,6 +284,8 @@ def main(argv=None):
     arms = a.controllers or cfg["arms"]
     if set(arms) - set(gate.ARMS):
         raise SystemExit(f"unknown arms {set(arms) - set(gate.ARMS)}")
+    if "policy" in arms and not os.environ.get("PP_POLICY"):
+        raise SystemExit("the policy arm needs PP_POLICY (a checkpoint)")
     children = helpers(cfg["robot"], cfg["seed"])
     rclpy.init()
     node = PersonBench(cfg, a.scenario, a.out)

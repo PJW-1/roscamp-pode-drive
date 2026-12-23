@@ -133,6 +133,20 @@ def test_the_score_does_not_use_a_command_from_the_future():
     assert row["react_s"] == pytest.approx(0.6) and row["stood_s"] == pytest.approx(0.4)
 
 
+def test_the_score_skips_the_person_before_the_first_command():
+    """사람 기록이 로봇 자세 · 명령 기록보다 먼저 시작하면 그 앞부분은 쓰지 않는다 (뒤에 온 명령을 붙이지 않는다)."""
+    rec = {"scenario": "carry_cross", "controller": "table", "repeat": 0, "status": "person", "t_start": 0.0, "t_end": 1.0,
+           "truth": [[0.4 + 0.1 * k, 0.0, 0.0, 0.0] for k in range(7)], "person": [[0.1 * k, 0.8, 0.0, -0.1, 0.0] for k in range(11)],
+           "log": [{"t": 0.5 + 0.1 * k, "sent": [0.12 if k < 2 else 0.0, 0.0], "help": False, "person": None} for k in range(6)], "gap": [[0.0, 0.3, 0.2]]}
+    assert score.leg(rec)["react_s"] == pytest.approx(0.2)  # 둘 다 있는 0.5 s 부터 센다
+
+
+def test_only_the_judged_scenes_get_a_verdict():
+    rows = [{"scene": s, "arm": a, "repeat": k, "status": "person" if a == "stop3" else "ok"} for s in ("carry_along", "clean_cross") for a in ("stop3", "table") for k in range(10)]
+    text = "\n".join(score.verdicts(rows))
+    assert "| clean_cross | table | 10 | 10 | 0 | 낫다" in text and "| carry_along | table | 10 | 10 | 0 | 기록만 |" in text
+
+
 def test_the_verdict_is_a_paired_sign_test():
     def legs(arm, hits, n=20):
         return [{"scene": "carry_cross", "arm": arm, "repeat": k, "status": "person" if k in hits else "ok"} for k in range(n)]

@@ -14,6 +14,27 @@ import judge as J  # noqa: E402
 CARRY, CLEAN = ("carry_xcross", "carry_demo1", "carry_aisle"), ("clean_xcross",)
 
 
+def why_not(learn, rule, name, cells):
+    """판정할 수 없는 까닭: 빠진 판, 판 수, 섞인 커밋, 다른 체크포인트. 판정할 수 있으면 빈 글."""
+    need = [(learn, f"{c}_{name}", f"/t_{name}_s") for c in cells]
+    need += [(learn, f"{c}_{a}", "/r0vpf_s") for c in cells if c in CARRY[1:] for a in ("start", "teacher")]
+    need += [(rule, f"{c}_{a}", "") for c in cells if c.endswith("xcross") for a in (("stop3", "table") if c in CLEAN else ("stop3",))]
+    need += [(learn, f"{c}_teacher", "/r0vpf_s") for c in cells if c == CARRY[0]]
+    src = {learn: set(), rule: set()}
+    left = [f"{n}_s{s}" for root, n, _ in need for s in J.SEEDS if not os.path.isfile(os.path.join(root, f"{n}_s{s}", ".done"))]
+    if left:
+        return f"빠진 판 {left}"
+    for root, n, ckpt in need:
+        for s in J.SEEDS:
+            commit, ev = J.read(root, f"{n}_s{s}")
+            src[root].add(commit)
+            if ev["num_envs"] != J.NUM:
+                return f"{n}_s{s} 은 {J.NUM} 판이 아니라 {ev['num_envs']} 판이다"
+            if ckpt and f"{ckpt}{s - 10}" not in ev["checkpoint"]:
+                return f"{n}_s{s} 의 체크포인트가 다르다: {ev['checkpoint']}"
+    return "" if max(map(len, src.values())) == 1 else f"서로 다른 커밋의 판이 섞였다: {[sorted(v) for v in src.values()]}"
+
+
 def verdict(got, stop, start, robot):
     """got · start[(장면, seed)], stop[(xcross 장면, seed)] → [(조건, seed, 값, 한도, 채움)]."""
     cells, rows = (CARRY if robot == "carry" else CLEAN), []
@@ -33,7 +54,7 @@ def verdict(got, stop, start, robot):
         for s in J.SEEDS:
             d, se = J.diff(got[c, s], start[c, s], "success")
             t = max(2 * se, gap)
-            rows.append((f"5 {c} 성공률 정책 - 시작 정책 > -max(2 SE, 시작 정책 두 판의 차이)", s, d, -t, d > -t))
+            rows.append((f"5 {c} 성공률 정책 - 시작 정책 >= -max(2 SE, 시작 정책 두 판의 차이)", s, d, -t, d >= -t))
     return rows
 
 
@@ -42,15 +63,16 @@ def main():
     robots = ("carry", "clean") if who == "both" else (who,)
     cells = [c for r in robots for c in (CARRY if r == "carry" else CLEAN)]
     name = f"{how}_{who}"
-    want = [(learn, f"{c}_{name}") for c in cells] + [(learn, f"{c}_start") for c in cells if c in CARRY[1:]] + [
-        (rule, f"{c}_stop3") for c in cells if c.endswith("xcross")]
-    left = [f"{n}_s{s}" for root, n in want for s in J.SEEDS if not os.path.isfile(os.path.join(root, f"{n}_s{s}", ".done"))]
+    no = why_not(learn, rule, name, cells)
     lines, passed = [], {}
     shown = {(c, a, s): J.load(learn, c, a, s) for c in cells for a in (name, "start", "teacher") for s in J.SEEDS
              if os.path.isfile(os.path.join(learn, f"{c}_{a}_s{s}", ".done"))}
+    for s in J.SEEDS:  # 청소의 선생은 줄 추종 + 표: 규칙 판에 있다
+        if "clean_xcross" in cells and os.path.isfile(os.path.join(rule, f"clean_xcross_table_s{s}", ".done")):
+            shown["clean_xcross", "teacher", s] = J.load(rule, "clean_xcross", "table", s)
     lines += J.table(shown, J.SEEDS, cells, (name, "start", "teacher"))
-    if left:
-        lines += ["", f"판정 못 함: 빠진 판 {left}"]
+    if no:
+        lines += ["", f"판정 못 함: {no}"]
     else:
         def cut(root, arm, cs):
             return {(c, s): J.load(root, c, arm, s) for c in cs for s in J.SEEDS}
@@ -63,7 +85,7 @@ def main():
             lines += J.report(r, rows)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print(json.dumps({"out": out, "missing": len(left), "passed": passed}))
+    print(json.dumps({"out": out, "why_not": no, "passed": passed}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

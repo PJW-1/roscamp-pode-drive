@@ -103,7 +103,7 @@ def survival(events):
     return {h: (round(float(s[i]), 4), round(float(boot[:, i].std()), 4), int(left[i])) if left[i] else None for i, h in enumerate(HOLDS)}
 
 
-def replay(run_dir, seed, params=None, env0=0, max_env=None, still=False):
+def replay(run_dir, seed, params=None, env0=0, max_env=None, still=False, robot_err=0.0):
     z = np.load(os.path.join(run_dir, "rollouts.npz"))
     pose = torch.as_tensor(z["pose"][:, env0:max_env])
     T, n = pose.shape[:2]
@@ -126,6 +126,8 @@ def replay(run_dir, seed, params=None, env0=0, max_env=None, still=False):
     step = torch.zeros(n, dtype=torch.long)
     err_pose = torch.randn((n, 3), generator=gen) * torch.tensor(POSE_SIGMA)
     w_gain = 1 + SPIN_GAIN_SIGMA * torch.randn(n, generator=gen)
+    egen = torch.Generator().manual_seed(seed + 1)  # 다른 로봇의 위치 추정 오차 (다른 잡음의 순서를 바꾸지 않게 따로)
+    err_rob = torch.randn((n, rxy.shape[2], 2), generator=egen) * POSE_SIGMA[0] * robot_err
     hist = torch.zeros(cam.slots, n, 3)  # 스텝별 로봇 자세 (늦은 검출을 찍힌 때의 자세로)
     kinds = torch.tensor([vsim.PERSON] + [vsim.ROBOT] * M + [vsim.CART] * 3).expand(n, -1)
     log = {k: [] for k in ("valid", "err", "verr", "cam", "rays", "dist", "new", "ever", "on", "camvalid")}
@@ -142,6 +144,7 @@ def replay(run_dir, seed, params=None, env0=0, max_env=None, still=False):
             last_cam[ids] = -1e9
             err_pose[ids] = torch.randn((len(ids), 3), generator=gen) * torch.tensor(POSE_SIGMA)
             w_gain[ids] = 1 + SPIN_GAIN_SIGMA * torch.randn(len(ids), generator=gen)
+            err_rob[ids] = torch.randn((len(ids), rxy.shape[2], 2), generator=egen) * POSE_SIGMA[0] * robot_err
         xy, yaw = pose[t, :, :2], pose[t, :, 2]
         rows = torch.arange(n)
         hist[step % cam.slots, rows] = pose[t]
@@ -171,7 +174,7 @@ def replay(run_dir, seed, params=None, env0=0, max_env=None, still=False):
             q = pts - xy[:, None]
             mpts = xy[:, None] + err_pose[:, None, :2] + torch.stack((c * q[..., 0] - s * q[..., 1], s * q[..., 0] + c * q[..., 1]), -1)
             lag = max(t - ROBOT_LAG_STEPS, 0)
-            ok = sf.unexplained(rng, mpts, boxes, rxy[lag], ron[lag], fol.p)
+            ok = sf.unexplained(rng, mpts, boxes, rxy[lag] + err_rob, ron[lag], fol.p)
             ok = fol.moving_only(pts, ok, rng, origin, yaw)
             near, good = sf.cluster_points(rng, pts, ok, fol.p)
             fol.scan(now, near, good)
@@ -275,16 +278,17 @@ def main():
     ap.add_argument("--env0", type=int, default=0, help="이 env 부터")
     ap.add_argument("--max_env", type=int, default=None, help="이 env 앞까지")
     ap.add_argument("--still", action="store_true", help="가만히 있던 것의 자리를 외워 추적할 덩어리에서 뺀다 (StillMap)")
+    ap.add_argument("--robot_err", type=float, default=0.0, help="다른 로봇이 알린 자리의 오차, POSE_SIGMA 의 배수 (1 = σ 2 cm)")
     ap.add_argument("--pool", action="store_true", help="기록들을 합쳐 한 번에 채점")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     out = {}
     if a.pool:
-        gs = [replay(r, a.seed, env0=a.env0, max_env=a.max_env, still=a.still) for r in a.runs]
+        gs = [replay(r, a.seed, env0=a.env0, max_env=a.max_env, still=a.still, robot_err=a.robot_err) for r in a.runs]
         out["pooled"] = score({k: v if k == "dt" else np.concatenate([g[k] for g in gs], 1) for k, v in gs[0].items()})
         print(a.runs, json.dumps(out["pooled"]), flush=True)
     for r in () if a.pool else a.runs:
-        out[os.path.basename(os.path.normpath(r))] = s = score(replay(r, a.seed, env0=a.env0, max_env=a.max_env, still=a.still))
+        out[os.path.basename(os.path.normpath(r))] = s = score(replay(r, a.seed, env0=a.env0, max_env=a.max_env, still=a.still, robot_err=a.robot_err))
         print(r, json.dumps(s), flush=True)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:

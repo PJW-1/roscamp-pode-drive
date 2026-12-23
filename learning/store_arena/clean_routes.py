@@ -83,3 +83,15 @@ def draw(n: int, clean, meets, u):
         return ids[(u[:, 2] * len(ids)).long().clamp(max=len(ids) - 1)]
 
     return u[:, 0] < SHARE, torch.where(u[:, 1] < MEET_SHARE, pick(some), pick(every))
+
+
+def mix(route, yaw, corner, handover, w0, clean, meets, heading, u):
+    """운반으로 뽑은 출발 (n,) 의 반쯤을 청소 토막의 출발로 바꾼다. heading(경로 번호) → 출발 방향, u (n, 6) 균등 난수.
+    운반으로 남을 자리에 청소 토막이 뽑혀 있었으면 운반 경로를 다시 뽑고, 그 경로를 보고 정한 방향 · 구석 · 인계 표시도 버린다."""
+    on, leg = draw(len(route), clean, meets, u[:, :3])
+    carry = torch.nonzero(~clean)[:, 0]
+    again = carry[(u[:, 3] * len(carry)).long().clamp(max=len(carry) - 1)]
+    keep = ~on & ~clean[route]
+    route = torch.where(on, leg, torch.where(keep, route, again))
+    yaw = torch.where(on, heading(route) + (2 * u[:, 5] - 1) * YAW_JITTER, torch.where(keep, yaw, (2 * u[:, 4] - 1) * torch.pi))
+    return route, yaw, corner & keep, handover & keep, torch.where(keep, w0, 0.0)

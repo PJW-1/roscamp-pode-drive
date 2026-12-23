@@ -1,5 +1,6 @@
 """person_pilot, clean_routes 와 person_rule 의 기다림 한도 시험 (Isaac 없이)."""
 
+import math
 import os
 import sys
 import types
@@ -143,3 +144,45 @@ def test_parse_takes_the_source_first():
     assert source == "movers" and cfg.stop_m == 0.5
     with pytest.raises(ValueError):
         pp.parse("stop_m=0.5")
+
+
+def test_another_robot_is_known_only_as_well_as_it_localizes():
+    """다른 로봇의 자리는 관제가 알려 준 값이다: 0.2 s 늦고, 그 로봇의 위치 추정만큼 틀린다 (에피소드마다 한 값)."""
+    e = fake_env(n=400)
+    rob = torch.tensor([[1.0, 0.5]]).expand(400, 2)
+    e.robot_objs = [None]
+    e.robot_state = lambda: [(rob, torch.zeros(400), torch.ones(400, dtype=torch.bool))]
+    pilot = pp.PersonPilot(e, "track", pt.TableCfg())
+    seen = []
+    for k in range(8):
+        e.episode_length_buf = torch.full((400,), k)
+        pilot.due = True
+        pilot.look()
+        seen.append(pilot.sense.rob[0, :, 0].clone())
+    off = seen[-1] - rob
+    assert off.std(0).tolist() == pytest.approx([0.02, 0.02], abs=0.004) and torch.equal(seen[-1], seen[-2])
+    pilot.reset(torch.tensor([0, 1]))
+    for k in range(8):
+        pilot.due = True
+        pilot.look()
+    now = pilot.sense.rob[0, :, 0] - rob
+    assert not torch.allclose(now[:2], off[:2], atol=1e-4) and torch.allclose(now[2:], off[2:], atol=1e-6)
+
+
+def test_a_replaced_start_forgets_the_heading_of_the_route_it_replaces():
+    """섞어 배우기: 구석 · 인계에서 고른 청소 경로를 운반 경로로 바꾸면 방향도 새로 뽑는다."""
+    n = 6000
+    clean = torch.tensor([False] * 4 + [True] * 4)
+    meets = clean.clone()
+    u = torch.rand(n, 6, generator=torch.Generator().manual_seed(0))
+    route = torch.full((n,), 5)  # 모두 청소 경로로 뽑힘
+    route[: n // 2] = 1  # 반은 운반 경로
+    yaw, yes = torch.full((n,), 9.0), torch.ones(n, dtype=torch.bool)
+    r, y, corner, hand, w0 = cr.mix(route, yaw, yes, yes, torch.ones(n), clean, meets, lambda k: 0.1 * k, u)
+    on = clean[r]
+    kept = ~on & (torch.arange(n) < n // 2)
+    fresh = ~on & ~kept
+    assert abs(on.float().mean() - 0.5) < 0.03 and (r[kept] == 1).all() and set(r[fresh].tolist()) == {0, 1, 2, 3}
+    assert (y[kept] == 9.0).all() and corner[kept].all() and hand[kept].all() and (w0[kept] == 1).all()
+    assert (y[fresh].abs() <= math.pi).all() and y[fresh].std() > 1.6 and not corner[~kept].any() and not hand[~kept].any() and (w0[~kept] == 0).all()
+    assert ((y[on] - 0.1 * r[on]).abs() <= cr.YAW_JITTER + 1e-5).all()

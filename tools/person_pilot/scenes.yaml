@@ -2,7 +2,7 @@
 world: arena
 robot: pode1
 seed: 41
-arms: [stop3, table, predict]  # policy는 학습 뒤에 더한다
+arms: [stop3, table, predict]  # 학습 뒤에는 PP_ARMS와 PP_POLICY로 policy를 더한다
 nav_controller: FollowPathMPPI_G_settle_A3_e_f_g  # 실물의 NAV_CTL=a3g
 repeats: 10  # 장면마다 repeats가 있으면 그것
 leg_timeout_s: 62.5  # Isaac 판과 같은 한도

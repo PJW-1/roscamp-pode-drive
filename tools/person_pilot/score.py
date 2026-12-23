@@ -12,6 +12,8 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
 import scene as sc  # noqa: E402
 
+JUDGED = ("carry_cross", "clean_cross")  # 판정하는 장면. 나머지는 기록만 (docs/rl_person_fusion_2026-12-23.md 4절)
+
 
 def leg(rec):
     """한 판: 결과, 걸린 시간, 반응 시간, 사람과 가장 가까웠던 거리, 서 있던 시간, 넘김."""
@@ -24,7 +26,9 @@ def leg(rec):
     for t, x, y, vx, vy in rec["person"]:
         if not (truth and log):
             break
-        k, j = max(bisect_right(times, t) - 1, 0), max(bisect_right(ltimes, t) - 1, 0)  # 그 시각까지 온 마지막 값
+        k, j = bisect_right(times, t) - 1, bisect_right(ltimes, t) - 1  # 그 시각까지 온 마지막 값
+        if min(k, j) < 0:
+            continue
         rows.append((t, truth[k][1:3], (x, y, vx, vy), log[j]["sent"][0]))
     lasts = [b - a for a, b in zip(ltimes, [*ltimes[1:], t1], strict=True)]  # 기록마다 이어진 시간
     return {"scene": rec["scenario"], "arm": rec["controller"], "repeat": rec["repeat"], "status": rec["status"], "time_s": t1 - t0,
@@ -68,7 +72,8 @@ def verdicts(legs, base="stop3"):
         pairs = [(hit[scene, base, k], v) for (s, a, k), v in hit.items() if (s, a) == (scene, arm) and (scene, base, k) in hit]
         less, more = sum(b and not v for b, v in pairs), sum(v and not b for b, v in pairs)
         word = "낫다" if sign_p(less, more) < 0.05 else "나쁘다" if sign_p(more, less) < 0.05 else "차이를 가려내지 못함"
-        out.append(f"| {scene} | {arm} | {len(pairs)} | {less} | {more} | {word} (p {min(sign_p(less, more), sign_p(more, less)):.3f}) |")
+        word = f"{word} (p {min(sign_p(less, more), sign_p(more, less)):.3f})" if scene in JUDGED else "기록만"
+        out.append(f"| {scene} | {arm} | {len(pairs)} | {less} | {more} | {word} |")
     return out
 
 

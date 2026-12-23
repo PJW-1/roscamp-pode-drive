@@ -25,9 +25,10 @@ last() { cygpath -m "$(ls -1v "$1"/model_*.pt | tail -1)"; }
 case $STAGE in
   smoke)
     train "chk_${HOW}_$WHO" 3 "$START/r0vpf_s1.pt" 256 20 || exit 1
-    [ "$HOW" = reward ] || "$PY" "$SM/band_imitation.py" "$(cygpath -m "$R/chk_${HOW}_$WHO/run.json")" ;;
+    [ "$HOW" = reward ] || "$PY" "$SM/band_imitation.py" "$(cygpath -m "$R/chk_${HOW}_$WHO/run.json")" || { echo "the wiring check failed"; exit 1; }
+    echo "src=$SHA" > "$R/chk_${HOW}_$WHO/.checked" ;;
   learn)
-    [ -f "$R/chk_${HOW}_$WHO/.done" ] || { echo "run smoke first"; exit 2; }
+    [ "$(cat "$R/chk_${HOW}_$WHO/.checked" 2>/dev/null)" = "src=$SHA" ] || { echo "run smoke on this commit first"; exit 2; }
     for k in 1 2; do train "t_${HOW}_${WHO}_s$k" "$k" "$START/r0vpf_s$k.pt" 4096 300 || exit 1; done ;;
   eval)
     case $WHO in clean) cells=clean_xcross ;; carry) cells="carry_xcross carry_demo1 carry_aisle" ;; *) cells="carry_xcross clean_xcross carry_demo1 carry_aisle" ;; esac
