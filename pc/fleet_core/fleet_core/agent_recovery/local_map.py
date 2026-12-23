@@ -15,10 +15,12 @@ import numpy as np
 from fleet_core.coverage import FOOTPRINT
 
 from .contract import UNKNOWN_NEAR
+from .geometry import DIRS
 
 TOUCH_M = 0.03  # 이보다 가깝게 보이면 닿아 있을 수 있다
 NEARER_M = 0.002  # 닿아 있을 수 있는 것에 이만큼까지 가까워지는 것은 나란히 가는 것으로 본다
 LOOK_M = 1.0  # 여유는 이 거리까지만 잰다
+AROUND_M = 0.5  # 여덟 방향의 틈(around)은 이 거리까지만 잰다
 TURN_STEP_RAD = math.radians(3)
 TOUCHES = "the body would touch, or get closer to something it may already touch"
 
@@ -181,6 +183,18 @@ class NearView:
     def clearance(self) -> dict:
         return {name: self._room(turn) for name, turn in
                 (("front", 0.0), ("left", math.pi / 2), ("back", math.pi), ("right", -math.pi / 2))}
+
+    # ---- 몸 둘레 여덟 방향마다 몸에서 가장 가까운 것까지의 틈. 방향은 회전 중심에서 본다(45도씩) ----
+    def around(self) -> dict:
+        """앞 · 뒤 · 옆으로 곧게 가는 거리(clearance)로는 안 보이는 비스듬한 물체를 알려 준다. 3 cm 안이면 0, 지도 창 밖이면 None."""
+        if not self._covers(TURN_RING * (1.0 + AROUND_M / BODY_REACH_M)):
+            return dict.fromkeys(DIRS)
+        out = np.full(len(DIRS), AROUND_M)
+        if len(self._cells):
+            sector = np.round(np.arctan2(self._cells[:, 1], self._cells[:, 0]) / (math.pi / 4)).astype(int) % len(DIRS)
+            np.minimum.at(out, sector, _signed_gap(self._cells, BODY) - self._cell_m)
+        return {name: 0.0 if gap <= TOUCH_M else math.floor(gap * 1000) / 1000
+                for name, gap in zip(DIRS, out.tolist(), strict=True)}
 
     def _room(self, angle: float) -> float:
         room = self._room_ahead(_turned(self._cells, -angle), _turned(BODY, -angle))

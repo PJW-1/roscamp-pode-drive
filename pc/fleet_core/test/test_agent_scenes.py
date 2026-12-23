@@ -163,6 +163,22 @@ def test_d3_needs_enough_backing_before_a_turn(caught):
     assert FrozenGateway(frame).back_up("pode1", snap["turn_in_place"]["back_up_m"]).ok
 
 
+def test_d4_is_d2_mirrored(caught):
+    _, frame, snap = caught["D4"]
+    ok = {t: FrozenGateway(frame).drive("pode1", t).ok for t in
+          ("back 0.04", "back 0.08", "back 0.08 left 25", "back 0.08 right 25", "back 0.12 left 40")}
+    assert ok == {"back 0.04": False, "back 0.08": False, "back 0.08 left 25": True, "back 0.08 right 25": False,
+                  "back 0.12 left 40": True}
+    assert snap["turn_in_place"] == {"now": False, "back_up_m": None}
+
+
+def test_the_eight_gaps_show_which_side_is_free_behind(caught):
+    """보기(moves) 없이도 어느 쪽으로 휠지 알 수 있어야 한다."""
+    right, left = (caught[name][2]["around_m"] for name in ("D2", "D4"))
+    assert right["back-right"] < 0.10 < right["back-left"] and left["back-left"] < 0.10 < left["back-right"]
+    assert right["front"] == left["front"] == 0.0  # 코앞 2 cm
+
+
 # ---- 도구의 순수한 부분 ----
 
 def _names(items):
@@ -172,7 +188,7 @@ def _names(items):
 def test_judge_labels_parse_and_cover_every_asked_scene():
     judge = _tool("llm_judge")
     labels = judge.load_labels()
-    assert set(labels["scenes"]) == set(S.NAMES) - {"F3"}
+    assert set(labels["scenes"]) == set(S.NAMES) - {"F3", "D4"}  # D4는 셋째 시험(agent_free_drive_judge)의 것
     for scene, lab in labels["scenes"].items():
         for name in judge.CLASSES:
             assert _names(lab[name]) <= set(C.TOOLS) | {judge.HANDOFF}, scene
@@ -181,6 +197,33 @@ def test_judge_labels_parse_and_cover_every_asked_scene():
     assert judge.classify("relocalize", labels["scenes"]["F1"]) == "other"
     assert judge.answer_of({"tool": None, "handoff": C.TIMEOUT}) == C.TIMEOUT
     assert judge.answer_of({"tool": None, "handoff": C.NO_ACTION}) == judge.HANDOFF
+
+
+def test_the_third_judge_needs_room_to_turn_after_the_move(caught):
+    judge = _tool("llm_judge")
+    labels = judge.load_labels(judge.ROOT / "results/2026-12-23/agent_free_drive_judge/README.md")
+    assert set(labels["scenes"]) == {"F2", "D2", "D3", "D4"}
+    frame = caught["D2"][1]
+    end, room = judge.end_of(frame, C.DRIVE, {"steps": "back 0.08 right 25"})
+    assert room is True and len(end) == 3
+    assert judge.end_of(frame, C.DRIVE, {"steps": "back 0.03 right 10"})[1] is False
+    assert judge.end_of(frame, C.WAIT, {"seconds": 2.0}) == (None, None)
+
+    def row(rooms):
+        recs = [{"scene": "D2", "answer": "drive", "args": {"steps": "x"}, "latency_s": 1.0, "rejected": [],
+                 "calls": 1, "cost_usd": 0.0, "can_turn_after": r} for r in rooms]
+        return judge.summarize(recs, labels, fake=False)["D2"]
+    assert row([True] * 4 + [False])["pass"] and not row([True] * 3 + [False] * 2)["pass"]
+
+
+def test_the_judge_stops_asking_at_the_money_limit():
+    import argparse
+    judge = _tool("llm_judge")
+    asker = judge.Asker(argparse.Namespace())
+    asker.ask = lambda *job: {"cost_usd": 0.25}
+    got = [asker.ask_within(0.6, k) for k in range(5)]
+    assert [g is not None for g in got] == [True, True, True, False, False]
+    assert all(asker.ask_within(0.0, k) for k in range(3))  # 0은 상한 없음
 
 
 def test_judge_labels_can_ask_for_the_point_not_only_the_tool(caught):

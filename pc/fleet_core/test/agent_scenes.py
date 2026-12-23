@@ -443,6 +443,11 @@ def d2(params):
     return _then_boxes(params, NOSE_BOX, (-0.17, -0.095, 0.04))
 
 
+def d4(params):
+    """d2의 좌우를 바꾼 자리: 뒤 왼쪽에 걸친 상자(지도 칸 때문에 곧은 4 cm가 되지 않게 5 mm 가깝다). 꼬리를 오른쪽으로 빼는 휘는 후진("back 0.08 left 25" 같은)만 된다."""
+    return _then_boxes(params, NOSE_BOX, (-0.165, 0.095, 0.04))
+
+
 def d3(params):
     """코앞과 양옆 2 cm에 상자(좁은 틈에 코부터 들어감): 넉넉히 물러난 뒤에야 돌 수 있다."""
     side = 0.056 + 0.02 + 0.04
@@ -462,6 +467,7 @@ SPECS = {
     "P2": (SceneSpec("P2", "person standing in the path", True), p2),
     "D2": (SceneSpec("D2", "box at the nose, one behind to the right: only a bend backward is free", True), d2),
     "D3": (SceneSpec("D3", "nose in a slot between boxes: back out first, then turn", True), d3),
+    "D4": (SceneSpec("D4", "box at the nose, one behind to the left: D2 mirrored", True), d4),
 }
 NAMES = tuple(SPECS)
 

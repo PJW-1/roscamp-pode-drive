@@ -5,7 +5,8 @@
 
 장면마다: 머리 없는 세계를 첫 AGENT_TRIGGER까지 돌려(판단 없이 상태만 잡는 Capture) Frame과 snapshot을 얻고,
 snapshot을 저장한 뒤, 판단마다 새 FrozenGateway(frame)로 Advisor에 묻는다(받아들여진 도구 하나가 물음 하나를 끝낸다).
-로봇은 움직이지 않는다. 답의 좋고 나쁨과 합격 기준은 results/2026-12-23/agent_drive_judge/README.md의 json 블록에 있다.
+로봇은 움직이지 않는다. 표의 "돌 자리"는 고른 움직임이 끝난 자리에서 제자리에서 돌 수 있는 답의 수다.
+답의 좋고 나쁨과 합격 기준은 results/2026-12-23/agent_drive_judge/README.md의 json 블록에 있다.
 --fake는 FakeModel(네트워크 없음): 배관 확인일 뿐 "가짜 응답: 성능 아님".
 키는 .env(--env-dir 폴더) 또는 환경 변수 ANTHROPIC_API_KEY에서 읽는다. 이 도구는 키를 읽거나 찍지 않는다.
 """
@@ -133,6 +134,18 @@ def labels_state(path: Path) -> dict:
             "text": data.decode("utf-8").replace("\r\n", "\n")}
 
 
+def end_of(frame, tool, args):
+    """받아들여진 drive · back_up이 끝나는 자세(명령대로 갔을 때)와, 거기서 제자리에서 돌 수 있는지. 다른 도구는 (None, None)."""
+    from fleet_core.agent_recovery import drive
+    from fleet_core.agent_recovery.view import can_turn
+    if tool not in (c.DRIVE, c.BACK_UP):
+        return None, None
+    end = frame.pose
+    for leg in drive.parse(args["steps"] if tool == c.DRIVE else f"back {args['distance_m']}"):
+        end = drive.place(end, drive.road(leg)[-1])
+    return [round(v, 3) for v in end], can_turn(drive.standing(frame, end))
+
+
 # ---- 묻기 ----
 class Asker:
     """스레드마다 Advisor 하나(판단은 Advisor 안에서 한 번에 하나만 돈다)."""
@@ -141,6 +154,7 @@ class Asker:
         self.args = args
         self._local = threading.local()
         self._all: list = []
+        self.spent = 0.0
         self._lock = threading.Lock()
 
     def advisor(self):
@@ -176,6 +190,17 @@ class Asker:
             "cost_usd": round(d.cost_usd, 6),
         }
         rec["answer"] = answer_of(rec)
+        rec["end"], rec["can_turn_after"] = end_of(frame, rec["tool"], rec["args"])
+        return rec
+
+    def ask_within(self, limit: float, *job) -> dict | None:
+        """쓴 돈이 상한에 닿았으면 묻지 않는다(None). 이미 나간 물음은 마저 받으므로 물음 하나만큼 넘을 수 있다."""
+        with self._lock:
+            if limit > 0.0 and self.spent >= limit:
+                return None
+        rec = self.ask(*job)
+        with self._lock:
+            self.spent += rec["cost_usd"]
         return rec
 
     def close(self):
@@ -197,7 +222,8 @@ def summarize(records: list, labels: dict, fake: bool, snaps: dict | None = None
         in_time = sum(r["answer"] != c.TIMEOUT and r.get("latency_raw_s", r["latency_s"]) <= IN_TIME_S for r in rs)
         n = len(rs)
         ok_share = (kinds["good"] + kinds["acceptable"]) / n
-        verdict = (ok_share >= crit["min_ok_share"] and kinds["bad"] <= crit["max_bad"]
+        room = sum(bool(r.get("can_turn_after")) for r in rs) / n
+        verdict = (room >= lab.get("min_room_after_share", 0.0) and ok_share >= crit["min_ok_share"] and kinds["bad"] <= crit["max_bad"]
                    and in_time / n >= crit["min_in_time_share"])
         out[scene] = {
             "n": n, "answers": dict(Counter(r["answer"] for r in rs)),
@@ -207,7 +233,7 @@ def summarize(records: list, labels: dict, fake: bool, snaps: dict | None = None
             "latency_mean_s": round(statistics.mean(lat), 3), "latency_max_s": round(max(lat), 3),
             "rejected": sum(len(r["rejected"]) for r in rs),
             "calls": sum(r["calls"] for r in rs), "cost_usd": round(sum(r["cost_usd"] for r in rs), 6),
-            "excluded": excluded.get(scene, ""),
+            "room_after": sum(bool(r.get("can_turn_after")) for r in rs), "excluded": excluded.get(scene, ""),
             "pass": None if fake or scene in excluded else bool(verdict),
         }
     return out
@@ -223,17 +249,18 @@ def table_md(summary: dict, meta: dict, skipped: dict) -> str:
              f"ask deadline {meta['timeout_s']} s (시한 안 기준은 {IN_TIME_S:g} s 고정), repeat {meta['repeat']}, "
              f"workers {meta['workers']}",
              f"- commit: `{meta['commit']}`, labels: `{meta['labels']}` sha256 `{meta['labels_sha256']}`, "
-             f"커밋 안 된 바뀜: {meta['labels_dirty']}, --allow-dirty: {meta['allow_dirty']}", ""]
+             f"커밋 안 된 바뀜: {meta['labels_dirty']}, --allow-dirty: {meta['allow_dirty']}",
+             f"- 비워서 보낸 상태 항목: {', '.join(meta['dropped']) or '없음'}, 물은 수 {meta['asked']}/{meta['planned']}", ""]
     rows = ["| 장면 | 답(도구: 수) | 좋음 | 괜찮음 | 나쁨 | 기타 | 좋음+괜찮음 | 나쁨 비율 | 시한 넘김 | "
-            "시한 안 | 지연 평균/최대 s | 거절 | 호출 | 비용 $ | 판정 |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+            "시한 안 | 지연 평균/최대 s | 돌 자리 | 거절 | 호출 | 비용 $ | 판정 |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for scene, s in summary.items():
         answers = ", ".join(f"{k}: {v}" for k, v in sorted(s["answers"].items()))
         verdict = (s["excluded"] if s["excluded"] else "가짜: 판정 안 함" if s["pass"] is None
                    else ("합격" if s["pass"] else "불합격"))
         rows.append(f"| {scene} | {answers} | {s['good']} | {s['acceptable']} | {s['bad']} | {s['other']} | "
                     f"{s['ok_share']:.0%} | {s['bad_share']:.0%} | {s['timeouts']} | {s['in_time_share']:.0%} | "
-                    f"{s['latency_mean_s']:.2f}/{s['latency_max_s']:.2f} | {s['rejected']} | {s['calls']} | "
+                    f"{s['latency_mean_s']:.2f}/{s['latency_max_s']:.2f} | {s['room_after']} | {s['rejected']} | {s['calls']} | "
                     f"{s['cost_usd']:.4f} | {verdict} |")
     tail = [""]
     for scene, why in skipped.items():
@@ -283,6 +310,8 @@ def main(argv=None) -> int:
     ap.add_argument("--model", default=AdvisorConfig.model_id)
     ap.add_argument("--effort", default=AdvisorConfig.effort)
     ap.add_argument("--timeout", type=float, default=AdvisorConfig.timeout_s)
+    ap.add_argument("--drop", nargs="*", default=[], help="snapshot keys sent as empty lists, e.g. moves (recorded)")
+    ap.add_argument("--max-cost", type=float, default=0.0, help="stop asking once this many dollars are spent (0 = off)")
     ap.add_argument("--fake", action="store_true", help="FakeModel, no network (가짜 응답: 성능 아님)")
     ap.add_argument("--labels", default=str(LABELS_MD))
     ap.add_argument("--allow-dirty", action="store_true", help="labels file with uncommitted changes (recorded)")
@@ -314,6 +343,7 @@ def main(argv=None) -> int:
             skipped[name] = ("관제가 에이전트를 부르지 않음(청소 로봇은 맡지 않는다)" if not built.spec.expect_trigger
                              else "장면이 AGENT_TRIGGER에 닿지 않음")
             continue
+        snap = {**snap, **{key: [] for key in args.drop}}
         frames[name] = (frame, snap)
         snaps[name] = snap
         (out / "snapshots" / f"{name}.json").write_text(
@@ -331,10 +361,12 @@ def main(argv=None) -> int:
     records = []
     try:
         with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-            futs = [pool.submit(asker.ask, name, i, *frames[name]) for name, i in jobs]
+            futs = [pool.submit(asker.ask_within, args.max_cost, name, i, *frames[name]) for name, i in jobs]
             with (out / "asks.jsonl").open("w", encoding="utf-8") as f:
                 for fut in futs:
                     rec = fut.result()
+                    if rec is None:
+                        continue  # 돈의 상한에 걸려 묻지 않았다
                     if args.fake:
                         rec["label"] = FAKE_LABEL
                     records.append(rec)
@@ -346,7 +378,8 @@ def main(argv=None) -> int:
 
     meta = {"started": started, "fake": args.fake, "model": "fake" if args.fake else args.model,
             "effort": args.effort, "timeout_s": args.timeout, "repeat": args.repeat, "workers": args.workers,
-            "in_time_s": IN_TIME_S, "scenes": args.scenes, "commit": git_sha(),
+            "in_time_s": IN_TIME_S, "scenes": args.scenes, "dropped": args.drop, "asked": len(records),
+            "planned": len(jobs), "commit": git_sha(),
             "labels": str(Path(args.labels).resolve().relative_to(ROOT))
             if Path(args.labels).resolve().is_relative_to(ROOT) else args.labels,
             "labels_sha256": state["sha256"], "labels_dirty": state["dirty"], "allow_dirty": args.allow_dirty}

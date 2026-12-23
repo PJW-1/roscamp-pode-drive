@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from agent_local import disc, fixed_points, line, local_costmap
 from fleet_core.agent_recovery import contract as C
-from fleet_core.agent_recovery.geometry import Scene
+from fleet_core.agent_recovery.geometry import DIRS, Scene
 from fleet_core.agent_recovery.local_map import TOUCH_M, LocalMap, NearView
 from fleet_core.agent_recovery.view import Frame, FrozenGateway, move_mode, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
@@ -65,6 +65,24 @@ def test_the_answer_does_not_depend_on_how_odom_lies_on_the_map(yaw_odom):
     assert 0.10 - 0.02 <= back <= 0.10
     assert FrozenGateway(f).back_up("pode1", 0.03).ok  # 3 cm 물러나도 5 cm 넘게 남는다
     assert FrozenGateway(f).back_up("pode1", 0.09).status == C.REJECTED
+
+
+# ---- 여덟 방향의 틈 ----
+
+def test_the_eight_gaps_are_measured_from_the_body_and_unknown_outside_the_map():
+    from fleet_core.agent_recovery import local_map, prompts
+    assert prompts.AROUND_M == local_map.AROUND_M
+    pose = (1.0, 0.30, 0.6)
+    c, s = math.cos(pose[2]), math.sin(pose[2])
+    ahead, left = -0.20, -0.20  # 몸 기준 뒤 오른쪽
+    spot = disc(pose[0] + ahead * c - left * s, pose[1] + ahead * s + left * c, 0.02)
+    near = NearView(LocalMap(local_costmap(pose[:2], spot), (0.0, 0.0, 0.0)), pose)
+    gaps = near.around()
+    assert set(gaps) == set(DIRS) and 0.12 < gaps["back-right"] < 0.20
+    assert all(v == local_map.AROUND_M for k, v in gaps.items() if k != "back-right")
+    edge = NearView(LocalMap(local_costmap((1.6, 0.30), spot), (0.0, 0.0, 0.0)), pose)
+    assert set(edge.around().values()) == {None}
+    assert snapshot(frame(pose, ("HALL",), known=False))["around_m"] is None
 
 
 # ---- 모름 ----
