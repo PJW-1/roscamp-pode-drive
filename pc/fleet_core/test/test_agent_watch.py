@@ -637,6 +637,24 @@ def test_no_next_try_follows_a_failed_one_while_the_fleet_sends_no_goals(bar):
     assert "pode1" not in traffic._agent_book().eps
 
 
+@pytest.mark.parametrize("bar", [_pause, _manual_hold, _mode_wait])
+def test_a_remembered_method_is_not_sent_at_once_while_the_fleet_sends_no_goals(bar):
+    """기억에서 꺼낸 행동은 다음 틱을 기다리지 않고 나가므로, 틱의 검사만으로는 막지 못한다."""
+    world, _ = start(on())
+    give(world, [(C.BACK_UP, {"distance_m": 0.06})] * 3)
+    world.obstacles.append(EXPRESS_BOX)
+    traffic = world.traffic
+    m, book = traffic._robots["pode1"], traffic._agent_book()
+    assert world.run_until(lambda: m.goal is not None and m.goal.kind == "agent", 120.0)
+    for run in ("r1", "r2"):
+        book.memory.add(Record(run, "pode1", book.eps["pode1"].situation, "back_up:0.08", SOLVED, C.FROM_LLM, 0.0, 1.0))
+    bar(traffic)
+    before = len([c for c in traffic._out if isinstance(c, RetreatCmd)])
+    traffic._agent_result("pode1", m.goal.id, False, "NAV_ABORTED")
+    assert len([c for c in traffic._out if isinstance(c, RetreatCmd)]) == before
+    assert "pode1" not in book.eps
+
+
 def test_an_answer_after_the_time_limit_is_not_acted_on():
     world, _ = start(on())
     give(world, [("late", {})])
