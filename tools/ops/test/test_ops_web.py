@@ -84,7 +84,7 @@ def test_state_ok(hist):
     assert r.status_code == 200
     body = r.json()
     assert body["busy"] is None and body["last"] is None and body["history"] == []
-    assert body["db"]["health"] == "켜짐" and body["ds"] == {"addr": DS, "ok": True}
+    assert body["db"]["health"] == "켜짐" and body["ds"] == {"addr": DS, "ok": True, "locked": False}
 
 
 def test_bad_host_is_403(hist):
@@ -112,7 +112,7 @@ def test_api_docs_closed(hist):
 # ---- 조작 ----
 
 def test_unknown_action_is_400(hist):
-    r = post(client(FakeProbe(), hist), {"target": "fleet", "verb": "stop"})
+    r = post(client(FakeProbe(), hist), {"target": "fleet", "verb": "restart"})
     assert r.status_code == 400 and r.json() == {"error": "허용되지 않은 조작입니다"}
 
 
@@ -144,13 +144,13 @@ def test_confirm_then_accept(hist):
 def test_real_start_asks_then_runs(hist):
     p = FakeProbe()
     c = client(p, hist)
-    r = post(c, {"target": "bridge", "verb": "start", "net": "real"})
+    r = post(c, {"target": "bridge", "verb": "start", "net": "real", "server": DS})
     assert r.json() == {"confirm": REAL_WARNING.format(domain="6", server=DS)}
     assert p.actions == []
-    r = post(c, {"target": "bridge", "verb": "start", "net": "real", "confirmed": True})
+    r = post(c, {"target": "bridge", "verb": "start", "net": "real", "server": DS, "confirmed": True})
     assert r.status_code == 202
     wait_history(hist)
-    assert p.actions == [Action("bridge", "start", "real", True)]
+    assert p.actions == [Action("bridge", "start", "real", True, DS)]
 
 
 def test_second_action_while_busy_is_409(hist):

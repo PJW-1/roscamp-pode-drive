@@ -322,13 +322,13 @@ def test_real_warning_matches_script_defaults(tmp_path):
     compose = ("docker", "compose", "-f", str(repo / "design/db/compose.yaml"))
     db_up = {compose + ("ps",): (0, PG_LINE + "\n", ""), compose + ("exec",): (0, "", "")}
     s = make(tmp_path, db_up, repo=repo)[0].read_state(ENV)
-    question = blockers(Action("bridge", "start", "real"), s, ENV, True)[1]
+    question = blockers(Action("bridge", "start", "real", server=default_server(repo)), s, ENV, True)[1]
     assert question == REAL_WARNING.format(domain="6", server=default_server(repo))
     assert "도메인 6" in question and default_server(repo) and default_server(repo) in question
     env = {**ENV, "FLEET_DS": "10.0.0.5:11811", "FLEET_DOMAIN_ID": "43"}
     (tmp_path / "b").mkdir()
     s = make(tmp_path / "b", db_up, repo=repo)[0].read_state(env)
-    assert blockers(Action("bridge", "start", "real"), s, env, True)[1] == \
+    assert blockers(Action("bridge", "start", "real", server="10.0.0.5:11811"), s, env, True)[1] == \
         REAL_WARNING.format(domain="43", server="10.0.0.5:11811")
 
 
