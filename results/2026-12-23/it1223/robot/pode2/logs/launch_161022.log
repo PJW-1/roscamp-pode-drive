@@ -1,0 +1,210 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-18-16-10-23-941123-raspi-21476
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [21515]
+[INFO] [sllidar_node-2]: process started with pid [21516]
+[INFO] [bringup-3]: process started with pid [21517]
+[INFO] [battery_publisher-4]: process started with pid [21518]
+[INFO] [cmd_watchdog-5]: process started with pid [21519]
+[INFO] [component_container_isolated-6]: process started with pid [21520]
+[INFO] [peer_obstacles-7]: process started with pid [21521]
+[INFO] [pode_fsm_node-8]: process started with pid [21522]
+[robot_state_publisher-1] [INFO] [1797577829.695614249] [pode2.robot_state_publisher]: Robot initialized
+[cmd_watchdog-5] [INFO] [1797577829.743473903] [cmd_watchdog]: watching /pode2/cmd_vel
+[sllidar_node-2] [INFO] [1797577829.756049415] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[sllidar_node-2] [INFO] [1797577830.267811686] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-2] [INFO] [1797577830.267964311] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797577830.268008162] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797577830.272760434] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797577830.272897022] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797577830.551350646] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797577834.012310162] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797577834.025446640] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1797577834.029166238] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797577834.033529484] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797577834.041747714] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797577835.064629238] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797577836.069903465] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797577836.073579490] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797577836.079669354] [pode2.pinky_bringup]: Initial Encoder read: L=2042, R=1291. Controller is responsive.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797577836.239395431] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-8] [INFO] [1797577836.712088569] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[pode_fsm_node-8] [INFO] [1797577838.640782894] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=true
+[pode_fsm_node-8] [INFO] [1797577838.678003116] [pode2.pode_fsm]: ESTOP released (source ADMIN)
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/pose_relay' in container '/pode2/nav2_container'
+[pode_fsm_node-8] [INFO] [1797577857.321343932] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[component_container_isolated-6] [WARN] [1797577861.683868099] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797577861.683728 but the latest data is at time 1797577861.651439, when looking up transform from frame [base_footprint] to frame [odom])
+[pode_fsm_node-8] [WARN] [1797577861.692181755] [pode2.pode_fsm]: START_POSE_SUSPECT score=0.34<0.60 at (0.12, 0.10, 90 deg); stays LOCALIZING, no goals
+[pode_fsm_node-8] [WARN] [1797577861.695261020] [pode2.pode_fsm]: start pose recovery: AMCL set to P-2 (0.41, 0.07, 90 deg), best P-2 (P-2=0.96 P-1=0.45 P-3=0.30)
+[pode_fsm_node-8] [INFO] [1797577863.893000735] [pode2.pode_fsm]: start pose trusted: score 0.96 over 54 beams at (0.41, 0.07, 90 deg)
+[pode_fsm_node-8] [INFO] [1797577863.905992446] [pode2.pode_fsm]: START_POSE_RECOVERED score=0.96 at (0.41, 0.07, 90 deg)
+[component_container_isolated-6] [WARN] [1797578158.251988967] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797578158.251496 but the latest data is at time 1797578158.223838, when looking up transform from frame [base_footprint] to frame [odom])
+[component_container_isolated-6] [WARN] [1797578199.227472076] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.7698 Hz.
+[component_container_isolated-6] [WARN] [1797578203.940356319] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.9463 Hz.
+[component_container_isolated-6] [WARN] [1797578204.116328797] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.7015 Hz.
+[pode_fsm_node-8] [INFO] [1797578252.403449944] [pode2.pode_fsm]: goal ended: CANCELED
+[pode_fsm_node-8] [INFO] [1797578327.587178674] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797578329.194429199] [pode2.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-6] [WARN] [1797578330.102047256] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578330.149016535] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578330.399116909] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578330.449474554] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578330.849423225] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578330.899595763] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578330.950655336] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578331.299899909] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578331.349699604] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578331.798825135] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578331.849143170] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578331.898792184] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578331.949811980] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578332.799436751] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578332.849897820] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578332.899645331] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578333.398748299] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578333.451279024] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578333.500081077] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797578333.550434982] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-8] [INFO] [1797578334.576017510] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797578335.573162927] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-6] [WARN] [1797578344.718531657] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.6780 Hz.
+[component_container_isolated-6] [WARN] [1797578660.375355967] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797578660.375185 but the latest data is at time 1797578660.352048, when looking up transform from frame [base_footprint] to frame [odom])
+[pode_fsm_node-8] [INFO] [1797578768.162967618] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797578784.426801407] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.7974 Hz.
+[pode_fsm_node-8] [INFO] [1797578795.073164724] [pode2.pode_fsm]: goal ended: HEARTBEAT_LOST
+[component_container_isolated-6] [WARN] [1797578854.275792320] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.2118 Hz.
+[component_container_isolated-6] [WARN] [1797579372.037994187] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.3865 Hz.
+[component_container_isolated-6] [WARN] [1797579372.378150295] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 3.5022 Hz.
+[component_container_isolated-6] [WARN] [1797579379.448953272] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.4005 Hz.
+[pode_fsm_node-8] [INFO] [1797579420.228706746] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797579489.219121544] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 22.6351 Hz.
+[component_container_isolated-6] [WARN] [1797579490.066149288] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.3867 Hz.
+[component_container_isolated-6] [ERROR] [1797579507.296355490] [pode2.controller_server]: Failed to make progress
+[component_container_isolated-6] [WARN] [1797579507.297259805] [pode2.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[pode_fsm_node-8] [INFO] [1797579507.304461269] [pode2.pode_fsm]: follow_path #163 aborted: 105 
+[pode_fsm_node-8] [INFO] [1797579507.323355199] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797579508.331451151] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-6] [WARN] [1797579511.441096624] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.0595 Hz.
+[component_container_isolated-6] [WARN] [1797579513.241746556] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.6768 Hz.
+[component_container_isolated-6] [WARN] [1797579513.392694183] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 10.2534 Hz.
+[component_container_isolated-6] [WARN] [1797579513.668929443] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.7761 Hz.
+[component_container_isolated-6] [WARN] [1797579514.472295923] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.9200 Hz.
+[pode_fsm_node-8] [INFO] [1797579528.373965566] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797579528.470219659] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[pode_fsm_node-8] [WARN] [1797579614.061271930] [pode2.pode_fsm]: ESTOP on (source ADMIN)
+[pode_fsm_node-8] [INFO] [1797579626.909034303] [pode2.pode_fsm]: ESTOP released (source ADMIN)
+[component_container_isolated-6] [WARN] [1797579922.740344303] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797579922.740218 but the latest data is at time 1797579922.684769, when looking up transform from frame [base_footprint] to frame [odom])
+[pode_fsm_node-8] [INFO] [1797579993.744537452] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797580025.300434969] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.6220 Hz.
+[component_container_isolated-6] [WARN] [1797580050.529299204] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580050.569975368] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580050.619343829] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580051.068151383] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580051.118627692] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580051.370638769] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580051.419356590] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580051.667873264] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580051.718041844] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580051.769862935] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580051.919805659] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580051.971737098] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.018966365] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.169186730] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.218782371] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.370477365] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.421335124] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.470788733] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.769505401] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.821270773] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.867990097] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797580052.918420520] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-8] [INFO] [1797580054.937518985] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797580055.687198260] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-6] [WARN] [1797580608.975569717] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797580608.975387 but the latest data is at time 1797580608.951390, when looking up transform from frame [base_footprint] to frame [odom])
+[component_container_isolated-6] [WARN] [1797581266.877684764] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797581266.877526 but the latest data is at time 1797581266.851496, when looking up transform from frame [base_footprint] to frame [odom])
+[pode_fsm_node-8] [INFO] [1797581347.746525020] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797581639.384650578] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581639.585801980] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581639.783696071] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581640.185019999] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581640.533912684] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581640.734927616] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581640.786477204] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581641.134362310] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581641.185722156] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581641.434433189] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581641.487306145] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581641.685411053] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581641.734114716] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581641.790045150] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581641.933389030] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581641.985069580] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.133185469] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.184968591] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.333531701] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.384157231] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.537125190] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.588087682] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.734511702] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.786295471] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.933776824] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581642.984272724] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581643.036118270] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797581643.084150393] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-8] [INFO] [1797581643.829816563] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-8] [INFO] [1797581644.778520944] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[component_container_isolated-6] [WARN] [1797582395.201521225] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797582395.201403 but the latest data is at time 1797582395.185234, when looking up transform from frame [base_footprint] to frame [odom])
+[pode_fsm_node-8] [INFO] [1797582628.481870709] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797582632.199072789] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.5417 Hz.
+[pode_fsm_node-8] [INFO] [1797582714.712531834] [pode2.pode_fsm]: goal ended: HEARTBEAT_LOST
+[component_container_isolated-6] [WARN] [1797582924.479202432] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797582924.479077 but the latest data is at time 1797582924.451778, when looking up transform from frame [base_footprint] to frame [odom])
+[component_container_isolated-6] [WARN] [1797583112.757630226] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.6363 Hz.
+[component_container_isolated-6] [WARN] [1797583233.662140510] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583233.711421633] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583233.761188893] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583234.109412851] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583234.161793301] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583234.410790268] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583234.461628508] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583234.509410326] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583234.563041307] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583234.711245666] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583234.762487787] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.108436844] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.165971971] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.208192250] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.262239482] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.364266843] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.411116457] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.462320986] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.608745676] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.662082663] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.809855438] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583235.860955617] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.009916128] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.065058227] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.209379606] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.261561967] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.409419203] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.462512324] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.509728969] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.661571719] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.709381481] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-6] [WARN] [1797583236.762270791] [pode2.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-8] [INFO] [1797583273.772750051] [pode2.pode_fsm]: goal ended: HEARTBEAT_LOST
+[component_container_isolated-6] [WARN] [1797583735.671933619] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797583735.671787 but the latest data is at time 1797583735.651332, when looking up transform from frame [base_footprint] to frame [odom])
+[pode_fsm_node-8] [INFO] [1797583807.154469612] [pode2.pode_fsm]: goal ended: CANCELED
+[component_container_isolated-6] [WARN] [1797583849.952663802] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.7368 Hz.

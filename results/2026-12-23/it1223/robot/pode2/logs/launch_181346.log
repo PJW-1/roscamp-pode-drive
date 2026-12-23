@@ -1,0 +1,44 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-18-18-13-48-209952-raspi-41584
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [41617]
+[INFO] [sllidar_node-2]: process started with pid [41618]
+[INFO] [bringup-3]: process started with pid [41619]
+[INFO] [battery_publisher-4]: process started with pid [41620]
+[INFO] [cmd_watchdog-5]: process started with pid [41621]
+[INFO] [component_container_isolated-6]: process started with pid [41622]
+[INFO] [peer_obstacles-7]: process started with pid [41623]
+[INFO] [pode_fsm_node-8]: process started with pid [41624]
+[cmd_watchdog-5] [INFO] [1797585233.543183235] [cmd_watchdog]: watching /pode2/cmd_vel
+[sllidar_node-2] [INFO] [1797585233.734755526] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797585233.886188707] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1797585234.243450382] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-2] [INFO] [1797585234.243606084] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797585234.243644787] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797585234.246036475] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797585234.246173084] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797585234.410128733] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797585236.805469423] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797585236.810190763] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1797585236.814312852] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797585236.816980887] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797585236.824534649] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1797585237.841896056] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[pode_fsm_node-8] [INFO] [1797585238.621921809] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-8] [INFO] [1797585238.812860754] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=true
+[bringup-3] [INFO] [1797585238.845733505] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797585238.850105442] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797585238.855261072] [pode2.pinky_bringup]: Initial Encoder read: L=171, R=601. Controller is responsive.
+[bringup-3] [INFO] [1797585238.919977088] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[pode_fsm_node-8] [INFO] [1797585247.044665733] [pode2.pode_fsm]: ESTOP released (source ADMIN)
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'

@@ -1,0 +1,23 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1798006623.184955401] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1798006623.185037937] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1798006623.214370238] [rosbag2_recorder]: Starting recording to 'bags/it1223_1'
+[INFO] [1798006623.248624506] [rosbag2_recorder]: Listening for topics...
+[INFO] [1798006623.248812114] [rosbag2_recorder]: Recording...
+[INFO] [1798006623.248662079] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1798006634.699008776] [rosbag2_recorder]: Subscribed to topic '/pode2/cmd_vel'
+[INFO] [1798006634.810072758] [rosbag2_recorder]: Subscribed to topic '/pode2/scan'
+[INFO] [1798006634.893577469] [rosbag2_recorder]: Subscribed to topic '/pode2/tf'
+[INFO] [1798006634.916891745] [rosbag2_recorder]: Subscribed to topic '/pode2/tf_static'
+[INFO] [1798006639.445439390] [rosbag2_recorder]: Subscribed to topic '/pode2/odom'
+[INFO] [1798006642.068504693] [rosbag2_recorder]: Subscribed to topic '/pode2/state'
+[INFO] [1798006642.303772287] [rosbag2_recorder]: Subscribed to topic '/pode2/amcl_pose'
+[INFO] [1798006649.019711629] [rosbag2_recorder]: Subscribed to topic '/pode2/plan'
+[INFO] [1798007646.381164057] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798008656.577951972] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798009673.289828611] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798010688.924111573] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798010896.984676570] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1798010896.985093986] [rosbag2_recorder]: Pausing recording.
+[INFO] [1798010896.985224632] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798010897.001567231] [rosbag2_recorder]: Recording stopped
+[INFO] [1798010897.124886400] [rosbag2_recorder]: Event publisher thread: Exited

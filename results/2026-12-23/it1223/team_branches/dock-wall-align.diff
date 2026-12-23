@@ -1,0 +1,885 @@
+diff --git a/pode/pode_dock/README.md b/pode/pode_dock/README.md
+index e95939415..417bc4e6b 100644
+--- a/pode/pode_dock/README.md
++++ b/pode/pode_dock/README.md
+@@ -17,13 +17,14 @@ Pode가 Nav2로 도크 지점 근처까지 온 뒤, 카메라로 ArUco 마커(ID
+ |---|---|
+ | `pode_dock/dock_server.py` | ROS 노드. Dock 액션 서버이며 영상 · `camera_info` · odom을 구독하고 `cmd_vel`을 발행합니다. 20 Hz 제어 반복, feedback · 결과, 취소, 0 속도 정지, 진단 기록(선택)을 맡습니다. |
+ | `pode_dock/fsm.py` | 도킹 상태 기계(ROS 없음). 입력은 시각 · odom · 마커 측정 · 취소이고, 출력은 속도 명령 · 단계 · 결과입니다. ID 1 · 2 · 3 동작, `dry_run` 측정, 안전 장치(시간 제한, 끊김, NO_MOTION)가 여기 있습니다. |
++| `pode_dock/wall.py` | 라이다 스캔 → 벽 각도 · 거리(ROS 없음). `wall_align`이 켜져 있을 때만 씁니다. |
+ | `pode_dock/geometry.py` | 각도 정리, 자세 계산, 오차(R8) 같은 순수 계산 |
+ | `pode_dock/aruco.py` | 영상 → 마커 자세(앞 거리 · 옆 · bearing · heading). 영상이 180° 돌아 달린 카메라의 부호 상수(S3 실물 확정)가 있습니다. |
+ | `pode_dock/params.py` | 파라미터 표(`DockParams`)와 값 검사, `dock_markers` 해석 |
+ | `pode_dock/contract.py` | `fleet_interfaces`의 `contract.yaml`에서 액션 이름(`/<pode>/dock`)을 읽습니다. |
+ | `pode_dock/aruco_probe.py` | 측정 전용 도구(실행 파일 `aruco_probe`). 움직이지 않고 마커 값을 로그로 찍습니다(S3 확인용). |
+ | `config/dock.yaml` | 파라미터 기본값. 안전 값(속도 상한, 시간 제한, 끊김 판정)은 느슨하게 바꾸지 않습니다. |
+-| `launch/dock.launch.py` | 로봇 이름 공간 하나에 `dock_server`를 띄웁니다. 인자는 `robot`(필수) · `params_file` · `dry_run` · `debug_image`입니다. |
++| `launch/dock.launch.py` | 로봇 이름 공간 하나에 `dock_server`를 띄웁니다. 인자는 `robot`(필수) · `params_file` · `dry_run` · `debug_image` · `wall_align`입니다. |
+ | `test/test_*.py` | 단위 · 노드 시험(pytest). 4절 참고 |
+ | `test/conftest.py`, `test/sim_pode.py` | 시험용 가짜 영상 · 닫힌 고리 가짜 로봇(설치 안 함) |
+ | `test/cam_timing_probe.py` | 실물 영상 간격 · 지연 측정 도구(pytest가 모으지 않음, 설치 안 함). S4 실물 시험에 썼습니다. |
+@@ -57,7 +58,7 @@ ros2 launch pode_dock dock.launch.py robot:=pode3 debug_image:=true  # dock/debu
+ ```
+ 
+ - `robot`에는 기본값이 없습니다. 다른 로봇을 잘못 움직이지 않게 하려는 것입니다.
+-- `dry_run` · `debug_image`는 줄 때만 yaml 값을 덮어씁니다.
++- `dry_run` · `debug_image` · `wall_align`은 줄 때만 yaml 값을 덮어씁니다.
+ - 다른 값(예: `dock_markers`)은 `config/dock.yaml`을 고치지 말고 덮어쓰기 파일을 하나 더 줍니다.
+ 
+   ```yaml
+@@ -79,6 +80,7 @@ ros2 launch pode_dock dock.launch.py robot:=pode3 debug_image:=true  # dock/debu
+ | 구독 | `camera/image_raw` | `sensor_msgs/Image` | sensor data |
+ | 구독 | `camera/camera_info` | `sensor_msgs/CameraInfo` | |
+ | 구독 | `odom` | `nav_msgs/Odometry` | sensor data |
++| 구독 | `scan` | `sensor_msgs/LaserScan` | sensor data. `wall_align: true`일 때만 |
+ | 발행 | `cmd_vel` | `geometry_msgs/Twist` | reliable · volatile · depth 1. 목표 중에만 냅니다 |
+ | 발행 | `dock/debug_image` | `sensor_msgs/Image` | `debug_image:=true`일 때만 |
+ | 액션 서버 | `/<podeN>/dock` | `fleet_interfaces/action/Dock` | contract 이름 |
+@@ -149,6 +151,12 @@ ros2 action send_goal /pode3/dock fleet_interfaces/action/Dock "{dock_id: WORK}"
+ 
+ - 속도 상한: 직진 0.03 m/s, 회전 0.15(ID 1) · 0.25(ID 2 · 3) rad/s. 올리지 않습니다.
+ - 옮긴 그대로 남은 특징: ID 2는 옆 이동에 1 cm를 늘 더해 마커 정면에서 약 8 ~ 9 mm 비켜 끝납니다(원래 코드 904행).
++- `wall_align: true`(기본 꺼짐, ID 1만): 거리와 옆 위치는 마커로, 각도는 라이다로 본 벽으로 맞춥니다.
++  - `WALL_CHECK`(`ALIGN_WALL` 앞): 멈춰서 앞벽 각도를 재고, 그 각도로 돌 양과 옆 이동 거리를 정합니다. 도는 쪽(왼쪽 · 오른쪽)은 지금처럼 마커가 정합니다.
++  - `WALL_FIX`(`MOVE_SIDE` 뒤): 옆벽 각도를 재서 0.5°보다 크면 돌고 다시 잽니다(최대 2번). 결과의 `error_yaw_deg`는 이때 잰 각도입니다. 꺼져 있을 때의 값은 바퀴로 계산한 각도라서 마커를 잘못 읽은 오차가 보이지 않습니다.
++  - 벽이 2 s 안에 안 보이거나 마커와 15° 넘게 다르면 지금 방식으로 이어 갑니다. 앞벽 확인에서 그랬으면 `WALL_FIX`도 하지 않습니다. 잰 값과 고른 쪽은 로그 `DOCK WALL_CHECK` · `DOCK WALL_FIX`에 남습니다.
++  - 로봇마다 라이다가 조금 돌아 달려 있으면 그만큼 끝 각도가 치우칩니다. 덮어쓰기 파일에 `/pode3/dock_server:` 아래 `lidar_yaw_deg`(기본 180.0)로 맞춥니다.
++  - 실물 주행은 아직 하지 않았습니다. 확인한 것은 가짜 로봇 시험과 실물 기록의 스캔으로 각도를 재 본 것까지입니다.
+ - `side_approach: visual`이 지금 방식입니다. `stop_measure`(R5b, S6b)는 만들지 않았고, 주면 시작할 때 거절합니다.
+ 
+ ---
+diff --git a/pode/pode_dock/config/dock.yaml b/pode/pode_dock/config/dock.yaml
+index ba3423c91..7c414d891 100644
+--- a/pode/pode_dock/config/dock.yaml
++++ b/pode/pode_dock/config/dock.yaml
+@@ -92,3 +92,15 @@
+     id1_stable_time_s: 0.5
+     id1_search_first_time_s: 3.0
+     id1_search_reverse_time_s: 6.0
++
++    # ---- ID 1 벽 각도를 라이다로 맞추기 ----
++    # 켜면 앞벽을 보고 돌 각도를 정하고, 다 옮긴 뒤 옆벽을 보고 남은 각도를 바로잡는다.
++    # 거리와 옆 위치는 지금처럼 마커로 정한다. 벽이 안 보이면 지금 방식으로 이어 간다
++    wall_align: false
++    lidar_x_m: -0.017
++    lidar_yaw_deg: 180.0             # 로봇마다 치우침이 있으면 /pode3/dock_server 밑에 따로 적는다
++    wall_frames: 5
++    wall_timeout_s: 2.0
++    wall_tol_deg: 0.5
++    wall_max_diff_deg: 15.0
++    wall_max_fixes: 2
+diff --git a/pode/pode_dock/launch/dock.launch.py b/pode/pode_dock/launch/dock.launch.py
+index 5daf74d53..ee332caee 100644
+--- a/pode/pode_dock/launch/dock.launch.py
++++ b/pode/pode_dock/launch/dock.launch.py
+@@ -4,7 +4,7 @@
+     ros2 launch pode_dock dock.launch.py robot:=pode1 dry_run:=true      # 움직이지 않고 재기만(S4)
+     ros2 launch pode_dock dock.launch.py robot:=pode1 debug_image:=true  # dock/debug_image 발행
+ 
+-dry_run · debug_image는 줄 때만 params_file 값을 덮어쓴다(주지 않으면 yaml 값 그대로).
++dry_run · debug_image · wall_align은 줄 때만 params_file 값을 덮어쓴다(주지 않으면 yaml 값 그대로).
+ 같은 로봇에 도킹 대역(real_dock_wait)을 같이 띄우지 않는다(Dock 서버가 둘이 됨).
+ 로봇은 DOCK_STUB=1로 떠 있어야 한다(로봇 쪽 pode_fsm Dock 서버가 /<ns>/dock_fsm으로 비켜 남).
+ """
+@@ -16,7 +16,7 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
+ from launch.substitutions import LaunchConfiguration
+ from launch_ros.actions import Node
+ 
+-BOOL_ARGS = ("dry_run", "debug_image")
++BOOL_ARGS = ("dry_run", "debug_image", "wall_align")
+ 
+ 
+ def overrides(context) -> dict:
+@@ -53,5 +53,7 @@ def generate_launch_description():
+                               description="true | false (비우면 params_file 값)"),
+         DeclareLaunchArgument("debug_image", default_value="",
+                               description="true | false (비우면 params_file 값)"),
++        DeclareLaunchArgument("wall_align", default_value="",
++                              description="true | false (비우면 params_file 값)"),
+         OpaqueFunction(function=make_node),
+     ])
+diff --git a/pode/pode_dock/pode_dock/dock_server.py b/pode/pode_dock/pode_dock/dock_server.py
+index b5134bebd..489a8bdb5 100644
+--- a/pode/pode_dock/pode_dock/dock_server.py
++++ b/pode/pode_dock/pode_dock/dock_server.py
+@@ -34,10 +34,11 @@ from rclpy.qos import (
+     qos_profile_sensor_data,
+ )
+ from rclpy.signals import SignalHandlerOptions
+-from sensor_msgs.msg import CameraInfo, Image
++from sensor_msgs.msg import CameraInfo, Image, LaserScan
+ 
+ from pode_dock import aruco
+ from pode_dock import fsm as F
++from pode_dock import wall
+ from pode_dock.contract import default_contract_path, load_contract, robot_from_namespace
+ from pode_dock.params import DockParams, param_defaults
+ 
+@@ -86,6 +87,8 @@ class DockServer(Node):
+         self._data_lock = threading.Lock()
+         self._odom: F.Odom | None = None
+         self._frame: F.Frame | None = None
++        self._scan: F.Scan | None = None
++        self._scan_clock = wall.ScanClock()
+         self._camera = None                      # (행렬, 왜곡). camera_info 받기 전에는 None
+         self._detector = aruco.Detector()
+         self._warned: dict[str, float] = {}
+@@ -112,6 +115,9 @@ class DockServer(Node):
+                                  callback_group=MutuallyExclusiveCallbackGroup())
+         self.create_subscription(Odometry, "odom", self._on_odom, qos_profile_sensor_data,
+                                  callback_group=MutuallyExclusiveCallbackGroup())
++        if self.params.wall_align:
++            self.create_subscription(LaserScan, "scan", self._on_scan, qos_profile_sensor_data,
++                                     callback_group=MutuallyExclusiveCallbackGroup())
+         # 발행자는 만들어 두지만 메시지는 목표 실행 중에만 낸다(R11)
+         self._cmd_pub = self.create_publisher(Twist, "cmd_vel", CMD_VEL_QOS)
+         self._debug_pub = (self.create_publisher(Image, "dock/debug_image", 1)
+@@ -127,6 +133,7 @@ class DockServer(Node):
+             f"dock_server for {self.robot}: action {name}, dry_run={self.params.dry_run},"
+             f" debug_image={self.params.debug_image},"
+             f" side_approach={self.params.side_approach},"
++            f" wall_align={self.params.wall_align},"
+             f" dock_markers={list(self.params.dock_markers)}")
+         if self.params.dry_run:
+             self.get_logger().warn(
+@@ -173,6 +180,16 @@ class DockServer(Node):
+         with self._data_lock:
+             self._odom = odom
+ 
++    def _on_scan(self, msg: LaserScan) -> None:
++        # 돌던 중에 잰 스캔이 늦게 와도 멈춘 뒤의 것으로 보지 않게 잰 시각을 쓴다
++        stamp = self._scan_clock.align(self.now(), stamp_seconds(msg.header.stamp))
++        if not self._active:
++            return
++        points = wall.scan_points(msg.ranges, msg.angle_min, msg.angle_increment, msg.range_min,
++                                  self.params.lidar_x_m, math.radians(self.params.lidar_yaw_deg))
++        with self._data_lock:
++            self._scan = F.Scan(stamp, points)
++
+     def _on_image_diag(self, msg: Image, info) -> None:
+         """진단용 등록(인자 2개면 rclpy가 MessageInfo를 넘긴다). 하는 일은 _on_image와 같다."""
+         self._on_image(msg, info, time.time_ns())
+@@ -288,11 +305,13 @@ class DockServer(Node):
+                         self._stop_motion()   # halt()도 내지만, 어느 쪽이 먼저든 0 속도가 나가게
+                     break
+                 with self._data_lock:
+-                    odom, frame = self._odom, self._frame
++                    odom, frame, scan = self._odom, self._frame, self._scan
+                 if self._diag_file:
+                     self._diag_ticks.append((time.time_ns(), frame.stamp if frame else 0.0,
+                                              fsm.phase))
+-                step = fsm.step(self.now(), odom, frame, goal_handle.is_cancel_requested)
++                step = fsm.step(self.now(), odom, frame, goal_handle.is_cancel_requested, scan)
++                for note in fsm.take_notes():
++                    self.get_logger().info(f"DOCK {note} robot={robot} dock_id={dock_id}")
+                 if step.cmd is not None:
+                     self._publish(step.cmd)
+                 if step.phase != phase:                         # R12
+diff --git a/pode/pode_dock/pode_dock/fsm.py b/pode/pode_dock/pode_dock/fsm.py
+index b0ffa7ba3..809925188 100644
+--- a/pode/pode_dock/pode_dock/fsm.py
++++ b/pode/pode_dock/pode_dock/fsm.py
+@@ -5,12 +5,15 @@
+ # 줄 번호는 그 파일 기준이다. 액션으로 바꾸며 달라진 점은 "달라짐:" 주석에 적었다.
+ from __future__ import annotations
+ 
++import collections
+ import math
++import statistics
+ import threading
+ from dataclasses import dataclass
+ from typing import NamedTuple
+ 
+ from pode_dock import geometry as g
++from pode_dock import wall as W
+ from pode_dock.params import DockParams, parse_dock_markers
+ 
+ # ---- 실패 사유 (R9) ----
+@@ -31,6 +34,8 @@ NO_MOTION = "NO_MOTION"   # 움직이라는 명령이 이어지는데 odom이 
+ SEARCH = "SEARCH"
+ APPROACH = "APPROACH"
+ ALIGN_WALL, MOVE_WALL, TURN_SIDE, MOVE_SIDE = "ALIGN_WALL", "MOVE_WALL", "TURN_SIDE", "MOVE_SIDE"
++# wall_align이 켜져 있을 때만: 앞벽 각도 재기, 옆벽을 보며 남은 각도 바로잡기
++WALL_CHECK, WALL_FIX = "WALL_CHECK", "WALL_FIX"
+ WAIT_MARKER = "WAIT_MARKER"
+ ROTATE_90, MOVE_LATERAL, RETURN_ROTATE = "ROTATE_90", "MOVE_LATERAL", "RETURN_ROTATE"
+ FINAL_HEADING_ALIGN, ADJUST_FORWARD = "FINAL_HEADING_ALIGN", "ADJUST_FORWARD"
+@@ -53,6 +58,7 @@ ID1_APPROACH_GAIN = 0.7
+ APPROACH_TURN_GAIN, APPROACH_TURN_LIMIT, APPROACH_MIN_LINEAR = 1.5, 0.15, 0.005  # 921 ~ 924행
+ MOVE_TURN_LIMIT = 0.15                          # 1265 · 1777행
+ ID2_SIDE_EXTRA_M = 0.01                         # 904행
++WALL_SPREAD = math.radians(1.0)                 # 잰 벽 각도끼리 이보다 벌어지면 더 잰다
+ BEARING_DRIVE_LIMIT = math.radians(12)
+ MOVE_HEADING_LIMIT = math.radians(10)
+ 
+@@ -71,6 +77,11 @@ class Frame(NamedTuple):
+     markers: tuple               # MarkerPose들. 마커가 없으면 빈 튜플
+ 
+ 
++class Scan(NamedTuple):
++    stamp: float                 # 잰 시각을 노드 시계로 옮긴 것(s, wall.ScanClock)
++    points: object               # 로봇 기준 점 (N, 2) 배열(wall.scan_points)
++
++
+ class Command(NamedTuple):
+     v: float
+     w: float
+@@ -168,6 +179,7 @@ class DockFsm:
+         self._settle_zeros = 0
+         self._still_since: float | None = None
+         self._init_id1()
++        self._init_wall()
+         self._init_park()
+         # dry_run MEASURE(S4)
+         self._measured: list[g.MarkerValues] = []
+@@ -180,7 +192,8 @@ class DockFsm:
+ 
+     # ================= 바깥에서 부르는 것 =================
+     def step(self, now: float, odom: Odom | None, frame: Frame | None,
+-             cancel: bool = False) -> Step:
++             cancel: bool = False, scan: Scan | None = None) -> Step:
++        self._scan = scan
+         if self.result is not None:            # R11: 끝난 뒤에는 아무것도 내지 않음
+             return Step(None, self.phase, None)
+         if self._stop_left > 0:                # 끝내기 전 0 속도 3번
+@@ -280,6 +293,8 @@ class DockFsm:
+             ex = ey = eyaw = 0.0
+         else:
+             ex, ey, eyaw = g.end_pose_error(g.Pose2(odom.x, odom.y, odom.yaw), self._plan.end)
++        if self._wall_left is not None:
++            eyaw = self._wall_left   # 바퀴 계산이 아니라 옆벽을 보고 잰 각도
+         self._pending = Result(True, ex * 100.0, ey * 100.0, math.degrees(eyaw), "", self.phase)
+ 
+     def _limit(self, cmd: Command | None) -> Command | None:
+@@ -482,6 +497,10 @@ class DockFsm:
+         return ZERO
+ 
+     def _id1(self, now, odom) -> Command:
++        if self.phase == WALL_CHECK:
++            return self._wall_check(now, odom)
++        if self.phase == WALL_FIX:
++            return self._wall_fix(now, odom)
+         if self.phase != APPROACH:
+             return self._id1_side(now, odom)
+         p = self.p
+@@ -520,7 +539,10 @@ class DockFsm:
+             if self.id1_stable_since is None:
+                 self.id1_stable_since = now
+             if now - self.id1_stable_since >= p.id1_stable_time_s:
+-                return self._id1_begin_side(now, odom, values)
++                if p.wall_align:
++                    self._wall_values = values
++                    return self._wall_enter(WALL_CHECK, now)
++                return self._id1_begin_side(now, odom, values, values.heading)
+             return ZERO
+         self.id1_stable_since = None
+         v = w = 0.0
+@@ -534,16 +556,18 @@ class DockFsm:
+             return ZERO
+         return Command(v, w)
+ 
+-    def _id1_begin_side(self, now, odom, values) -> Command:
+-        """begin_side 183 ~ 201행."""
++    def _id1_begin_side(self, now, odom, values, h) -> Command:
++        """begin_side 183 ~ 201행. h는 벽 각도: 마커 heading, wall_align이면 라이다로 잰 각도."""
+         p = self.p
+-        f, h = values.forward, values.heading
++        f = values.forward
++        # 도는 쪽은 늘 마커가 정한다. 마커와 라이다의 부호가 달라도 반대쪽으로 돌지 않게
++        side_sign = 1.0 if values.heading >= 0 else -1.0
++        self._side_sign = side_sign
+         self.id1_wall_move = f * math.cos(h) - p.id1_wall_gap_m
+-        self.id1_side_move = abs(f * math.sin(h)) + ID1_SIDE_EXTRA_M
++        self.id1_side_move = max(0.0, side_sign * f * math.sin(h) + ID1_SIDE_EXTRA_M)
+         if self.id1_wall_move < 0:
+             self._fail(TOO_CLOSE)   # WALL DISTANCE TOO SMALL | NO REVERSE
+             return ZERO
+-        side_sign = 1.0 if h >= 0 else -1.0
+         self.id1_wall_yaw = g.wrap(odom.yaw - h)
+         self.id1_side_yaw = g.wrap(self.id1_wall_yaw + side_sign * math.pi / 2)
+         # R8: 벽 쪽으로 wall_move, 옆으로 side_move 간 자세.
+@@ -556,6 +580,11 @@ class DockFsm:
+         self._plan = _Plan(g.Pose2(end.x + sx, end.y + sy, end.yaw))
+         return self._id1_enter(ALIGN_WALL, now)
+ 
++    def _id1_turn(self, error, slowest=ID1_ROTATE_MIN) -> Command:
++        return Command(0.0, math.copysign(
++            min(self.p.max_angular_side, max(slowest, abs(error) * ID1_ROTATE_GAIN)),
++            error))
++
+     def _id1_side(self, now, odom) -> Command:
+         """side_control 203 ~ 245행."""
+         p = self.p
+@@ -575,8 +604,7 @@ class DockFsm:
+                     return self._id1_enter(nxt, now)
+                 return ZERO
+             self.id1_settle = None
+-            return Command(0.0, math.copysign(
+-                min(p.max_angular_side, max(ID1_ROTATE_MIN, abs(error) * ID1_ROTATE_GAIN)), error))
++            return self._id1_turn(error)
+         wall = self.phase == MOVE_WALL
+         target = self.id1_wall_yaw if wall else self.id1_side_yaw
+         distance = self.id1_wall_move if wall else self.id1_side_move
+@@ -589,11 +617,102 @@ class DockFsm:
+         if remaining <= p.odom_move_tol_m:
+             if wall:
+                 return self._id1_enter(TURN_SIDE, now)
++            if p.wall_align and self._use_wall:
++                return self._wall_enter(WALL_FIX, now)
+             self._enter_settle(now)   # SIDE PARKING COMPLETE
+             return ZERO
+         return Command(min(p.max_linear, max(ID1_MOVE_MIN, remaining * ID1_MOVE_GAIN)),
+                        g.clamp(error, ID1_MOVE_TURN_LIMIT))
+ 
++    # ======== wall_align: 라이다로 벽 각도 맞추기 (ID 1만) ========
++    # 거리와 옆 위치는 마커, 각도는 벽으로 정한다. 벽이 안 보이면 마커 각도로 이어 간다.
++    def _init_wall(self) -> None:
++        self._scan: Scan | None = None
++        self._scan_stamp: float | None = None
++        self._wall_angles: collections.deque = collections.deque(maxlen=self.p.wall_frames)
++        self._wall_values: g.MarkerValues | None = None
++        self._side_sign = 1.0
++        self._use_wall = False   # 앞벽을 믿고 돌았는지. 아니면 끝까지 마커 방식이다
++        self._fix_yaw: float | None = None
++        self._fixes = 0
++        self._wall_left: float | None = None   # 마지막으로 잰 옆벽 각도(결과에 씀)
++        self._notes: list[str] = []
++
++    def take_notes(self) -> list[str]:
++        """노드가 로그로 남길 글. 가져가면 비운다."""
++        notes, self._notes = self._notes, []
++        return notes
++
++    def _wall_enter(self, phase, now) -> Command:
++        self._wall_angles.clear()
++        return self._id1_enter(phase, now)
++
++    def _wall_measure(self, now, side) -> tuple[bool, float | None]:
++        """멈춘 채로 벽 각도를 잰다. (끝났는지, 각도). 시간 안에 못 재면 (True, None)."""
++        p, scan = self.p, self._scan
++        if (scan is not None and scan.stamp != self._scan_stamp
++                and scan.stamp >= self.id1_phase_start + p.rotate_settle_time_s):
++            self._scan_stamp = scan.stamp
++            fit = W.fit_wall(scan.points, side)
++            if fit is not None:
++                self._wall_angles.append(fit.angle)
++        got = self._wall_angles
++        if len(got) == p.wall_frames and max(got) - min(got) <= WALL_SPREAD:
++            return True, statistics.median(got)
++        return now - self.id1_phase_start > p.wall_timeout_s, None
++
++    def _wall_check(self, now, odom) -> Command:
++        done, angle = self._wall_measure(now, W.FRONT)
++        if not done:
++            return ZERO
++        values = self._wall_values
++        marker = math.degrees(values.heading)
++        self._use_wall = False
++        if angle is None:
++            self._notes.append(f"WALL_CHECK no front wall: use marker {marker:+.1f} deg")
++            angle = values.heading
++        elif abs(angle - values.heading) > math.radians(self.p.wall_max_diff_deg):
++            self._notes.append(f"WALL_CHECK lidar {math.degrees(angle):+.1f} deg too far from"
++                               f" marker {marker:+.1f} deg: use marker")
++            angle = values.heading
++        else:
++            self._notes.append(f"WALL_CHECK lidar {math.degrees(angle):+.1f} deg,"
++                               f" marker {marker:+.1f} deg: use lidar")
++            self._use_wall = True
++        return self._id1_begin_side(now, odom, values, angle)
++
++    def _wall_fix(self, now, odom) -> Command:
++        p = self.p
++        tol = math.radians(p.wall_tol_deg)
++        if self._fix_yaw is not None:
++            if now - self.id1_phase_start > p.id1_phase_timeout_s:
++                self._fail(TIMEOUT)
++                return ZERO
++            error = g.wrap(self._fix_yaw - odom.yaw)
++            if not g.within(error, tol):
++                # 보정은 거의 작은 각도다. NO_MOTION 감시가 보는 속도(min_angular) 아래로 안 내린다
++                return self._id1_turn(error, max(ID1_ROTATE_MIN, p.min_angular))
++            self._fix_yaw = None
++            return self._wall_enter(WALL_FIX, now)   # 멈추고 다시 잰다
++        done, angle = self._wall_measure(now, W.RIGHT if self._side_sign > 0 else W.LEFT)
++        if not done:
++            return ZERO
++        if angle is None or abs(angle) > math.radians(p.wall_max_diff_deg):
++            seen = "no side wall" if angle is None else f"{math.degrees(angle):+.1f} deg too large"
++            self._notes.append(f"WALL_FIX {seen}: keep the odom angle")
++            self._wall_left = None
++            self._enter_settle(now)
++            return ZERO
++        self._notes.append(f"WALL_FIX side wall {math.degrees(angle):+.1f} deg fixes={self._fixes}")
++        self._wall_left = angle
++        if g.within(angle, tol) or self._fixes >= p.wall_max_fixes:
++            self._enter_settle(now)
++            return ZERO
++        self._fixes += 1
++        self._fix_yaw = g.wrap(odom.yaw - angle)
++        self.id1_phase_start = now
++        return ZERO
++
+     # ======== R6 · R6a ID 2 주차 · ID 3 전면 주차 (ArucoParking.control_loop) ========
+     def _init_park(self) -> None:
+         self.filtered_heading: float | None = None   # deg
+diff --git a/pode/pode_dock/pode_dock/params.py b/pode/pode_dock/pode_dock/params.py
+index abfba19c3..73fc6d262 100644
+--- a/pode/pode_dock/pode_dock/params.py
++++ b/pode/pode_dock/pode_dock/params.py
+@@ -85,6 +85,16 @@ class DockParams:
+     id1_search_first_time_s: float = 3.0      # SEARCH_FIRST_TIME
+     id1_search_reverse_time_s: float = 6.0    # SEARCH_REVERSE_TIME
+ 
++    # ---- ID 1 벽 각도를 라이다로 맞추기(기본 꺼짐) ----
++    wall_align: bool = False
++    lidar_x_m: float = -0.017                 # 회전 중심에서 라이다까지 앞 거리
++    lidar_yaw_deg: float = 180.0              # 라이다가 달린 방향. 로봇마다 다른 치우침도 여기에
++    wall_frames: int = 5
++    wall_timeout_s: float = 2.0               # 이 안에 못 재면 마커 · 바퀴 각도로 이어 간다
++    wall_tol_deg: float = 0.5
++    wall_max_diff_deg: float = 15.0           # 마커와 이보다 다르면 벽을 잘못 본 것으로 본다
++    wall_max_fixes: int = 2
++
+     def __post_init__(self):
+         if self.side_approach not in SIDE_APPROACHES:
+             raise ValueError(f"side_approach must be one of {SIDE_APPROACHES}:"
+@@ -94,6 +104,8 @@ class DockParams:
+             raise ValueError("side_approach 'stop_measure' is not implemented yet (S6b)")
+         if self.control_hz <= 0:
+             raise ValueError("control_hz must be > 0")
++        if self.wall_frames < 1:
++            raise ValueError("wall_frames must be >= 1")
+         parse_dock_markers(self.dock_markers)
+ 
+ 
+diff --git a/pode/pode_dock/pode_dock/wall.py b/pode/pode_dock/pode_dock/wall.py
+new file mode 100644
+index 000000000..0da534af0
+--- /dev/null
++++ b/pode/pode_dock/pode_dock/wall.py
+@@ -0,0 +1,88 @@
++# ---- 라이다로 벽 각도 재기 (ROS 없음) ----
++# 각도 약속은 마커 heading과 같다: 로봇이 벽 수직(또는 나란한) 방향보다 반시계로 돈 각이 +.
++from __future__ import annotations
++
++import collections
++import math
++from typing import NamedTuple
++
++import numpy as np
++
++# 벽을 찾는 쪽: 로봇 기준 방향(rad)
++FRONT, LEFT, RIGHT = 0.0, math.pi / 2, -math.pi / 2
++
++MIN_DIST_M, MAX_DIST_M = 0.06, 0.25   # 회전 중심에서 벽까지
++HALF_WIDTH_M = 0.25                   # 벽을 따라 양쪽으로 보는 폭
++LINE_TOL_M = 0.006                    # 한 직선으로 볼 점의 벗어남
++MIN_POINTS = 40
++MIN_SPAN_M = 0.20                     # 이보다 짧은 직선은 상자 · 팔 받침일 수 있어 벽으로 보지 않는다
++MAX_SLOPE = 0.6
++MAX_SEEDS = 24                        # 직선 후보의 끝점 수
++
++
++class WallFit(NamedTuple):
++    angle: float      # rad, 반시계 +
++    distance: float   # 회전 중심에서 벽까지 수직 거리(m)
++    points: int
++    span: float
++
++
++class ScanClock:
++    """로봇 시계로 찍힌 스캔 시각을 받는 쪽 시계로 옮긴다.
++
++    두 시계의 차이는 모르므로 최근 스캔 중 가장 빨리 온 것을 기준으로 삼는다. 그보다 늦게 온
++    스캔은 늦은 만큼 옛 시각이 된다.
++    """
++
++    def __init__(self, count: int = 100):
++        self._gaps = collections.deque(maxlen=count)
++
++    def align(self, received: float, stamp: float) -> float:
++        self._gaps.append(received - stamp)
++        return stamp + min(self._gaps)
++
++
++def scan_points(ranges, angle_min: float, angle_increment: float, range_min: float,
++                lidar_x: float, lidar_yaw: float) -> np.ndarray:
++    """LaserScan 거리 → 로봇 기준 점 (N, 2). 못 잰 값은 뺀다."""
++    r = np.asarray(ranges, dtype=np.float64)
++    a = angle_min + np.arange(len(r)) * angle_increment + lidar_yaw
++    ok = np.isfinite(r) & (r > range_min)
++    return np.column_stack((lidar_x + r[ok] * np.cos(a[ok]), r[ok] * np.sin(a[ok])))
++
++
++def fit_wall(points: np.ndarray, side: float) -> WallFit | None:
++    """side 쪽의 가장 뚜렷한 직선. 벽이라 할 만한 것이 없으면 None."""
++    if len(points) < MIN_POINTS:
++        return None
++    c, s = math.cos(side), math.sin(side)
++    u = points[:, 0] * c + points[:, 1] * s       # 벽까지의 방향
++    v = -points[:, 0] * s + points[:, 1] * c      # 벽을 따라가는 방향(왼쪽 +)
++    near = (u > MIN_DIST_M / 2) & (u < MAX_DIST_M + MAX_SLOPE * HALF_WIDTH_M) & (
++        np.abs(v) < HALF_WIDTH_M)
++    u, v = u[near], v[near]
++    if len(u) < MIN_POINTS:
++        return None
++    seeds = np.unique(np.linspace(0, len(u) - 1, min(MAX_SEEDS, len(u))).astype(int))
++    i, j = (k.ravel() for k in np.meshgrid(seeds, seeds))
++    dv = v[j] - v[i]
++    far = dv > 0.05
++    i, j, dv = i[far], j[far], dv[far]
++    slope = (u[j] - u[i]) / dv
++    flat = np.abs(slope) <= MAX_SLOPE
++    i, slope = i[flat], slope[flat]
++    if not len(i):
++        return None
++    close = np.abs(u[None, :] - u[i][:, None] - slope[:, None] * (v[None, :] - v[i][:, None])
++                   ) < LINE_TOL_M
++    line = close[int(np.argmax(close.sum(axis=1)))]
++    for _ in range(2):                            # 고른 점으로 다시 맞추고 점을 한 번 더 고른다
++        if line.sum() < MIN_POINTS:
++            return None
++        k, u0 = np.polyfit(v[line], u[line], 1)
++        line = np.abs(u - u0 - k * v) < LINE_TOL_M
++    n, angle = int(line.sum()), math.atan(k)
++    distance, span = u0 * math.cos(angle), float(np.ptp(v[line])) if n else 0.0
++    if n < MIN_POINTS or span < MIN_SPAN_M or not MIN_DIST_M <= distance <= MAX_DIST_M:
++        return None
++    return WallFit(angle, float(distance), n, span)
+diff --git a/pode/pode_dock/test/conftest.py b/pode/pode_dock/test/conftest.py
+index 83cbc7519..bb83c81c0 100644
+--- a/pode/pode_dock/test/conftest.py
++++ b/pode/pode_dock/test/conftest.py
+@@ -14,6 +14,7 @@ sys.path.insert(0, str(PKG))
+ 
+ from pode_dock import fsm as F  # noqa: E402
+ from pode_dock import geometry as g  # noqa: E402
++from pode_dock import wall as W  # noqa: E402
+ from pode_dock.params import DockParams  # noqa: E402
+ 
+ CONTRACT = REPO / "interfaces" / "fleet_interfaces" / "contract.yaml"
+@@ -46,6 +47,14 @@ class Sim:
+         self.odom_on = True
+         self._odom = None
+         self._frame = None
++        # 벽 각도 시험용: 벽은 x = wall_x에 y 방향으로 서 있다. None이면 라이다가 벽을 못 본다
++        self.wall_x = None
++        self.heading_error = 0.0   # 마커 각도를 이만큼 잘못 읽는다(rad)
++        self.odom_yaw_scale = 1.0  # 바퀴로 잰 회전 / 실제 회전
++        self.stuck = False         # 바퀴가 막혀 명령대로 움직이지 않음
++        self._odom_yaw = yaw
++        self._scan = None
++        self._next_scan = t0
+         self.log = []          # (t, phase, cmd)
+         self.min_forward = math.inf
+ 
+@@ -57,23 +66,40 @@ class Sim:
+             left = -math.sin(self.yaw) * dx + math.cos(self.yaw) * dy
+             h = g.wrap(self.yaw - (m.facing + math.pi))
+             if fwd > 0.03 and abs(math.atan2(left, fwd)) < FOV and abs(h) < math.radians(60):
+-                out.append(make_pose(m.id, fwd, -left, h))
++                out.append(make_pose(m.id, fwd, -left, h + self.heading_error))
+         return tuple(out)
+ 
++    def scan_points(self):
++        """라이다가 볼 점. 벽 말고도 로봇 몸과 떨어진 물건의 점을 섞는다."""
++        points = []
++        for i in range(720):
++            a = math.radians(i * 0.5)
++            r = 0.7 if i % 9 else 0.055
++            if self.wall_x is not None:
++                along = math.cos(self.yaw + a)
++                if along > 1e-6:
++                    r = min(r, (self.wall_x - self.x) / along + 0.001 * (-1) ** i)
++            points.append((r * math.cos(a), r * math.sin(a)))
++        return W.np.array(points)
++
+     def tick(self, cancel=False):
++        if self.t >= self._next_scan - 1e-9:
++            self._scan = F.Scan(self.t, self.scan_points())
++            self._next_scan += 0.1
+         if self.odom_on:
+-            self._odom = F.Odom(self.t, self.x, self.y, self.yaw, self.v, self.w)
++            self._odom = F.Odom(self.t, self.x, self.y, self._odom_yaw, self.v, self.w)
+         if self.camera_on:
+             self._frame = F.Frame(self.t, self.visible())
+             for pose in self._frame.markers:
+                 self.min_forward = min(self.min_forward, pose.z)
+-        step = self.fsm.step(self.t, self._odom, self._frame, cancel)
++        step = self.fsm.step(self.t, self._odom, self._frame, cancel, self._scan)
+         self.log.append((self.t, step.phase, step.cmd))
+         if step.cmd is not None:
+-            self.v, self.w = step.cmd.v, step.cmd.w
++            self.v, self.w = (0.0, 0.0) if self.stuck else (step.cmd.v, step.cmd.w)
+         self.x += self.v * math.cos(self.yaw) * DT
+         self.y += self.v * math.sin(self.yaw) * DT
+         self.yaw = g.wrap(self.yaw + self.w * DT)
++        self._odom_yaw = g.wrap(self._odom_yaw + self.w * DT * self.odom_yaw_scale)
+         self.t += DT
+         return step
+ 
+diff --git a/pode/pode_dock/test/sim_pode.py b/pode/pode_dock/test/sim_pode.py
+index 0c508a492..b8e286057 100644
+--- a/pode/pode_dock/test/sim_pode.py
++++ b/pode/pode_dock/test/sim_pode.py
+@@ -25,13 +25,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
+ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ 
+ import rclpy  # noqa: E402
++import rclpy.duration  # noqa: E402
+ from geometry_msgs.msg import Twist  # noqa: E402
+ from nav_msgs.msg import Odometry  # noqa: E402
+ from pode_dock.geometry import wrap  # noqa: E402
+ from rclpy.callback_groups import MutuallyExclusiveCallbackGroup  # noqa: E402
+ from rclpy.node import Node  # noqa: E402
+ from rclpy.qos import qos_profile_sensor_data  # noqa: E402
+-from sensor_msgs.msg import CameraInfo, Image  # noqa: E402
++from sensor_msgs.msg import CameraInfo, Image, LaserScan  # noqa: E402
+ from test_aruco import SIZE, K, render  # noqa: E402
+ 
+ FOV = math.radians(35)
+@@ -83,12 +84,16 @@ class SimPode(Node):
+         self.v = self.w = 0.0
+         self.cmds: list[tuple[float, float, float]] = []   # (받은 시각, v, w)
+         self.min_forward = math.inf
++        self.wall_x = None         # x = wall_x에 선 벽. 있으면 scan을 낸다
++        self.heading_error = 0.0   # 마커 각도를 이만큼 잘못 보이게 그린다(rad)
+         self._last = time.monotonic()
+         self.create_subscription(Twist, "cmd_vel", self._on_cmd, 10)
+         self._odom_pub = self.create_publisher(Odometry, "odom", qos_profile_sensor_data)
+         self._image_pub = self.create_publisher(Image, "camera/image_raw", qos_profile_sensor_data)
+         self._info_pub = self.create_publisher(CameraInfo, "camera/camera_info",
+                                                qos_profile_sensor_data)
++        self._scan_pub = self.create_publisher(LaserScan, "scan", qos_profile_sensor_data)
++        self.create_timer(0.1, self._lidar, callback_group=MutuallyExclusiveCallbackGroup())
+         self.create_timer(1.0 / physics_hz, self._physics,
+                           callback_group=MutuallyExclusiveCallbackGroup())
+         self.create_timer(1.0 / image_hz, self._camera,
+@@ -128,10 +133,27 @@ class SimPode(Node):
+             left = -math.sin(yaw) * dx + math.cos(yaw) * dy
+             h = wrap(yaw - (m.facing + math.pi))
+             if fwd >= MIN_FORWARD and abs(math.atan2(left, fwd)) < FOV and abs(h) < MAX_HEADING:
+-                out.append((m.id, left, 0.0, fwd, -h))
++                out.append((m.id, left, 0.0, fwd, -(h + self.heading_error)))
+                 self.min_forward = min(self.min_forward, fwd)
+         return out
+ 
++    def _lidar(self) -> None:
++        """실물처럼 180° 돌려 단 라이다. 로봇 시계가 PC와 다른 것도 흉내 낸다."""
++        if self.wall_x is None:
++            return
++        with self._lock:
++            x, yaw = self.x, self.yaw
++        msg = LaserScan()
++        msg.header.stamp = (self.get_clock().now() + rclpy.duration.Duration(seconds=5)).to_msg()
++        msg.angle_min, msg.angle_increment = -math.pi, 2 * math.pi / 719
++        msg.angle_max, msg.range_min, msg.range_max = math.pi, 0.05, 40.0
++        lx = x - 0.017 * math.cos(yaw)
++        for i in range(720):
++            along = math.cos(yaw + msg.angle_min + i * msg.angle_increment + math.pi)
++            r = (self.wall_x - lx) / along if along > 1e-6 else math.inf
++            msg.ranges.append(r if r < 3.0 else math.inf)
++        self._scan_pub.publish(msg)
++
+     def _camera(self) -> None:
+         image = render(self.visible())
+         stamp = self.get_clock().now().to_msg()
+diff --git a/pode/pode_dock/test/test_dock_server.py b/pode/pode_dock/test/test_dock_server.py
+index ba3169976..0d5d634b4 100644
+--- a/pode/pode_dock/test/test_dock_server.py
++++ b/pode/pode_dock/test/test_dock_server.py
+@@ -538,6 +538,32 @@ def test_closed_loop_fake_robot(harness, marker_id, forward, heading_deg, left,
+         assert {"ALIGN_WALL", "MOVE_WALL", "TURN_SIDE", "MOVE_SIDE"} <= set(h.feedback)
+ 
+ 
++def test_wall_align_uses_scan(harness, capfd):
++    """wall_align: 마커가 5° 틀리게 보여도 scan의 벽에 나란히 끝난다(가짜 로봇, 실물 아님)."""
++    marker, x, y, yaw = facing_marker(1, 0.20, 5.0)
++
++    def fake(ctx):
++        sim = SimPode([marker], x, y, yaw, context=ctx, namespace="pode1")
++        sim.wall_x, sim.heading_error = 0.035, math.radians(5.0)
++        return sim
++
++    h = harness({"wall_align": True}, sim=fake)
++    time.sleep(0.5)
++    status, result, _, _ = h.run_goal(timeout=80.0)
++    assert status == GoalStatus.STATUS_SUCCEEDED, (h.server.last_result, h.feedback)
++    assert {"WALL_CHECK", "WALL_FIX"} <= set(h.feedback)
++    true_deg = math.degrees(h.sim.pose()[2]) - 90.0
++    assert abs(true_deg) < 1.0
++    assert abs(result.error_yaw_deg - true_deg) < 0.5
++    out = "".join(capfd.readouterr())
++    assert "WALL_CHECK lidar" in out and "WALL_FIX side wall" in out
++
++
++def test_scan_not_subscribed_by_default(harness):
++    h = harness(DRY)
++    assert not any(s.topic_name.endswith("/scan") for s in h.server.subscriptions)
++
++
+ if __name__ == "__main__":
+     if len(sys.argv) == 3 and sys.argv[1] == "signal":
+         signal_check(sys.argv[2])
+diff --git a/pode/pode_dock/test/test_wall.py b/pode/pode_dock/test/test_wall.py
+new file mode 100644
+index 000000000..ad1de853a
+--- /dev/null
++++ b/pode/pode_dock/test/test_wall.py
+@@ -0,0 +1,155 @@
++"""라이다로 벽 각도 맞추기 시험(ID 1, 가짜 시계와 Sim)."""
++import math
++
++import numpy as np
++import pytest
++from conftest import Sim, facing_marker
++from pode_dock import wall as W
++from pode_dock.params import DockParams
++
++ON = DockParams(wall_align=True)
++STEPS = ["APPROACH", "WALL_CHECK", "ALIGN_WALL", "MOVE_WALL", "TURN_SIDE", "MOVE_SIDE", "WALL_FIX",
++         "SETTLE"]
++
++
++def wall_points(angle_deg, distance=0.093, side=W.RIGHT, half=0.24, n=240, noise=0.002, seed=0):
++    """로봇이 벽에 대해 반시계로 angle만큼 돌아 있을 때 보이는 점."""
++    rng = np.random.default_rng(seed)
++    v = np.linspace(-half, half, n)
++    u = distance / math.cos(math.radians(angle_deg)) + math.tan(math.radians(angle_deg)) * v
++    u = u + rng.normal(0, noise, n)
++    c, s = math.cos(side), math.sin(side)
++    return np.column_stack((u * c - v * s, u * s + v * c))
++
++
++def sim(true_deg, marker_error_deg=0.0, params=ON, wall=True, odom_scale=1.0):
++    marker, x, y, yaw = facing_marker(1, 0.20, true_deg)
++    out = Sim([marker], x, y, yaw, params=params)
++    out.heading_error = math.radians(marker_error_deg)
++    out.odom_yaw_scale = odom_scale
++    if wall:
++        out.wall_x = 0.035   # 카메라가 회전 중심보다 앞에 있는 만큼 벽을 뒤로 둔다
++    return out
++
++
++def final_deg(s):
++    """옆벽에 대한 실제 각도. 왼쪽으로 돌아 끝나므로 +90°가 바른 방향."""
++    return math.degrees(s.yaw) - 90.0
++
++
++# ---- 직선 맞추기 ----
++@pytest.mark.parametrize("side", [W.FRONT, W.LEFT, W.RIGHT])
++@pytest.mark.parametrize("deg", [-10.0, -2.5, 0.0, 4.0, 12.0])
++def test_fit_wall_angle(side, deg):
++    fit = W.fit_wall(wall_points(deg, side=side), side)
++    assert fit is not None
++    assert math.degrees(fit.angle) == pytest.approx(deg, abs=0.3)
++    assert fit.distance == pytest.approx(0.093, abs=0.002)
++
++
++def test_fit_wall_ignores_box_and_body():
++    points = np.vstack((wall_points(-3.0), wall_points(20.0, 0.16, half=0.05, n=60, seed=1),
++                        wall_points(0.0, 0.05, half=0.05, n=20, seed=2)))
++    assert math.degrees(W.fit_wall(points, W.RIGHT).angle) == pytest.approx(-3.0, abs=0.4)
++
++
++def test_fit_wall_none_without_wall():
++    assert W.fit_wall(np.empty((0, 2)), W.RIGHT) is None
++    assert W.fit_wall(wall_points(0.0, half=0.08), W.RIGHT) is None      # 너무 짧음
++    assert W.fit_wall(wall_points(0.0, distance=0.35), W.RIGHT) is None  # 너무 멂
++    assert W.fit_wall(wall_points(0.0, side=W.LEFT), W.RIGHT) is None    # 반대쪽
++
++
++def test_scan_points_rotated_lidar():
++    # 180° 돌려 단 라이다: 스캔 각 π가 로봇 앞
++    points = W.scan_points([0.2, math.inf, 0.03], -math.pi, math.pi / 2, 0.05, -0.017, math.pi)
++    assert points.shape == (1, 2)
++    assert points[0] == pytest.approx((0.183, 0.0), abs=1e-9)
++
++
++# ---- 도킹 ----
++# (실제 각도, 마커가 잘못 읽은 양): 12-18 · 12-23 실물에서 잰 짝을 포함
++@pytest.mark.parametrize("true_deg, error_deg", [(8.0, 0.0), (5.0, 6.0), (-8.1, 10.2), (-0.7, 2.8),
++                                                 (7.0, -2.9)])
++def test_wall_align_ends_parallel(true_deg, error_deg):
++    s = sim(true_deg, error_deg, odom_scale=1.01)
++    result = s.run()
++    assert result is not None and result.success, result
++    assert [ph for ph in s.phases() if ph in STEPS] == STEPS
++    assert abs(final_deg(s)) <= 1.0
++    assert result.error_yaw_deg == pytest.approx(final_deg(s), abs=0.3)   # 결과가 실제 각도
++    for _, _, cmd in s.log:
++        assert cmd is None or (abs(cmd.v) <= 0.03 + 1e-12 and abs(cmd.w) <= 0.15 + 1e-12)
++
++
++def test_off_keeps_marker_angle_and_steps():
++    s = sim(-8.1, 10.2, params=DockParams())
++    result = s.run()
++    assert result.success
++    assert "WALL_CHECK" not in s.phases() and "WALL_FIX" not in s.phases()
++    assert abs(final_deg(s)) > 8.0                       # 지금 방식은 마커 오차가 그대로 남는다
++    assert abs(result.error_yaw_deg) < 1.5               # 그런데 결과는 바르다고 나온다
++
++
++def test_fix_removes_wheel_error():
++    s = sim(6.0, odom_scale=1.05)                        # 바퀴 계산이 5 % 어긋남 → 약 4°
++    assert s.run().success
++    assert abs(final_deg(s)) <= 1.0
++
++
++def test_no_wall_falls_back_to_marker():
++    s = sim(8.0, wall=False)
++    result = s.run()
++    assert result is not None and result.success, result
++    assert abs(final_deg(s)) <= 1.5
++    assert any("no front wall" in n for n in s.fsm.take_notes())
++    assert "WALL_FIX" not in s.phases()
++
++
++def test_wall_too_different_from_marker_is_not_used():
++    s = sim(-10.0, 18.0)                                 # 차이 18° > 15°
++    result = s.run()
++    assert result is not None and result.success, result
++    notes = s.fsm.take_notes()
++    assert any("too far from marker" in n for n in notes)
++    # 마커로 이어 간 도킹은 끝까지 지금 방식이다: 벽을 잘못 봤을 수 있으므로 옆벽으로도 돌지 않는다
++    assert "WALL_FIX" not in s.phases()
++
++
++def test_cancel_while_measuring():
++    s = sim(8.0)
++    while s.fsm.phase != "WALL_CHECK":
++        s.tick()
++    result = s.run(cancel_at=s.t)
++    assert not result.success and result.reason == "CANCELED"
++    assert s.v == 0.0 and s.w == 0.0
++
++
++def test_stuck_wheels_while_fixing_is_no_motion():
++    s = sim(6.0, odom_scale=1.03)                        # 옆벽에서 2 ~ 3° 남는다
++    while s.fsm._fix_yaw is None:
++        assert s.tick().result is None
++    s.stuck = True
++    started = s.t
++    result = s.run(seconds=10.0)
++    assert result is not None and result.reason == "NO_MOTION", result
++    assert s.t - started < 3.0
++
++
++# ---- 스캔 시각 ----
++def test_scan_clock_keeps_late_scan_old():
++    """로봇 시계가 5 s 빠르고 보통 0.1 s 늦게 오는데, 한 장이 0.8 s 늦게 온다."""
++    clock = W.ScanClock()
++    for i in range(20):
++        t = i * 0.1
++        assert clock.align(t + 0.1, t + 5.0) == pytest.approx(t + 0.1)
++    assert clock.align(2.0 + 0.8, 2.0 + 5.0) == pytest.approx(2.1)
++
++
++def test_scan_clock_follows_robot_clock_step():
++    clock = W.ScanClock()
++    for i in range(300):
++        t = i * 0.1
++        step = 5.0 if i < 100 else -3.0                  # 로봇 시계가 뒤로 8 s 바뀜
++        out = clock.align(t + 0.1, t + step)
++    assert out == pytest.approx(t + 0.1)

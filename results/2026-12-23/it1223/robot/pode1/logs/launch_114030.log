@@ -1,0 +1,229 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-23-11-40-32-283686-raspi-3165
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode1/dock_fsm (PC dock stub must serve /pode1/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [3186]
+[INFO] [joint_state_publisher-2]: process started with pid [3187]
+[INFO] [sllidar_node-3]: process started with pid [3188]
+[INFO] [bringup-4]: process started with pid [3189]
+[INFO] [battery_publisher-5]: process started with pid [3190]
+[INFO] [cmd_watchdog-6]: process started with pid [3191]
+[INFO] [component_container_isolated-7]: process started with pid [3192]
+[INFO] [plan_keep-8]: process started with pid [3193]
+[INFO] [peer_obstacles-9]: process started with pid [3194]
+[INFO] [pode_fsm_node-10]: process started with pid [3195]
+[sllidar_node-3] [INFO] [1797993639.569136507] [pode1.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797993639.890962765] [pode1.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1797993640.102865127] [pode1.sllidar_node]: SLLidar S/N: CAE7E18DC2E699D6C89792F43044416E
+[sllidar_node-3] [INFO] [1797993640.103070012] [pode1.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1797993640.103131084] [pode1.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1797993640.107180151] [pode1.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1797993640.107345629] [pode1.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1797993640.732850715] [pode1.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode1/lifecycle_manager_navigation waits
+[joint_state_publisher-2] [INFO] [1797993645.660282742] [pode1.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[bringup-4] [INFO] [1797993645.708127019] [pode1.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1797993645.719601196] [pode1.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1797993645.731017151] [pode1.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1797993645.737844365] [pode1.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1797993645.764862784] [pode1.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+[cmd_watchdog-6] [INFO] [1797993646.007915888] [cmd_watchdog]: watching /pode1/cmd_vel
+[bringup-4] [INFO] [1797993646.827588786] [pode1.pinky_bringup]: Waiting for motors to be ready...
+[bringup-4] [INFO] [1797993647.848113433] [pode1.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1797993647.878159884] [pode1.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1797993647.943503123] [pode1.pinky_bringup]: Initial Encoder read: L=4082, R=762. Controller is responsive.
+[joint_state_publisher-2] [INFO] [1797993648.163343028] [pode1.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 10 s, /pode1/lifecycle_manager_navigation waits
+[bringup-4] [INFO] [1797993649.323405625] [pode1.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+[pode_fsm_node-10] [INFO] [1797993651.260578105] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 15 s, /pode1/lifecycle_manager_navigation waits
+[pode_fsm_node-10] [INFO] [1797993653.798959587] [pode1.pode_fsm]: pode_fsm for pode1 ready, estop_required=true
+[pode_fsm_node-10] [WARN] [1797993653.848508145] [pode1.pode_fsm]: ESTOP on (source ADMIN)
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 19.4 s, starting /pode1/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[pode_fsm_node-10] [INFO] [1797993670.723865660] [pode1.pode_fsm]: ESTOP released (source ADMIN)
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 25 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 30 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 35 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 40 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 45 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 50 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 55 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 60 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 65 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 70 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 75 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 80 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 85 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 90 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 95 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 100 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 106 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 111 s, still waiting
+[component_container_isolated-7] [ERROR] [1797993772.743139984] [pode1.global_costmap.global_costmap]: Failed to activate global_costmap because transform from base_footprint to map did not become available before timeout
+[component_container_isolated-7] [ERROR] [1797993772.750755164] [pode1.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-7] [ERROR] [1797993772.751069917] [pode1.lifecycle_manager_navigation]: Failed to bring up all requested nodes. Aborting bringup.
+[ERROR] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup failed, resetting it
+[component_container_isolated-7] [WARN] [1797993772.797371133] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797993772.797667331] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797993772.797718552] [pode1.bt_navigator]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797993772.808387615] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797993772.808480039] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797993772.808507260] [pode1.behavior_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797993772.816512655] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797993772.816644152] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797993772.816673133] [pode1.planner_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 15 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset, waiting for /pode1/compute_path_keep to start it again
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 152.9 s, starting /pode1/lifecycle_manager_navigation
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 25 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 30 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 35 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 40 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 45 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 50 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 55 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 60 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 65 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 70 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 75 s, still waiting
+[component_container_isolated-7] [ERROR] [1797993868.553524889] [pode1.global_costmap.global_costmap]: Failed to activate global_costmap because transform from base_footprint to map did not become available before timeout
+[component_container_isolated-7] [ERROR] [1797993868.562266510] [pode1.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-7] [ERROR] [1797993868.562481061] [pode1.lifecycle_manager_navigation]: Failed to bring up all requested nodes. Aborting bringup.
+[ERROR] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup failed, resetting it
+[component_container_isolated-7] [WARN] [1797993868.568960504] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797993868.569071910] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797993868.569100002] [pode1.bt_navigator]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797993868.573584800] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797993868.573671743] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797993868.573697650] [pode1.behavior_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797993868.579624105] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797993868.579727028] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797993868.579771416] [pode1.planner_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset, waiting for /pode1/compute_path_keep to start it again
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 244.1 s, starting /pode1/lifecycle_manager_navigation
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 25 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 30 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 35 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 40 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 45 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 50 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 55 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 60 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 65 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 70 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 75 s, still waiting
+[component_container_isolated-7] [ERROR] [1797993959.504730133] [pode1.global_costmap.global_costmap]: Failed to activate global_costmap because transform from base_footprint to map did not become available before timeout
+[component_container_isolated-7] [ERROR] [1797993959.506320601] [pode1.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-7] [ERROR] [1797993959.506506005] [pode1.lifecycle_manager_navigation]: Failed to bring up all requested nodes. Aborting bringup.
+[ERROR] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup failed, resetting it
+[component_container_isolated-7] [WARN] [1797993959.526769948] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797993959.526843910] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797993959.526868909] [pode1.bt_navigator]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797993959.528839462] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797993959.528909516] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797993959.528935294] [pode1.behavior_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797993959.532150044] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797993959.532282041] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797993959.532314689] [pode1.planner_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 15 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset, waiting for /pode1/compute_path_keep to start it again
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 336.2 s, starting /pode1/lifecycle_manager_navigation
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 25 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 30 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 35 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 40 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 45 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 50 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 55 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 60 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 65 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 71 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 76 s, still waiting
+[component_container_isolated-7] [ERROR] [1797994053.954266436] [pode1.global_costmap.global_costmap]: Failed to activate global_costmap because transform from base_footprint to map did not become available before timeout
+[component_container_isolated-7] [ERROR] [1797994053.956377890] [pode1.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-7] [ERROR] [1797994053.956643625] [pode1.lifecycle_manager_navigation]: Failed to bring up all requested nodes. Aborting bringup.
+[ERROR] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup failed, resetting it
+[component_container_isolated-7] [WARN] [1797994053.985412175] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797994053.985485210] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797994053.985509525] [pode1.bt_navigator]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797994053.987534684] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797994053.987620237] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797994053.987646829] [pode1.behavior_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797994053.989874595] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797994053.989943779] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797994053.989968500] [pode1.planner_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset, waiting for /pode1/compute_path_keep to start it again
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 430.0 s, starting /pode1/lifecycle_manager_navigation
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 25 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 30 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 35 s, still waiting
+[bringup-4] [WARN] [1797994106.185337810] [pode1.pinky_bringup]: !!! LOW BATTERY WARNING !!! Voltage: 5.14V. Please charge the robot.
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 40 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 45 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 50 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 55 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 60 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 65 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 70 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 76 s, still waiting
+[component_container_isolated-7] [ERROR] [1797994145.897476811] [pode1.global_costmap.global_costmap]: Failed to activate global_costmap because transform from base_footprint to map did not become available before timeout
+[component_container_isolated-7] [ERROR] [1797994145.899186662] [pode1.lifecycle_manager_navigation]: Failed to change state for node: planner_server
+[component_container_isolated-7] [ERROR] [1797994145.899402065] [pode1.lifecycle_manager_navigation]: Failed to bring up all requested nodes. Aborting bringup.
+[ERROR] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup failed, resetting it
+[component_container_isolated-7] [WARN] [1797994145.907835101] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797994145.907915821] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797994145.907943265] [pode1.bt_navigator]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797994145.913685268] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797994145.914692616] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797994145.914743208] [pode1.behavior_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[component_container_isolated-7] [WARN] [1797994145.919851428] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [WARN] [1797994145.919945797] [rcl_lifecycle]: No transition matching 4 found for current state inactive
+[component_container_isolated-7] [ERROR] [1797994145.919974518] [pode1.planner_server]: Unable to start transition 4 from current state inactive: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation reset, waiting for /pode1/compute_path_keep to start it again
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 522.2 s, starting /pode1/lifecycle_manager_navigation
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 20 s, still waiting

@@ -1,0 +1,69 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-23-11-31-30-377720-raspi-3541
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [3562]
+[INFO] [joint_state_publisher-2]: process started with pid [3563]
+[INFO] [sllidar_node-3]: process started with pid [3564]
+[INFO] [bringup-4]: process started with pid [3565]
+[INFO] [battery_publisher-5]: process started with pid [3566]
+[INFO] [cmd_watchdog-6]: process started with pid [3567]
+[INFO] [component_container_isolated-7]: process started with pid [3568]
+[INFO] [plan_keep-8]: process started with pid [3569]
+[INFO] [peer_obstacles-9]: process started with pid [3570]
+[INFO] [pode_fsm_node-10]: process started with pid [3571]
+[sllidar_node-3] [INFO] [1797993097.866172179] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797993097.863528445] [pode3.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1797993098.372842447] [pode3.sllidar_node]: SLLidar S/N: 728AE195C1E79ED8B5E29EF1F65D4A7D
+[sllidar_node-3] [INFO] [1797993098.372992930] [pode3.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1797993098.373033634] [pode3.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1797993098.374896266] [pode3.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1797993098.375822073] [pode3.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1797993098.556686317] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[joint_state_publisher-2] [INFO] [1797993105.374137508] [pode3.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[cmd_watchdog-6] [INFO] [1797993106.089613987] [cmd_watchdog]: watching /pode3/cmd_vel
+[joint_state_publisher-2] [INFO] [1797993106.542975609] [pode3.joint_state_publisher]: Got description, configuring robot
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 10 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[bringup-4] [INFO] [1797993109.060383926] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1797993109.070083710] [pode3.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1797993109.079254934] [pode3.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1797993109.091898933] [pode3.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1797993109.103138882] [pode3.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[bringup-4] [INFO] [1797993110.141994344] [pode3.pinky_bringup]: Waiting for motors to be ready...
+[bringup-4] [INFO] [1797993111.158861901] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1797993111.173852052] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1797993111.185134888] [pode3.pinky_bringup]: Initial Encoder read: L=3561, R=636. Controller is responsive.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[bringup-4] [INFO] [1797993111.454527578] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 16 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[pode_fsm_node-10] [INFO] [1797993113.175502679] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[pode_fsm_node-10] [INFO] [1797993115.195142479] [pode3.pode_fsm]: pode_fsm for pode3 ready, estop_required=true
+[pode_fsm_node-10] [INFO] [1797993115.225009066] [pode3.pode_fsm]: ESTOP released (source ADMIN)
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 19.6 s, starting /pode3/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1797993138.862095434] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-10] [INFO] [1797993141.446656101] [pode3.pode_fsm]: start pose trusted: score 0.93 over 67 beams at (0.64, 0.10, 90 deg)
+[bringup-4] [WARN] [1797993203.990854944] [pode3.pinky_bringup]: Failed to read motor data. Skipping update cycle.
+[component_container_isolated-7] [WARN] [1797993332.983392152] [pode3.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-7] [WARN] [1797993334.790119283] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797993334.838487572] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[component_container_isolated-7] [WARN] [1797993334.892227828] [pode3.controller_server]: RegulatedPurePursuitController detected collision ahead!
+[pode_fsm_node-10] [INFO] [1797993341.456245142] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1797993343.356031543] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [WARN] [1797993387.828251842] [pode3.pode_fsm]: ESTOP on (source ADMIN)

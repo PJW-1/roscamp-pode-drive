@@ -1,0 +1,33 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-18-18-19-39-711016-raspi-45301
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [45470]
+[INFO] [sllidar_node-2]: process started with pid [45471]
+[INFO] [bringup-3]: process started with pid [45472]
+[INFO] [battery_publisher-4]: process started with pid [45473]
+[INFO] [cmd_watchdog-5]: process started with pid [45474]
+[INFO] [component_container_isolated-6]: process started with pid [45475]
+[INFO] [peer_obstacles-7]: process started with pid [45477]
+[INFO] [pode_fsm_node-8]: process started with pid [45478]
+[cmd_watchdog-5] [INFO] [1797585585.323299808] [cmd_watchdog]: watching /pode2/cmd_vel
+[sllidar_node-2] [INFO] [1797585585.500530256] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797585585.508376137] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1797585586.011867576] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-2] [INFO] [1797585586.012034129] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797585586.012077610] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797585586.012880338] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797585586.013010762] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797585586.164838280] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[bringup-3] [INFO] [1797585587.919709745] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797585587.923436393] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1797585587.925926003] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797585587.928468243] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797585587.933602813] [pode2.pinky_bringup]: 2. Initializing motors...
+[bringup-3] [INFO] [1797585588.947402008] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[pode_fsm_node-8] [INFO] [1797585589.429302659] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-8] [INFO] [1797585589.627309644] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=true
+[bringup-3] [INFO] [1797585589.952073654] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797585589.956400237] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797585589.961686972] [pode2.pinky_bringup]: Initial Encoder read: L=173, R=598. Controller is responsive.
+[bringup-3] [INFO] [1797585590.029890014] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.

@@ -1,0 +1,239 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-22-16-24-35-638165-raspi-2603
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [2625]
+[INFO] [joint_state_publisher-2]: process started with pid [2626]
+[INFO] [sllidar_node-3]: process started with pid [2627]
+[INFO] [bringup-4]: process started with pid [2628]
+[INFO] [battery_publisher-5]: process started with pid [2629]
+[INFO] [cmd_watchdog-6]: process started with pid [2630]
+[INFO] [component_container_isolated-7]: process started with pid [2631]
+[INFO] [plan_keep-8]: process started with pid [2632]
+[INFO] [peer_obstacles-9]: process started with pid [2633]
+[INFO] [pode_fsm_node-10]: process started with pid [2634]
+[robot_state_publisher-1] [INFO] [1797924283.023435046] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1797924283.057546988] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[sllidar_node-3] [INFO] [1797924283.587645827] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-3] [INFO] [1797924283.587802717] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1797924283.587854754] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1797924283.588570720] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1797924283.588673906] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1797924283.784055751] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[cmd_watchdog-6] [INFO] [1797924286.566345029] [cmd_watchdog]: watching /pode2/cmd_vel
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[joint_state_publisher-2] [INFO] [1797924288.302721283] [pode2.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[bringup-4] [INFO] [1797924289.347762658] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1797924289.351827048] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1797924289.355175786] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1797924289.358022966] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1797924289.372499351] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1797924290.418711349] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[bringup-4] [INFO] [1797924291.423049038] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1797924291.428640583] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1797924291.436996068] [pode2.pinky_bringup]: Initial Encoder read: L=3047, R=3142. Controller is responsive.
+[bringup-4] [INFO] [1797924291.572658224] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 10 s, /pode2/lifecycle_manager_navigation waits
+[joint_state_publisher-2] [INFO] [1797924292.115043238] [pode2.joint_state_publisher]: Got description, configuring robot
+[pode_fsm_node-10] [INFO] [1797924292.393447845] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-10] [INFO] [1797924292.668043379] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=true
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 15 s, /pode2/lifecycle_manager_navigation waits
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 20 s, /pode2/lifecycle_manager_navigation waits
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 25 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 30 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 35 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 40 s, /pode2/lifecycle_manager_navigation waits
+[pode_fsm_node-10] [INFO] [1797924326.828697099] [pode2.pode_fsm]: ESTOP released (source ADMIN)
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 45 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 50 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 51.9 s, starting /pode2/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 25 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 30 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 35 s, still waiting
+[component_container_isolated-7] [37;1m2026-12-22 16:26:10.561 [31;1m[[37;1mRTPS_TRANSPORT_SHM[31;1m Error] [37mFailed init_port fastrtps_port8919: open_and_lock_file failed[34;1m -> Function [36mopen_port_internal[m
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 40 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 45 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 50 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 55 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 60 s, still waiting
+[component_container_isolated-7] [WARN] [1797924398.358553924] [pode2.global_costmap.global_costmap]: KeepoutFilter: Filter mask was not received
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 65 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 70 s, still waiting
+[component_container_isolated-7] [ERROR] [1797924406.130812072] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: "compute_path_keep" action server not available after waiting for 1.00s
+[component_container_isolated-7] [ERROR] [1797924408.963806616] [pode2.bt_navigator]: Exception when loading BT: Action server compute_path_keep not available
+[component_container_isolated-7] [ERROR] [1797924408.964130007] [pode2.bt_navigator]: Error loading XML file: /home/pinky/ifp_it1218/nav2fleet_ws/install/pode_nav_config/share/pode_nav_config/bt/navigate_to_pose_w_replanning_and_recovery_goal_keep.xml
+[component_container_isolated-7] [ERROR] [1797924408.982984922] [pode2.lifecycle_manager_navigation]: Failed to change state for node: bt_navigator
+[component_container_isolated-7] [ERROR] [1797924408.983197701] [pode2.lifecycle_manager_navigation]: Failed to bring up all requested nodes. Aborting bringup.
+[ERROR] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup failed, resetting it
+[component_container_isolated-7] [ERROR] [1797924410.647233020] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924396.235138, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924411.649593904] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924396.235138, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924412.646979875] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924399.300728, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924413.647944998] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924399.901324, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 5 s, still waiting
+[component_container_isolated-7] [ERROR] [1797924414.649490738] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924401.203713, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924415.653199030] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924401.203713, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924416.657226512] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924402.067486, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924417.648237650] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924402.067486, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924418.651588913] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924404.503087, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 10 s, still waiting
+[component_container_isolated-7] [ERROR] [1797924419.653799746] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924406.043563, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924420.654206054] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924408.066237, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924421.649116929] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924408.066237, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924422.655096199] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924408.066237, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924423.645214775] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924408.666546, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 15 s, still waiting
+[component_container_isolated-7] [ERROR] [1797924424.645920708] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924409.967182, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924425.653670349] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924410.770254, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924426.651588235] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924412.802154, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924427.647910154] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924413.573171, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924428.648126670] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924413.932888, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 20 s, still waiting
+[component_container_isolated-7] [ERROR] [1797924429.652926991] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924415.002420, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924430.652071896] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924415.570935, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924431.649233368] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924415.933172, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924432.658592371] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924418.500649, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924433.653019833] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924419.167216, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 25 s, still waiting
+[component_container_isolated-7] [ERROR] [1797924434.652535789] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924419.613785, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924435.648873342] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924420.500677, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924436.647278112] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924422.468751, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924437.654544118] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924423.534297, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924438.652328464] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924424.967381, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 30 s, still waiting
+[component_container_isolated-7] [ERROR] [1797924439.646788388] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924425.903350, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1797924440.652042948] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797924392.943026 but the earliest data is at time 1797924427.367430, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 35 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 40 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 45 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 50 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 55 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 60 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 65 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 70 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 75 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 80 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 85 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 90 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 96 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 101 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 106 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 111 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 116 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 121 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 126 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 131 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 136 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 141 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 146 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 151 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 156 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 161 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 166 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 171 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 176 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 181 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 186 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 191 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 196 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 201 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 206 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 211 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 216 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 221 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 226 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 231 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 236 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 241 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 246 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 252 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 257 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 262 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 267 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 272 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 277 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 282 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 287 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 292 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 297 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 302 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 307 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 312 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 317 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 322 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 327 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 332 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 337 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 342 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 347 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 352 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 357 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 362 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 367 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 372 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 378 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 383 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 388 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 393 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 398 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 403 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 408 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 413 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 418 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 423 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 428 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 433 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 438 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 443 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 448 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 453 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 458 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 463 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 468 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation reset has not answered after 473 s, still waiting

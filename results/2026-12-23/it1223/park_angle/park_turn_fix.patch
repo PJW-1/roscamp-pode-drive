@@ -1,0 +1,289 @@
+diff -ruN a/pode/pode_dock/README.md b/pode/pode_dock/README.md
+--- a/pode/pode_dock/README.md	2026-12-23 19:23:54.290825460 +0900
++++ b/pode/pode_dock/README.md	2026-12-23 19:23:54.293731989 +0900
+@@ -80,7 +80,7 @@
+ | 구독 | `camera/image_raw` | `sensor_msgs/Image` | sensor data |
+ | 구독 | `camera/camera_info` | `sensor_msgs/CameraInfo` | |
+ | 구독 | `odom` | `nav_msgs/Odometry` | sensor data |
+-| 구독 | `scan` | `sensor_msgs/LaserScan` | sensor data. `wall_align: true`일 때만 |
++| 구독 | `scan` | `sensor_msgs/LaserScan` | sensor data. `wall_align: true`나 `park_turn_fix: "wall"`일 때만 |
+ | 발행 | `cmd_vel` | `geometry_msgs/Twist` | reliable · volatile · depth 1. 목표 중에만 냅니다 |
+ | 발행 | `dock/debug_image` | `sensor_msgs/Image` | `debug_image:=true`일 때만 |
+ | 액션 서버 | `/<podeN>/dock` | `fleet_interfaces/action/Dock` | contract 이름 |
+@@ -157,6 +157,10 @@
+   - 벽이 2 s 안에 안 보이거나 마커와 15° 넘게 다르면 지금 방식으로 이어 갑니다. 앞벽 확인에서 그랬으면 `WALL_FIX`도 하지 않습니다. 잰 값과 고른 쪽은 로그 `DOCK WALL_CHECK` · `DOCK WALL_FIX`에 남습니다.
+   - 로봇마다 라이다가 조금 돌아 달려 있으면 그만큼 끝 각도가 치우칩니다. 덮어쓰기 파일에 `/pode3/dock_server:` 아래 `lidar_yaw_deg`(기본 180.0)로 맞춥니다.
+   - 실물 주행은 아직 하지 않았습니다. 확인한 것은 가짜 로봇 시험과 실물 기록의 스캔으로 각도를 재 본 것까지입니다.
++- `park_turn_fix`(기본 `"off"`, ID 2만): 다가가기가 끝난 뒤 남은 각도만큼 180° 목표를 고칩니다. 따로 더 돌지 않습니다.
++  - `"marker"`는 마커 각도, `"wall"`은 `WALL_CHECK`에서 라이다로 잰 앞벽 각도를 씁니다. 벽이 안 보이거나 마커와 15° 넘게 다르면 지금처럼 180°만 돕니다.
++  - `"wall"`은 로봇마다 `lidar_yaw_deg`를 맞춘 뒤에 씁니다. 180° 돌기에서 바퀴가 덜 도는 양은 고치지 못합니다. 결과의 `error_yaw_deg`에도 그 양은 나타나지 않습니다.
++  - 실물 주행은 아직 하지 않았습니다.
+ - `side_approach: visual`이 지금 방식입니다. `stop_measure`(R5b, S6b)는 만들지 않았고, 주면 시작할 때 거절합니다.
+ 
+ ---
+diff -ruN a/pode/pode_dock/config/dock.yaml b/pode/pode_dock/config/dock.yaml
+--- a/pode/pode_dock/config/dock.yaml	2026-12-23 19:23:54.289480839 +0900
++++ b/pode/pode_dock/config/dock.yaml	2026-12-23 19:23:54.292498211 +0900
+@@ -104,3 +104,8 @@
+     wall_tol_deg: 0.5
+     wall_max_diff_deg: 15.0
+     wall_max_fixes: 2
++
++    # ---- ID 2 180° 돌 각도 고치기 ----
++    # 다가가기가 끝난 뒤 남은 각도만큼 180° 목표를 고친다. 따로 더 돌지 않는다
++    # off = 지금 그대로, marker = 마커 각도로, wall = 라이다로 잰 앞벽 각도로(위 wall_* 값을 쓴다)
++    park_turn_fix: "off"             # ROS가 off를 참 · 거짓으로 읽지 않게 따옴표를 붙인다
+diff -ruN a/pode/pode_dock/pode_dock/dock_server.py b/pode/pode_dock/pode_dock/dock_server.py
+--- a/pode/pode_dock/pode_dock/dock_server.py	2026-12-23 19:23:54.290099294 +0900
++++ b/pode/pode_dock/pode_dock/dock_server.py	2026-12-23 19:23:54.292692173 +0900
+@@ -115,7 +115,7 @@
+                                  callback_group=MutuallyExclusiveCallbackGroup())
+         self.create_subscription(Odometry, "odom", self._on_odom, qos_profile_sensor_data,
+                                  callback_group=MutuallyExclusiveCallbackGroup())
+-        if self.params.wall_align:
++        if self.params.wall_align or self.params.park_turn_fix == "wall":
+             self.create_subscription(LaserScan, "scan", self._on_scan, qos_profile_sensor_data,
+                                      callback_group=MutuallyExclusiveCallbackGroup())
+         # 발행자는 만들어 두지만 메시지는 목표 실행 중에만 낸다(R11)
+@@ -134,6 +134,7 @@
+             f" debug_image={self.params.debug_image},"
+             f" side_approach={self.params.side_approach},"
+             f" wall_align={self.params.wall_align},"
++            f" park_turn_fix={self.params.park_turn_fix},"
+             f" dock_markers={list(self.params.dock_markers)}")
+         if self.params.dry_run:
+             self.get_logger().warn(
+diff -ruN a/pode/pode_dock/pode_dock/fsm.py b/pode/pode_dock/pode_dock/fsm.py
+--- a/pode/pode_dock/pode_dock/fsm.py	2026-12-23 19:23:54.290127732 +0900
++++ b/pode/pode_dock/pode_dock/fsm.py	2026-12-23 19:23:54.292717639 +0900
+@@ -34,7 +34,7 @@
+ SEARCH = "SEARCH"
+ APPROACH = "APPROACH"
+ ALIGN_WALL, MOVE_WALL, TURN_SIDE, MOVE_SIDE = "ALIGN_WALL", "MOVE_WALL", "TURN_SIDE", "MOVE_SIDE"
+-# wall_align이 켜져 있을 때만: 앞벽 각도 재기, 옆벽을 보며 남은 각도 바로잡기
++# wall_align · park_turn_fix가 켜져 있을 때만: 앞벽 각도 재기, 옆벽을 보며 남은 각도 바로잡기
+ WALL_CHECK, WALL_FIX = "WALL_CHECK", "WALL_FIX"
+ WAIT_MARKER = "WAIT_MARKER"
+ ROTATE_90, MOVE_LATERAL, RETURN_ROTATE = "ROTATE_90", "MOVE_LATERAL", "RETURN_ROTATE"
+@@ -624,7 +624,7 @@
+         return Command(min(p.max_linear, max(ID1_MOVE_MIN, remaining * ID1_MOVE_GAIN)),
+                        g.clamp(error, ID1_MOVE_TURN_LIMIT))
+ 
+-    # ======== wall_align: 라이다로 벽 각도 맞추기 (ID 1만) ========
++    # ======== wall_align: 라이다로 벽 각도 맞추기 (ID 1. 재기는 ID 2의 park_turn_fix도 쓴다) ========
+     # 거리와 옆 위치는 마커, 각도는 벽으로 정한다. 벽이 안 보이면 마커 각도로 이어 간다.
+     def _init_wall(self) -> None:
+         self._scan: Scan | None = None
+@@ -787,6 +787,8 @@
+             return self._park_final_align(now)
+         if self.phase == ADJUST_FORWARD:
+             return self._park_adjust_forward(now, odom)
++        if self.phase == WALL_CHECK:
++            return self._park_wall_check(now, odom)
+         if self.phase == ROTATE_180:
+             return self._park_rotate_180(now, odom)
+         if self.phase == REVERSE_PARKING:
+@@ -981,18 +983,48 @@
+         return Command(math.copysign(speed, distance_error), 0.0)
+ 
+     def _park_forward_done(self, now, odom, target) -> Command:
+-        p = self.p
+-        here = g.Pose2(odom.x, odom.y, odom.yaw)
+-        ideal = g.ideal_wall_pose(here, self.filtered_forward, self.filtered_lateral,
+-                                  math.radians(self.filtered_heading), target)
++        values = g.MarkerValues(self.filtered_forward, self.filtered_lateral,
++                                math.radians(self.filtered_heading), 0.0)
+         if self.marker_id == 3:
++            here = g.Pose2(odom.x, odom.y, odom.yaw)
++            ideal = g.ideal_wall_pose(here, values.forward, values.lateral, values.heading, target)
+             # ID 3 | FRONT PARKING COMPLETE: 마지막 측정이 끝 자세 → (가) = 0, (나)만
+             self._plan = _Plan(ideal)
+             self._enter_settle(now)
+             return ZERO
+-        # ID 2: 180° 돌고 후진. 이상적 자세에서 같은 동작을 이어 붙인 것이 이상적 끝 자세(R8)
+-        self.target_yaw = g.wrap(odom.yaw + math.radians(180.0 + p.final_rotate_offset_deg))
++        if self.p.park_turn_fix == "wall":
++            self._wall_values = values
++            return self._wall_enter(WALL_CHECK, now)
++        fix = values.heading if self.p.park_turn_fix == "marker" else 0.0
++        return self._park_begin_turn(now, odom, values, fix)
++
++    def _park_wall_check(self, now, odom) -> Command:
++        """앞벽을 보고 남은 각도를 잰다. 못 재거나 마커와 너무 다르면 지금처럼 180°만 돈다."""
++        done, angle = self._wall_measure(now, W.FRONT)
++        if not done:
++            return ZERO
++        values = self._wall_values
++        marker = math.degrees(values.heading)
++        if angle is None:
++            self._notes.append("WALL_CHECK no front wall: turn 180 deg as is")
++        elif abs(angle - values.heading) > math.radians(self.p.wall_max_diff_deg):
++            self._notes.append(f"WALL_CHECK lidar {math.degrees(angle):+.1f} deg too far from"
++                               f" marker {marker:+.1f} deg: turn 180 deg as is")
++        else:
++            self._notes.append(f"WALL_CHECK lidar {math.degrees(angle):+.1f} deg,"
++                               f" marker {marker:+.1f} deg: use lidar")
++            return self._park_begin_turn(now, odom, values._replace(heading=angle), angle)
++        return self._park_begin_turn(now, odom, values, 0.0)
++
++    def _park_begin_turn(self, now, odom, values, fix) -> Command:
++        """180° 돌고 후진. fix는 벽 수직 방향보다 반시계로 남아 있어 덜 돌 각도(rad)."""
++        p = self.p
++        here = g.Pose2(odom.x, odom.y, odom.yaw)
++        ideal = g.ideal_wall_pose(here, values.forward, values.lateral, values.heading,
++                                  p.target_forward_park_m)
++        # 이상적 자세에서 같은 동작을 이어 붙인 것이 이상적 끝 자세(R8)
+         turn = math.radians(180.0 + p.final_rotate_offset_deg)
++        self.target_yaw = g.wrap(odom.yaw + turn - fix)
+         end = g.Pose2(ideal.x, ideal.y, g.wrap(ideal.yaw + turn))
+         if p.reverse_enabled:
+             end = g.advance(end, -p.reverse_distance_m)
+diff -ruN a/pode/pode_dock/pode_dock/params.py b/pode/pode_dock/pode_dock/params.py
+--- a/pode/pode_dock/pode_dock/params.py	2026-12-23 19:23:54.290179240 +0900
++++ b/pode/pode_dock/pode_dock/params.py	2026-12-23 19:23:54.292768526 +0900
+@@ -8,6 +8,7 @@
+ from dataclasses import dataclass, field
+ 
+ SIDE_APPROACHES = ("visual", "stop_measure")
++PARK_TURN_FIXES = ("off", "marker", "wall")
+ MARKER_IDS = (1, 2, 3)  # 1 측면 도킹, 2 주차, 3 전면 주차
+ 
+ 
+@@ -95,6 +96,9 @@
+     wall_max_diff_deg: float = 15.0           # 마커와 이보다 다르면 벽을 잘못 본 것으로 본다
+     wall_max_fixes: int = 2
+ 
++    # ---- ID 2 180° 돌 각도 고치기(기본 꺼짐) ----
++    park_turn_fix: str = "off"
++
+     def __post_init__(self):
+         if self.side_approach not in SIDE_APPROACHES:
+             raise ValueError(f"side_approach must be one of {SIDE_APPROACHES}:"
+@@ -102,6 +106,9 @@
+         if self.side_approach == "stop_measure":
+             # R5b는 개선 단계(S6b)에서 만든다
+             raise ValueError("side_approach 'stop_measure' is not implemented yet (S6b)")
++        if self.park_turn_fix not in PARK_TURN_FIXES:
++            raise ValueError(f"park_turn_fix must be one of {PARK_TURN_FIXES}:"
++                             f" {self.park_turn_fix!r}")
+         if self.control_hz <= 0:
+             raise ValueError("control_hz must be > 0")
+         if self.wall_frames < 1:
+diff -ruN a/pode/pode_dock/test/test_dock_server.py b/pode/pode_dock/test/test_dock_server.py
+--- a/pode/pode_dock/test/test_dock_server.py	2026-12-23 19:23:54.290572309 +0900
++++ b/pode/pode_dock/test/test_dock_server.py	2026-12-23 19:23:54.293226986 +0900
+@@ -559,6 +559,24 @@
+     assert "WALL_CHECK lidar" in out and "WALL_FIX side wall" in out
+ 
+ 
++def test_park_turn_fix_wall_uses_scan(harness, capfd):
++    """park_turn_fix wall: 마커가 4° 틀리게 보여도 벽을 등지고 바로 선다(가짜 로봇, 실물 아님)."""
++    marker, x, y, yaw = facing_marker(2, 0.22, -6.0)
++
++    def fake(ctx):
++        sim = SimPode([marker], x, y, yaw, context=ctx, namespace="pode1")
++        sim.wall_x, sim.heading_error = 0.035, math.radians(4.0)
++        return sim
++
++    h = harness({"park_turn_fix": "wall"}, sim=fake)
++    time.sleep(0.5)
++    status, _, _, _ = h.run_goal(timeout=80.0)
++    assert status == GoalStatus.STATUS_SUCCEEDED, (h.server.last_result, h.feedback)
++    assert "WALL_CHECK" in h.feedback
++    assert abs(math.degrees(math.remainder(h.sim.pose()[2] - math.pi, 2 * math.pi))) < 1.5
++    assert "WALL_CHECK lidar" in "".join(capfd.readouterr())
++
++
+ def test_scan_not_subscribed_by_default(harness):
+     h = harness(DRY)
+     assert not any(s.topic_name.endswith("/scan") for s in h.server.subscriptions)
+diff -ruN a/pode/pode_dock/test/test_wall.py b/pode/pode_dock/test/test_wall.py
+--- a/pode/pode_dock/test/test_wall.py	2026-12-23 19:23:54.290680445 +0900
++++ b/pode/pode_dock/test/test_wall.py	2026-12-23 19:23:54.293706103 +0900
+@@ -153,3 +153,86 @@
+         step = 5.0 if i < 100 else -3.0                  # 로봇 시계가 뒤로 8 s 바뀜
+         out = clock.align(t + 0.1, t + step)
+     assert out == pytest.approx(t + 0.1)
++
++
++# ---- ID 2: 180° 돌 각도 고치기 (park_turn_fix) ----
++def park_sim(marker_error_deg=0.0, mode="off", wall=True, **changes):
++    marker, x, y, yaw = facing_marker(2, 0.25, -6.0)
++    out = Sim([marker], x, y, yaw, params=DockParams(park_turn_fix=mode, **changes))
++    out.heading_error = math.radians(marker_error_deg)
++    if wall:
++        out.wall_x = 0.035
++    out.yaws, tick = [], out.tick
++
++    def tick_and_note(cancel=False):
++        yaw = out.yaw
++        step = tick(cancel)
++        out.yaws.append((step.phase, yaw))
++        return step
++    out.tick = tick_and_note
++    return out
++
++
++def parked_deg(s):
++    """마커 벽을 등진 방향에 대한 실제 각도."""
++    return math.degrees(math.remainder(s.yaw - math.pi, 2 * math.pi))
++
++
++def turned_deg(s):
++    """180° 돌기에 들어갈 때의 자세에서 목표까지 돌 각도."""
++    start = next(yaw for phase, yaw in s.yaws if phase == "ROTATE_180")
++    return math.degrees((s.fsm.target_yaw - start) % (2 * math.pi))
++
++
++def test_park_fix_off_keeps_steps():
++    s = park_sim(3.5)
++    assert s.run().success
++    assert "WALL_CHECK" not in s.phases()
++    assert turned_deg(s) == pytest.approx(180.0, abs=1e-6)
++    assert abs(parked_deg(s)) > 2.0                      # 지금 방식은 남은 각도를 그대로 가져간다
++
++
++@pytest.mark.parametrize("error_deg", [-5.0, -2.5, 0.0, 2.5, 5.0])
++def test_park_fix_wall_ends_square(error_deg):
++    s = park_sim(error_deg, "wall")
++    result = s.run()
++    assert result is not None and result.success, result
++    phases = s.phases()
++    assert phases[phases.index("ADJUST_FORWARD"):] == [
++        "ADJUST_FORWARD", "WALL_CHECK", "ROTATE_180", "REVERSE_PARKING", "SETTLE"]
++    assert abs(parked_deg(s)) <= 1.0
++    assert result.error_yaw_deg == pytest.approx(parked_deg(s), abs=0.3)
++    assert all(c is None or (abs(c.v) <= 0.03 + 1e-12 and abs(c.w) <= 0.25 + 1e-12)
++               for _, _, c in s.log)
++
++
++def test_park_fix_marker_uses_marker_angle():
++    s = park_sim(0.0, "marker", wall=False)
++    result = s.run()
++    assert result is not None and result.success, result
++    assert "WALL_CHECK" not in s.phases()
++    assert abs(parked_deg(s)) <= 1.0
++
++
++@pytest.mark.parametrize("wall, error_deg, note", [(False, 0.0, "no front wall"),
++                                                   (True, 18.0, "too far from marker")])
++def test_park_fix_wall_falls_back_to_today(wall, error_deg, note):
++    s = park_sim(error_deg, "wall", wall=wall)
++    result = s.run()
++    assert result is not None and result.success, result
++    assert any(note in n for n in s.fsm.take_notes())
++    assert turned_deg(s) == pytest.approx(180.0, abs=1e-6)
++
++
++def test_park_fix_cancel_while_measuring():
++    s = park_sim(0.0, "wall")
++    while s.fsm.phase != "WALL_CHECK":
++        s.tick()
++    result = s.run(cancel_at=s.t)
++    assert not result.success and result.reason == "CANCELED"
++    assert s.v == 0.0 and s.w == 0.0
++
++
++def test_park_fix_bad_mode():
++    with pytest.raises(ValueError):
++        DockParams(park_turn_fix="on")

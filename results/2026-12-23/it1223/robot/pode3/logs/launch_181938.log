@@ -1,0 +1,52 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-18-18-19-40-903264-raspi-45822
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [46108]
+[INFO] [sllidar_node-2]: process started with pid [46109]
+[INFO] [bringup-3]: process started with pid [46110]
+[INFO] [battery_publisher-4]: process started with pid [46111]
+[INFO] [cmd_watchdog-5]: process started with pid [46112]
+[INFO] [component_container_isolated-6]: process started with pid [46113]
+[INFO] [plan_keep-7]: process started with pid [46114]
+[INFO] [peer_obstacles-8]: process started with pid [46115]
+[INFO] [pode_fsm_node-9]: process started with pid [46116]
+[sllidar_node-2] [INFO] [1797585588.556268536] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[cmd_watchdog-5] [INFO] [1797585588.678469754] [cmd_watchdog]: watching /pode3/cmd_vel
+[robot_state_publisher-1] [INFO] [1797585588.715549689] [pode3.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1797585589.068072417] [pode3.sllidar_node]: SLLidar S/N: 728AE195C1E79ED8B5E29EF1F65D4A7D
+[sllidar_node-2] [INFO] [1797585589.068234322] [pode3.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797585589.068272914] [pode3.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797585589.068870962] [pode3.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797585589.069010589] [pode3.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797585589.225103284] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+[bringup-3] [INFO] [1797585593.260648359] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797585593.268391034] [pode3.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1797585593.272238780] [pode3.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797585593.278029074] [pode3.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797585593.292583048] [pode3.pinky_bringup]: 2. Initializing motors...
+[bringup-3] [INFO] [1797585594.307681603] [pode3.pinky_bringup]: Waiting for motors to be ready...
+[bringup-3] [INFO] [1797585595.310636208] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797585595.313969293] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797585595.318870765] [pode3.pinky_bringup]: Initial Encoder read: L=3983, R=1624. Controller is responsive.
+[bringup-3] [INFO] [1797585595.391091736] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-9] [INFO] [1797585595.789117638] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-9] [INFO] [1797585596.011939820] [pode3.pode_fsm]: pode_fsm for pode3 ready, estop_required=true
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 10 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 15 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 20 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 25 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 30 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 35 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 40 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 45 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 50 s, /pode3/lifecycle_manager_navigation waits
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 55 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 60 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'

@@ -1,0 +1,183 @@
+diff --git a/pc/fleet_core/fleet_core/common/params.py b/pc/fleet_core/fleet_core/common/params.py
+index 918b5f7fb..55651c289 100644
+--- a/pc/fleet_core/fleet_core/common/params.py
++++ b/pc/fleet_core/fleet_core/common/params.py
+@@ -13,7 +13,7 @@ COMM_LOSS_POLICIES = ("stop", "base_end")
+ CLEAN_CHECK_MODES = ("all", "ahead", "off")
+ # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
+ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
+-                       "clean_wait_run_mode", "clean_wait_first_order",
++                       "clean_wait_run_mode", "clean_wait_first_order", "clean_order_delay_s",
+                        "clean_band_from_plan", "clean_plan_max_age_s", "clean_plan_off_m",
+                        "skip_cancel_before_move", "eta_from_plan",
+                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
+@@ -28,7 +28,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
+ ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
+                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
+                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
+-                            "clean_wait_near_m"})
++                            "clean_wait_near_m", "clean_order_delay_s"})
+ # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
+ # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
+ ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
+@@ -177,6 +177,9 @@ class FleetParams:
+     clean_wait_run_mode: bool = False
+     # 켜면 주문판에 첫 주문이 보이기 전에는 바퀴를 시작하지 않는다
+     clean_wait_first_order: bool = False
++    # clean_wait_first_order가 켜져 있을 때 첫 주문을 본 뒤 이만큼(s) 더 기다렸다가 바퀴를 시작한다
++    # (운반 로봇과 함께 나오지 않게). 0이면 바로
++    clean_order_delay_s: float = 0.0
+     # 켜면 같은 tick에 새 이동이 바로 이어질 때 그 앞 이동 취소를 보내지 않는다(명령 유실 H1 · H2)
+     skip_cancel_before_move: bool = False
+     # 켜면 ETA의 nav_goal 첫 조각 남은 거리를 보고받은 경로(move_plan) 길이로 잰다. 기본 켬
+@@ -253,6 +256,10 @@ class FleetParams:
+         if (isinstance(near, bool) or not isinstance(near, (int, float)) or not _finite(near)
+                 or near < 0):
+             raise ValueError(f"clean_wait_near_m must be a finite number >= 0 (0 = off), got {near!r}")
++        delay = self.clean_order_delay_s
++        if (isinstance(delay, bool) or not isinstance(delay, (int, float)) or not _finite(delay)
++                or delay < 0):
++            raise ValueError(f"clean_order_delay_s must be a finite number >= 0 (0 = at once), got {delay!r}")
+         if isinstance(self.clean_max_laps, int) and self.clean_max_laps < 0:
+             raise ValueError(f"clean_max_laps must be 0 (no end) or more, got {self.clean_max_laps}")
+         for name in ("clean_hold_check", "clean_base_check"):
+diff --git a/pc/fleet_core/fleet_core/data/fleet_params.yaml b/pc/fleet_core/fleet_core/data/fleet_params.yaml
+index 1acabe05c..78b323fff 100644
+--- a/pc/fleet_core/fleet_core/data/fleet_params.yaml
++++ b/pc/fleet_core/fleet_core/data/fleet_params.yaml
+@@ -131,6 +131,7 @@ clean_edge_corner_radius_m: 0  # 가장자리 다리에서 두 바깥 벽의 가
+ clean_max_laps: 0             # 이만큼 바퀴를 마치면 집에 서서 다음 바퀴를 시작하지 않는다(CLEAN_LAPS_END). 0이면 끝없이 돈다. 관제를 띄운 동안 세고, 다시 띄우거나 reinstate면 처음부터 센다
+ clean_wait_run_mode: false     # true면 첫 운영 상태(/central/orders run_mode)를 받기 전에는 바퀴를 시작하지 않는다. false면 받기 전에도 RUN으로 본다
+ clean_wait_first_order: false  # true면 주문판(/central/orders)에 첫 주문이 보이기 전에는 바퀴를 시작하지 않고 집에서 기다린다(CLEAN_WAIT_ORDER). 한 번 보면 주문판이 비어도 다시 기다리지 않는다
++clean_order_delay_s: 0.0       # clean_wait_first_order가 true일 때 첫 주문을 본 뒤 이만큼 더 기다렸다가 바퀴를 시작한다(운반 로봇과 함께 나오지 않게). 0이면 바로
+ skip_cancel_before_move: false  # true면 같은 tick에 같은 로봇에게 새 이동(MoveCmd · 새 주문)을 바로 이어 보낼 때 그 앞 이동 취소를 보내지 않는다(Nav2 취소 경쟁 H1 · H2 줄이기). 기본 끔
+ eta_from_plan: true            # true면 ETA(차선 차례 · 주문 늘리기 · 출고 대기 자리 기다리기, 끊김 때 base 끝 시간은 빼고)의 nav_goal 첫 조각 남은 거리를 운반 로봇이 보고한 경로(move_plan) 길이로 잰다. 쓸 경로가 없거나 조각이 맞지 않으면 곧은 선(지금 조각 뒤에 nav_goal 조각이 이어지고 ETA 대상이 그 뒤까지 걸치는 경우도 곧은 선). 기본 켬(false면 곧은 선만)
+ queue_spot_wait: false         # true면 줄 아닌 스테이션(출고)의 가장 싼 대기 자리(W에서는 O_X)를 지나가는 로봇이 곧 비울 때 다른 자리 · 주차로 가지 않고 선 자리에서 기다린다. 기본 끔
+diff --git a/pc/fleet_core/fleet_core/traffic/zone/base.py b/pc/fleet_core/fleet_core/traffic/zone/base.py
+index 082b826bb..794e83dbc 100644
+--- a/pc/fleet_core/fleet_core/traffic/zone/base.py
++++ b/pc/fleet_core/fleet_core/traffic/zone/base.py
+@@ -61,6 +61,7 @@ class ZoneBase:
+         self._run_mode_seen = False  # 운영 상태를 한 번이라도 받았나
+         self._dispatch_open = True  # 배정 열림. 닫히면 열린 호출에 아무도 응하지 않는다 (RQ-F2)
+         self._work_seen = False  # 주문판에 일이 한 번이라도 있었나
++        self._work_seen_at = 0.0  # 첫 주문을 본 시각
+         self._started = None
+         self._startup_warned = False
+         self._no_robot_warned = False
+diff --git a/pc/fleet_core/fleet_core/traffic/zone/calls.py b/pc/fleet_core/fleet_core/traffic/zone/calls.py
+index 4271bef28..13d8240b6 100644
+--- a/pc/fleet_core/fleet_core/traffic/zone/calls.py
++++ b/pc/fleet_core/fleet_core/traffic/zone/calls.py
+@@ -95,8 +95,8 @@ class Calls:
+         self._run_mode_seen = True
+ 
+     def on_work_seen(self, has_work) -> None:
+-        if has_work:
+-            self._work_seen = True
++        if has_work and not self._work_seen:
++            self._work_seen, self._work_seen_at = True, self._clock()
+ 
+     def on_dispatch(self, goal_id, station_id, robot_id="") -> None:
+         if not robot_id:
+diff --git a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+index 18c1d10ad..daec1ece1 100644
+--- a/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
++++ b/pc/fleet_core/fleet_core/traffic/zone/cleaning.py
+@@ -444,6 +444,9 @@ class Cleaning(CleanAvoid):
+                 self._event("INFO", "CLEAN_WAIT_ORDER", f"waits at {job.home} for the first order",
+                             m.name)
+             return False
++        if (self.params.clean_wait_first_order
++                and 0.0 <= now - self._work_seen_at < self.params.clean_order_delay_s):
++            return False
+         if self._clean_laps_done(job):
+             if not job.laps_end_noted:
+                 job.laps_end_noted = True
+diff --git a/pc/fleet_core/test/test_params_validate.py b/pc/fleet_core/test/test_params_validate.py
+index c733d4849..7819aef69 100644
+--- a/pc/fleet_core/test/test_params_validate.py
++++ b/pc/fleet_core/test/test_params_validate.py
+@@ -38,6 +38,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
+     """zone_clear_m은 0이면 footprint_radius_m + release_margin_m로 놓는다(test_zone_release)."""
+     assert OPTIONAL == frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
+                                   "clean_wait_run_mode", "clean_wait_first_order",
++                                  # 첫 주문 뒤 청소 시작 지연(12-23): 없으면 0(바로)
++                                  "clean_order_delay_s",
+                                   "clean_band_from_plan", "clean_plan_max_age_s",
+                                   "clean_plan_off_m",
+                                   "skip_cancel_before_move",
+@@ -207,7 +209,9 @@ def test_zero_means_off_keys_are_the_documented_ones():
+                                         # 0이면 다른 우회 띠와 같은 반폭(12-13 14:30)
+                                         "clean_avoid_detour_half_m",
+                                         # 0이면 멀리 있는 주인도 줄 앞에서 기다린다(12-14)
+-                                        "clean_wait_near_m"})
++                                        "clean_wait_near_m",
++                                        # 0이면 첫 주문을 보자마자 청소를 시작한다(12-23)
++                                        "clean_order_delay_s"})
+ 
+ 
+ @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))
+@@ -426,6 +430,17 @@ def test_an_old_file_without_clean_wait_first_order_does_not_wait(tmp_path):
+     assert params.clean_wait_first_order is False
+ 
+ 
++def test_an_old_file_without_clean_order_delay_starts_at_once(tmp_path):
++    assert load_params(write(tmp_path, without("clean_order_delay_s"))).clean_order_delay_s == 0.0
++
++
++@pytest.mark.parametrize("value", [-1.0, float("inf"), float("nan"), True, "5"])
++def test_clean_order_delay_must_be_a_finite_number_at_least_zero(value):
++    from dataclasses import replace
++    with pytest.raises(ValueError, match="clean_order_delay_s"):
++        replace(load_params(), clean_order_delay_s=value)
++
++
+ def test_swap_timeout_by_arm_is_optional_and_defaults_to_empty(tmp_path):
+     assert "swap_timeout_by_arm" not in SHIPPED
+     assert load_params(write(tmp_path, SHIPPED)).swap_timeout_by_arm == {}
+diff --git a/pc/fleet_core/test/test_zone_cleaning.py b/pc/fleet_core/test/test_zone_cleaning.py
+index b4025f12f..a0ae7c42b 100644
+--- a/pc/fleet_core/test/test_zone_cleaning.py
++++ b/pc/fleet_core/test/test_zone_cleaning.py
+@@ -663,6 +663,40 @@ def test_the_first_order_does_not_start_a_lap_under_stop():
+     assert len(w.events("CLEAN_LAP_START")) == 1
+ 
+ 
++def test_with_clean_order_delay_the_lap_starts_that_long_after_the_first_order():
++    """운반 로봇과 함께 나오지 않게 첫 주문을 본 뒤 clean_order_delay_s를 기다린다. 뒤 주문은 다시 세지 않는다."""
++    from dataclasses import replace
++    w = World(params=replace(load_params(), clean_wait_first_order=True, clean_order_delay_s=5.0))
++    w.step()
++    w.t.on_work_seen(True)
++    seen = w.t._clock()
++    while w.t._clock() < seen + 4.5:
++        w.step()
++        w.t.on_work_seen(True)
++        assert not w.events("CLEAN_LAP_START") and not w.moves()
++    while w.t._clock() < seen + 5.5:
++        w.step()
++    assert len(w.events("CLEAN_LAP_START")) == 1 and w.moves()
++
++
++@pytest.mark.parametrize("delay", [0.0, 5.0])
++def test_a_clock_that_jumps_back_does_not_hold_the_lap(delay):
++    from dataclasses import replace
++    w = World(params=replace(load_params(), clean_wait_first_order=True, clean_order_delay_s=delay))
++    w.now += 1000.0
++    w.t.on_work_seen(True)
++    w.now -= 900.0
++    w.step()
++    assert len(w.events("CLEAN_LAP_START")) == 1
++
++
++def test_clean_order_delay_alone_does_not_hold_the_lap():
++    from dataclasses import replace
++    w = World(params=replace(load_params(), clean_order_delay_s=5.0))
++    w.step()
++    assert len(w.events("CLEAN_LAP_START")) == 1
++
++
+ def test_without_clean_wait_first_order_the_lap_starts_with_an_empty_board():
+     w = World()
+     assert w.params.clean_wait_first_order is False

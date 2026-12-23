@@ -1,0 +1,83 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-23-14-36-44-832342-raspi-2486
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [2507]
+[INFO] [joint_state_publisher-2]: process started with pid [2508]
+[INFO] [sllidar_node-3]: process started with pid [2509]
+[INFO] [bringup-4]: process started with pid [2510]
+[INFO] [battery_publisher-5]: process started with pid [2511]
+[INFO] [cmd_watchdog-6]: process started with pid [2512]
+[INFO] [component_container_isolated-7]: process started with pid [2513]
+[INFO] [plan_keep-8]: process started with pid [2514]
+[INFO] [peer_obstacles-9]: process started with pid [2515]
+[INFO] [pode_fsm_node-10]: process started with pid [2516]
+[sllidar_node-3] [INFO] [1798004211.978545704] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1798004212.308520611] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1798004212.503780246] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-3] [INFO] [1798004212.503953785] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1798004212.503998748] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1798004212.504590662] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1798004212.504810202] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1798004212.687985612] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode2/lifecycle_manager_navigation waits
+[joint_state_publisher-2] [INFO] [1798004216.266058896] [pode2.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[cmd_watchdog-6] [INFO] [1798004217.580114773] [cmd_watchdog]: watching /pode2/cmd_vel
+[joint_state_publisher-2] [INFO] [1798004217.836042851] [pode2.joint_state_publisher]: Got description, configuring robot
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1798004220.151556004] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1798004220.156659888] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1798004220.159688881] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1798004220.164001812] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1798004220.171663277] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1798004221.225069987] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 10 s, /pode2/lifecycle_manager_navigation waits
+[bringup-4] [INFO] [1798004222.233247084] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1798004222.248655863] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1798004222.271139710] [pode2.pinky_bringup]: Initial Encoder read: L=658, R=1658. Controller is responsive.
+[bringup-4] [INFO] [1798004222.679460173] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[pode_fsm_node-10] [INFO] [1798004224.434817550] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 16 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[pode_fsm_node-10] [INFO] [1798004227.436771538] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=true
+[pode_fsm_node-10] [INFO] [1798004227.493119900] [pode2.pode_fsm]: ESTOP released (source ADMIN)
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 20.4 s, starting /pode2/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 25 s, still waiting
+[INFO] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1798004261.382277346] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-10] [INFO] [1798004264.109174135] [pode2.pode_fsm]: start pose trusted: score 0.76 over 38 beams at (0.12, 0.10, 90 deg)
+[component_container_isolated-7] [WARN] [1798005125.204082698] [pode2.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-7] [WARN] [1798005125.960089892] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.9199 Hz.
+[component_container_isolated-7] [WARN] [1798005126.095403472] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.0698 Hz.
+[component_container_isolated-7] [WARN] [1798005126.726519227] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 12.9401 Hz.
+[component_container_isolated-7] [WARN] [1798005126.928284668] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4273 Hz.
+[component_container_isolated-7] [WARN] [1798005126.997922836] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.4030 Hz.
+[pode_fsm_node-10] [INFO] [1798005127.385032193] [pode2.pode_fsm]: goal ended: NAV_ABORTED
+[component_container_isolated-7] [ERROR] [1798005127.627789279] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-10] [INFO] [1798005135.187977692] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1798005135.380917432] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[component_container_isolated-7] [WARN] [1798005136.651502542] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 9.5327 Hz.
+[component_container_isolated-7] [WARN] [1798005147.411475516] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.6964 Hz.
+[pode_fsm_node-10] [INFO] [1798005152.353523224] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1798005154.157848690] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-7] [ERROR] [1798005154.207991815] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[cmd_watchdog-6] [WARN] [1798005166.381477968] [cmd_watchdog]: command not renewed: zero velocity sent
+[bringup-4] [WARN] [1798005207.613707241] [pode2.pinky_bringup]: Failed to read motor data. Skipping update cycle.
+[component_container_isolated-7] [WARN] [1798005275.093029005] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.6233 Hz.
+[pode_fsm_node-10] [INFO] [1798005284.322270310] [pode2.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-10] [INFO] [1798005415.687528766] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-10] [INFO] [1798005416.511281011] [pode2.pode_fsm]: state RECOVERING -> IDLE  (self-recovery attempts used 0)

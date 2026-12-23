@@ -1,0 +1,130 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-18-16-12-20-024300-raspi-20257
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode3/dock_fsm (PC dock stub must serve /pode3/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [20308]
+[INFO] [sllidar_node-2]: process started with pid [20309]
+[INFO] [bringup-3]: process started with pid [20310]
+[INFO] [battery_publisher-4]: process started with pid [20311]
+[INFO] [cmd_watchdog-5]: process started with pid [20312]
+[INFO] [component_container_isolated-6]: process started with pid [20313]
+[INFO] [plan_keep-7]: process started with pid [20314]
+[INFO] [peer_obstacles-8]: process started with pid [20315]
+[INFO] [pode_fsm_node-9]: process started with pid [20316]
+[cmd_watchdog-5] [INFO] [1797577947.975542863] [cmd_watchdog]: watching /pode3/cmd_vel
+[sllidar_node-2] [INFO] [1797577948.056448104] [pode3.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797577948.213623949] [pode3.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1797577948.581643120] [pode3.sllidar_node]: SLLidar S/N: 728AE195C1E79ED8B5E29EF1F65D4A7D
+[sllidar_node-2] [INFO] [1797577948.581944856] [pode3.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1797577948.582000781] [pode3.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1797577948.584945282] [pode3.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1797577948.585092835] [pode3.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1797577949.117189579] [pode3.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/map_server_fine' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/amcl' in container '/pode3/nav2_container'
+[bringup-3] [INFO] [1797577955.954295912] [pode3.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1797577955.960027270] [pode3.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1797577955.962951384] [pode3.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1797577955.966256398] [pode3.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1797577955.975939944] [pode3.pinky_bringup]: 2. Initializing motors...
+[bringup-3] [INFO] [1797577957.000387812] [pode3.pinky_bringup]: Waiting for motors to be ready...
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 10 s, /pode3/lifecycle_manager_navigation waits
+[bringup-3] [INFO] [1797577958.004020555] [pode3.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1797577958.007416364] [pode3.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1797577958.012575881] [pode3.pinky_bringup]: Initial Encoder read: L=3064, R=2044. Controller is responsive.
+[bringup-3] [INFO] [1797577958.113078575] [pode3.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-9] [INFO] [1797577958.929792838] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-9] [INFO] [1797577959.479983280] [pode3.pode_fsm]: pode_fsm for pode3 ready, estop_required=true
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/controller_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/planner_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 16 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/behavior_server' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/bt_navigator' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_localization' in container '/pode3/nav2_container'
+[pode_fsm_node-9] [INFO] [1797577967.454764712] [pode3.pode_fsm]: ESTOP released (source ADMIN)
+[WARNING] [pode3.start_after_plan_keep]: /pode3/compute_path_keep or /pode3/lifecycle_manager_navigation/manage_nodes is not up after 21 s, /pode3/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_navigation' in container '/pode3/nav2_container'
+[INFO] [pode3.start_after_plan_keep]: /pode3/compute_path_keep is up after 23.4 s, starting /pode3/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/keepout_mask_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/costmap_filter_info_server' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/lifecycle_manager_keepout' in container '/pode3/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode3/pose_relay' in container '/pode3/nav2_container'
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 20 s, still waiting
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 25 s, still waiting
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 30 s, still waiting
+[component_container_isolated-6] [WARN] [1797578002.955380636] [pode3.controller_server]: Parameter controller_server.verbose not found
+[WARNING] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup has not answered after 35 s, still waiting
+[pode_fsm_node-9] [INFO] [1797578010.390364950] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [pode3.start_after_plan_keep]: /pode3/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-9] [INFO] [1797578012.946654789] [pode3.pode_fsm]: start pose trusted: score 0.90 over 70 beams at (0.64, 0.10, 90 deg)
+[component_container_isolated-6] [WARN] [1797578256.813198954] [pode3.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-6] [WARN] [1797578257.414744797] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=26.71 p95=26.71 max=26.71 over_slow=0 window_s=254.4 slow_ms=50.0 total_n=1
+[component_container_isolated-6] [WARN] [1797578257.417569792] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.2784 Hz.
+[component_container_isolated-6] [WARN] [1797578260.769569452] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.2950 Hz.
+[pode_fsm_node-9] [INFO] [1797578265.308459404] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-6] [ERROR] [1797578267.059926313] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-9] [INFO] [1797578267.184451322] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-6] [WARN] [1797578328.534685937] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=179 p50=13.63 p95=24.09 max=38.01 over_slow=0 window_s=71.1 slow_ms=50.0 total_n=180
+[component_container_isolated-6] [WARN] [1797578328.535866939] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.6261 Hz.
+[pode_fsm_node-9] [INFO] [1797578335.070350025] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-6] [WARN] [1797578336.274839879] [pode3.planner_server]: GridBased plugin failed to plan from (1.74, 0.39) to (1.66, 0.15): "Failed to create plan with tolerance of: 0.050000"
+[component_container_isolated-6] [WARN] [1797578336.277030959] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[cmd_watchdog-5] [WARN] [1797578336.726043412] [cmd_watchdog]: command not renewed: zero velocity sent
+[component_container_isolated-6] [WARN] [1797578337.025282247] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.4519 Hz.
+[component_container_isolated-6] [WARN] [1797578337.035017089] [pode3.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[cmd_watchdog-5] [WARN] [1797578337.525957836] [cmd_watchdog]: command not renewed: zero velocity sent
+[pode_fsm_node-9] [INFO] [1797578337.683390828] [pode3.pode_fsm]: goal ended: NAV_ABORTED
+[component_container_isolated-6] [WARN] [1797578343.130038061] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Node timed out while executing service call to global_costmap/clear_entirely_global_costmap.
+[component_container_isolated-6] [WARN] [1797578343.137964708] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 0.1666 Hz.
+[component_container_isolated-6] [ERROR] [1797578343.167525898] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to cancel action server for follow_path
+[component_container_isolated-6] [ERROR] [1797578343.168398607] [pode3.lifecycle_manager_navigation]: CRITICAL FAILURE: SERVER controller_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-6] [WARN] [1797578343.178751867] [pode3.bt_navigator]: [navigate_to_pose] [ActionServer] Requested to deactivate server but goal is still executing. Should check if action server is running before deactivating.
+[component_container_isolated-6] [ERROR] [1797578343.192350766] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[component_container_isolated-6] [WARN] [1797578343.206372844] [pode3.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[component_container_isolated-6] [WARN] [1797578343.222077880] [pode3.bt_navigator]: [navigate_to_pose] [ActionServer] Stopping the thread per request.
+[component_container_isolated-6] [ERROR] [1797578343.231849093] [pode3.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[pode_fsm_node-9] [INFO] [1797578343.241707841] [pode3.pode_fsm]: navigate_to_pose #3 aborted: 208 
+[component_container_isolated-6] [ERROR] [1797578343.256219468] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the future.  Requested time 1797578343.142463 but the latest data is at time 1797578337.905108, when looking up transform from frame [map] to frame [odom]
+[component_container_isolated-6] 
+[component_container_isolated-6] [WARN] [1797578343.256513408] [pode3.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[component_container_isolated-6] [WARN] [1797578343.269789774] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=131 p50=9.85 p95=14.57 max=21.23 over_slow=0 window_s=14.7 slow_ms=50.0 total_n=311
+[component_container_isolated-6] [WARN] [1797578343.276895581] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.4334 Hz.
+[component_container_isolated-6] [ERROR] [1797578343.323034905] [pode3.lifecycle_manager_keepout]: CRITICAL FAILURE: SERVER keepout_mask_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[component_container_isolated-6] [ERROR] [1797578386.635352134] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578370.941612, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578389.770024846] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578370.941612, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578392.929881564] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578370.941612, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578396.005797900] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578370.941612, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578402.134663825] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578370.941612, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578408.267955565] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578370.941612, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578411.398802134] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578370.941612, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [WARN] [1797578417.343767363] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[component_container_isolated-6] [ERROR] [1797578417.529136921] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578414.008355, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578418.979031457] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578414.008355, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578420.889429505] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578414.008355, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578421.683733194] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578414.008355, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578422.536278586] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578414.008355, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578423.772056624] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578414.008355, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [ERROR] [1797578425.679544543] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1797578337.905108 but the earliest data is at time 1797578414.008355, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-6] 
+[component_container_isolated-6] [WARN] [1797578448.570876346] [pode3.controller_server]: delay_comp FollowPathMPPI_G_settle_A3_e_f_g: calls=311 predicted=311 unknown_cmd=4 stamp_bad=0 horizon_ms_mean=77.6 dyaw_abs_mean=0.0184 predict_us_mean=113.5 predict_us_max=4622.7 predict_over_500us=4
+[component_container_isolated-6] [WARN] [1797578448.571468282] [pode3.controller_server]: delay_comp_settle FollowPathMPPI_G_settle_A3_e_f_g: handoffs=5 settles=5 timeouts=0 blocked=1 wait_s_mean=0.309 wait_s_max=0.499 w_start_abs_mean=0.781 w_end_abs_mean=0.360
+[component_container_isolated-6] [WARN] [1797578448.577404350] [pode3.controller_server]: delay_comp_arrive FollowPathMPPI_G_settle_A3_e_f_g: entries=2 arrive_cycles=23 rotate_cycles=0 blocked_cycles=0
+[component_container_isolated-6] [WARN] [1797578448.580081276] [pode3.controller_server]: timing_total FollowPathMPPI_G_settle_A3_e_f_g: n=311 p50=11.40 p95=21.40 max=38.01 over_slow=0 span_s=85.9 slow_ms=50.0

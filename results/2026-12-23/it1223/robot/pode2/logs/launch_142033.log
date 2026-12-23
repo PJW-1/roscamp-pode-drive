@@ -1,0 +1,79 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_it1218/.ros/log/2026-12-23-14-20-35-468269-raspi-1939
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [1960]
+[INFO] [joint_state_publisher-2]: process started with pid [1961]
+[INFO] [sllidar_node-3]: process started with pid [1962]
+[INFO] [bringup-4]: process started with pid [1963]
+[INFO] [battery_publisher-5]: process started with pid [1964]
+[INFO] [cmd_watchdog-6]: process started with pid [1965]
+[INFO] [component_container_isolated-7]: process started with pid [1966]
+[INFO] [plan_keep-8]: process started with pid [1967]
+[INFO] [peer_obstacles-9]: process started with pid [1968]
+[INFO] [pode_fsm_node-10]: process started with pid [1969]
+[sllidar_node-3] [INFO] [1798003243.368515240] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1798003243.721542495] [pode2.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1798003243.873655825] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-3] [INFO] [1798003243.873793465] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1798003243.873847888] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1798003243.875627878] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1798003243.875758926] [pode2.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1798003244.090093588] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[cmd_watchdog-6] [INFO] [1798003248.529583102] [cmd_watchdog]: watching /pode2/cmd_vel
+[joint_state_publisher-2] [INFO] [1798003249.225984631] [pode2.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[joint_state_publisher-2] [INFO] [1798003249.879301837] [pode2.joint_state_publisher]: Got description, configuring robot
+[bringup-4] [INFO] [1798003250.097186268] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1798003250.109653406] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1798003250.112762571] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1798003250.115762148] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1798003250.133841667] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1798003251.161866058] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[bringup-4] [INFO] [1798003252.174603276] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1798003252.183920759] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1798003252.193959537] [pode2.pinky_bringup]: Initial Encoder read: L=658, R=1657. Controller is responsive.
+[bringup-4] [INFO] [1798003252.489419716] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[pode_fsm_node-10] [INFO] [1798003252.885849569] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[WARNING] [pode2.start_after_plan_keep]: /pode2/compute_path_keep or /pode2/lifecycle_manager_navigation/manage_nodes is not up after 11 s, /pode2/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[pode_fsm_node-10] [INFO] [1798003254.147267604] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=true
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[INFO] [pode2.start_after_plan_keep]: /pode2/compute_path_keep is up after 11.8 s, starting /pode2/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[INFO] [pode2.start_after_plan_keep]: /pode2/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1798003267.060211433] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[component_container_isolated-7] [WARN] [1798003272.614555998] [pode2.amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1798003272.614421 but the latest data is at time 1798003272.589670, when looking up transform from frame [base_footprint] to frame [odom])
+[pode_fsm_node-10] [WARN] [1798003272.620814940] [pode2.pode_fsm]: START_POSE_SUSPECT score=0.35<0.60 at (0.12, 0.10, 90 deg); stays LOCALIZING, no goals
+[pode_fsm_node-10] [WARN] [1798003272.623553662] [pode2.pode_fsm]: start pose recovery: AMCL set to P-2 (0.41, 0.07, 90 deg), best P-2 (P-2=0.96 P-1=0.44 P-3=0.35)
+[pode_fsm_node-10] [INFO] [1798003274.960099799] [pode2.pode_fsm]: start pose trusted: score 0.96 over 54 beams at (0.41, 0.07, 90 deg)
+[pode_fsm_node-10] [INFO] [1798003274.972951452] [pode2.pode_fsm]: START_POSE_RECOVERED score=0.96 at (0.41, 0.07, 90 deg)
+[component_container_isolated-7] [ERROR] [1798003326.682124801] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1798003311.644003 but the earliest data is at time 1798003314.190144, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1798003327.688083580] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1798003311.644003 but the earliest data is at time 1798003314.190144, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1798003328.687970761] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1798003311.644003 but the earliest data is at time 1798003315.090189, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1798003329.687515582] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1798003311.644003 but the earliest data is at time 1798003317.725949, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1798003330.676026031] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1798003311.644003 but the earliest data is at time 1798003317.725949, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1798003331.674706503] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1798003311.644003 but the earliest data is at time 1798003318.492580, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1798003332.684863497] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1798003311.644003 but the earliest data is at time 1798003320.796883, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[component_container_isolated-7] [ERROR] [1798003333.686594128] [transformPoseInTargetFrame]: Extrapolation Error looking up target frame: Lookup would require extrapolation into the past.  Requested time 1798003331.991854 but the earliest data is at time 1798003332.122094, when looking up transform from frame [base_footprint] to frame [map]
+[component_container_isolated-7] 
+[pode_fsm_node-10] [INFO] [1798003469.936515321] [pode2.pode_fsm]: ESTOP released (source ADMIN)
+[bringup-4] [WARN] [1798003515.433842845] [pode2.pinky_bringup]: Failed to read motor data. Skipping update cycle.

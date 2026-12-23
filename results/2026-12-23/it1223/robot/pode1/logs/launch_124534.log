@@ -1,0 +1,58 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-19-12-45-36-255106-raspi-2124
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode1/dock_fsm (PC dock stub must serve /pode1/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [2148]
+[INFO] [joint_state_publisher-2]: process started with pid [2149]
+[INFO] [sllidar_node-3]: process started with pid [2150]
+[INFO] [bringup-4]: process started with pid [2151]
+[INFO] [battery_publisher-5]: process started with pid [2152]
+[INFO] [cmd_watchdog-6]: process started with pid [2153]
+[INFO] [component_container_isolated-7]: process started with pid [2154]
+[INFO] [plan_keep-8]: process started with pid [2155]
+[INFO] [peer_obstacles-9]: process started with pid [2156]
+[INFO] [pode_fsm_node-10]: process started with pid [2157]
+[sllidar_node-3] [INFO] [1797651944.627258473] [pode1.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1797651944.850100397] [pode1.robot_state_publisher]: Robot initialized
+[sllidar_node-3] [INFO] [1797651945.148305667] [pode1.sllidar_node]: SLLidar S/N: CAE7E18DC2E699D6C89792F43044416E
+[sllidar_node-3] [INFO] [1797651945.148451274] [pode1.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-3] [INFO] [1797651945.148494384] [pode1.sllidar_node]: Hardware Rev: 18
+[sllidar_node-3] [INFO] [1797651945.149011222] [pode1.sllidar_node]: SLLidar health status : 0
+[sllidar_node-3] [INFO] [1797651945.149181088] [pode1.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-3] [INFO] [1797651945.429278563] [pode1.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+[cmd_watchdog-6] [INFO] [1797651948.343579847] [cmd_watchdog]: watching /pode1/cmd_vel
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode1/lifecycle_manager_navigation waits
+[joint_state_publisher-2] [INFO] [1797651948.828602240] [pode1.joint_state_publisher]: Waiting for robot_description to be published on the robot_description topic...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+[joint_state_publisher-2] [INFO] [1797651949.005170802] [pode1.joint_state_publisher]: Got description, configuring robot
+[bringup-4] [INFO] [1797651950.079200841] [pode1.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-4] [INFO] [1797651950.101428027] [pode1.pinky_bringup]: Wheel radius: 0.027
+[bringup-4] [INFO] [1797651950.122580039] [pode1.pinky_bringup]: Wheel separation: 0.0961
+[bringup-4] [INFO] [1797651950.133468564] [pode1.pinky_bringup]: 1. Opening serial port...
+[bringup-4] [INFO] [1797651950.148017510] [pode1.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+[bringup-4] [INFO] [1797651951.175556767] [pode1.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+[bringup-4] [INFO] [1797651952.179659128] [pode1.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-4] [INFO] [1797651952.186370228] [pode1.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-4] [INFO] [1797651952.194927963] [pode1.pinky_bringup]: Initial Encoder read: L=1237, R=2825. Controller is responsive.
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 8.8 s, starting /pode1/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+[bringup-4] [INFO] [1797651952.464958020] [pode1.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+[pode_fsm_node-10] [INFO] [1797651954.363532549] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-10] [INFO] [1797651956.301576472] [pode1.pode_fsm]: pode_fsm for pode1 ready
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-10] [INFO] [1797651969.056459464] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-10] [INFO] [1797651971.520855200] [pode1.pode_fsm]: start pose trusted: score 0.85 over 60 beams at (0.38, 0.10, 90 deg)
+[bringup-4] [WARN] [1797652528.147124423] [pode1.pinky_bringup]: Failed to read motor data. Skipping update cycle.

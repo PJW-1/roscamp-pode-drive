@@ -1,0 +1,22 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1797990610.916410809] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1797990610.916455273] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1797990610.931290067] [rosbag2_recorder]: Starting recording to 'bags/it_1223_1'
+[INFO] [1797990610.940000845] [rosbag2_recorder]: Listening for topics...
+[INFO] [1797990610.940169162] [rosbag2_recorder]: Recording...
+[INFO] [1797990610.940059939] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1797990623.719571816] [rosbag2_recorder]: Subscribed to topic '/pode2/scan'
+[INFO] [1797990624.560899584] [rosbag2_recorder]: Subscribed to topic '/pode2/tf'
+[INFO] [1797990624.602746463] [rosbag2_recorder]: Subscribed to topic '/pode2/tf_static'
+[INFO] [1797990626.382135621] [rosbag2_recorder]: Subscribed to topic '/pode2/cmd_vel'
+[INFO] [1797990630.172120598] [rosbag2_recorder]: Subscribed to topic '/pode2/plan_kept'
+[INFO] [1797990631.830424439] [rosbag2_recorder]: Subscribed to topic '/pode2/odom'
+[INFO] [1797990634.637020671] [rosbag2_recorder]: Subscribed to topic '/pode2/state'
+[INFO] [1797990635.387695533] [rosbag2_recorder]: Subscribed to topic '/pode2/particle_cloud'
+[INFO] [1797990635.556439829] [rosbag2_recorder]: Subscribed to topic '/pode2/amcl_pose'
+[INFO] [1797990645.134636137] [rosbag2_recorder]: Subscribed to topic '/pode2/plan'
+[INFO] [1797991575.142301673] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797992514.477041236] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797993453.241091720] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797994396.501867678] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797995336.198084024] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1797996286.140225008] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while

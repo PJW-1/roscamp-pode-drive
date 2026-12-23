@@ -1,0 +1,1679 @@
+diff --git a/pc/fleet_core/fleet_core/common/commands.py b/pc/fleet_core/fleet_core/common/commands.py
+index a5e34820e..9cd13b4f7 100644
+--- a/pc/fleet_core/fleet_core/common/commands.py
++++ b/pc/fleet_core/fleet_core/common/commands.py
+@@ -28,6 +28,7 @@ REJECT_LOCK_RELEASED = "LOCK_RELEASED"
+ # 로봇이 RobotState.detail로 알리는 시작 자리 확인(G11) 결과. pode_fsm loc_trust.py와 같은 글
+ START_POSE_SUSPECT = "START_POSE_SUSPECT"
+ START_POSE_RECOVERED = "START_POSE_RECOVERED"
++FSM_RESTARTED = "FSM_RESTARTED"  # pode_fsm이 교착으로 멈춰 로봇이 스스로 다시 띄웠다
+ 
+ 
+ @dataclass(frozen=True)
+diff --git a/pc/fleet_core/fleet_core/manager.py b/pc/fleet_core/fleet_core/manager.py
+index bcb603bbd..314f4400e 100644
+--- a/pc/fleet_core/fleet_core/manager.py
++++ b/pc/fleet_core/fleet_core/manager.py
+@@ -10,6 +10,7 @@ from fleet_core.common.commands import (
+     FILL,
+     FORCE_NOT_IMPLEMENTED,
+     FORCE_UNKNOWN_ORDER,
++    FSM_RESTARTED,
+     LOCAL_YIELD_STEPS,
+     OBSTACLE_KINDS,
+     REJECT_LOCK_RELEASED,
+@@ -207,6 +208,8 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
+                                       f"{detail}; no goals until it is placed right", robot))
+         elif detail.startswith(START_POSE_RECOVERED):
+             self._out.append(EventOut("WARN", START_POSE_RECOVERED, detail, robot))
++        elif detail.startswith(FSM_RESTARTED):
++            self._out.append(EventOut("WARN", FSM_RESTARTED, detail, robot))
+ 
+     def on_move_feedback(self, robot, goal_id, last_done_seq, waiting_at_base_end,
+                          horizon_warning="", distance_remaining=None) -> None:
+diff --git a/pc/fleet_core/test/test_start_pose_note.py b/pc/fleet_core/test/test_start_pose_note.py
+index 12a550ccb..9d63f980f 100644
+--- a/pc/fleet_core/test/test_start_pose_note.py
++++ b/pc/fleet_core/test/test_start_pose_note.py
+@@ -33,3 +33,11 @@ def test_a_recovered_note_is_a_warning():
+         EventOut("WARN", "START_POSE_RECOVERED",
+                  "START_POSE_RECOVERED score=0.95 at (0.38, 0.10, 90 deg)", "pode1")]
+ 
++
++def test_a_restarted_fsm_note_is_a_warning():
++    """로봇이 교착으로 멈춘 pode_fsm을 스스로 다시 띄웠다(감시 켬일 때만)."""
++    core = _core()
++    note = "FSM_RESTARTED pode_fsm 4827 got no heartbeat for 5.2 s while the watcher did"
++    core.on_robot_note("pode1", note)
++    assert _events(core.tick(), "FSM_RESTARTED") == [
++        EventOut("WARN", "FSM_RESTARTED", note, "pode1")]
+diff --git a/pc/fleet_manager/fleet_manager/adapters.py b/pc/fleet_manager/fleet_manager/adapters.py
+index 6ee604631..5d18dca96 100644
+--- a/pc/fleet_manager/fleet_manager/adapters.py
++++ b/pc/fleet_manager/fleet_manager/adapters.py
+@@ -7,6 +7,7 @@ from action_msgs.msg import GoalStatus
+ from builtin_interfaces.msg import Time
+ from fleet_core.common.cancel_skip import NAV_CMD_LOST
+ from fleet_core.common.commands import (
++    FSM_RESTARTED,
+     START_POSE_RECOVERED,
+     START_POSE_SUSPECT,
+     OpenTripIn,
+@@ -186,9 +187,9 @@ def robot_error_detail(msg) -> str:
+ # 명령 유실(H1 · H2) 사유 코드만 넘긴다. 다른 detail은 빈 문자열
+ def robot_lost_note(msg) -> str:
+     detail = msg.detail
+-    # 명령 유실(H1 · H2)과 시작 자리 확인(G11) 글만 넘긴다
+-    return detail if detail.startswith((NAV_CMD_LOST, START_POSE_SUSPECT,
+-                                        START_POSE_RECOVERED)) else ""
++    # 명령 유실(H1 · H2), 시작 자리 확인(G11), 교착으로 다시 뜸 글만 넘긴다
++    return detail if detail.startswith((NAV_CMD_LOST, START_POSE_SUSPECT, START_POSE_RECOVERED,
++                                        FSM_RESTARTED)) else ""
+ 
+ 
+ # ---- CheckClear 요청과 답, 액션 결과와 feedback 변환 ----
+diff --git a/pc/fleet_manager/test/test_adapters.py b/pc/fleet_manager/test/test_adapters.py
+index afc9b11ce..355edcbb4 100644
+--- a/pc/fleet_manager/test/test_adapters.py
++++ b/pc/fleet_manager/test/test_adapters.py
+@@ -180,9 +180,10 @@ def test_robot_lost_note_passes_only_the_command_loss_code():
+ 
+ 
+ def test_robot_note_also_passes_the_start_pose_codes():
+-    """시작 자리 확인(G11)의 의심 · 복구 글도 코어에 넘긴다."""
++    """시작 자리 확인(G11)의 의심 · 복구 글과 교착으로 다시 뜬 글도 코어에 넘긴다."""
+     for detail in ("START_POSE_SUSPECT score=0.31<0.60 at (0.12, 0.10, 90 deg)",
+-                   "START_POSE_RECOVERED score=0.95 at (0.38, 0.10, 90 deg)"):
++                   "START_POSE_RECOVERED score=0.95 at (0.38, 0.10, 90 deg)",
++                   "FSM_RESTARTED pode_fsm 4827 got no heartbeat for 5.2 s"):
+         assert adapters.robot_lost_note(RobotState(detail=detail)) == detail
+ 
+ 
+diff --git a/pode/pode_fsm/README.md b/pode/pode_fsm/README.md
+index 80a8836b1..14cd0bfc2 100644
+--- a/pode/pode_fsm/README.md
++++ b/pode/pode_fsm/README.md
+@@ -29,6 +29,7 @@ Pode 한 대의 이동·도킹 명령을 받아 Nav2로 넘기고 상태를 보
+ | `pode_fsm/node.py` | ROS와 잇기만 한다(액션 서버, FollowPath 클라이언트, TF, 토픽) |
+ | `pode_fsm/follow_watch.py` | FollowPath 명령 유실(H1 · H2) 감지. 수락 · 첫 피드백 · 결과 시각만 본다 |
+ | `pode_fsm/nav_goal_ros.py` | NavigateToPose 액션 클라이언트(보내기, feedback, 취소, 잃은 결과) |
++| `pode_fsm/hang.py`, `hang_watch.py` | `pode_fsm` 교착 감시(기본 끔). 판정 · heartbeat 기록 파일 · 다시 띄우기 표, 따로 도는 감시 프로그램 `pode_fsm_watch` |
+ | `pode_fsm/geometry.py` | 레인 폴리라인을 0.05 m 간격 경로로 펼치기, 위치 투영, 남은 선 |
+ | `pode_fsm/costmap.py` | local costmap에서 경로 앞 물체 찾기 |
+ | `pode_fsm/contract.py` | 계약 파일에서 이름과 QoS 읽기 |
+@@ -92,6 +93,27 @@ move_to는 `no_motion_move_s`(2.0 s), retreat은 `no_motion_retreat_s`(2.0 s), d
+   pode_fsm은 지도 좌표를 모른다.
+ - 실물 로봇에서는 `NO_MOTION=1 ~/nav2fleet_real/start.sh pode2`로 띄운다. 로봇별 시작 자리(P-1~P-3)는 `start.sh`에만 있다.
+ 
++### 교착 감시와 복구(`fsm_watch`, 기본 끔)
++
++통신 라이브러리(Fast DDS [#6502](https://github.com/eProsima/Fast-DDS/issues/6502))의 교착에 걸리면 `pode_fsm`은 꺼지지 않은 채
++아무 메시지도 받지 못한다. `fsm_watch:=true`(실물은 `FSM_WATCH=1`)면 다른 프로세스 `pode_fsm_watch`가 이것을 가려 되살린다.
++
++1. `pode_fsm`은 heartbeat를 받을 때마다 받은 때를 `/dev/shm/pode_fsm_<uid>_<도메인>_<로봇>`에 적는다. DDS를 거치지 않는다.
++2. 감시에는 heartbeat가 오는데 `pode_fsm`은 `lost_s`(5 s) 넘게 못 받으면 교착이다. 감시도 못 받으면 통신 두절이므로 아무것도 하지 않는다.
++   끊겼다 다시 이어진 뒤에는 `after_gap_s`(30 s)를 기다린다. 한 번도 못 받은 `pode_fsm`은 판정하지 않는다.
++   한번 교착으로 판정하면 `pode_fsm`이 heartbeat를 받을 때까지 판정을 풀지 않고, 감시 쪽이 끊긴 동안만 쉰다(이어지면 `lost_s`를 다시 본다).
++3. Nav2에 남은 목표를 모두 취소하고(`follow_path` · `navigate_to_pose` · `backup`), 셋 모두에 남은 목표가 없고 odom으로 1 s 넘게
++   서 있는 것을 확인할 때까지 기다린다. 확인되지 않으면 되살리지 않고 10 s마다 오류를 남긴다.
++   판정한 뒤 감시의 통신이 끊겼다 이어지면 끊기기 전에 물은 취소의 답은 버리고, 다시 물어 새 답을 받은 뒤에만 다음 단계로 간다.
++4. 모든 스레드의 위치를 `fsm_hang_dir`(실물은 `logs/fsm_hang`)에 남긴다: `gdb.txt`(gdb가 있을 때), `threads.txt`, `info.json`.
++5. `pode_fsm`만 끄고(SIGKILL), launch가 같은 명령으로 다시 띄운다. 감시가 끈 것만 다시 띄우고 다른 이유로 꺼진 것은 그대로 둔다.
++   600 s 안에 3번까지만 한다.
++6. 새 `pode_fsm`은 새 `boot_id`로 뜨고, `RobotState.detail`에 `FSM_RESTARTED ...`를 싣는다. 관제는 이것을 WARN 사건
++   `FSM_RESTARTED`로 남긴다. `contract.yaml`은 그대로다.
++
++로봇이 서는 것은 이 기능이 아니라 원래 있던 heartbeat 1.5 s 끊김 정지가 한다. 감시도 같은 라이브러리를 쓰므로 감시가 교착에 걸리면
++되살리지 못한다(잘못 끄지는 않는다). 교착 자체를 없애려면 라이브러리를 고쳐야 한다.
++
+ ## 시험
+ 
+ ```bash
+diff --git a/pode/pode_fsm/launch/pode_fsm.launch.py b/pode/pode_fsm/launch/pode_fsm.launch.py
+index 02bf7a14a..dd4139f1c 100644
+--- a/pode/pode_fsm/launch/pode_fsm.launch.py
++++ b/pode/pode_fsm/launch/pode_fsm.launch.py
+@@ -9,18 +9,128 @@ TF는 Nav2와 같이 namespace의 tf, tf_static을 쓴다.
+ 
+   ros2 launch pode_fsm pode_fsm.launch.py namespace:=pode1 no_motion:=true
+ """
++import os
++import signal
++from pathlib import Path
++
+ from launch import LaunchDescription
+-from launch.actions import DeclareLaunchArgument
++from launch.actions import (
++    DeclareLaunchArgument,
++    ExecuteProcess,
++    LogInfo,
++    OpaqueFunction,
++    RegisterEventHandler,
++    SetLaunchConfiguration,
++)
++from launch.event_handlers import OnProcessExit
+ from launch.substitutions import LaunchConfiguration
+ from launch_ros.actions import Node
+ from launch_ros.parameter_descriptions import ParameterValue
+ from pode_fsm.core import FsmParams
++from pode_fsm.hang import drop_ticket, read_ticket
+ from pode_fsm.loc_trust import TrustParams
+ from pode_fsm.loc_trust_ros import V7_SLOTS
+ 
+ 
++# ---- pode_fsm 노드 ----
++def _fsm_node(namespace):
++    return Node(
++        package="pode_fsm", executable="pode_fsm_node", name="pode_fsm",
++        namespace=namespace, output="screen",
++        parameters=[{
++            "robot_id": namespace,
++            "use_sim_time": ParameterValue(LaunchConfiguration("use_sim_time"),
++                                           value_type=bool),
++            "heartbeat_timeout_s": ParameterValue(
++                LaunchConfiguration("heartbeat_timeout_s"), value_type=float),
++            "estop_required": ParameterValue(
++                LaunchConfiguration("estop_required"), value_type=bool),
++            "comm_loss_policy": ParameterValue(
++                LaunchConfiguration("comm_loss_policy"), value_type=str),
++            "through_controller_id": ParameterValue(
++                LaunchConfiguration("through_controller_id"), value_type=str),
++            "horizon_cap_mps": ParameterValue(
++                LaunchConfiguration("horizon_cap_mps"), value_type=float),
++            "battery_topic": ParameterValue(
++                LaunchConfiguration("battery_topic"), value_type=str),
++            "battery_type": ParameterValue(
++                LaunchConfiguration("battery_type"), value_type=str),
++            "move_plan_source_topic": ParameterValue(
++                LaunchConfiguration("move_plan_source_topic"), value_type=str),
++            "follow_lost_detect_s": ParameterValue(
++                LaunchConfiguration("follow_lost_detect_s"), value_type=float),
++            "follow_watch_s": ParameterValue(
++                LaunchConfiguration("follow_watch_s"), value_type=float),
++            "follow_resend_max": ParameterValue(
++                LaunchConfiguration("follow_resend_max"), value_type=int),
++            "loc_trust": ParameterValue(LaunchConfiguration("loc_trust"), value_type=bool),
++            "loc_trust_recover": ParameterValue(LaunchConfiguration("loc_trust_recover"), value_type=bool),
++            "loc_trust_slots": ParameterValue(LaunchConfiguration("loc_trust_slots"), value_type=str),
++            "loc_trust_threshold": ParameterValue(LaunchConfiguration("loc_trust_threshold"), value_type=float),
++            "pose_relay_topic": ParameterValue(
++                LaunchConfiguration("pose_relay_topic"), value_type=str),
++            "lean_timers": ParameterValue(LaunchConfiguration("lean_timers"), value_type=bool),
++            "plan_fail_retry": ParameterValue(LaunchConfiguration("plan_fail_retry"),
++                                              value_type=bool),
++            "hold_last_pose": ParameterValue(LaunchConfiguration("hold_last_pose"),
++                                             value_type=bool),
++            "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
++            "beat_file": ParameterValue(LaunchConfiguration("fsm_beat_file"), value_type=str),
++            "initial_x": ParameterValue(LaunchConfiguration("initial_x"), value_type=float),
++            "initial_y": ParameterValue(LaunchConfiguration("initial_y"), value_type=float),
++            "initial_yaw": ParameterValue(LaunchConfiguration("initial_yaw"),
++                                          value_type=float),
++        }],
++        remappings=[("/tf", "tf"), ("/tf_static", "tf_static")])
++
++
++# ---- 교착 감시(fsm_watch, 기본 끔): heartbeat 기록 파일 자리, 감시 프로그램, 다시 띄우기 ----
++def _on(context) -> bool:
++    return LaunchConfiguration("fsm_watch").perform(context).strip().lower() == "true"
++
++
++def _set_beat_file(context):
++    ns = LaunchConfiguration("namespace").perform(context).strip("/")
++    path = (Path("/dev/shm") / f"pode_fsm_{os.getuid()}_{os.environ.get('ROS_DOMAIN_ID', '0')}_{ns}"
++            if _on(context) else "")
++    return [SetLaunchConfiguration("fsm_beat_file", str(path))]
++
++
++def _again(beat_file: str):
++    """감시가 표를 남기고 끈(SIGKILL) pode_fsm만 같은 명령으로 다시 띄운다. 다른 이유로 꺼지면 그대로 둔다."""
++    def on_exit(event, context):
++        ticket = read_ticket(beat_file)
++        if (context.is_shutdown or ticket is None or ticket["pid"] != event.pid
++                or event.returncode != -signal.SIGKILL):
++            return None
++        return _watched(ExecuteProcess(cmd=event.cmd, cwd=event.cwd, env=event.env,
++                                       name="pode_fsm_node", output="screen"), beat_file)
++    return on_exit
++
++
++def _watched(fsm, beat_file: str) -> list:
++    return [RegisterEventHandler(OnProcessExit(target_action=fsm, on_exit=_again(beat_file))), fsm]
++
++
++def _start(context, fsm):
++    if not _on(context):
++        return [fsm]
++    beat_file = LaunchConfiguration("fsm_beat_file").perform(context)
++    drop_ticket(beat_file)  # 앞 실행이 남긴 표
++    watch = Node(
++        package="pode_fsm", executable="pode_fsm_watch", name="fsm_watch",
++        namespace=LaunchConfiguration("namespace"), output="screen",
++        parameters=[{
++            "robot_id": LaunchConfiguration("namespace"),
++            "beat_file": beat_file,
++            "dump_dir": ParameterValue(LaunchConfiguration("fsm_hang_dir"), value_type=str),
++            "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool)}])
++    return [LogInfo(msg=f"pode_fsm: hang watch on, {beat_file}"), *_watched(fsm, beat_file), watch]
++
++
+ def generate_launch_description():
+     namespace = LaunchConfiguration("namespace")
++    fsm = _fsm_node(namespace)
+     return LaunchDescription([
+         DeclareLaunchArgument("namespace", default_value="pode1"),
+         DeclareLaunchArgument("use_sim_time", default_value="false"),
+@@ -91,51 +201,12 @@ def generate_launch_description():
+                               description="no_motion일 때 시작 자세 y(m)"),
+         DeclareLaunchArgument("initial_yaw", default_value="1.5708",
+                               description="no_motion일 때 시작 방향(rad)"),
+-        Node(
+-            package="pode_fsm", executable="pode_fsm_node", name="pode_fsm",
+-            namespace=namespace, output="screen",
+-            parameters=[{
+-                "robot_id": namespace,
+-                "use_sim_time": ParameterValue(LaunchConfiguration("use_sim_time"),
+-                                               value_type=bool),
+-                "heartbeat_timeout_s": ParameterValue(
+-                    LaunchConfiguration("heartbeat_timeout_s"), value_type=float),
+-                "estop_required": ParameterValue(
+-                    LaunchConfiguration("estop_required"), value_type=bool),
+-                "comm_loss_policy": ParameterValue(
+-                    LaunchConfiguration("comm_loss_policy"), value_type=str),
+-                "through_controller_id": ParameterValue(
+-                    LaunchConfiguration("through_controller_id"), value_type=str),
+-                "horizon_cap_mps": ParameterValue(
+-                    LaunchConfiguration("horizon_cap_mps"), value_type=float),
+-                "battery_topic": ParameterValue(
+-                    LaunchConfiguration("battery_topic"), value_type=str),
+-                "battery_type": ParameterValue(
+-                    LaunchConfiguration("battery_type"), value_type=str),
+-                "move_plan_source_topic": ParameterValue(
+-                    LaunchConfiguration("move_plan_source_topic"), value_type=str),
+-                "follow_lost_detect_s": ParameterValue(
+-                    LaunchConfiguration("follow_lost_detect_s"), value_type=float),
+-                "follow_watch_s": ParameterValue(
+-                    LaunchConfiguration("follow_watch_s"), value_type=float),
+-                "follow_resend_max": ParameterValue(
+-                    LaunchConfiguration("follow_resend_max"), value_type=int),
+-                "loc_trust": ParameterValue(LaunchConfiguration("loc_trust"), value_type=bool),
+-                "loc_trust_recover": ParameterValue(LaunchConfiguration("loc_trust_recover"), value_type=bool),
+-                "loc_trust_slots": ParameterValue(LaunchConfiguration("loc_trust_slots"), value_type=str),
+-                "loc_trust_threshold": ParameterValue(LaunchConfiguration("loc_trust_threshold"), value_type=float),
+-                "pose_relay_topic": ParameterValue(
+-                    LaunchConfiguration("pose_relay_topic"), value_type=str),
+-                "lean_timers": ParameterValue(LaunchConfiguration("lean_timers"), value_type=bool),
+-                "plan_fail_retry": ParameterValue(LaunchConfiguration("plan_fail_retry"),
+-                                                  value_type=bool),
+-                "hold_last_pose": ParameterValue(LaunchConfiguration("hold_last_pose"),
+-                                                 value_type=bool),
+-                "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
+-                "initial_x": ParameterValue(LaunchConfiguration("initial_x"), value_type=float),
+-                "initial_y": ParameterValue(LaunchConfiguration("initial_y"), value_type=float),
+-                "initial_yaw": ParameterValue(LaunchConfiguration("initial_yaw"),
+-                                              value_type=float),
+-            }],
+-            remappings=[("/tf", "tf"), ("/tf_static", "tf_static")]),
++        DeclareLaunchArgument("fsm_watch", default_value="false",
++                              description="true면 교착 감시(pode_fsm_watch)를 같이 띄운다: 감시에는 heartbeat가"
++                                          " 오는데 pode_fsm만 못 받으면 로봇이 선 뒤 스레드 위치를 남기고"
++                                          " pode_fsm만 다시 띄운다"),
++        DeclareLaunchArgument("fsm_hang_dir", default_value="",
++                              description="fsm_watch일 때 스레드 위치를 남길 폴더. 비면 ~/.ros/fsm_hang"),
++        OpaqueFunction(function=_set_beat_file),
++        OpaqueFunction(function=_start, args=[fsm]),
+     ])
+diff --git a/pode/pode_fsm/pode_fsm/hang.py b/pode/pode_fsm/pode_fsm/hang.py
+new file mode 100644
+index 000000000..32ac9ffd3
+--- /dev/null
++++ b/pode/pode_fsm/pode_fsm/hang.py
+@@ -0,0 +1,223 @@
++# ---- pode_fsm 교착 감지: heartbeat 기록 파일, 판정, 다시 띄우기 표(ROS 없음) ----
++"""pode_fsm이 heartbeat를 받은 때를 DDS를 거치지 않고 로컬 파일로 넘기고, 감시 프로그램이 그것으로 교착을 가른다.
++
++감시 쪽에는 heartbeat가 꾸준히 오는데 pode_fsm만 받지 못할 때만 교착이다. 둘 다 못 받으면 통신 두절이다."""
++from __future__ import annotations
++
++import ctypes
++import json
++import math
++import os
++import signal
++import zlib
++from dataclasses import dataclass
++from pathlib import Path
++from typing import NamedTuple
++
++RESTARTED = "FSM_RESTARTED"  # RobotState.detail 앞 글: 교착으로 다시 떴다
++NODE_EXE = "pode_fsm_node"
++PR_SET_PTRACER = 0x59616D61
++LINE = 80  # 한 줄 길이를 고정해 덮어쓴다
++
++
++# ---- heartbeat 기록 파일 ----
++class Beat(NamedTuple):
++    pid: int
++    count: int  # 받은 횟수(0이면 아직 못 받음)
++    at: float   # 마지막으로 받은 때(monotonic)
++    start: int  # 프로세스가 뜬 때(/proc의 틱). 번호가 다시 쓰인 것을 가른다
++
++
++def _stat(pid: int) -> list[str]:
++    """/proc/<pid>/stat에서 이름 뒤의 칸들([0]은 상태, [19]는 뜬 때)."""
++    return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
++
++
++def start_of(pid: int) -> int:
++    return int(_stat(pid)[19])
++
++
++class BeatFile:
++    def __init__(self, path: str | Path, pid: int | None = None, start: int | None = None):
++        self._pid, self._count, self._at = pid or os.getpid(), 0, 0.0
++        self._start = start_of(self._pid) if start is None else start
++        new = Path(f"{path}.{self._pid}")
++        self._fd = os.open(new, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o600)
++        self._write(0.0)
++        os.replace(new, path)  # 앞 프로그램이 남긴 파일을 한 번에 갈아 끼운다
++
++    def fresh(self, now: float, within_s: float = 1.0) -> bool:
++        """지금 heartbeat가 오고 있는지(관제와 이어져 있는지)."""
++        return self._count > 0 and now - self._at <= within_s
++
++    def mark(self, now: float) -> None:
++        self._count, self._at = self._count + 1, now
++        self._write(now)
++
++    def _write(self, at: float) -> None:
++        body = f"{self._pid} {self._start} {self._count} {at:.3f}"
++        os.pwrite(self._fd, f"{body} {zlib.crc32(body.encode()):08x}".ljust(LINE).encode(), 0)
++
++    def close(self) -> None:
++        os.close(self._fd)
++
++
++def read_beat(path: str | Path) -> Beat | None:
++    """쓰는 도중에 읽어 어긋난 줄이면 None."""
++    try:
++        body, crc = Path(path).read_text(encoding="ascii").strip().rsplit(" ", 1)
++        if int(crc, 16) != zlib.crc32(body.encode()):
++            return None
++        pid, start, count, at = body.split()
++        return Beat(int(pid), int(count), float(at), int(start))
++    except (OSError, ValueError):
++        return None
++
++
++def allow_dump(launcher: int) -> bool:
++    """같은 launch가 띄운 감시 프로그램(과 그 gdb)이 이 프로세스의 스레드를 읽게 한다(Yama ptrace_scope 1)."""
++    try:
++        libc = ctypes.CDLL(None, use_errno=True)
++        return libc.prctl(PR_SET_PTRACER, ctypes.c_ulong(launcher), 0, 0, 0) == 0
++    except (OSError, AttributeError):
++        return False
++
++
++def fsm_alive(beat: Beat) -> bool:
++    """기록 파일을 쓴 그 pode_fsm이 아직 도는지. 끝났거나 번호가 다시 쓰였으면 False."""
++    try:
++        cmd = Path(f"/proc/{beat.pid}/cmdline").read_bytes()
++        stat = _stat(beat.pid)
++        return NODE_EXE.encode() in cmd and stat[0] != "Z" and int(stat[19]) == beat.start
++    except (OSError, IndexError, ValueError):
++        return False
++
++
++def kill_fsm(beat: Beat) -> bool:
++    """그 pode_fsm만 끈다. pidfd로 잡고 확인하므로 사이에 번호가 바뀌어도 다른 프로세스는 건드리지 않는다.
++    교착이면 SIGTERM으로는 끝나지 않는다."""
++    try:
++        fd = os.pidfd_open(beat.pid)
++    except OSError:
++        return False
++    try:
++        if not fsm_alive(beat):
++            return False
++        signal.pidfd_send_signal(fd, signal.SIGKILL)
++        return True
++    except OSError:
++        return False
++    finally:
++        os.close(fd)
++
++
++# ---- 다시 띄우기 표: 감시가 남기고, launch가 확인하고, 새로 뜬 pode_fsm이 가져간다 ----
++def ticket_path(beat_path: str | Path) -> Path:
++    return Path(f"{beat_path}.restart")
++
++
++def write_ticket(beat_path: str | Path, pid: int, silent_s: float, dump: str) -> None:
++    path = ticket_path(beat_path)
++    tmp = Path(f"{path}.tmp")
++    tmp.write_text(json.dumps({"pid": pid, "silent_s": round(silent_s, 1), "dump": dump}))
++    os.replace(tmp, path)
++
++
++def read_ticket(beat_path: str | Path) -> dict | None:
++    try:
++        ticket = json.loads(ticket_path(beat_path).read_text())
++        return ticket if isinstance(ticket, dict) and isinstance(ticket.get("pid"), int) else None
++    except (OSError, ValueError):
++        return None
++
++
++def drop_ticket(beat_path: str | Path) -> None:
++    ticket_path(beat_path).unlink(missing_ok=True)
++
++
++def take_ticket(beat_path: str | Path) -> dict | None:
++    ticket = read_ticket(beat_path)
++    drop_ticket(beat_path)
++    return ticket
++
++
++def restart_note(ticket: dict) -> str:
++    return (f"{RESTARTED} pode_fsm {ticket['pid']} got no heartbeat for {ticket.get('silent_s')} s"
++            f" while the watcher did, threads saved in {ticket.get('dump')}")
++
++
++# ---- 판정 ----
++@dataclass(frozen=True)
++class HangParams:
++    lost_s: float = 5.0        # pode_fsm이 이만큼 못 받고 감시는 계속 받았으면 교착
++    after_gap_s: float = 30.0  # 감시도 끊겼다가 이어졌으면 다시 찾을 시간을 이만큼 준다
++    gap_s: float = 1.5         # 감시 쪽 heartbeat 사이가 이보다 벌어지면 끊긴 것
++    still_s: float = 1.0       # 이만큼 계속 서 있어야 선 것
++    odom_fresh_s: float = 0.5
++    stopped_speed_mps: float = 0.01
++    stopped_turn_rps: float = 0.03
++    restart_max: int = 3       # restart_window_s 안에 이만큼 다시 띄웠으면 더 하지 않는다
++    restart_window_s: float = 600.0
++
++
++class HangJudge:
++    def __init__(self, params: HangParams = HangParams()):
++        self.p = params
++        self._last = self._since = None  # 감시 쪽 heartbeat: 마지막, 끊기지 않고 이어진 시작
++        self._verdict = None  # 교착으로 판정한 pode_fsm(번호, 뜬 때, 받은 횟수)
++        self._odom_at = self._still_since = None
++        self._restarts: list[float] = []
++
++    def heartbeat(self, now: float) -> None:
++        if self._last is None or now - self._last > self.p.gap_s:
++            self._since = now
++        self._last = now
++
++    @property
++    def linked_since(self) -> float:
++        """감시 쪽 heartbeat가 끊기지 않고 이어진 시작. 이보다 먼저 들은 것은 끊기기 전의 일이다."""
++        return -math.inf if self._since is None else self._since
++
++    def odom(self, now: float, v: float, w: float) -> None:
++        # 숫자가 아닌 속도(NaN)는 선 것으로 보지 않는다
++        moving = not (abs(v) <= self.p.stopped_speed_mps and abs(w) <= self.p.stopped_turn_rps)
++        late = self._odom_at is None or now - self._odom_at > self.p.odom_fresh_s
++        self._odom_at = now
++        if moving:
++            self._still_since = None
++        elif late or self._still_since is None:
++            self._still_since = now
++
++    def forget_odom(self) -> None:
++        self._odom_at = self._still_since = None
++
++    def silent_s(self, now: float, beat: Beat) -> float:
++        return now - beat.at
++
++    def convicted(self, beat: Beat | None, alive: bool) -> bool:
++        """교착으로 판정한 뒤 heartbeat를 하나도 받지 못한 채 떠 있는지."""
++        return alive and beat is not None and (beat.pid, beat.start, beat.count) == self._verdict
++
++    def hung(self, now: float, beat: Beat | None, alive: bool) -> bool:
++        """교착이고 지금 감시에 heartbeat가 오는지. 판정은 pode_fsm이 heartbeat를 받아야 풀리고, 통신이 끊긴 동안은 쉰다."""
++        if beat is None or beat.count == 0 or not alive:
++            return False  # 아직 한 번도 못 받았거나 이미 꺼진 것은 교착으로 보지 않는다
++        if self._last is None or now - self._last > self.p.gap_s:
++            return False  # 감시도 못 받는다: 통신 두절
++        # 같은 이어짐 안에서 pode_fsm도 받다가 멈췄으면 짧게, 끊겼다 이어진 뒤면 길게 본다
++        short = self._since <= beat.at or self.convicted(beat, alive)
++        if now - max(self._since, beat.at) < (self.p.lost_s if short else self.p.after_gap_s):
++            return False
++        self._verdict = (beat.pid, beat.start, beat.count)
++        return True
++
++    def stopped(self, now: float) -> bool:
++        return (self._odom_at is not None and now - self._odom_at <= self.p.odom_fresh_s
++                and self._still_since is not None and now - self._still_since >= self.p.still_s)
++
++    def may_restart(self, now: float) -> bool:
++        self._restarts = [t for t in self._restarts if now - t < self.p.restart_window_s]
++        return len(self._restarts) < self.p.restart_max
++
++    def restarted(self, now: float) -> None:
++        self._restarts.append(now)
+diff --git a/pode/pode_fsm/pode_fsm/hang_watch.py b/pode/pode_fsm/pode_fsm/hang_watch.py
+new file mode 100644
+index 000000000..140540624
+--- /dev/null
++++ b/pode/pode_fsm/pode_fsm/hang_watch.py
+@@ -0,0 +1,281 @@
++# ---- pode_fsm 교착 감시 노드(별도 프로세스, 기본 끔) ----
++"""pode_fsm이 통신 라이브러리 교착으로 멈추면 로봇이 선 것을 확인하고, 모든 스레드 위치를 파일로 남긴 뒤
++pode_fsm만 끈다. 다시 띄우는 것은 launch가 한다(hang.py의 다시 띄우기 표가 있을 때만).
++
++평소에는 heartbeat와 Nav2 목표 상태만 받는다. odom은 교착이 의심될 때만 받는다."""
++from __future__ import annotations
++
++import json
++import shutil
++import subprocess
++import time
++from dataclasses import fields
++from pathlib import Path
++
++import rclpy
++from action_msgs.msg import GoalStatus, GoalStatusArray
++from action_msgs.srv import CancelGoal
++from nav_msgs.msg import Odometry
++from rclpy.executors import ExternalShutdownException
++from rclpy.node import Node
++from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
++from std_msgs.msg import Header
++
++from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
++from pode_fsm.hang import (
++    HangJudge,
++    HangParams,
++    drop_ticket,
++    fsm_alive,
++    kill_fsm,
++    read_beat,
++    write_ticket,
++)
++
++PERIOD_S = 0.5
++CANCEL_PERIOD_S = 1.0
++CANCEL_TIMEOUT_S = 5.0  # 답이 이만큼 없으면 다시 묻는다
++CLEAR_FRESH_S = 3.0  # 남은 목표가 없다는 답을 이만큼만 믿는다(그 뒤 새 목표가 들어올 수 있다)
++ACTIVE = (GoalStatus.STATUS_ACCEPTED, GoalStatus.STATUS_EXECUTING, GoalStatus.STATUS_CANCELING)
++REPORT_PERIOD_S = 10.0
++
++
++# ---- 스레드 위치 저장 ----
++def save_proc(pid: int, folder: Path) -> int:
++    """/proc에서 읽을 수 있는 것(이름, 상태, 기다리는 자리). gdb가 없거나 실패해도 남는다. 스레드 수를 돌려준다."""
++    lines = []
++    for task in sorted(Path(f"/proc/{pid}/task").iterdir(), key=lambda p: int(p.name)):
++        def read(name, task=task):
++            try:
++                return (task / name).read_text().strip()
++            except OSError:
++                return "?"
++        stat = read("stat").rsplit(")", 1)[-1].split()
++        lines.append(f"{task.name} {read('comm')} state={stat[0] if stat else '?'} "
++                     f"wchan={read('wchan')}")
++    (folder / "threads.txt").write_text("\n".join(lines) + "\n")
++    return len(lines)
++
++
++def start_gdb(pid: int, folder: Path):
++    gdb = shutil.which("gdb")
++    if gdb is None:
++        return None
++    with open(folder / "gdb.txt", "wb") as out:
++        return subprocess.Popen(
++            [gdb, "-p", str(pid), "-batch", "-nx", "-ex", "set pagination off",
++             "-ex", "thread apply all bt 60"],
++            stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
++
++
++# ---- Nav2에 남은 목표 모두 취소 ----
++class CancelAll:
++    """한 액션의 목표를 모두 취소해 달라고 되풀이하고, 남은 목표가 없는지 본다. 서버가 답하지 않으면 남은 것으로 본다."""
++
++    def __init__(self, node: Node, action: str):
++        self._client = node.create_client(CancelGoal, f"{action}/_action/cancel_goal")
++        # 이미 취소 중인 목표는 취소 답의 목록에 나오지 않으므로 상태도 본다
++        self._active = False
++        self._status = node.create_subscription(
++            GoalStatusArray, f"{action}/_action/status", self._on_status,
++            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
++        self._future, self._asked, self._clear_at = None, -CANCEL_PERIOD_S, None
++
++    def _on_status(self, msg: GoalStatusArray) -> None:
++        self._active = any(s.status in ACTIVE for s in msg.status_list)
++
++    def again(self) -> None:
++        self._future, self._clear_at = None, None
++
++    def clear(self, now: float, since: float) -> bool:
++        """since보다 먼저 물은 것의 답은 버리고 다시 묻는다(그 뒤에 새 목표가 들어왔을 수 있다)."""
++        if self._asked < since:
++            self.again()
++        if self._future is not None and self._future.done():
++            answer, self._future = self._future.result(), None
++            none_left = (answer is not None and answer.return_code == answer.ERROR_NONE
++                         and not answer.goals_canceling)
++            self._clear_at = now if none_left else None
++        wait = CANCEL_PERIOD_S if self._future is None else CANCEL_TIMEOUT_S
++        if now - self._asked >= wait and self._client.service_is_ready():
++            self._asked, self._future = now, self._client.call_async(CancelGoal.Request())
++        return (not self._active and self._clear_at is not None
++                and now - self._clear_at <= CLEAR_FRESH_S)
++
++
++class HangWatchNode(Node):
++    def __init__(self, **kwargs):
++        super().__init__("fsm_watch", **kwargs)
++        declare = self.declare_parameter
++        self.robot_id = str(declare("robot_id", self.get_namespace().strip("/") or "pode1").value)
++        self._beat_file = str(declare("beat_file", "").value)
++        if not self._beat_file:
++            raise ValueError("beat_file is empty")
++        self._dump_dir = Path(str(declare("dump_dir", "").value) or Path.home() / ".ros/fsm_hang")
++        self._dump_timeout_s = float(declare("dump_timeout_s", 60.0).value)
++        # 동작 없음으로 뜬 로봇은 바퀴도 odom도 없다: 선 것으로 본다
++        self._no_motion = bool(declare("no_motion", False).value)
++        self._odom_topic = str(declare("odom_topic", "odom").value)
++        self._judge = HangJudge(HangParams(**{
++            f.name: type(f.default)(declare(f.name, f.default).value)
++            for f in fields(HangParams)}))
++        contract = load_contract(str(declare("contract_file", "").value)
++                                 or default_contract_path())
++        self.create_subscription(Header, contract.name("heartbeat"),
++                                 lambda _m: self._judge.heartbeat(time.monotonic()),
++                                 to_ros_qos(contract.qos("heartbeat")))
++        self._pid = 0          # 교착으로 보고 있는 pode_fsm
++        self._gave_up = 0      # 다시 띄우기를 그만둔 pode_fsm
++        self._killed = (0, 0)  # 끈 pode_fsm의 번호와 뜬 때
++        self._odom_sub = None
++        # 의심한 뒤에 만들면 그동안 감시가 멈추고, 상태를 늦게 안다
++        self._cancels = [] if self._no_motion else [
++            CancelAll(self, name) for name in ("follow_path", "navigate_to_pose", "backup")]
++        self._report_at = 0.0
++        self._gdb = None
++        self._dump: str | None = None  # 스레드 위치를 남긴 폴더(못 남겼으면 그 사유)
++        self._info: dict = {}
++        self.create_timer(PERIOD_S, self._tick)
++        self.get_logger().info(f"watching pode_fsm of {self.robot_id} through {self._beat_file}")
++
++    # ---- 0.5 s마다: 판정 → 정지 확인 → 스레드 저장 → 끄기 ----
++    def _tick(self) -> None:
++        now = time.monotonic()
++        beat = read_beat(self._beat_file)
++        alive = beat is not None and fsm_alive(beat)
++        if self._gdb is not None:
++            self._wait_gdb(now)
++            return
++        if beat is not None and (beat.pid, beat.start) == self._killed:
++            return
++        if not self._judge.hung(now, beat, alive):
++            if self._judge.convicted(beat, alive):
++                return  # 통신이 끊겼다 이어지는 중이다. 판정은 둔 채 쉰다
++            self._gave_up = 0
++            if self._pid:
++                self.get_logger().info(f"pode_fsm {self._pid} receives heartbeats again or is gone,"
++                                       " nothing restarted")
++                self._reset()
++            return
++        if self._gave_up == beat.pid and not self._judge.may_restart(now):
++            return
++        if self._pid != beat.pid:
++            self._suspect(now, beat)
++        if self._dump is None:
++            if not self._still(now):
++                return
++            self._save(now, beat)
++            return
++        self._finish(now, beat)
++
++    def _suspect(self, now: float, beat) -> None:
++        self._reset()
++        silent = self._judge.silent_s(now, beat)
++        self.get_logger().error(f"pode_fsm {beat.pid} got no heartbeat for {silent:.1f} s while this"
++                                " node did: it looks hung")
++        if not self._judge.may_restart(now):
++            self._gave_up = beat.pid
++            self.get_logger().error("restarted too often, left as it is: a person has to look")
++            return
++        self._pid, self._report_at, self._gave_up = beat.pid, now, 0
++        for c in self._cancels:
++            c.again()
++        self._info = {"robot": self.robot_id, "pid": beat.pid, "beats": beat.count,
++                      "silent_s": round(silent, 2), "found_at": time.time()}
++        if not self._no_motion:
++            self._odom_sub = self.create_subscription(
++                Odometry, self._odom_topic,
++                lambda m: self._judge.odom(time.monotonic(), m.twist.twist.linear.x,
++                                           m.twist.twist.angular.z), qos_profile_sensor_data)
++
++    def _still(self, now: float) -> bool:
++        if self._pid == 0:
++            return False
++        if self._no_motion:
++            return True
++        # 남은 Nav2 목표를 모두 취소한다: 새 pode_fsm은 옛 목표를 모르므로 남기면 저절로 다시 움직일 수 있다
++        clear = [c.clear(now, self._judge.linked_since) for c in self._cancels]
++        if all(clear) and self._judge.stopped(now):
++            return True
++        if now - self._report_at >= REPORT_PERIOD_S:
++            self._report_at = now
++            self.get_logger().error("pode_fsm looks hung but the robot is not confirmed stopped with"
++                                    " no Nav2 goal left: waiting, not restarting")
++        return False
++
++    def _save(self, now: float, beat) -> None:
++        stamp = time.strftime("%Y%m%d_%H%M%S")
++        folder = self._dump_dir / f"{stamp}_{self.robot_id}_{beat.pid}"
++        self._dump, self._info["stopped_at"], self._info["gdb"] = str(folder), time.time(), "not run"
++        try:
++            folder.mkdir(parents=True, exist_ok=True)
++            self._info["threads"] = save_proc(beat.pid, folder)
++            self._gdb = start_gdb(beat.pid, folder)
++        except OSError as exc:  # 저장을 못 해도 로봇은 되살린다
++            self._dump = f"nowhere, not saved: {exc}"
++            self.get_logger().error(f"could not save threads: {exc}")
++        self._gdb_until = now + self._dump_timeout_s
++        for c in self._cancels:  # 끄기 직전에 남은 목표를 다시 확인한다
++            c.again()
++
++    def _wait_gdb(self, now: float) -> None:
++        code = self._gdb.poll()
++        if code is None and now < self._gdb_until:
++            return
++        if code is None:
++            self._gdb.kill()  # gdb가 끝나면 붙어 있던 프로세스는 풀린다
++            self._gdb.wait()
++        self._info["gdb"] = "timed out" if code is None else f"exit {code}"
++        self._gdb = None
++
++    def _finish(self, now: float, beat) -> None:
++        # 저장하는 사이 다시 움직였으면 설 때까지 기다린다
++        if not self._still(now):
++            return
++        self._info["killed_at"] = time.time()
++        try:
++            write_ticket(self._beat_file, beat.pid, self._judge.silent_s(now, beat), self._dump)
++        except OSError as exc:  # 표가 없으면 launch가 다시 띄우지 않으므로 끄지 않는다
++            if now - self._report_at >= REPORT_PERIOD_S:
++                self._report_at = now
++                self.get_logger().error(f"could not write the restart ticket, not restarting: {exc}")
++            return
++        self.get_logger().error(f"restarting pode_fsm {beat.pid}, threads saved in {self._dump}")
++        if kill_fsm(beat):
++            self._killed = (beat.pid, beat.start)
++            self._judge.restarted(now)
++        else:  # 그사이 스스로 꺼졌다
++            drop_ticket(self._beat_file)
++        try:
++            (Path(self._dump) / "info.json").write_text(json.dumps(self._info, indent=1))
++        except OSError as exc:
++            self.get_logger().error(f"could not save info: {exc}")
++        self._reset()
++
++    def _reset(self) -> None:
++        self._pid, self._dump, self._info = 0, None, {}
++        if self._odom_sub is not None:
++            self.destroy_subscription(self._odom_sub)
++            self._odom_sub = None
++        self._judge.forget_odom()
++
++    def destroy_node(self):
++        if self._gdb is not None:
++            self._gdb.kill()
++        return super().destroy_node()
++
++
++def main(args=None):
++    rclpy.init(args=args)
++    node = HangWatchNode()
++    try:
++        rclpy.spin(node)
++    except (KeyboardInterrupt, ExternalShutdownException):
++        pass
++    finally:
++        node.destroy_node()
++        rclpy.try_shutdown()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/pode/pode_fsm/pode_fsm/node.py b/pode/pode_fsm/pode_fsm/node.py
+index 03ba25f21..542cb8806 100644
+--- a/pode/pode_fsm/pode_fsm/node.py
++++ b/pode/pode_fsm/pode_fsm/node.py
+@@ -3,6 +3,7 @@ from __future__ import annotations
+ 
+ import dataclasses
+ import math
++import os
+ import threading
+ import time
+ import uuid
+@@ -43,6 +44,7 @@ from pode_fsm.costmap import INSCRIBED, Grid, obstacle_on, to_frame
+ from pode_fsm.follow_ros import FollowPathRunner
+ from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
+ from pode_fsm.geometry import pose_here, quaternion_yaw
++from pode_fsm.hang import BeatFile, allow_dump, restart_note, take_ticket
+ from pode_fsm.local_yield import peers_from
+ from pode_fsm.loc_trust import START_RECOVERED, Log
+ from pode_fsm.loc_trust_ros import StartWatch, declare_loc_trust
+@@ -76,6 +78,7 @@ UNKNOWN_BATTERY = -1.0
+ MARKER_PERIOD_S = 0.5
+ START_CHECK_PERIOD_S = 0.5
+ STALE_POSE_LOG_S = 5.0  # 낡은 자세 경고 간격
++RESTART_NOTE_SENDS = 20  # 교착으로 다시 뜬 글을, heartbeat를 받은 뒤(관제와 이어진 뒤) 싣는 횟수
+ ESTOP_CANCEL_PERIOD_S = 0.2
+ 
+ 
+@@ -144,6 +147,8 @@ class PodeFsmNode(Node):
+         # true면 자세가 낡았을 때 빈 자세 대신 마지막 자세를 그때 시각으로 보낸다(LOCALIZING은 그대로)
+         declare("hold_last_pose", False)
+         declare("obstacle_look_m", 0.30)
++        # 교착 감시(hang_watch)에 heartbeat 받은 때를 넘기는 로컬 파일. 비면 끔
++        declare("beat_file", "")
+         declare("map_topic", "map")
+         declare("keepout_mask_topic", "keepout_filter_mask")
+         declare("order_markers_topic", "order_markers")
+@@ -212,6 +217,16 @@ class PodeFsmNode(Node):
+         self._detail = ("", -math.inf)
+         self._start_note = ""  # 시작 자리 의심 중 detail에 계속 싣는 글
+         self._peer_xy: list[tuple[float, float]] = []
++        # 교착 감시용 heartbeat 기록. 교착으로 다시 떴으면 detail로 관제에 알린다
++        beat_file = str(get("beat_file").value)
++        self._beat_file = BeatFile(beat_file) if beat_file else None
++        if beat_file:
++            allow_dump(os.getppid())
++        ticket = take_ticket(beat_file) if beat_file else None
++        self._restart_note = restart_note(ticket) if ticket is not None else ""
++        self._restart_sends = RESTART_NOTE_SENDS
++        if self._restart_note:
++            self.get_logger().warn(self._restart_note)
+ 
+         # ---- TF, 발행자, 구독자 만들기 ----
+         self._tf = Buffer()
+@@ -443,7 +458,10 @@ class PodeFsmNode(Node):
+     # ---- 하트비트, 상대 로봇, 속도, 코스트맵, 배터리 구독 콜백 ----
+     def _on_heartbeat(self, _msg) -> None:
+         with self._lock:
+-            self._fsm.heartbeat(time.monotonic())
++            now = time.monotonic()
++            self._fsm.heartbeat(now)
++            if self._beat_file is not None:
++                self._beat_file.mark(now)
+ 
+     # ---- 비상정지: tick을 기다리지 않고 그 자리에서 멈춘다 ----
+     def _on_estop(self, msg: EStop) -> None:
+@@ -893,11 +911,18 @@ class PodeFsmNode(Node):
+                 msg.detail = text
+             if self._start_note:
+                 msg.detail = self._start_note
++            if self._restart_note:
++                msg.detail = self._restart_note
+             if state == RobotState.STATE_ERROR:
+                 msg.detail = f"FORCED {admin.error}"
+             if state == RobotState.STATE_ESTOP and not self._fsm.located():
+                 # 상태 칸은 ESTOP이 차지하므로 자세를 믿지 못함은 detail로 알린다
+                 pose, msg.detail = None, RobotState.STATE_LOCALIZING
++            if (self._restart_note and msg.detail == self._restart_note
++                    and self._beat_file.fresh(time.monotonic())):
++                self._restart_sends -= 1
++                if self._restart_sends <= 0:
++                    self._restart_note = ""
+         seen = self._obstacle_ahead(pose) if state == RobotState.STATE_BLOCKED else None
+         if seen is not None and fresh:
+             msg.obstacle_x, msg.obstacle_y = float(seen[0]), float(seen[1])
+diff --git a/pode/pode_fsm/setup.py b/pode/pode_fsm/setup.py
+index 8f05e90f9..381d6469a 100644
+--- a/pode/pode_fsm/setup.py
++++ b/pode/pode_fsm/setup.py
+@@ -16,5 +16,6 @@ setup(
+     zip_safe=True,
+     entry_points={'console_scripts': [
+         'pode_fsm_node = pode_fsm.node:main',
++        'pode_fsm_watch = pode_fsm.hang_watch:main',
+     ]},
+ )
+diff --git a/pode/pode_fsm/test/test_hang.py b/pode/pode_fsm/test/test_hang.py
+new file mode 100644
+index 000000000..c730d238f
+--- /dev/null
++++ b/pode/pode_fsm/test/test_hang.py
+@@ -0,0 +1,201 @@
++"""pode_fsm 교착 감시의 판정과 파일(ROS 없음). 진짜 교착으로 보는 것은 실험 기록에 있다."""
++import math
++import os
++import signal
++import subprocess
++import sys
++import time
++from pathlib import Path
++
++import pytest
++from pode_fsm.hang import (
++    LINE,
++    RESTARTED,
++    Beat,
++    BeatFile,
++    HangJudge,
++    HangParams,
++    fsm_alive,
++    kill_fsm,
++    read_beat,
++    read_ticket,
++    restart_note,
++    start_of,
++    take_ticket,
++    write_ticket,
++)
++
++
++def beats(judge, start, end, step=0.5):
++    t = start
++    while t <= end + 1e-9:
++        judge.heartbeat(t)
++        t += step
++
++
++# ---- 기록 파일 ----
++def test_beat_file_round_trip_and_replacement(tmp_path):
++    path = tmp_path / "beat"
++    old = BeatFile(path, pid=11, start=5)
++    assert read_beat(path) == Beat(11, 0, 0.0, 5)
++    old.mark(12.5)
++    old.mark(13.25)
++    assert read_beat(path) == Beat(11, 2, 13.25, 5)
++    new = BeatFile(path, pid=22, start=6)
++    old.mark(99.0)  # 옛 프로그램이 늦게 써도 새 파일은 그대로다
++    assert read_beat(path) == Beat(22, 0, 0.0, 6)
++    assert path.stat().st_size == LINE
++    old.close()
++    new.close()
++
++
++@pytest.mark.parametrize("text", ["", "11 5 2 13.25", "11 5 2 13.25 00000000", "x"])
++def test_a_missing_or_torn_line_is_not_a_beat(tmp_path, text):
++    path = tmp_path / "beat"
++    assert read_beat(path) is None
++    path.write_text(text)
++    assert read_beat(path) is None
++
++
++def dummy(name="pode_fsm_node"):
++    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", name])
++    # 막 띄운 프로세스는 잠깐(바쁜 PC에서 수십 ms) 명령줄이 비어 보인다
++    until = time.monotonic() + 5.0
++    while name.encode() not in Path(f"/proc/{p.pid}/cmdline").read_bytes():
++        assert time.monotonic() < until
++        time.sleep(0.001)
++    return p
++
++
++def test_the_beat_file_names_this_process_by_default(tmp_path):
++    f = BeatFile(tmp_path / "beat")
++    beat = read_beat(tmp_path / "beat")
++    assert (beat.pid, beat.start) == (os.getpid(), start_of(os.getpid())) and beat.start > 0
++    f.close()
++
++
++def test_only_the_same_running_pode_fsm_counts_as_alive():
++    me = Beat(os.getpid(), 1, 0.0, start_of(os.getpid()))
++    assert not fsm_alive(me)  # 번호는 살아 있지만 pode_fsm이 아니다
++    p = dummy()
++    try:
++        beat = Beat(p.pid, 1, 0.0, start_of(p.pid))
++        assert fsm_alive(beat)
++        assert not fsm_alive(beat._replace(start=beat.start - 1))  # 번호가 다시 쓰였다
++    finally:
++        p.kill()
++        p.wait()
++    assert not fsm_alive(beat)
++
++
++def test_kill_fsm_kills_only_the_process_it_judged():
++    p = dummy()
++    try:
++        beat = Beat(p.pid, 1, 0.0, start_of(p.pid))
++        assert not kill_fsm(beat._replace(start=beat.start - 1)) and p.poll() is None
++        assert kill_fsm(beat) and p.wait(5) == -signal.SIGKILL
++        assert not kill_fsm(beat)
++    finally:
++        p.kill()
++        p.wait()
++
++
++# ---- 판정 ----
++def test_hung_only_when_the_watcher_still_receives():
++    j = HangJudge()
++    beats(j, 0.0, 14.0)
++    beat = Beat(1, 20, 10.0, 5)
++    assert not j.hung(14.5, beat, True)  # 4.5 s
++    beats(j, 14.5, 15.0)
++    assert j.hung(15.0, beat, True)
++    assert not j.hung(15.0, beat, False)  # 이미 꺼졌다
++
++
++def test_a_lost_link_is_not_a_hang():
++    """둘 다 못 받으면 통신 두절이다."""
++    j = HangJudge()
++    beats(j, 0.0, 10.0)
++    for now in (12.0, 20.0, 100.0):
++        assert not j.hung(now, Beat(1, 20, 10.0, 5), True)
++
++
++def test_a_gap_after_the_verdict_pauses_but_does_not_clear_it():
++    """감시가 스스로 멈췄거나 관제가 잠깐 늦어도, pode_fsm이 heartbeat를 받지 못했으면 판정은 그대로다."""
++    j = HangJudge()
++    beat = Beat(1, 20, 10.0, 5)
++    beats(j, 0.0, 15.0)
++    assert j.hung(15.2, beat, True) and j.convicted(beat, True)
++    assert not j.hung(17.0, beat, True) and j.convicted(beat, True)  # 끊긴 동안은 쉰다
++    beats(j, 18.0, 22.5)
++    assert not j.hung(22.9, beat, True)
++    beats(j, 23.0, 23.0)
++    assert j.hung(23.0, beat, True)
++    heard = beat._replace(count=21, at=23.1)
++    assert not j.convicted(heard, True) and not j.hung(23.2, heard, True)
++
++
++def test_after_a_lost_link_the_fsm_gets_time_to_find_the_fleet_again():
++    j = HangJudge()
++    beats(j, 0.0, 10.0)
++    beats(j, 60.0, 89.0)
++    beat = Beat(1, 20, 10.0, 5)
++    assert not j.hung(89.5, beat, True)
++    beats(j, 89.5, 90.0)
++    assert j.hung(90.0, beat, True)
++
++
++def test_a_fsm_that_never_received_or_has_no_file_is_not_judged():
++    j = HangJudge()
++    beats(j, 0.0, 100.0)
++    assert not j.hung(100.0, Beat(1, 0, 0.0, 5), True)
++    assert not j.hung(100.0, None, False)
++
++
++def test_a_watcher_that_never_received_does_not_judge():
++    assert not HangJudge().hung(100.0, Beat(1, 5, 10.0, 5), True)
++
++
++def test_stopped_needs_fresh_and_continuous_stillness():
++    j = HangJudge()
++    assert not j.stopped(0.0)  # odom이 없으면 섰다고 하지 않는다
++    for i in range(11):
++        j.odom(i * 0.1, 0.0, 0.0)
++    assert j.stopped(1.0)
++    assert not j.stopped(1.6)  # 낡음
++    j.odom(1.6, 0.0, 0.0)  # 끊겼다 이어지면 처음부터 센다
++    assert not j.stopped(1.7)
++    for i in range(12):
++        j.odom(1.7 + i * 0.1, 0.0, 0.0)
++    assert j.stopped(2.8)
++    j.odom(2.9, 0.05, 0.0)
++    assert not j.stopped(2.9)
++    j.odom(3.0, 0.0, 0.2)
++    assert not j.stopped(3.0)
++
++
++@pytest.mark.parametrize("v, w", [(math.nan, 0.0), (0.0, math.nan), (math.inf, 0.0)])
++def test_a_speed_that_is_not_a_number_is_not_standing_still(v, w):
++    j = HangJudge()
++    for i in range(20):
++        j.odom(i * 0.1, v, w)
++    assert not j.stopped(1.9)
++
++
++def test_restarts_are_limited_within_the_window():
++    j = HangJudge(HangParams(restart_max=2, restart_window_s=100.0))
++    for t in (0.0, 10.0):
++        assert j.may_restart(t)
++        j.restarted(t)
++    assert not j.may_restart(50.0)
++    assert j.may_restart(105.0)
++
++
++# ---- 다시 띄우기 표 ----
++def test_the_ticket_is_taken_once_and_becomes_the_note(tmp_path):
++    path = tmp_path / "beat"
++    assert take_ticket(path) is None
++    write_ticket(path, 4827, 5.24, "/tmp/x")
++    assert read_ticket(path)["pid"] == 4827
++    note = restart_note(take_ticket(path))
++    assert note.startswith(RESTARTED) and "4827" in note and "/tmp/x" in note
++    assert take_ticket(path) is None
+diff --git a/pode/pode_fsm/test/test_launch.py b/pode/pode_fsm/test/test_launch.py
+index 3c6e876cc..927e807b0 100644
+--- a/pode/pode_fsm/test/test_launch.py
++++ b/pode/pode_fsm/test/test_launch.py
+@@ -84,3 +84,68 @@ def test_the_cpu_switches_are_off_by_default_and_reach_the_node():
+ def test_hold_last_pose_is_off_by_default_and_reaches_the_node():
+     assert defaults()["hold_last_pose"] == "false"
+     assert '"hold_last_pose": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
++
++
++# ---- 교착 감시(fsm_watch) ----
++def _load():
++    spec = importlib.util.spec_from_file_location("pode_fsm_launch", LAUNCH)
++    module = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(module)
++    return module
++
++
++def _started(watch: str):
++    """launch가 실제로 만드는 것: (실행 파일 이름들, 이벤트 처리기 수, beat 파일 자리)."""
++    module, context = _load(), launch.LaunchContext()
++    context.launch_configurations.update({**defaults(), "fsm_watch": watch})
++    out = []
++    for action in module.generate_launch_description().entities:
++        if isinstance(action, launch.actions.OpaqueFunction):
++            for made in action.execute(context) or []:
++                if isinstance(made, launch.actions.SetLaunchConfiguration):
++                    made.execute(context)
++                out.append(made)
++    nodes = [a.node_executable for a in out if hasattr(a, "node_executable")]
++    handlers = [a for a in out if isinstance(a, launch.actions.RegisterEventHandler)]
++    return nodes, len(handlers), context.launch_configurations["fsm_beat_file"]
++
++
++def test_the_hang_watch_is_off_by_default_and_adds_nothing():
++    assert defaults()["fsm_watch"] == "false"
++    assert _started("false") == (["pode_fsm_node"], 0, "")
++
++
++def test_the_hang_watch_adds_one_watcher_and_one_exit_handler():
++    nodes, handlers, beat = _started("true")
++    assert nodes == ["pode_fsm_node", "pode_fsm_watch"] and handlers == 1
++    assert beat.startswith("/dev/shm/pode_fsm_") and beat.endswith("_pode1")
++
++
++def test_only_a_ticket_for_the_dead_process_restarts_it(tmp_path):
++    """그냥 꺼진 것(오류, 사람이 끈 것)은 지금처럼 꺼진 채로 둔다."""
++    from types import SimpleNamespace
++
++    from pode_fsm.hang import write_ticket
++    beat = tmp_path / "beat"
++    again, context = _load()._again(str(beat)), launch.LaunchContext()
++    event = SimpleNamespace(pid=11, cmd=["pode_fsm_node", "--ros-args"], cwd=None, env=None,
++                            returncode=-9)
++    assert again(event, context) is None
++    write_ticket(beat, 12, 5.0, "x")
++    assert again(event, context) is None
++    write_ticket(beat, 11, 5.0, "x")
++    event.returncode = 1  # 표를 쓴 뒤 감시가 끄기 전에 스스로 꺼졌다
++    assert again(event, context) is None
++    event.returncode = -9
++    made = again(event, context)
++    assert [type(a).__name__ for a in made] == ["RegisterEventHandler", "ExecuteProcess"]
++    context._set_is_shutdown(True)
++    assert again(event, context) is None
++
++
++def test_a_ticket_left_by_an_earlier_run_is_removed_at_launch(tmp_path, monkeypatch):
++    from pode_fsm.hang import read_ticket, write_ticket
++    _, _, beat = _started("true")
++    write_ticket(beat, 11, 5.0, "x")
++    _started("true")
++    assert read_ticket(beat) is None
+diff --git a/pode/pode_fsm/test/test_ros_hang_watch.py b/pode/pode_fsm/test/test_ros_hang_watch.py
+new file mode 100644
+index 000000000..5fd3fd3c9
+--- /dev/null
++++ b/pode/pode_fsm/test/test_ros_hang_watch.py
+@@ -0,0 +1,288 @@
++"""교착 감시 노드: heartbeat · odom · Nav2 취소 응답을 흉내 내고, pode_fsm 자리에는 빈 프로세스를 둔다.
++진짜 교착으로 보는 것은 실험 기록에 있다."""
++import json
++import subprocess
++import sys
++import threading
++import time
++
++import pytest
++
++pytest.importorskip("rclpy")
++pytest.importorskip("fleet_interfaces.msg")
++pytest.importorskip("nav2_msgs.action")
++
++from action_msgs.msg import GoalInfo, GoalStatus, GoalStatusArray  # noqa: E402
++from action_msgs.srv import CancelGoal  # noqa: E402
++from conftest import CONTRACT, wait_until  # noqa: E402
++from nav_msgs.msg import Odometry  # noqa: E402
++from pode_fsm import hang_watch  # noqa: E402
++from pode_fsm.contract import load_contract, to_ros_qos  # noqa: E402
++from pode_fsm.hang import BeatFile, read_ticket, start_of  # noqa: E402
++from rclpy.node import Node  # noqa: E402
++from rclpy.qos import DurabilityPolicy, QoSProfile  # noqa: E402
++from std_msgs.msg import Header  # noqa: E402
++
++LOST_S = 1.5
++
++
++class World(Node):
++    """관제와 Nav2 자리: heartbeat와 odom을 내고 취소 요청에 답한다."""
++
++    def __init__(self, servers=("follow_path", "navigate_to_pose", "backup")):
++        super().__init__("world")
++        contract = load_contract(str(CONTRACT))
++        self.beating, self.speed, self.active, self.answers = True, 0.0, set(), True
++        self.delay_s = 0.0
++        self.asked = []
++        self.release = threading.Event()
++        self._beat = self.create_publisher(Header, contract.name("heartbeat"),
++                                           to_ros_qos(contract.qos("heartbeat")))
++        self._odom = self.create_publisher(Odometry, "/pode1/odom", 10)
++        self.create_timer(0.2, lambda: self.beating and self._beat.publish(Header()))
++        self.create_timer(0.05, self._tick)
++        from rclpy.callback_groups import ReentrantCallbackGroup
++        group = ReentrantCallbackGroup()
++        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
++        self._status = {name: self.create_publisher(
++            GoalStatusArray, f"/pode1/{name}/_action/status", latched) for name in servers}
++        for name in servers:
++            self.create_service(CancelGoal, f"/pode1/{name}/_action/cancel_goal",
++                                lambda q, r, name=name: self._cancel(name, r),
++                                callback_group=group)
++
++    def _tick(self):
++        msg = Odometry()
++        msg.twist.twist.linear.x = self.speed
++        self._odom.publish(msg)
++
++    def status(self, name, code):
++        self._status[name].publish(GoalStatusArray(status_list=[GoalStatus(status=code)]))
++
++    def _cancel(self, name, response):
++        self.asked.append(name)
++        time.sleep(self.delay_s)
++        if not self.answers:
++            self.release.wait(20.0)
++        if name in self.active:
++            response.goals_canceling = [GoalInfo()]
++        return response
++
++
++@pytest.fixture
++def scene(harness, tmp_path, monkeypatch):
++    """돌고 있는 감시와, heartbeat를 받다가 멈춘 pode_fsm 자리의 프로세스."""
++    monkeypatch.setattr(hang_watch, "start_gdb", lambda *_a: None)
++    made = []
++
++    def dummy():
++        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "pode_fsm_node"])
++        made.append(p)
++        beat = BeatFile(tmp_path / "beat", pid=p.pid, start=start_of(p.pid))
++        beat.mark(time.monotonic())
++        return p, beat
++
++    def begin(servers=("follow_path", "navigate_to_pose", "backup"), **params):
++        world = harness.add(World(servers))
++        p, beat = dummy()
++        from rclpy.parameter import Parameter
++        values = {"beat_file": str(tmp_path / "beat"), "dump_dir": str(tmp_path / "hang"),
++                  "contract_file": str(CONTRACT), "lost_s": LOST_S, "after_gap_s": 6.0, **params}
++        watch = harness.add(hang_watch.HangWatchNode(
++            namespace="/pode1", parameter_overrides=[Parameter(k, value=v)
++                                                     for k, v in values.items()]))
++        # 감시가 heartbeat를 받기 시작한 뒤에 pode_fsm이 마지막으로 받은 것으로 둔다
++        assert wait_until(lambda: watch._judge._last is not None, 10.0)
++        beat.mark(time.monotonic())
++        return world, watch, p, beat
++
++    begin.dummy = dummy
++    yield begin
++    for node in harness.nodes:
++        if isinstance(node, World):
++            node.release.set()
++    for p in made:
++        p.kill()
++        p.wait()
++
++
++def test_it_waits_for_standing_then_saves_threads_and_kills_only_the_fsm(scene, tmp_path):
++    world, _, p, _ = scene()
++    world.speed = 0.1
++    time.sleep(LOST_S + 2.5)
++    assert p.poll() is None  # 움직이는 동안은 끄지 않는다
++    world.speed = 0.0
++    assert wait_until(lambda: p.poll() == -9, 8.0)
++    assert {"follow_path", "navigate_to_pose", "backup"} <= set(world.asked)
++    folder = next((tmp_path / "hang").iterdir())
++    info = json.loads((folder / "info.json").read_text())
++    assert info["pid"] == p.pid and info["threads"] == 1
++    assert len((folder / "threads.txt").read_text().splitlines()) == 1
++    assert read_ticket(tmp_path / "beat")["pid"] == p.pid
++
++
++def test_it_does_not_restart_while_nav2_still_has_a_goal(scene):
++    """장애물 앞에 잠깐 선 목표가 남으면 새 pode_fsm이 뜬 뒤 저절로 다시 움직일 수 있다."""
++    world, _, p, _ = scene()
++    world.active.add("follow_path")
++    time.sleep(LOST_S + 3.5)
++    assert p.poll() is None and world.asked.count("follow_path") >= 2
++    world.active.clear()
++    assert wait_until(lambda: p.poll() == -9, 8.0)
++
++
++def test_it_does_not_restart_when_nav2_never_answers_the_cancel(scene):
++    world, _, p, _ = scene()
++    world.answers = False
++    time.sleep(LOST_S + 7.0)
++    assert p.poll() is None and world.asked
++
++
++def test_a_goal_that_is_still_canceling_is_a_goal_left(scene):
++    """이미 취소 중인 목표는 취소 답의 목록에 다시 나오지 않는다. 상태 토픽으로 본다."""
++    world, _, p, _ = scene()
++    world.status("follow_path", GoalStatus.STATUS_CANCELING)
++    time.sleep(LOST_S + 3.5)
++    assert p.poll() is None and world.asked
++    world.status("follow_path", GoalStatus.STATUS_CANCELED)
++    assert wait_until(lambda: p.poll() == -9, 8.0)
++
++
++def test_a_goal_accepted_after_the_first_answer_is_seen(scene):
++    world, _, p, _ = scene()
++    world.speed = 0.1
++    assert wait_until(lambda: world.asked.count("backup") >= 2, 8.0)  # 남은 목표가 없다는 답을 받았다
++    world.active.add("backup")
++    time.sleep(1.5)
++    world.speed = 0.0
++    time.sleep(3.0)
++    assert p.poll() is None
++    world.active.clear()
++    assert wait_until(lambda: p.poll() == -9, 8.0)
++
++
++def test_slow_cancel_answers_are_still_counted(scene):
++    world, _, p, _ = scene()
++    world.delay_s = 1.6
++    assert wait_until(lambda: p.poll() == -9, 20.0)
++
++
++def test_a_server_it_cannot_reach_may_still_hold_a_goal(scene):
++    _, _, p, _ = scene(servers=("follow_path", "navigate_to_pose"))
++    time.sleep(LOST_S + 7.0)
++    assert p.poll() is None
++
++
++def test_a_new_fsm_with_the_number_of_the_killed_one_is_watched(scene):
++    _, watch, p, _ = scene()
++    watch._killed = (p.pid, start_of(p.pid) - 1)
++    assert wait_until(lambda: p.poll() == -9, 10.0)
++
++
++def test_a_stall_of_the_watcher_does_not_withdraw_the_verdict(scene, monkeypatch):
++    """12-23 실험: 의심한 순간 스스로 1.6 s 멈춰 판정을 풀고 after_gap_s를 다시 기다렸다."""
++    _, watch, p, _ = scene(after_gap_s=30.0)
++    real = watch._suspect
++
++    def slow(now, beat):
++        real(now, beat)
++        time.sleep(2.0)
++    monkeypatch.setattr(watch, "_suspect", slow)
++    assert wait_until(lambda: p.poll() == -9, 12.0)
++
++
++@pytest.mark.parametrize("step", ["_suspect", "_save"])
++def test_an_answer_from_before_a_lost_link_is_not_used(scene, monkeypatch, step):
++    """끊기기 전에 물은 취소의 답은, 그사이 새 목표가 들어왔을 수 있으므로 버리고 다시 묻는다."""
++    world, watch, p, _ = scene(after_gap_s=30.0)
++    real, passed = getattr(watch, step), threading.Event()
++
++    def hold(now, beat):  # 이 단계 뒤에 묻는 취소에는 끊긴 동안에야 답한다
++        real(now, beat)
++        world.answers = False
++        time.sleep(0.3)  # 이 단계 전에 물은 것이 닿은 뒤부터 센다
++        world.asked.clear()
++        passed.set()
++    monkeypatch.setattr(watch, step, hold)
++    assert passed.wait(10.0) and wait_until(lambda: len(set(world.asked)) == 3, 5.0)
++    world.beating = False
++    time.sleep(2.0)
++    world.release.set()  # 남은 목표가 없다는 답
++    time.sleep(0.5)
++    monkeypatch.undo()
++    monkeypatch.setattr(hang_watch, "start_gdb", lambda *_a: None)
++    world.active.add("follow_path")
++    asked, world.beating = len(world.asked), True
++    saved = watch._dump
++    assert (saved is not None) == (step == "_save")
++    time.sleep(LOST_S + 2.5)
++    assert p.poll() is None and watch._dump == saved  # 다음 단계로 가지 않았다
++    assert len(world.asked) > asked
++    world.active.clear()
++    assert wait_until(lambda: p.poll() == -9, 8.0)
++
++
++def test_a_lost_link_restarts_nothing(scene, tmp_path):
++    world, _, p, _ = scene()
++    world.beating = False
++    time.sleep(LOST_S + 3.0)
++    assert p.poll() is None
++    world.beating = True  # 다시 이어진 뒤에는 after_gap_s 동안 기다린다
++    time.sleep(3.0)
++    assert p.poll() is None and read_ticket(tmp_path / "beat") is None
++
++
++def test_a_dump_folder_that_cannot_be_made_does_not_stop_the_watch(scene, tmp_path):
++    (tmp_path / "hang").write_text("not a folder")
++    _, _, p, _ = scene()
++    assert wait_until(lambda: p.poll() == -9, 10.0)
++    assert "not saved" in read_ticket(tmp_path / "beat")["dump"]
++
++
++def test_a_ticket_that_cannot_be_written_kills_nothing(scene, monkeypatch):
++    def refuse(*_a):
++        raise OSError("no space")
++    monkeypatch.setattr(hang_watch, "write_ticket", refuse)
++    _, watch, p, _ = scene()
++    time.sleep(LOST_S + 3.5)  # 표 없이 끄면 아무도 다시 띄우지 않는다
++    assert p.poll() is None
++    monkeypatch.undo()
++    monkeypatch.setattr(hang_watch, "start_gdb", lambda *_a: None)
++    assert wait_until(lambda: p.poll() == -9, 10.0)
++
++
++def test_after_the_restart_limit_it_judges_again_when_the_window_has_passed(scene):
++    _, watch, p, _ = scene(restart_max=1, restart_window_s=12.0)
++    assert wait_until(lambda: p.poll() == -9, 8.0)
++    p2, _ = scene.dummy()
++    time.sleep(LOST_S + 3.0)
++    assert p2.poll() is None  # 한도에 걸려 그대로 둔다
++    assert wait_until(lambda: p2.poll() == -9, 14.0)
++
++
++def test_the_restarted_fsm_tells_the_fleet_until_it_has_been_heard(harness, tmp_path):
++    """관제와 이어진(heartbeat를 받은) 뒤부터 세어 싣는다. 시작 자리 의심 글에 가리지 않는다."""
++    from pode_fsm.hang import RESTARTED, read_beat, write_ticket
++    from pode_fsm.node import RESTART_NOTE_SENDS, PodeFsmNode
++    from probe import Probe
++    path = tmp_path / "beat"
++    write_ticket(path, 4827, 5.2, "/x")
++    probe = harness.add(Probe(beat_hz=5.0))
++    probe.beating = False
++    fsm = harness.add(PodeFsmNode(parameter_overrides=harness.params(
++        robot_id="pode1", contract_file=str(CONTRACT), beat_file=str(path))))
++    fsm._start_note = "START_POSE_SUSPECT score=0.1"
++
++    def notes():
++        return [s.detail for _, s in list(probe.states)]
++    assert wait_until(lambda: len(notes()) >= RESTART_NOTE_SENDS + 10, 20.0)
++    assert notes()[-1].startswith(RESTARTED) and read_ticket(path) is None
++    assert read_beat(path).count == 0
++    # 몇 번 닿고 다시 끊기면 아직 다 알리지 못한 것이다
++    assert wait_until(lambda: probe._beat.publish(Header()) or read_beat(path).count > 0, 10.0)
++    seen = len(notes())
++    assert wait_until(lambda: len(notes()) >= seen + RESTART_NOTE_SENDS + 10, 20.0)
++    assert notes()[-1].startswith(RESTARTED)
++    probe.beating = True
++    assert wait_until(lambda: notes()[-1].startswith("START_POSE_SUSPECT"), 20.0)
++    assert read_beat(path).count > 0
+diff --git a/tools/real_pode/README.md b/tools/real_pode/README.md
+index 2c8e8cdf8..3e8679f41 100644
+--- a/tools/real_pode/README.md
++++ b/tools/real_pode/README.md
+@@ -10,7 +10,7 @@
+ | `real_pode.launch.py` | 제조사 bringup(`/<ns>` 안, `/tf` remap), `cmd_watchdog.py`, `pode_nav_config` `nav2.launch.py`, `pode_fsm`을 띄운다. 프로세스 하나라도 끝나면 전체를 내린다. 이 규칙은 프로세스만 본다: Nav2 노드는 컨테이너 한 프로세스 안의 컴포넌트라, 컴포넌트 하나가 뜨지 못해도 launch는 계속된다. 달리기 전에 기록에서 "Failed to load"나 lifecycle이 active가 되지 못한 노드가 없는지 본다 |
+ | `cmd_watchdog.py` | 움직이는 cmd_vel이 0.4 s 넘게 새로 오지 않으면 속도 0을 보낸다(0.05 s 타이머로 보므로 마지막 움직이는 명령에서 약 0.40~0.45 s 뒤). 제조사 bringup은 마지막 명령을 끝없이 지킨다 |
+ | `make_params.py --speed S --out DIR` | 저장소의 `nav2_params.yaml`과 `avoidance.yaml`을 베끼고 앞으로 가는 속도(FollowPath, FollowPathThrough, FollowPathGoal)만 S로 바꾼다. 0 < S ≤ 단일 출처(`pode_nav_config/params/nav_speed.yaml`, 0.12)를 반올림 전에 보고, 소수 넷째 자리로 반올림해 쓴다(반올림해서 0이 되는 값은 거부). 비교용 MPPI(FollowPathMPPI)는 실물 controller 목록에 없어 뜨지 않는다(로봇에 nav2_mppi_controller가 없어도 Nav2가 뜬다, 사용자 결정 2026-11-22). FollowPathReverse(0.05)는 그대로. 또 기본으로 고정 경로 컨트롤러 셋(FollowPath, FollowPathThrough, FollowPathReverse)의 `use_collision_detection`을 false로 쓰고, `--fixed-line-check`를 주면 true로 쓴다(마당 goal FollowPathGoal의 검사는 원본 값 그대로다. 저장소 원본은 true) |
+-| `start.sh NS X Y YAW [SPEED]` | `params/`를 다시 만들고(SPEED 기본 0.12) launch를 뒤에서 띄운다. 기록은 `logs/launch_*.log`, 프로세스 그룹은 `logs/launch.pid`. `logs/start.lock`(flock)으로 동시에 두 번 시작하지 않는다. 5 s 안에 pid 파일이 생기지 않으면 그 launch에 TERM을 보내고 약 2 s 기다린 뒤 실패로 끝난다(그래도 남아 있으면 그렇다고 알린다. KILL은 쓰지 않는다). Nav2 goal 길 유지 노드(`pode_plan_keep`, 경로 뒤집힘 해결안 A)와 `_goal_keep` 행동 트리를 기본으로 쓴다(11-26부터). 로봇마다 프로세스 하나(DDS 참여자 하나)가 늘고 그 노드가 전역 비용 지도를 받는다. 끄려면 `PLAN_KEEP=0 start.sh ...`(launch에 `plan_keep:=false`를 넘김). 길 유지 노드의 시간 조건(막힘 `hold_s` · 되돌아감 `return_s` · 막힌 자리 `memory_s`, `pode/pode_plan_keep/README.md`)은 기본 꺼짐이고 `KEEP_TIMED=1 start.sh ...`로 켠다(launch에 `plan_keep_timed:=true`. `PLAN_KEEP=0`과 함께는 거절). MPPI 계산 시간 측정은 `MPPI=1 start.sh ...`(`mppi_timed:=true`, Nav2 goal을 FollowPathMPPI L1 + TimingShim으로. `CLEANER=1`과 함께는 거절. 순서는 `docs/mppi_real_measure_2026-12-01.md`). 통로 먼저는 `AISLE_FIRST=1 start.sh ...`(`aisle_first:=true`, 기본 끔: 전역 장애물 층을 끈 채 통로로 가 보고 5 s 동안 0.05 m 못 가면 켜서 돌아간다. 로봇마다 프로세스 하나가 는다. `pode/pode_aisle_first/README.md`). 통로 가운데 맞추기는 `RPP_CENTER=1 start.sh ...`(`rpp_center:=true`, 기본 끔, 운반 로봇만: 좁은 통로에서 고정 경로 RPP가 라이다로 잰 양쪽 벽 가운데로 달린다. `pode/pode_rpp_center/README.md`). 길 만들기 실패 재시도는 `PLAN_FAIL_RETRY=1 start.sh ...`(`plan_fail_retry:=true`, 기본 끔, 운반 로봇만: Nav2가 이어서 두 번 길을 못 만들면 선 칸이 막혔을 때 최대 0.10 m 물러나고(뒤가 좁아 거절되면 0.04 m까지 줄여 다시 청한다), 아니면 3 s 기다렸다 다시 짠다. 최대 3번 기다린 뒤에는 막힘을 알린다. `results/2026-12-16/plan_fail_retry`). joint_state_publisher 끄기는 `NO_JSP=1 start.sh ...`(`joint_state_publisher:=false`, 기본 켬: 제조사 bringup을 jsp만 빼고 펼쳐 바퀴 · 캐스터 프레임 4개만 빠진다. 청소 로봇도 받고 `NO_MOTION=1`과는 거절). CPU 줄이기 스위치(모두 기본 끔, 청소 로봇도 받음): `NO_JOINT_STATES=1`(`NO_JSP=1`과 함께만. bringup의 joint_states를 안 듣는 이름으로 돌려 빈 tf를 없앰), `POSE_RELAY=1`(C++ `pode_pose_relay`가 /tf · odom을 받아 `pose_relay`로 묶어 내고 pode_fsm · aisle_first가 그것을 들음), `FSM_LEAN=1`(pode_fsm의 제어 · 상태 · 마커를 타이머 하나로), `WATCHDOG_CPP=1`(cmd_vel 감시를 C++ `pode_cmd_watchdog`로. 한도 0.4 s · 주기 0.05 s는 같음), `NAV_LEAN=1`(Nav2 bond 토픽을 lifecycle manager마다 나누고 노드 박동을 0.1 → 0.5 s로. 노드가 죽은 것을 4.0 s 안에 아는 감시는 그대로). 패키지가 빌드돼 있지 않으면 띄우지 않고 1로 끝난다. 마지막 자세 보내기는 `POSE_HOLD=1 start.sh ...`(`hold_last_pose:=true`, 기본 끔, 청소 로봇도 받음: 자세가 낡으면 빈 자세 대신 마지막 자세를 그때 시각으로 알린다. `results/2026-12-17/pose_hold`) |
++| `start.sh NS X Y YAW [SPEED]` | `params/`를 다시 만들고(SPEED 기본 0.12) launch를 뒤에서 띄운다. 기록은 `logs/launch_*.log`, 프로세스 그룹은 `logs/launch.pid`. `logs/start.lock`(flock)으로 동시에 두 번 시작하지 않는다. 5 s 안에 pid 파일이 생기지 않으면 그 launch에 TERM을 보내고 약 2 s 기다린 뒤 실패로 끝난다(그래도 남아 있으면 그렇다고 알린다. KILL은 쓰지 않는다). Nav2 goal 길 유지 노드(`pode_plan_keep`, 경로 뒤집힘 해결안 A)와 `_goal_keep` 행동 트리를 기본으로 쓴다(11-26부터). 로봇마다 프로세스 하나(DDS 참여자 하나)가 늘고 그 노드가 전역 비용 지도를 받는다. 끄려면 `PLAN_KEEP=0 start.sh ...`(launch에 `plan_keep:=false`를 넘김). 길 유지 노드의 시간 조건(막힘 `hold_s` · 되돌아감 `return_s` · 막힌 자리 `memory_s`, `pode/pode_plan_keep/README.md`)은 기본 꺼짐이고 `KEEP_TIMED=1 start.sh ...`로 켠다(launch에 `plan_keep_timed:=true`. `PLAN_KEEP=0`과 함께는 거절). MPPI 계산 시간 측정은 `MPPI=1 start.sh ...`(`mppi_timed:=true`, Nav2 goal을 FollowPathMPPI L1 + TimingShim으로. `CLEANER=1`과 함께는 거절. 순서는 `docs/mppi_real_measure_2026-12-01.md`). 통로 먼저는 `AISLE_FIRST=1 start.sh ...`(`aisle_first:=true`, 기본 끔: 전역 장애물 층을 끈 채 통로로 가 보고 5 s 동안 0.05 m 못 가면 켜서 돌아간다. 로봇마다 프로세스 하나가 는다. `pode/pode_aisle_first/README.md`). 통로 가운데 맞추기는 `RPP_CENTER=1 start.sh ...`(`rpp_center:=true`, 기본 끔, 운반 로봇만: 좁은 통로에서 고정 경로 RPP가 라이다로 잰 양쪽 벽 가운데로 달린다. `pode/pode_rpp_center/README.md`). 길 만들기 실패 재시도는 `PLAN_FAIL_RETRY=1 start.sh ...`(`plan_fail_retry:=true`, 기본 끔, 운반 로봇만: Nav2가 이어서 두 번 길을 못 만들면 선 칸이 막혔을 때 최대 0.10 m 물러나고(뒤가 좁아 거절되면 0.04 m까지 줄여 다시 청한다), 아니면 3 s 기다렸다 다시 짠다. 최대 3번 기다린 뒤에는 막힘을 알린다. `results/2026-12-16/plan_fail_retry`). joint_state_publisher 끄기는 `NO_JSP=1 start.sh ...`(`joint_state_publisher:=false`, 기본 켬: 제조사 bringup을 jsp만 빼고 펼쳐 바퀴 · 캐스터 프레임 4개만 빠진다. 청소 로봇도 받고 `NO_MOTION=1`과는 거절). CPU 줄이기 스위치(모두 기본 끔, 청소 로봇도 받음): `NO_JOINT_STATES=1`(`NO_JSP=1`과 함께만. bringup의 joint_states를 안 듣는 이름으로 돌려 빈 tf를 없앰), `POSE_RELAY=1`(C++ `pode_pose_relay`가 /tf · odom을 받아 `pose_relay`로 묶어 내고 pode_fsm · aisle_first가 그것을 들음), `FSM_LEAN=1`(pode_fsm의 제어 · 상태 · 마커를 타이머 하나로), `WATCHDOG_CPP=1`(cmd_vel 감시를 C++ `pode_cmd_watchdog`로. 한도 0.4 s · 주기 0.05 s는 같음), `NAV_LEAN=1`(Nav2 bond 토픽을 lifecycle manager마다 나누고 노드 박동을 0.1 → 0.5 s로. 노드가 죽은 것을 4.0 s 안에 아는 감시는 그대로). 패키지가 빌드돼 있지 않으면 띄우지 않고 1로 끝난다. 마지막 자세 보내기는 `POSE_HOLD=1 start.sh ...`(`hold_last_pose:=true`, 기본 끔, 청소 로봇도 받음: 자세가 낡으면 빈 자세 대신 마지막 자세를 그때 시각으로 알린다. `results/2026-12-17/pose_hold`). `pode_fsm` 교착 감시는 `FSM_WATCH=1 start.sh ...`(`fsm_watch:=true`, 기본 끔, 청소 로봇도 받음: 감시에는 heartbeat가 오는데 `pode_fsm`만 못 받으면 로봇이 선 뒤 스레드 위치를 `logs/fsm_hang`에 남기고 `pode_fsm`만 다시 띄운다) |
+ | `cpu_log.py --out FILE.csv` | 로봇에서: Nav2 컨테이너(명령줄에 `component_container`, `--match`로 바꿈)의 프로세스 · 스레드별 CPU와 보드 CPU, `vcgencmd measure_temp` · `get_throttled`를 간격(`--interval`, 기본 1 s)마다 CSV로 남긴다. Ctrl+C나 `--duration`으로 끝낸다 |
+ | `place_pose.py NS SLOT` | PC에서: 손으로 대기 자리에 옮긴 로봇의 위치를 AMCL에 다시 넣고(`initialpose`, `request_nomotion_update`) `amcl_pose`가 3 cm · 5도 안인지 출력한다. 자리 좌표는 관제 지도에서 읽는다. 로봇이 서 있고 이동이 막힌 것을 사람이 확인한 뒤 쓴다 |
+ | `stop.sh` | start.sh가 띄운 그룹에 SIGTERM. 그룹 안에 `real_pode.launch.py` 명령이나 동작 없음(`NO_MOTION=1`)의 `pode_fsm.launch.py` 명령이 없으면 내리지 않는다. 20 s 뒤에도 남은 것은 강제로 끝내고 `killed`로 적는다. 다만 바퀴를 모는 제조사 bringup이 남았으면 아무것도 강제로 끝내지 않고 실패(1)로 알린다 |
+diff --git a/tools/real_pode/real_pode.launch.py b/tools/real_pode/real_pode.launch.py
+index 27e4143c9..40cedc6eb 100644
+--- a/tools/real_pode/real_pode.launch.py
++++ b/tools/real_pode/real_pode.launch.py
+@@ -64,8 +64,9 @@ def _fsm(context):
+     # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 두 스위치 모두 선언하지 않은 launch에서는 끔
+     relay = context.launch_configurations.get("pose_relay", "false")
+     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
+-    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose"):
++    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "fsm_watch"):
+         given[name] = context.launch_configurations.get(name, "false")
++    given["fsm_hang_dir"] = context.launch_configurations.get("fsm_hang_dir", "")
+     wall = value("follow_wall").strip().lower() == "true"
+     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
+         given["through_controller_id"] = ""
+@@ -215,6 +216,11 @@ def generate_launch_description():
+         DeclareLaunchArgument("hold_last_pose", default_value="false",
+                               description="true면 pode_fsm이 자세가 낡았을 때 빈 자세 대신 마지막"
+                                           " 자세를 그때 시각으로 보낸다"),
++        DeclareLaunchArgument("fsm_watch", default_value="false",
++                              description="true면 pode_fsm 교착 감시를 같이 띄운다(멈추면 스레드 위치를"
++                                          " 남기고 pode_fsm만 다시 띄운다)"),
++        DeclareLaunchArgument("fsm_hang_dir", default_value="",
++                              description="fsm_watch일 때 스레드 위치를 남길 폴더. 비면 ~/.ros/fsm_hang"),
+         DeclareLaunchArgument("watchdog_cpp", default_value="false",
+                               description="true면 cmd_vel 감시를 C++ 판(pode_cmd_watchdog)으로"),
+         DeclareLaunchArgument("estop_required", default_value="false",
+diff --git a/tools/real_pode/start.sh b/tools/real_pode/start.sh
+index f6789145f..6c72714de 100755
+--- a/tools/real_pode/start.sh
++++ b/tools/real_pode/start.sh
+@@ -34,6 +34,8 @@
+ #   0.10 m 물러나고, 아니면 3 s 기다렸다 다시 짠다(최대 3번). CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+ # 마지막 자세 보내기는 POSE_HOLD=1 start.sh ...  (hold_last_pose:=true, 기본 끔. 자세가 낡으면 빈 자세 대신 마지막 자세를
+ #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
++# pode_fsm 교착 감시는 FSM_WATCH=1 start.sh ...  (fsm_watch:=true, 기본 끔. 감시에는 heartbeat가 오는데 pode_fsm만 못 받으면
++#   로봇이 선 뒤 스레드 위치를 logs/fsm_hang에 남기고 pode_fsm만 다시 띄운다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
+ # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
+ # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
+ #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
+@@ -53,7 +55,7 @@ if [ -n "$nomo" ]; then
+   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}" ] ||
+     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION (no Nav2, no wheels)"; exit 2; }
+   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
+-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY POSE_HOLD; do
++      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY POSE_HOLD FSM_WATCH; do
+     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
+   done
+   if [ $# -eq 1 ]; then
+@@ -189,6 +191,8 @@ if [ "${PLAN_FAIL_RETRY:-}" = 1 ] && [ -n "$wall" ]; then
+ fi
+ # 마지막 자세 보내기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
+ lean_on POSE_HOLD "${POSE_HOLD:-0}" hold_last_pose:=true
++# 교착 감시도 launch 인자만 더한다(청소 로봇도 받는다). 스레드 위치는 logs/fsm_hang에 남는다
++lean_on FSM_WATCH "${FSM_WATCH:-0}" "fsm_watch:=true fsm_hang_dir:=$PWD/logs/fsm_hang"
+ # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
+ if [ -n "$aisle" ] && [ -n "$wall" ]; then
+   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2
+diff --git a/tools/real_pode/transport_cleaner/README.md b/tools/real_pode/transport_cleaner/README.md
+index dcb2a903f..a4325be5e 100644
+--- a/tools/real_pode/transport_cleaner/README.md
++++ b/tools/real_pode/transport_cleaner/README.md
+@@ -123,6 +123,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
+ | `NO_JOINT_STATES` · `POSE_RELAY` · `FSM_LEAN` · `WATCHDOG_CPP` · `NAV_LEAN` (로봇) | 비움(끔) | `1` | CPU 줄이기 스위치(`docs/perf/optimization_plan_1215.md`). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. `NO_JOINT_STATES=1`은 `NO_JSP=1`과 함께만. 뜻은 `tools/real_pode/README.md` |
+ | `BAG_LEAN` (로봇) | 비움(끔) | `1` | 로봇 bag에서 `particle_cloud`를 뺀다 |
+ | `POSE_HOLD` (로봇) | 비움(끔) | `1` | 마지막 자세 보내기(`hold_last_pose`): 자세가 낡으면 빈 자세 (0, 0, 0) 대신 마지막 자세를 그때 시각으로 알린다. 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. 로봇의 `pode_fsm` · `start.sh` · `real_pode.launch.py`가 새것이어야 한다(`results/2026-12-17/pose_hold`) |
++| `FSM_WATCH` (로봇) | 비움(끔) | `1` | `pode_fsm` 교착 감시(`fsm_watch`): 감시 프로그램에는 heartbeat가 오는데 `pode_fsm`만 5 s 넘게 못 받으면, 로봇이 선 것을 확인하고 모든 스레드 위치를 로봇의 `logs/fsm_hang`에 남긴 뒤 `pode_fsm`만 다시 띄운다. 관제에는 `FSM_RESTARTED` 사건으로 알린다. 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. 로봇의 `pode_fsm` · `start.sh` · `real_pode.launch.py`가 새것이어야 한다 |
+ 
+ - 로봇 쪽 `NAV_*` · `LOCAL_INFLATION` · `AISLE_FIRST` · `NO_JSP`는 ssh가 PC 환경 변수를 넘기지 않으므로 `robots.sh`가 로봇 `start.sh` 명령 앞에 붙인다(`LOC_TRUST`와 같은 방식). 값은 아무 로봇도 켜기 전에 PC에서 확인하고, 틀리면 2로 끝난다. 고른 값은 시작 줄에 찍힌다(`fleet.sh`도 params · 도킹 · 가짜 팔을 시작 줄에 찍는다).
+ - 세 키는 **운반 로봇만** 받는다. 창 3의 스위치는 운반 주행용이고 청소 로봇은 줄 · 가장자리를 RPP로 따라가므로, 청소 로봇은 `CLEANER_NAV=1`일 때만 같이 받는다.
+diff --git a/tools/real_pode/transport_cleaner/conf.sh b/tools/real_pode/transport_cleaner/conf.sh
+index 287f05cc0..12d2215b4 100644
+--- a/tools/real_pode/transport_cleaner/conf.sh
++++ b/tools/real_pode/transport_cleaner/conf.sh
+@@ -13,7 +13,7 @@ _tc_names=$(for _f in "$_tc_conf" "$_tc_prof"; do
+   [ -f "$_f" ] && grep -v '^[[:space:]]*#' "$_f" | grep -oE '(^|[^A-Za-z0-9_])[A-Z_][A-Z0-9_]*=' | sed -E 's/^[^A-Z_]//; s/=$//'
+   done)
+ _tc_keep=$(for _v in HOSTS CLEANER ROBOTS OUT NAV2FLEET_WS_SETUP CLEAN_MAX_LAPS LOC_TRUST \
+-    DOCK_FRONT DOCK_MODE ALLOW_DOCK_NODE CLEAN_EDGE_EVERY CLEAN_CORNER_R DOCK_EXIT_REPLAN CLEAN_AVOID CLEAN_DOCK CLEAN_ROUTE_LEGS CLEAN_WAIT_NEAR_M CLEAN_SKIP_PARKED CLEAN_NAV2_AVOID CLEAN_TRIM_PARKED CLEAN_AVOID_REMEMBER ETA_PROFILE AISLE_FIRST PLAN_FAIL_RETRY RPP_CENTER FAKE_ARMS NAV_CTL NAV_PLANNER LOCAL_INFLATION CLEANER_NAV CLEANER_PLAN_KEEP KEEP_TIMED NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN BAG_LEAN POSE_HOLD \
++    DOCK_FRONT DOCK_MODE ALLOW_DOCK_NODE CLEAN_EDGE_EVERY CLEAN_CORNER_R DOCK_EXIT_REPLAN CLEAN_AVOID CLEAN_DOCK CLEAN_ROUTE_LEGS CLEAN_WAIT_NEAR_M CLEAN_SKIP_PARKED CLEAN_NAV2_AVOID CLEAN_TRIM_PARKED CLEAN_AVOID_REMEMBER ETA_PROFILE AISLE_FIRST PLAN_FAIL_RETRY RPP_CENTER FAKE_ARMS NAV_CTL NAV_PLANNER LOCAL_INFLATION CLEANER_NAV CLEANER_PLAN_KEEP KEEP_TIMED NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN BAG_LEAN POSE_HOLD FSM_WATCH \
+     $_tc_names; do
+   [ -n "${!_v+x}" ] && printf '%s=%q\n' "$_v" "${!_v}"; done)
+ _tc_rc=0
+diff --git a/tools/real_pode/transport_cleaner/robots.sh b/tools/real_pode/transport_cleaner/robots.sh
+index a4bc2402e..dbb20ba97 100755
+--- a/tools/real_pode/transport_cleaner/robots.sh
++++ b/tools/real_pode/transport_cleaner/robots.sh
+@@ -14,6 +14,7 @@
+ #                         # NO_JSP=1이면 운반 · 청소 로봇 모두의 start.sh 명령 앞에 NO_JSP=1을 붙인다(joint_state_publisher 끔)
+ #                         # NO_JOINT_STATES · POSE_RELAY · FSM_LEAN · WATCHDOG_CPP · NAV_LEAN=1도 같다(CPU 줄이기). BAG_LEAN=1은 bag_record.sh 앞에 붙인다
+ #                         # POSE_HOLD=1(마지막 자세 보내기, 기본 끔)도 모든 로봇 start.sh에 붙인다
++#                         # FSM_WATCH=1(pode_fsm 교착 감시 · 복구, 기본 끔)도 모든 로봇 start.sh에 붙인다
+ #                         # BAG_COSTMAP=1이면 로봇마다 bag에 전역 · 지역 costmap을 더한다(로봇 bag_record.sh의 스위치)
+ #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
+ #   robots.sh status      # 로봇마다 launch · bag · cpu_log가 도는지
+@@ -75,7 +76,7 @@ each() {
+ # 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 하고, 잠금을 잡은 뒤 · bag 뒤 · start.sh 뒤에 기록을 본다.
+ # 정지는 기록을 먼저 남기고 바로 내린 뒤 이 잠금을 기다려 한 번 더 내린다. 그래서 stop이 돌아오면 그때 닿아 있던 시작은 모두 내려가 있다
+ # 청소 로봇까지 모든 로봇의 start.sh에 1일 때만 붙이는 스위치
+-ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN POSE_HOLD"
++ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN POSE_HOLD FSM_WATCH"
+ # 로봇 start.sh 앞에 붙일 주행 스위치(NV)와 그 이름(NVK). 운반 로봇만 받고, 청소 로봇은 CLEANER_NAV=1일 때만 받는다.
+ # 값은 start에서 [a-z0-9,.]만 남게 확인했으므로 ssh 명령줄에 그대로 넣어도 된다
+ nav_env() {
+@@ -311,7 +312,7 @@ PY
+     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
+       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
+       "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
+-      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇)"
++      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 교착 감시 ${FSM_WATCH:-0}(모든 로봇)"
+     [ -z "${KEEP_TIMED-}" ] || echo "길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)"
+     each nav_pre_one || { echo "주행 · bag 스위치 사전 확인 실패(스위치가 없는 묶음이거나 ssh 실패): 아무 로봇도 켜지 않음"; exit 1; }
+     if [ "${PARALLEL:-}" = 1 ]; then
+diff --git a/tools/real_pode/transport_cleaner/test_robots.sh b/tools/real_pode/transport_cleaner/test_robots.sh
+index 6219d3f24..168b2d051 100755
+--- a/tools/real_pode/transport_cleaner/test_robots.sh
++++ b/tools/real_pode/transport_cleaner/test_robots.sh
+@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
+ # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
+ [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
+ # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
+-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u POSE_HOLD bash -c "$cmd"
++HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u POSE_HOLD -u FSM_WATCH bash -c "$cmd"
+ EOF
+ # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
+ cat > "$root/bin/ros2" <<'EOF'
+@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
+     k="$root/$h/nav2fleet_real"
+     rm -rf "${k:?}"; mkdir -p "$k/logs"
+     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
+-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${NO_JSP-unset}" > logs/nojsp; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
++    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${NO_JSP-unset}" > logs/nojsp; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${FSM_WATCH-unset}" > logs/fsmwatch; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
+     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
+     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
+@@ -831,6 +831,19 @@ POSE_HOLD=1 run start t67c > "$root/out" 2>&1; rc=$?
+ check "start.sh가 POSE_HOLD를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 POSE_HOLD를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+ run stop > /dev/null 2>&1
+ 
++# 68. FSM_WATCH: 1이면 세 대 모두의 start.sh에 붙는다. 기본은 안 붙임. 틀린 값과 모르는 묶음은 아무 로봇도 안 켬
++setup; run start t68 > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
++check "FSM_WATCH가 없으면 로봇에 넘기지 않는다(rc $rc, $(lean fsmwatch))" "$([ $rc = 0 ] && [ "$(lean fsmwatch)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
++setup; FSM_WATCH=1 run start t68a > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
++check "FSM_WATCH=1은 세 대 모두에 넘긴다(rc $rc, $(lean fsmwatch))" \
++  "$([ $rc = 0 ] && [ "$(lean fsmwatch)" = "1|1|1|" ] && grep -q '교착 감시 1(모든 로봇)' "$root/out" && echo 0 || echo 1)"
++setup; FSM_WATCH=yes run start t68b > "$root/out" 2>&1; rc=$?
++check "틀린 FSM_WATCH는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad FSM_WATCH' "$root/out" && echo 0 || echo 1)"
++setup; sed -i 's/FSM_WATCH/FSM_X/g' "$k1/start.sh"
++FSM_WATCH=1 run start t68c > "$root/out" 2>&1; rc=$?
++check "start.sh가 FSM_WATCH를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 FSM_WATCH를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
++run stop > /dev/null 2>&1
++
+ # 63. 관제 스위치가 사전 확인(make_params + 진짜 load_params)에서 거절되면 아무 로봇도 안 켠다(ssh도 안 부름)
+ for sw in ETA_PROFILE=mppi ETA_PROFILE=x CLEAN_ROUTE_LEGS=1 CLEAN_SKIP_PARKED=yes CLEAN_WAIT_NEAR_M=-1 CLEAN_DOCK=true; do
+   setup; rm -f "$root"/ssh_log.*; env "$sw" FAKE_LOG="$root/ssh_log" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 bash "$target" start t63 > "$root/out" 2>&1; rc=$?
