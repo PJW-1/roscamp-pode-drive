@@ -155,6 +155,13 @@
 | `fleet_gz_sim` 연결 시험 셋(`test_sim_nav_params` · `test_launch_wiring` · `test_one_pode_wiring`) | 236 passed | 같음 |
 | 키트 `tools/test/test_real_pode.py` · `test_robots.sh` | 연결 갈래가 WSL clone(68a9c4f · d037ba7)에서 돌림: 556 passed · 1 failed, `test_robots.sh` 실패 0. 실패 1은 바탕 커밋 b6200bddd에서도 실패(`test_kit_maps_are_drawn_from_the_real_shelves`) | 이 창에서 다시 돌리지 않음 |
 
+플러그인을 실제로 불러 보기(Gazebo 없이 Nav2만, WSL 도메인 46, 21:15): 실물 판 설정(`make_params.py --nav-ctl a3g --planner
+smac2d --progress-s 3.0 --amcl-alpha 0.05`, `rpp_center:=true`)에 `closing_guard:=dodge`를 주고 띄웠다. controller_server가
+설정(configure)까지 오류 없이 마쳤다. 진행 검사는 `GuardProgressChecker`가 `PoseProgressChecker`를 감쌌고, `FollowPath`(안에
+CenterShim) · `FollowPathThrough` · `FollowPathGoal` · `FollowPathMPPI_G_settle_A3_e_f_g`(안에 RotationShim → TimingShim →
+DelayCompShim → MPPI)는 `ClosingGuardShim`이 되었으며, `FollowPathReverse`는 그대로 RPP였다. 활성화는 로봇 TF가 없어 기다리다
+멈췄다(로봇 없이 띄웠으므로 예상한 결과, 활성화 뒤 동작은 Gazebo에서 본다). 로그는 WSL `~/cg_load_check/dodge/launch.log`.
+
 2.1절 기준과 시험의 대응:
 
 | 기준 | 시험 |
