@@ -87,8 +87,6 @@ void check_dodge_params(const DodgeParams & p)
     "closing_dodge_keep_m must be in [0, 1]", p.keep_m);
   require(std::isfinite(p.self_m) && p.self_m >= 0.0 && p.self_m <= 0.2,
     "closing_dodge_self_m must be in [0, 0.2]", p.self_m);
-  require(std::isfinite(p.threat_m) && p.threat_m >= 0.0 && p.threat_m <= 0.3,
-    "closing_dodge_threat_m must be in [0, 0.3]", p.threat_m);
   require(std::isfinite(p.away_m) && p.away_m >= 0.0 && p.away_m <= 0.5,
     "closing_dodge_away_m must be in [0, 0.5]", p.away_m);
 }
@@ -178,17 +176,9 @@ std::optional<DodgePlan> plan_dodge(
   const DodgeParams & p, const std::function<bool(const Pose2 &)> & pose_ok,
   std::vector<Candidate> * report)
 {
-  // 다가오는 것과 그 둘레는 따로 둔다: 거기서 멀어지는 것이 목적이라 지나는 자리 검사에는 넣지 않는다
-  std::vector<Pt> others;
-  for (const auto & q : points) {
-    bool near_threat = false;
-    for (const auto & t : threat) {
-      near_threat = near_threat || std::hypot(q.x - t.x, q.y - t.y) <= p.threat_m;
-    }
-    if (!near_threat) {
-      others.push_back(q);
-    }
-  }
+  // 다가오는 것의 점도 지나는 자리 검사에 넣는다. 이미 가까우면 need가 지금 거리에 맞춰져 멀어지는 길은 막지 않는다.
+  // 그 둘레를 빼면 바로 옆의 다른 물체(카트 다리, 벽)도 함께 사라진다
+  const std::vector<Pt> & others = points;
   Pt at{0.30, 0.0};
   if (!threat.empty()) {
     at = {0.0, 0.0};

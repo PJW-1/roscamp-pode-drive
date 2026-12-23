@@ -194,3 +194,17 @@ TEST(Dodge, BadParamsStop)
   EXPECT_THROW(pode_closing_guard::check_dodge_params(p), std::runtime_error);
   EXPECT_NO_THROW(pode_closing_guard::check_dodge_params(DodgeParams{}));
 }
+
+// 다가오는 것 바로 옆의 다른 물체(카트 다리 등)도 지나는 자리 검사에서 빼지 않는다
+TEST(Dodge, AnObjectNextToTheThreatStillBlocksATurn)
+{
+  const std::vector<Pt> threat{{0.10, 0.0}};
+  const std::vector<Pt> pts{{0.10, 0.0}, {0.07, 0.02}};
+  std::vector<Candidate> report;
+  const auto plan = pode_closing_guard::plan_dodge(kBody, pts, threat, DodgeParams{}, {}, &report);
+  ASSERT_TRUE(plan.has_value());
+  EXPECT_NE(plan->kind, DodgeKind::kSideLeft);
+  EXPECT_NE(plan->kind, DodgeKind::kSideRight);
+  EXPECT_EQ(why(report, DodgeKind::kSideLeft), "blocked");
+  EXPECT_EQ(why(report, DodgeKind::kSideRight), "blocked");
+}

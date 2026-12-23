@@ -8,6 +8,8 @@ namespace pode_closing_guard
 namespace
 {
 constexpr double kActiveFreshS = 0.5;
+// 이보다 짧게 풀렸다 다시 걸리면 같은 막기로 보고 상한을 처음부터 재지 않는다(grace 상한과 같다)
+constexpr int64_t kJoinNs = 2000000000;
 }  // namespace
 
 GuardBoard & GuardBoard::instance()
@@ -21,7 +23,7 @@ void GuardBoard::mark(const std::string & key, bool active, int64_t now_ns)
   std::lock_guard<std::mutex> lock(mutex_);
   Entry & e = entries_[key];
   if (active) {
-    if (!e.active) {
+    if (!e.active && (!e.seen || now_ns - e.last_ns > kJoinNs || now_ns < e.last_ns)) {
       e.since_ns = now_ns;
     }
     e.last_ns = now_ns;

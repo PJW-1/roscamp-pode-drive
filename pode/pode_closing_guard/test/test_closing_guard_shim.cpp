@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "geometry_msgs/msg/transform_stamped.hpp"
+#include "nav2_costmap_2d/cost_values.hpp"
 #include "nav2_costmap_2d/costmap_2d_ros.hpp"
 #include "pode_closing_guard/closing_guard_shim.hpp"
 #include "pode_closing_guard/dodge.hpp"
@@ -209,13 +210,18 @@ protected:
     return s;
   }
 
-  std::shared_ptr<TestShim> make(const std::string & mode, double after_s = 1.0)
+  std::shared_ptr<TestShim> make(
+    const std::string & mode, double after_s = 1.0, bool use_costmap = false,
+    const std::vector<rclcpp::Parameter> & extra = {})
   {
     const std::string n = "FollowPath.";
     node_->declare_parameter(n + "closing_guard_inner_controller", std::string("fake::Inner"));
     node_->declare_parameter(n + "closing_guard_mode", mode);
-    node_->declare_parameter(n + "closing_dodge_use_costmap", false);
+    node_->declare_parameter(n + "closing_dodge_use_costmap", use_costmap);
     node_->declare_parameter(n + "closing_dodge_after_s", after_s);
+    for (const auto & e : extra) {
+      node_->declare_parameter(n + e.get_name(), e.get_parameter_value());
+    }
     auto s = std::make_shared<TestShim>();
     tfSet("base", "laser", {-0.017, 0.0, kPi}, t_, true);
     tfSet("odom", "base", robot_, t_, false);
@@ -235,7 +241,7 @@ protected:
       setTime();
       robot_ = mul(robot_, {v_ * kDt, 0.0, w_ * kDt});
       tfSet("odom", "base", robot_, t_, false);
-      if (i % 2 == 0) {
+      if (i % 2 == 0 && feed_scans_) {
         shim.onScan(scan(robot_, sc, t_));
       }
       geometry_msgs::msg::PoseStamped pose;
@@ -281,6 +287,7 @@ protected:
   double t_{100.0};
   Pose robot_{0.0, 0.0, 0.0};
   double v_{0.0}, w_{0.0};
+  bool feed_scans_{true};
 };
 
 // 폭 0.35 m 통로(y = +-0.175), x -1.5 ~ 2.5
@@ -310,6 +317,29 @@ std::function<std::vector<Circle>(double, const Pose &)> walker(
            *last_t = std::max(*last_t, t);
            return std::vector<Circle>{{std::isnan(*stood) ? *last_x : *stood, 0.0, 0.04}};
          };
+}
+// 다른 장면에 사람(원) 하나를 더한다
+std::function<std::vector<Circle>(double, const Pose &)> plus(
+  std::function<std::vector<Circle>(double, const Pose &)> a,
+  std::function<std::vector<Circle>(double, const Pose &)> b)
+{
+  return [=](double t, const Pose & robot) {
+           auto out = a(t, robot);
+           const auto more = b(t, robot);
+           out.insert(out.end(), more.begin(), more.end());
+           return out;
+         };
+}
+
+double dodgeSpeedMax(const Trace & r)
+{
+  double m = 0.0;
+  for (size_t i = 0; i < r.v_out.size(); ++i) {
+    if (r.phase[i] == Phase::kDodge) {
+      m = std::max(m, std::abs(r.v_out[i]));
+    }
+  }
+  return m;
 }
 }  // namespace
 
@@ -348,7 +378,7 @@ TEST_F(ShimTest, StopModeBlocksOnlyForwardForAPersonAndGoesOnWhenItStands)
   EXPECT_GT(r.min_person_gap, 0.0);
 }
 
-TEST_F(ShimTest, DodgeModeBacksOutOfACorridorAndThenGoesOnToTheGoal)
+TEST_F(ShimTest, DodgeModeBacksOutOfACorridorAndHandsBackToTheInnerController)
 {
   auto shim = make("dodge");
   // 사람은 로봇 중심 0.16 m까지 계속 온다(몸 사이 8 cm)
@@ -473,5 +503,131 @@ TEST_F(ShimTest, ProgressCheckerDoesNotExcuseAStaleActiveMark)
   at(330.0);
   EXPECT_FALSE(c.check(pose));
   EXPECT_EQ(c.fake->checks, 2);
+  board.clear(key);
+}
+
+// 비키는 중 몸 뒤 2 cm 안으로 새 물체가 들어오면 자기 몸 점으로 지우지 않고 멈춘다
+TEST_F(ShimTest, DodgeStopsForSomethingThatStepsInBehindWithinTheSelfMargin)
+{
+  auto shim = make("dodge");
+  auto placed = std::make_shared<bool>(false);
+  auto at = std::make_shared<std::vector<Circle>>();
+  TestShim * raw = shim.get();
+  // 몸 뒤 끝에서 1.6 cm 뒤에 몸 폭만 한 납작한 판(작은 원을 한 줄로): 모든 점이 자기 몸 여유 2 cm 안이다
+  auto intruder = [raw, placed, at](double, const Pose & robot) {
+      if (!*placed && raw->phase() == Phase::kDodge) {
+        *placed = true;
+        for (double y = -0.05; y <= 0.05 + 1e-9; y += 0.004) {
+          at->push_back(Circle{robot.x - 0.076 - 0.016 - 0.002, robot.y + y, 0.002});
+        }
+      }
+      return *at;
+    };
+  const Scene sc{corridorWalls(), plus(walker(1.6, 101.0, 0.10, 0.16), intruder)};
+  const auto r = drive(*shim, sc, 400, [&](const Trace &) {return *placed && shim->aborts() > 0;});
+  ASSERT_TRUE(*placed);
+  EXPECT_GE(shim->aborts(), 1);
+  EXPECT_GT(r.min_person_gap, 0.0);
+}
+
+// 비키는 중 라이다가 끊기면 낡은 점으로 계속 가지 않는다
+TEST_F(ShimTest, DodgeStopsWhenTheScanGoesStale)
+{
+  auto shim = make("dodge");
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  drive(*shim, sc, 600, [&](const Trace & run) {return run.phase.back() == Phase::kDodge;});
+  ASSERT_EQ(shim->phase(), Phase::kDodge);
+  feed_scans_ = false;
+  const double x0 = robot_.x;
+  const auto r = drive(*shim, sc, 40);
+  EXPECT_GE(shim->aborts(), 1);
+  EXPECT_NE(r.phase.back(), Phase::kDodge);
+  // 0.3 s(나이 상한) + 한 주기 안에서 멈춘다: 0.08 m/s로 3 cm 남짓
+  EXPECT_LT(x0 - robot_.x, 0.035);
+}
+
+// 이번 일에 남은 거리보다 긴 비키기는 시작하지 않는다
+TEST_F(ShimTest, DodgeDoesNotStartAMoveLongerThanTheDistanceLeft)
+{
+  auto shim = make("dodge", 1.0, false, {rclcpp::Parameter("closing_dodge_max_total_m", 0.1)});
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  shim->fake->v = 0.0;
+  const double x0 = robot_.x;
+  drive(*shim, sc, 400, [&](const Trace &) {return shim->noRooms() > 0;});
+  EXPECT_GE(shim->noRooms(), 1);
+  EXPECT_EQ(shim->dodges(), 0);
+  EXPECT_NEAR(robot_.x, x0, 1e-9);
+}
+
+// Nav2 속도 제한은 비키는 속도에도 걸린다(절대값 · 비율)
+TEST_F(ShimTest, DodgeHonoursTheSpeedLimit)
+{
+  auto shim = make("dodge");
+  shim->setSpeedLimit(0.04, false);
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  const auto r = drive(*shim, sc, 600, [&](const Trace & run) {
+        return shim->dodges() > 0 && run.phase.back() == Phase::kIdle;
+      });
+  ASSERT_GE(shim->dodges(), 1);
+  EXPECT_LE(dodgeSpeedMax(r), 0.04 + 1e-9);
+  EXPECT_GT(dodgeSpeedMax(r), 0.0);
+}
+
+TEST_F(ShimTest, DodgeHonoursAPercentSpeedLimit)
+{
+  auto shim = make("dodge");
+  shim->setSpeedLimit(50.0, true);
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  const auto r = drive(*shim, sc, 600, [&](const Trace & run) {
+        return shim->dodges() > 0 && run.phase.back() == Phase::kIdle;
+      });
+  ASSERT_GE(shim->dodges(), 1);
+  EXPECT_LE(dodgeSpeedMax(r), 0.04 + 1e-9);
+}
+
+// local costmap이 뒤를 막으면(라이다에 안 보이는 것) 통로에서는 비키지 않고 선다
+TEST_F(ShimTest, DodgeChecksTheLocalCostmap)
+{
+  auto * cm = costmap_->getCostmap();
+  unsigned int mx = 0, my = 0;
+  for (double x = -0.30; x <= -0.08; x += 0.01) {
+    for (double y = -0.15; y <= 0.15; y += 0.01) {
+      ASSERT_TRUE(cm->worldToMap(x, y, mx, my));
+      cm->setCost(mx, my, nav2_costmap_2d::LETHAL_OBSTACLE);
+    }
+  }
+  auto shim = make("dodge", 1.0, true);
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  shim->fake->v = 0.0;
+  drive(*shim, sc, 400, [&](const Trace &) {return shim->noRooms() > 0;});
+  EXPECT_GE(shim->noRooms(), 1);
+  EXPECT_EQ(shim->dodges(), 0);
+}
+
+// 짧게 풀렸다 다시 걸리기를 되풀이해도 상한은 처음부터 잰다
+TEST_F(ShimTest, ProgressCheckerCapSurvivesShortReleases)
+{
+  node_->declare_parameter(
+    "progress_checker.closing_guard_inner_progress_checker", std::string("fake::Checker"));
+  node_->declare_parameter("progress_checker.closing_guard_excuse_s", 5.0);
+  TestChecker c;
+  c.initialize(node_, "progress_checker");
+  auto & board = pode_closing_guard::GuardBoard::instance();
+  const std::string key = node_->get_fully_qualified_name();
+  geometry_msgs::msg::PoseStamped pose;
+  const auto at = [&](double t) {
+      t_ = t;
+      setTime();
+      return static_cast<int64_t>(t * 1e9);
+    };
+  bool last = true;
+  for (double t = 500.0; t <= 508.0; t += 0.1) {
+    // 0.6 s 걸림, 0.4 s 풀림을 되풀이한다
+    const bool active = std::fmod(t - 500.0 + 1e-9, 1.0) < 0.6;
+    board.mark(key, active, at(t));
+    last = c.check(pose);
+  }
+  EXPECT_FALSE(last);
+  EXPECT_GE(c.cappedCount(), 1);
   board.clear(key);
 }

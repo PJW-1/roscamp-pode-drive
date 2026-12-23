@@ -66,8 +66,13 @@ protected:
 
   void feedGuard(const rclcpp::Time & now);
   bool lidarPose(const std::string & frame);
-  std::vector<Pt> points() const;  // 자기 몸을 뺀 지금 라이다 점(base 틀)
+  // 계획할 때: 자기 몸 여유 안의 레이를 자기 반환으로 적어 두고(self_mask_) 나머지 점을 base 틀로 준다
+  std::vector<Pt> planPoints();
+  // 비키는 중: 스캔 뒤 움직인 만큼 옮긴 점. 계획 때 자기 반환으로 적은 레이가 같은 거리일 때만 뺀다
+  std::vector<Pt> execPoints(const Pose2 & here) const;
   std::vector<Pt> threatPoints() const;
+  double scanAge(const rclcpp::Time & now) const;
+  double dodgeSpeed() const;
   void maybeDodge(const rclcpp::Time & now, const Pose2 & here, double v_meas);
   bool stepDodge(const rclcpp::Time & now, const Pose2 & here, Twist2 & cmd);
   void startDodge(const rclcpp::Time & now, const Pose2 & here, const DodgePlan & plan);
@@ -99,6 +104,9 @@ protected:
   bool use_costmap_{true};
   double summary_s_{10.0};
   double exec_margin_m_{0.015};
+  double scan_age_max_{0.3};
+  double speed_limit_{0.0};
+  bool speed_percent_{false};
   std::vector<Pt> footprint_;
 
   // ---- 라이다 ----
@@ -113,6 +121,9 @@ protected:
   bool pending_{false};
   std::vector<float> rays_;
   int tf_misses_{0};
+  bool scan_pose_ok_{false};  // rays_를 찍은 때의 라이다 자리(odom)를 찾았는지
+  double scan_lx_{0.0}, scan_ly_{0.0}, scan_yaw_{0.0};  // 그때 라이다 자리와 base 방향(odom)
+  std::vector<float> self_mask_;  // 레이마다 자기 반환 거리, 아니면 NaN
 
   // ---- 상태 ----
   std::mutex state_mutex_;

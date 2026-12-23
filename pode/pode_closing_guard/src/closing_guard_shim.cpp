@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -26,6 +27,7 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kPauseS = 0.5;  // 이보다 오래 불리지 않았으면 지난 일은 끝난 것으로 본다(goal 사이)
 constexpr double kRetryS = 0.5;  // 비킬 곳이 없을 때 다시 재는 간격
 constexpr double kExtendStep = 0.05;  // 비키는 중 계속 다가오면 한 번에 늘리는 길이(m)
+constexpr double kSelfMatchM = 0.01;  // 자기 반환으로 적은 레이가 이만큼 안의 같은 거리면 여전히 자기 반환
 
 double wrap(double a) {return std::remainder(a, 2.0 * kPi);}
 
@@ -134,6 +136,7 @@ void ClosingGuardShim::configure(
   dodge_max_ = integer("closing_dodge_max", dodge_max_);
   max_total_m_ = num("closing_dodge_max_total_m", max_total_m_);
   use_costmap_ = flag("closing_dodge_use_costmap", use_costmap_);
+  scan_age_max_ = num("closing_dodge_scan_age_s", scan_age_max_);
   summary_s_ = num("closing_summary_s", summary_s_);
   const auto check = [&](bool ok, const char * what) {
       if (!ok) {
@@ -148,6 +151,9 @@ void ClosingGuardShim::configure(
   check(std::isfinite(max_total_m_) && max_total_m_ > 0.0 && max_total_m_ <= 3.0,
     "closing_dodge_max_total_m must be in (0, 3]");
   check(std::isfinite(summary_s_) && summary_s_ > 0.0, "closing_summary_s must be > 0");
+  check(std::isfinite(scan_age_max_) && scan_age_max_ >= 0.05 && scan_age_max_ <= 2.0,
+    "closing_dodge_scan_age_s must be in [0.05, 2]");
+  self_mask_.assign(kRays, std::numeric_limits<float>::quiet_NaN());
 
   footprint_.clear();
   for (const auto & q : costmap_ros->getRobotFootprint()) {
@@ -206,7 +212,24 @@ bool ClosingGuardShim::cancel()
 
 void ClosingGuardShim::setSpeedLimit(const double & speed_limit, const bool & percentage)
 {
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    speed_limit_ = speed_limit;
+    speed_percent_ = percentage;
+  }
   inner_->setSpeedLimit(speed_limit, percentage);
+}
+
+// Nav2 속도 제한(0 = 제한 없음)을 비키는 속도에도 건다. 비율이면 비키는 속도에 대한 비율로 본다
+double ClosingGuardShim::dodgeSpeed() const
+{
+  if (!(speed_limit_ > 0.0)) {
+    return dodge_.speed;
+  }
+  if (speed_percent_) {
+    return dodge_.speed * std::min(1.0, speed_limit_ / 100.0);
+  }
+  return std::min(dodge_.speed, speed_limit_);
 }
 
 // 판정 이력은 남긴다(RL 판과 같다). 이번 일만 끝낸다
@@ -269,6 +292,7 @@ void ClosingGuardShim::feedGuard(const rclcpp::Time & now)
     stamp_ = stamp;
     have_stamp_ = true;
     pending_ = true;
+    scan_pose_ok_ = false;
     const ScanView view{scan->angle_min, scan->angle_increment, scan->range_min, scan->range_max,
       &scan->ranges};
     rays_ = scan_to_rays(view, lidar_yaw_);
@@ -283,25 +307,70 @@ void ClosingGuardShim::feedGuard(const rclcpp::Time & now)
     return;
   }
   const double yaw = tf2::getYaw(t.transform.rotation) - lidar_yaw_;
+  scan_lx_ = t.transform.translation.x;
+  scan_ly_ = t.transform.translation.y;
+  scan_yaw_ = yaw;
+  scan_pose_ok_ = true;
   guard_.add_scan(
     rays_, t.transform.translation.x, t.transform.translation.y, yaw, stamp.seconds(),
     now.seconds());
   pending_ = false;
 }
 
-std::vector<Pt> ClosingGuardShim::points() const
+std::vector<Pt> ClosingGuardShim::planPoints()
 {
   std::vector<Pt> pts;
   pts.reserve(rays_.size());
-  for (size_t k = 0; k < rays_.size(); ++k) {
+  self_mask_.assign(kRays, std::numeric_limits<float>::quiet_NaN());
+  for (size_t k = 0; k < rays_.size() && k < self_mask_.size(); ++k) {
     const double r = rays_[k];
     if (!(r < kRayFar - 1e-6)) {
       continue;  // 반환 없음
     }
     const double a = (-180.0 + static_cast<double>(k)) * (kPi / 180.0);
-    pts.push_back({lidar_x_ + r * std::cos(a), lidar_y_ + r * std::sin(a)});
+    const Pt q{lidar_x_ + r * std::cos(a), lidar_y_ + r * std::sin(a)};
+    if (polygon_distance(footprint_, q) <= dodge_.self_m) {
+      self_mask_[k] = static_cast<float>(r);
+      continue;
+    }
+    pts.push_back(q);
   }
-  return drop_self(footprint_, pts, dodge_.self_m);
+  return pts;
+}
+
+std::vector<Pt> ClosingGuardShim::execPoints(const Pose2 & here) const
+{
+  std::vector<Pt> pts;
+  pts.reserve(rays_.size());
+  // 스캔을 찍은 뒤 움직인 만큼 옮긴다(그때 자리를 못 찾았으면 라이다에 붙은 base 틀 그대로)
+  const double cs = std::cos(scan_yaw_), ss = std::sin(scan_yaw_);
+  const double ch = std::cos(here.yaw), sh = std::sin(here.yaw);
+  for (size_t k = 0; k < rays_.size(); ++k) {
+    const double r = rays_[k];
+    if (!(r < kRayFar - 1e-6)) {
+      continue;
+    }
+    if (k < self_mask_.size() && std::isfinite(self_mask_[k]) &&
+      std::abs(r - self_mask_[k]) <= kSelfMatchM)
+    {
+      continue;  // 계획 때와 같은 자리의 자기 반환
+    }
+    const double a = (-180.0 + static_cast<double>(k)) * (kPi / 180.0);
+    if (!scan_pose_ok_) {
+      pts.push_back({lidar_x_ + r * std::cos(a), lidar_y_ + r * std::sin(a)});
+      continue;
+    }
+    const double ox = scan_lx_ + cs * r * std::cos(a) - ss * r * std::sin(a);
+    const double oy = scan_ly_ + ss * r * std::cos(a) + cs * r * std::sin(a);
+    const double dx = ox - here.x, dy = oy - here.y;
+    pts.push_back({ch * dx + sh * dy, -sh * dx + ch * dy});
+  }
+  return pts;
+}
+
+double ClosingGuardShim::scanAge(const rclcpp::Time & now) const
+{
+  return have_stamp_ ? (now - stamp_).seconds() : 1e9;
 }
 
 std::vector<Pt> ClosingGuardShim::threatPoints() const
@@ -456,8 +525,13 @@ void ClosingGuardShim::maybeDodge(const rclcpp::Time & now, const Pose2 & here, 
   {
     return;
   }
+  // 낡은 스캔으로는 계획하지 않는다(다음 주기에 다시)
+  const double age = scanAge(now);
+  if (age > scan_age_max_ || age < -0.05) {
+    return;
+  }
   last_plan_try_ = now;
-  const auto pts = points();
+  const auto pts = planPoints();
   const auto threat = threatPoints();
   std::function<bool(const Pose2 &)> pose_ok;
   std::unique_ptr<std::unique_lock<nav2_costmap_2d::Costmap2D::mutex_t>> costmap_lock;
@@ -480,6 +554,22 @@ void ClosingGuardShim::maybeDodge(const rclcpp::Time & now, const Pose2 & here, 
   const auto plan = plan_dodge(footprint_, pts, threat, dodge_, pose_ok, &report);
   costmap_lock.reset();
   if (plan) {
+    double length = 0.0;
+    for (const auto & sgm : plan->segs) {
+      length += sgm.v != 0.0 ? sgm.length : 0.0;
+    }
+    // 이번 일에 남은 거리보다 긴 비키기는 시작하지 않는다
+    if (total_m_ + length > max_total_m_ + 1e-6) {
+      if (!no_room_logged_) {
+        ++no_room_;
+        ++sum_no_room_;
+        no_room_logged_ = true;
+        RCLCPP_WARN(
+          logger_, "CLOSING_NO_ROOM id=%s why=limit kind=%s m=%.2f moved=%.2f max=%.2f",
+          plugin_name_.c_str(), kind_name(plan->kind), length, total_m_, max_total_m_);
+      }
+      return;
+    }
     startDodge(now, here, *plan);
     return;
   }
@@ -501,6 +591,14 @@ void ClosingGuardShim::startDodge(const rclcpp::Time & now, const Pose2 & here, 
 {
   phase_ = Phase::kDodge;
   plan_ = plan;
+  // 속도 제한이 있으면 직선 · 호 조각을 같은 길(같은 곡률)로 느리게 간다
+  const double f = dodgeSpeed() / dodge_.speed;
+  for (auto & sgm : plan_.segs) {
+    if (sgm.v != 0.0) {
+      sgm.v *= f;
+      sgm.w *= f;
+    }
+  }
   seg_i_ = 0;
   seg_done_ = 0.0;
   prev_ = here;
@@ -546,6 +644,15 @@ bool ClosingGuardShim::stepDodge(const rclcpp::Time & now, const Pose2 & here, T
     seg_done_ += std::abs(wrap(here.yaw - prev_.yaw));
   }
   prev_ = here;
+  if (total_m_ > max_total_m_ + 0.02) {
+    abortDodge(now, "limit");
+    return false;
+  }
+  const double age = scanAge(now);
+  if (age > scan_age_max_ || age < -0.05) {
+    abortDodge(now, "stale_scan");
+    return false;
+  }
   // 마지막 조각이 직선 · 호이고 아직 다가오면 빈 곳이 있는 동안 조금씩 늘린다(이번 일 합 max_total_m까지)
   const bool last = seg_i_ + 1 == plan_.segs.size();
   if (last && seg.v != 0.0 && guard_.holding(now.seconds()) &&
@@ -569,16 +676,12 @@ bool ClosingGuardShim::stepDodge(const rclcpp::Time & now, const Pose2 & here, T
     }
     seg_deadline_ = now + rclcpp::Duration::from_seconds(segDeadline(plan_.segs[seg_i_]));
   }
-  if (total_m_ > max_total_m_ + 0.02) {
-    abortDodge(now, "limit");
-    return false;
-  }
   if (now > seg_deadline_) {
     abortDodge(now, "timeout");
     return false;
   }
   const Segment & go = plan_.segs[seg_i_];
-  if (!step_safe(footprint_, points(), go.v, go.w, 0.4, exec_margin_m_)) {
+  if (!step_safe(footprint_, execPoints(here), go.v, go.w, 0.4, exec_margin_m_)) {
     abortDodge(now, "blocked");
     return false;
   }

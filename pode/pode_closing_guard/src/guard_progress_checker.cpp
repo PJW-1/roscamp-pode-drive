@@ -56,9 +56,9 @@ void GuardProgressChecker::initialize(
     throw std::runtime_error(
       "GuardProgressChecker " + plugin_name + ": closing_guard_excuse_s must be in (0, 120]");
   }
-  if (!(std::isfinite(grace_s_) && grace_s_ >= 0.0 && grace_s_ <= 10.0)) {
+  if (!(std::isfinite(grace_s_) && grace_s_ >= 0.0 && grace_s_ <= 2.0)) {
     throw std::runtime_error(
-      "GuardProgressChecker " + plugin_name + ": closing_guard_grace_s must be in [0, 10]");
+      "GuardProgressChecker " + plugin_name + ": closing_guard_grace_s must be in [0, 2]");
   }
   // 안쪽 검사는 같은 이름으로: 그 파라미터를 같은 블록에서 그대로 읽는다
   inner_ = createInner(type);
