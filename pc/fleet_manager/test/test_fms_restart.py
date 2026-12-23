@@ -181,7 +181,7 @@ def test_robots_stop_without_the_fms_and_a_new_one_waits_for_all_of_them(probe, 
                      "-p", "use_sim_time:=true", "-p", f"robots:={ROBOTS}")
 
     fakes = start("ros2", "launch", "fake_robots", "fakes.launch.py", f"scenario:={SCENARIO}",
-                  f"result_dir:={tmp_path}")
+                  f"result_dir:={tmp_path}", "estop_stub:=true")  # 관제는 /safety/estop 값을 받아야 보낸다
     fms = start_fms()
     try:
         # 세 대가 함께 움직인다는 보장이 없어 처음 움직인 뒤 조금 더 기다려 움직이는 로봇을 본다

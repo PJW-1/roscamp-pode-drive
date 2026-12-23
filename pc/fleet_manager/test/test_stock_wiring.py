@@ -74,7 +74,8 @@ def node_with(client, waiting=None):
         _dispatch=lambda command, now: events.append(command.code),
         _post=lambda handler, *args: handler(*args), _now=lambda: 0.0,
         get_logger=lambda: MagicMock(), _arms_waiting=lambda command: list(waiting),
-        _mode_sync=SimpleNamespace(system_mode="TEST"))
+        _mode_sync=SimpleNamespace(system_mode="TEST"),
+        _estop=SimpleNamespace(blocks_goals=False))
     for name in METHODS:
         setattr(node, name, MethodType(getattr(FleetManagerNode, name), node))
     return node, sent, results, events, given_up
