@@ -62,6 +62,7 @@ def test_a_policy_override_file_differs_from_the_default_only_in_its_policy():
     assert [p.name for p in others] == ["follow_path_rl_acd3.yaml", "follow_path_rl_demohist.yaml",
                                         "follow_path_rl_demohist2.yaml",
                                         "follow_path_rl_demohistsym.yaml",
+                                        "follow_path_rl_escape_E1.yaml",
                                         "follow_path_rl_std.yaml"]
     for path in others:
         policy = "store_arena_" + path.stem.removeprefix("follow_path_rl_")

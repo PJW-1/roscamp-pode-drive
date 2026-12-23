@@ -175,6 +175,39 @@ def with_agent_guard(data: dict) -> dict:
     return data
 
 
+# ---- 관제 에이전트의 RL 탈출(agent_escape): 끼인 자리에서 빠져나오는 정책. 몇 초만 쓰고 원래 주행으로 돌아간다 ----
+ESCAPE = "FollowPathRLEscape"
+ESCAPE_BLOCK = {
+    "plugin": "pode_rl_controller::FollowPathRL",  # 회전 shim으로 감싸지 않는다: 정책이 처음부터 후진 · 회전을 고른다
+    "policy": "store_arena_escape_E1",
+    "scan_topic": "scan",
+    "scan_timeout": 0.5,
+    "transform_tolerance": 0.2,
+    "intra_op_threads": 1,
+    "rotate_gain": 1.5,
+    "log_period": 1.0,
+    "rear_stop_range": 0.0,
+    "rear_half_width_deg": 30.0,
+    "ema_alpha_v": 1.0,
+    "ema_alpha_w": 1.0,
+    "closing_stop_range": 0.26,  # 다가오면 멈춤. 늘 켠다(플러그인 기본은 0 = 꺼짐)
+    "closing_half_width_deg": 60.0,
+    "closing_lookback_s": 1.0,
+    "closing_spread_deg": 4.0,
+    "closing_mps": 0.08,
+    "closing_hold_s": 0.3,
+    "closing_min_rays": 2,
+}
+
+
+def with_agent_escape(data: dict) -> dict:
+    """FollowPathRLEscape를 controller 목록 끝에 더한다. 다른 controller는 그대로다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    controllers[ESCAPE] = copy.deepcopy(ESCAPE_BLOCK)
+    controllers["controller_plugins"] = [*controllers["controller_plugins"], ESCAPE]
+    return data
+
+
 # ---- 통로 먼저(aisle_first): 전역 장애물 층을 끈 채 시작하고 pode_aisle_first 노드가 켜고 끈다 ----
 AISLE_FIRST_COSTMAP = "global_costmap"
 

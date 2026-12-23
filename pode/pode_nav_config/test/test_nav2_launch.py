@@ -1300,6 +1300,35 @@ def test_the_guarded_controller_never_drives_faster_than_the_checked_speed(tmp_p
     assert (ctl[GUARDED]["desired_linear_vel"], ctl["FollowPath"]["desired_linear_vel"]) == (0.12, 0.2)
 
 
+@pytest.mark.parametrize("extra", [{}, {"agent_guard": "true"}])
+def test_agent_escape_adds_one_controller_that_stops_for_what_comes_near(tmp_path, extra):
+    params = _real_params(tmp_path)
+    plain, off, on = (_param_files([n for n, _ in _expand(
+        "false", params_file=params, **extra, **more)[1]][NAMES.index("controller_server")])
+        for more in ({}, {"agent_escape": "false"}, {"agent_escape": "true"}))
+    assert off == plain
+    ctl = on["pode1"]["controller_server"]["ros__parameters"]
+    escape = ctl.pop("FollowPathRLEscape")
+    assert ctl["controller_plugins"].pop() == "FollowPathRLEscape"
+    assert on == plain
+    assert (escape["plugin"], escape["policy"]) == ("pode_rl_controller::FollowPathRL", "store_arena_escape_E1")
+    assert escape["closing_stop_range"] == 0.26
+
+
+def test_the_escape_controller_is_the_one_measured_alone():
+    """results/2026-12-23/rl_escape_gz에서 재는 블록과 같다."""
+    bench = PKG.parents[1] / "results" / "2026-12-23" / "rl_escape_gz" / "overrides.yaml"
+    want = yaml.safe_load(bench.read_text(encoding="utf-8"))["controller_server"]["ros__parameters"]
+    ctl = _controllers(_expand("false", agent_escape="true")[1])
+    assert ctl["FollowPathRLEscape"] == want["FollowPathRLEscape"]
+
+
+def test_an_agent_escape_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="agent_escape must be true or false"):
+        _expand("false", agent_escape="yes")
+
+
 def test_an_agent_guard_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="agent_guard must be true or false"):

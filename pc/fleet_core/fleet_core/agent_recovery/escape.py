@@ -26,6 +26,9 @@ CELL_M = 0.025
 INSCRIBED_M, INFLATION_M, SCALING = 0.07, 0.15, 15.0
 ATTACH_M, MIN_WAY_M = 0.30, 0.5
 CLOSED, INSCRIBED = 254.0, 253.0
+SHELF, BOX, KEEPOUT = "shelf", "box", "keepout"
+KINDS = (SHELF, BOX, KEEPOUT)  # 내주는 막힘 종류(학습의 세 종류). Gazebo에서 되는 것만 남긴다(results/2026-12-23/rl_escape_gz)
+ON_MAP_M = 0.04  # 보이는 칸이 지도의 진열대 · 벽에서 이 안이면 그 진열대 · 벽이다(위치 오차 + 칸 크기)
 
 
 # ---- 로봇이 보는 둘레로: 몸에서 가장 가까운 것까지, 빠져나왔나 ----
@@ -37,6 +40,19 @@ def body_gap(near) -> float:
 
 def free(site, near) -> bool:
     return body_gap(near) >= FREE_M and not in_keepout(site, *near.pose[:2])
+
+
+def tight_against(f) -> str:
+    """무엇에 끼었나: 금지 구역 안이면 keepout, 아니면 몸에서 가장 가까운 것이 지도에 있으면 shelf(벽도), 없으면 box."""
+    if in_keepout(f.site, *f.near.pose[:2]):
+        return KEEPOUT
+    if not len(f.near.cells):
+        return ""
+    x, y = _seen(f.near)[int(_signed_gap(f.near.cells, BODY).argmin())]
+    x0, y0, x1, y1 = f.site.bounds()
+    gaps = [x - x0, x1 - x, y - y0, y1 - y]
+    gaps += [math.hypot(max(a - x, x - c, 0.0), max(b - y, y - d, 0.0)) for a, b, c, d in f.site.shelves]
+    return SHELF if min(gaps) <= ON_MAP_M else BOX
 
 
 # ---- 가까운 사람 · 로봇. 없으면 빈 글 ----
@@ -61,6 +77,9 @@ def check(f) -> tuple[str, tuple]:
         return "the robot's pose does not fit the map, relocalize first", ()
     if free(f.site, f.near):
         return "the robot is not in a tight spot (5 cm free all around)", ()
+    kind = tight_against(f)
+    if kind not in KINDS:
+        return f"the escape policy was not shown to work against a {kind}", ()
     why = company(f)
     if why:
         return why, ()
@@ -80,6 +99,10 @@ def way(f) -> tuple:
         if not cells:
             continue
         points = [(float(xs[i]), float(ys[j])) for i, j in cells]
+        # 로봇은 가장 가까운 점부터 따라간다: 거기서 자르고, 그 점까지 곧게 갈 수 있는지 다시 본다
+        points = points[min(range(len(points)), key=lambda k: math.dist(points[k], f.pose[:2])):]
+        if not open_line(f, points[0]):
+            continue
         if sum(math.dist(a, b) for a, b in pairwise(points)) >= MIN_WAY_M:
             return tuple(points)
     return ()
@@ -88,8 +111,7 @@ def way(f) -> tuple:
 def _grid(f):
     """칸 중심과 Nav2 식 비용. 금지 구역(나가는 틈은 뺀다)과 쥐지 않은 자리는 막힌 칸이다."""
     x0, y0, x1, y1 = f.site.bounds()
-    xs = np.arange(x0 + CELL_M / 2, x1, CELL_M)
-    ys = np.arange(y0 + CELL_M / 2, y1, CELL_M)
+    xs, ys = _axes(f.site)
     cx, cy = np.meshgrid(xs, ys, indexing="ij")
     gap = np.minimum.reduce([cx - x0, x1 - cx, cy - y0, y1 - cy])
     for a, b, c, d in f.site.shelves:
@@ -112,6 +134,11 @@ def _grid(f):
             held |= (cx >= a) & (cx <= c) & (cy >= b) & (cy <= d)
     cost[shut | ~held | (gap <= 0.0)] = CLOSED
     return xs, ys, cost
+
+
+def _axes(site) -> tuple:
+    x0, y0, x1, y1 = site.bounds()
+    return np.arange(x0 + CELL_M / 2, x1, CELL_M), np.arange(y0 + CELL_M / 2, y1, CELL_M)
 
 
 def _seen(near):

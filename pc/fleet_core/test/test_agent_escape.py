@@ -115,6 +115,48 @@ def test_the_way_from_the_robot_to_the_start_stays_in_held_zones_and_out_of_keep
     assert not escape.open_line(replace(f, held=("EXPRESS",)), near)
 
 
+def test_the_way_starts_where_the_robot_will_join_it(monkeypatch):
+    """로봇은 받은 길에서 가장 가까운 점부터 따라간다. 길이 되돌아와 곁을 지나면 앞부분은 없는 것과 같다."""
+    f = tight()
+    x, y = f.pose[:2]
+    loop = [(x, y + 0.20), (x - 0.1, y + 0.1), (x - 0.05, y), (x - 0.2, y), (x - 0.75, y)]
+    axes = escape._axes(f.site)
+    monkeypatch.setattr(escape, "_search", lambda *_: [escape._cell(p, *axes) for p in loop])
+    points = escape.way(f)
+    assert len(points) == 3 and math.dist(points[0], (x - 0.05, y)) < 0.03
+    monkeypatch.setattr(escape, "open_line", lambda f, b, seen=None: math.dist(b, points[0]) > 1e-9)
+    assert escape.way(f) == ()  # 그 점까지 곧게 갈 수 없다
+
+
+def test_every_closed_mask_cell_is_closed_to_the_way():
+    f = tight(held=tuple(hall(with_site=True).site.zones))
+    xs, ys, cost = escape._grid(f)
+    shut = [(i, j) for i, x in enumerate(xs) for j, y in enumerate(ys) if in_keepout(f.site, float(x), float(y))]
+    assert shut and all(cost[c] == escape.CLOSED for c in shut)
+
+
+# ---- 무엇에 끼었나: Gazebo에서 되는 것으로 확인한 종류만 내준다 ----
+def beside_a_shelf():
+    x0, y0, x1, _ = tight().site.shelves[0]
+    return ((x0 + x1) / 2, y0 - 0.07, 0.0)
+
+
+def test_it_tells_a_box_from_a_shelf_and_a_keepout():
+    assert escape.tight_against(tight()) == "box"
+    x0, y0, x1, y1 = tight().site.shelves[0]
+    near = hall(pose=beside_a_shelf(), with_site=True)
+    assert escape.tight_against(near) == "shelf"
+    ex0, ey0, ex1, _ = near.site.zones["EXPRESS"].rects[0]
+    lane = ((ex0 + ex1) / 2, ey0 - 0.02, 0.0)
+    assert escape.tight_against(hall(pose=lane, with_site=True)) == "keepout"
+
+
+def test_a_kind_that_was_not_shown_to_work_is_refused(monkeypatch):
+    monkeypatch.setattr(escape, "KINDS", ("shelf",))
+    result = asked(tight())
+    assert result.status == C.REJECTED and "box" in result.detail
+
+
 # ---- 관제 안에서 ----
 def escaping(**kw):
     world, _ = start(on(agent_rl_policy=POLICY, **kw))
