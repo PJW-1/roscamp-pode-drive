@@ -4,8 +4,8 @@ judge4.py --why <판 폴더>            무효인 까닭 한 줄(유효하면 �
 judge4.py --cap <판들의 뿌리> <yaml>  쓴 돈을 더해 다음 판의 요청 상한을 적는다. 다섯 번을 못 물으면 exit 8
 judge4.py --paid <판들의 뿌리>        쓴 돈(달러)
 judge4.py --screen <판들의 뿌리>      자리 확인 판의 표
-judge4.py --ready <확인 판들의 뿌리> <plan.txt>   비교에 넣을 자리가 모두 확인을 통과했는가(아니면 exit 1)
-judge4.py --four <판들의 뿌리> <확인 판들의 뿌리>   네 칸의 표와 판정. 확인 판까지 빌드나 도구가 다르면 견주지 않고 exit 1
+judge4.py --plan <확인 판들의 뿌리> <plan.txt> <쓸 plan>   확인을 통과하지 못한 자리를 뺀 고장 차례를 적는다. 남는 자리가 없으면 exit 1
+judge4.py --four <판들의 뿌리> <확인 판들의 뿌리>   세 칸(R · M · G)의 표와 판정. 확인 판까지 빌드나 도구가 다르면 견주지 않고 exit 1
 judge4.py --three <셋째 비교 판들의 뿌리> <확인 판들의 뿌리> <네 칸 판들의 뿌리>   ../backup_then_ai: 탈출 RL만 · 10 cm 후진 뒤 AI가 고름을 네 칸의 기록과 견준다"""
 import json
 import math
@@ -27,9 +27,10 @@ ASK_USD = 0.06  # 다음 판의 요청 하나에 잡는 돈: 답이 상한(1,024
 COUNTED = ("solved", "fail")
 SPOILED = ("partial", "remove_failed", "plan_stopped", "operator_gave_up")
 META = re.compile(r"^(\S+) kind \w layout (\d) arm (\w+) .*?built (\S+) script (\S+) pick (\S+) start")
-ARMS = {"R": "rule", "K": "back", "M": "moves", "G": "agent"}
+ARMS = {"R": "rule", "M": "moves", "G": "agent"}
 MORE = {"E": "rl", "C": "choose"}
-LETTERS = {**ARMS, **MORE, "S": "back", "H": "hand"}  # 판 이름의 첫 글자
+RUNS = {"R": 3, "M": 3, "G": 6, "E": 6, "C": 6}  # 12-24에 사용자가 줄인 판 수. K(10 cm 후진) 칸은 돌리지 않는다
+LETTERS = {**ARMS, **MORE, "K": "back", "S": "back", "H": "hand"}  # 판 이름의 첫 글자
 ASKS = ("agent", "choose")  # 모델에 묻는 칸
 # 칸마다 관제가 실제로 읽은 값(판 폴더의 fleet_params.yaml). 다르면 그 칸이 아니다
 SWITCH_KEYS = ("plan_fail_backup_m", "agent_recovery", "agent_by_rule", "agent_back_first_m", "agent_rl_only", "agent_rl_policy")
@@ -181,12 +182,12 @@ def story(runs):
 
 
 def against(a, b):
-    """a 칸과 b 칸: 푼 수(센 수를 b에 맞춤)와 판 전체 접촉의 (a, b, 폭, 말)."""
-    out = {}
-    fit = a["solved"] * b["counted"] / a["counted"] if a["counted"] else 0.0
-    for key, x, y, good in (("solved", fit, b["solved"], 1), ("contacts", a["contacts"], b["contacts"], -1)):
+    """a 칸과 b 칸: 푼 수와 판 전체 접촉의 (a, b, 폭, 말). 센 수가 다르면 비율로 맞추되 합격이 쉬워지지 않는 쪽으로 한다:
+    푼 수는 적게 센 쪽에 맞춰 줄이고(폭 안에 들기 쉬움), 접촉은 많이 돈 쪽에 맞춰 늘린다(폭을 넘기 쉬움)."""
+    out, few, many = {}, min(a["counted"], b["counted"]), max(a["runs"], b["runs"])
+    for key, x, y, good in (("solved", *(t["solved"] * few / t["counted"] for t in (a, b)), 1), ("contacts", *(t["contacts"] * many / t["runs"] for t in (a, b)), -1)):
         w = band(x, y)
-        out[key] = [round(x, 1), y, round(w, 1), "가를 수 없음" if abs(x - y) <= w else "나음" if (x - y) * good > 0 else "나쁨"]
+        out[key] = [round(x, 1), round(y, 1), round(w, 1), "가를 수 없음" if abs(x - y) <= w else "나음" if (x - y) * good > 0 else "나쁨"]
     return out
 
 
@@ -207,12 +208,13 @@ def arms_of(root, arms, screen_root):
         for r in bad:
             print(r["name"], "무효:", "; ".join(r["bad"]))
         tools |= {r["same"] for r in runs}
-        if len(runs) != 6 or any(r["arm"] != arm for r in runs):
-            short.append(f"{NAME[x]}: 유효한 판 {len(runs)}개")
+        if len(runs) != RUNS[x] or any(r["arm"] != arm for r in runs):
+            short.append(f"{NAME[x]}: 유효한 판 {len(runs)}개, 정한 것은 {RUNS[x]}개")
         got[x] = totals(runs)
     for x, t in got.items():
         print("합", NAME[x], json.dumps(t, ensure_ascii=False))
     print(f"쓴 돈 {paid(root):.3f}달러")
+    print("돌리지 않음: 10 cm 후진(K) 칸") if arms is ARMS else None
     if short:
         print("모자람", json.dumps(short, ensure_ascii=False))
     return got, tools
@@ -237,7 +239,7 @@ def compare(got, tools, judged, pairs, screen_root):
 
 
 def four(root, screen_root):
-    return compare(*arms_of(root, ARMS, screen_root), "KMG", ("KR", "MR", "GR", "MK", "GK", "GM"), screen_root)
+    return compare(*arms_of(root, ARMS, screen_root), "MG", ("MR", "GR", "GM"), screen_root)
 
 
 def three(root, screen_root, four_root):
@@ -247,7 +249,7 @@ def three(root, screen_root, four_root):
     for x, where in (("E", root), ("G", four_root), ("C", root)):
         print("고른 것과 까닭:", NAME[x])
         story(valid(where, x)[0])
-    return compare({**old, **new}, tools | more, "EC", ("ER", "CR", "CG", "CE", "GE", "CK", "CM"), screen_root)
+    return compare({**old, **new}, tools | more, "EC", ("ER", "CR", "CG", "CE", "GE", "CM"), screen_root)
 
 
 def main():
@@ -261,11 +263,12 @@ def main():
         print(f"{paid(root):.4f}")
     elif what == "--screen":
         screen(root)
-    elif what == "--ready":
-        want = {s for line in Path(sys.argv[3]).read_text(encoding="utf-8").splitlines() for s in line.split()[1:]}
-        missing = want - screen(root)
-        print("확인을 통과하지 못한 자리가 plan에 있다", sorted(missing)) if missing else None
-        sys.exit(bool(missing))
+    elif what == "--plan":
+        rows, fine = [line.split() for line in Path(sys.argv[3]).read_text(encoding="utf-8").splitlines()], screen(root)
+        out = sorted({s for _, *spots in rows for s in spots} - fine)
+        print("확인을 통과하지 못해 비교에서 빼는 자리", out) if out else None
+        Path(sys.argv[4]).write_text("".join(" ".join([k, *(s for s in spots if s in fine)]) + "\n" for k, *spots in rows), encoding="utf-8")
+        sys.exit(not any(s in fine for _, *spots in rows for s in spots))
     else:
         sys.exit({"--four": four, "--three": three}[what](root, *(Path(a).expanduser() for a in sys.argv[3:])))
 

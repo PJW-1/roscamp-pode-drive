@@ -3,19 +3,22 @@
 #   판 이름 = 칸 글자 + 번호 1 ~ 6: R 지금 규칙 · K 10 cm 후진 · M 정해 둔 움직임 · G AI · S 확인용 10 cm 후진 · H 손으로 짠 움직임 · E 탈출 RL만 · C 10 cm 후진 먼저 → AI가 고름(탈출 RL 포함). 배치는 번호 차례로 1 2 3 1 2 3
 #   고장 차례는 plan.txt(홀수 번호 · 짝수 번호), screen에서 PLAN을 주면 그것(예비 자리를 확인할 때). 무효면 b · c를 붙여 두 번까지 다시 돈다. 세 번 다 무효인 번호가 둘 잇달아 나오면 도구 문제로 보고 멈춘다
 #   AI 판 앞에서는 키를 확인하고, 쓴 돈을 더해 남은 돈으로 그 판의 요청 상한을 정한다. 다섯 번을 물을 돈이 안 남거나, API가 거절하거나, 가짜 응답이 섞이면 AI 칸만 멈춘다
-#   four · three는 plan.txt의 자리가 모두 확인 판(SCREEN, 기본 ~/gz_runs/tightpick)을 통과했을 때만 돈다
+#   four · three는 plan.txt에서 확인 판(SCREEN, 기본 ~/gz_runs/tightpick)을 통과하지 못한 자리를 빼고 돈다(쓴 차례는 $GZ_OUT/plan.txt)
+#   LAST_START="2026-12-24 13:30"을 주면 그 시각부터는 판을 새로 뜨지 않는다(다시 도는 판도)
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); GZ=$(readlink -f "$HERE/../../2026-12-22/agent_gz"); ARMS=$(readlink -f "$HERE/../agent_arm")
 MODE=$1; shift
-case $MODE in screen) ROOT=tightpick NAMES="S1 H1 H2 S2 S3 H3" ;; four) ROOT=tight4 NAMES="R1 K1 M1 G1 K2 M2 G2 R2 M3 G3 R3 K3 G4 R4 K4 M4 R5 K5 M5 G5 K6 M6 G6 R6" ;; three) ROOT=tight3 NAMES="E1 C1 C2 E2 E3 C3 C4 E4 E5 C5 C6 E6" ;; *) echo "usage: spots.sh screen|four|three [runs]"; exit 2 ;; esac
+case $MODE in screen) ROOT=tightpick NAMES="S1 H1 H2 S2 S3 H3" ;; four) ROOT=tight4 NAMES="R1 G1 M1 G2 M2 G3 R2 G4 R3 G5 M3 G6" ;; three) ROOT=tight3 NAMES="E1 C1 C2 E2 E3 C3 C4 E4 E5 C5 C6 E6" ;; *) echo "usage: spots.sh screen|four|three [runs]"; exit 2 ;; esac
 [ $# -gt 0 ] || set -- $NAMES
 export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/$ROOT} SRC=${SRC:-$HOME/gg_build/tight/src} PICK_CASES=$HERE/cases.yaml RUN_MAX_S=${RUN_MAX_S:-900} AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent}
 for run; do [[ $run =~ ^[RKMGSHEC][1-6]$ ]] || { echo "not a run name: $run"; exit 2; }; done
-[ "$MODE" = screen ] || { unset PLAN; python3 "$HERE/judge4.py" --ready "${SCREEN:-$HOME/gz_runs/tightpick}" "$HERE/plan.txt" || exit 2; }
+last=; [ -z "${LAST_START:-}" ] || last=$(date -d "$LAST_START" +%s) || { echo "not a time: $LAST_START"; exit 2; }
+mkdir -p "$GZ_OUT"; ORDER=$HERE/plan.txt
+[ "$MODE" = screen ] || { unset PLAN; ORDER=$GZ_OUT/plan.txt; python3 "$HERE/judge4.py" --plan "${SCREEN:-$HOME/gz_runs/tightpick}" "$HERE/plan.txt" "$ORDER" || exit 2; }
 # 카메라 대역: 모든 칸에서 운반 로봇의 추적을 "보이는 사람 없음"으로 준다(탈출 RL은 추적이 끊기면 쓰지 않는다)
 export VISION_STANDIN_CMD="python3 $HERE/no_people.py"
 # 셋째 비교의 1.5달러에는 세지 않는 시험 판의 비용도 든다(--cap이 읽는다)
 [ "$MODE" != three ] || { PAID_BEFORE=$(python3 "$HERE/judge4.py" --paid "$HOME/gz_runs/tightsmoke") && [ -n "$PAID_BEFORE" ] || { echo "could not add up the test runs"; exit 2; }; export PAID_BEFORE; echo "the test runs cost $PAID_BEFORE USD"; }
-mkdir -p "$GZ_OUT"; MEM=$GZ_OUT/agent_memory.jsonl; PARAMS=$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml
+MEM=$GZ_OUT/agent_memory.jsonl; PARAMS=$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml
 setsid bash "$ARMS/guard.sh" $$ >> "$GZ_OUT/guard.log" 2>&1 < /dev/null &
 /mnt/c/Windows/System32/wsl.exe -u root -e sh "$ARMS/drop_cache.sh" $$ >> "$GZ_OUT/drop_cache.log" 2>&1 < /dev/null &
 [[ ! " $* " =~ " "[GC]"1 " || ! -e $MEM ]] || { echo "G1 and C1 must start with an empty memory: $MEM is there"; exit 2; }
@@ -23,12 +26,13 @@ setsid bash "$ARMS/guard.sh" $$ >> "$GZ_OUT/guard.log" 2>&1 < /dev/null &
 forget() { [ -n "$asking" ] || return 0; asking=; rm -f "$MEM"; [ ! -e "$GZ_OUT/memory_before.jsonl" ] || cp "$GZ_OUT/memory_before.jsonl" "$MEM"; }
 dead=0; broke=; asking=; trap forget EXIT  # bash는 INT · TERM · HUP으로 죽을 때도 이것을 부른다
 for run; do
-  n=${run:1:1}; plan=${PLAN:-$(sed -n "s/^$([ $((n % 2)) = 1 ] && echo odd || echo even)  *//p" "$HERE/plan.txt")}
+  n=${run:1:1}; plan=${PLAN:-$(sed -n "s/^$([ $((n % 2)) = 1 ] && echo odd || echo even)  *//p" "$ORDER")}
   case ${run:0:1} in R) arm=rule ;; K | S) arm=back ;; M) arm=moves ;; G) arm=agent ;; H) arm=hand ;; E) arm=rl ;; C) arm=choose ;; esac
   ai=; [[ ! $arm =~ ^(agent|choose)$ ]] || ai=1
   [ -z "$ai" ] || [ -z "$broke" ] || { echo "== $run skipped: $broke"; continue; }
   ok=
   for again in "" b c; do
+    [ -z "$last" ] || [ "$(date +%s)" -lt "$last" ] || { echo "== $run$again and the rest are not run: past $LAST_START"; break 2; }
     name=$run$again; [ ! -e "$GZ_OUT/$name" ] || { echo "$name already there"; exit 2; }
     if [ -n "$ai" ]; then
       "${AGENT_VENV:-$HOME/.venvs/agent-recovery}/bin/python" "$ARMS/key_check.py" "$AGENT_ENV_DIR" || { broke="the key was refused"; break; }

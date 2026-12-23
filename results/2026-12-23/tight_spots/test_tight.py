@@ -82,16 +82,39 @@ def test_a_spot_is_used_when_the_back_up_fails_and_the_scripted_moves_work(tmp_p
 
 
 def test_the_same_band_is_the_earlier_one():
-    a, b = ({"solved": s, "counted": 24, "contacts": c} for s, c in ((20, 3), (0, 3)))
+    a, b = ({"solved": s, "counted": 24, "contacts": c, "runs": 6} for s, c in ((20, 3), (0, 3)))
     assert j.against(a, b)["solved"][3] == "나음" and j.against(b, a)["solved"][3] == "나쁨" and j.against(a, b)["contacts"][3] == "가를 수 없음"
-    assert j.against({"solved": 4, "counted": 24, "contacts": 0}, b)["solved"][3] == "가를 수 없음"
-    assert j.against({"solved": 5, "counted": 24, "contacts": 0}, b)["solved"][3] == "나음"
-    assert j.against({"solved": 6, "counted": 12, "contacts": 0}, b)["solved"][0] == 12.0  # 센 수를 맞춘다
+    assert j.against({**a, "solved": 4}, b)["solved"][3] == "가를 수 없음" and j.against({**a, "solved": 5}, b)["solved"][3] == "나음"
+
+
+def test_arms_of_different_size_are_fitted_so_that_passing_does_not_get_easier():
+    rule = {"solved": 0, "counted": 12, "contacts": 1, "runs": 3}
+    big = {"solved": 8, "counted": 24, "contacts": 7, "runs": 6}
+    got = j.against(big, rule)
+    assert got["solved"][:2] == [4.0, 0.0] and got["solved"][3] == "가를 수 없음"  # 많이 센 쪽을 줄인다. 24로 늘리면 8 대 0이라 갈렸다
+    assert j.against({**big, "solved": 9}, rule)["solved"][3] == "나음"
+    assert got["contacts"][:2] == [7.0, 2.0] and got["contacts"][3] == "가를 수 없음"  # 적게 돈 쪽을 늘린다
+    assert j.against({**big, "contacts": 9}, rule)["contacts"][3] == "나쁨"
+    assert j.against(rule, big)["solved"][:2] == [0.0, 4.0]  # 차례를 바꿔도 같은 맞춤
+
+
+def test_the_plan_keeps_only_the_checked_spots(tmp_path, monkeypatch, capsys):
+    for k in "12":
+        run(tmp_path, f"S{k}", "back", [("L", 0), ("Z", 1)])
+        run(tmp_path, f"H{k}", "hand", [("L", 1), ("Z", 1)])
+    plan, out = tmp_path / "plan.txt", tmp_path / "used.txt"
+    for text, want, rc in (("odd L Z\neven Z L\n", "odd L\neven L\n", False), ("odd Z\neven Z\n", "odd\neven\n", True)):
+        plan.write_text(text, encoding="utf-8")
+        monkeypatch.setattr(j.sys, "argv", ["judge4.py", "--plan", str(tmp_path), str(plan), str(out)])
+        with pytest.raises(SystemExit) as e:
+            j.main()
+        assert bool(e.value.code) is rc and out.read_text(encoding="utf-8") == want
+        assert "빼는 자리 ['Z']" in capsys.readouterr().out
 
 
 def test_an_arm_passes_only_with_all_three():
-    rule = {"solved": 0, "counted": 24, "contacts": 4, "new_while_moving": []}
-    good = {"solved": 12, "counted": 24, "contacts": 5, "new_while_moving": []}
+    rule = {"solved": 0, "counted": 24, "contacts": 4, "runs": 6, "new_while_moving": []}
+    good = {**rule, "solved": 12, "contacts": 5}
     assert all(j.passed(good, rule).values())
     for worse in ({"solved": 4}, {"new_while_moving": [("K1", "pode1", "a", 1.0)]}, {"contacts": 20}):
         assert list(j.passed({**good, **worse}, rule).values()).count(False) == 1
@@ -137,10 +160,10 @@ def test_the_story_keeps_to_the_robot_and_the_time_of_the_case(tmp_path, capsys)
 
 
 def test_runs_of_different_builds_are_not_compared(tmp_path, capsys, monkeypatch):
-    monkeypatch.setattr(j, "totals", lambda runs: {"spots": {"L": "1/4"} if runs else {}, "solved": 1, "counted": 4, "contacts": 0, "new_while_moving": []})
+    monkeypatch.setattr(j, "totals", lambda runs: {"spots": {"L": "1/4"} if runs else {}, "solved": 1, "counted": 4, "contacts": 0, "runs": 1, "new_while_moving": []})
     run(tmp_path, "R1", "rule", [("L", 0)])
-    run(tmp_path, "K1", "back", [("L", 0)])
-    run(tmp_path, "K2", "back", [("L", 0)], bad=["rtf 0.8"])
+    run(tmp_path, "M1", "moves", [("L", 0)])
+    run(tmp_path, "M2", "moves", [("L", 0)], bad=["rtf 0.8"])
     screens = tmp_path / "screens"
     assert j.four(tmp_path, screens) == 1 and "확인을 통과하지 못한 자리" in capsys.readouterr().out
     for k in "12":
@@ -148,13 +171,13 @@ def test_runs_of_different_builds_are_not_compared(tmp_path, capsys, monkeypatch
         run(screens, f"H{k}", "hand", [("L", 1)])
     assert j.four(tmp_path, screens) == 0
     said = capsys.readouterr().out
-    assert "지금 규칙: 유효한 판 1개" in said and "K2 무효: rtf 0.8" in said and "판정 10 cm 후진 불합격" in said
+    assert "지금 규칙: 유효한 판 1개, 정한 것은 3개" in said and "M2 무효: rtf 0.8" in said and "판정 정해 둔 움직임 불합격" in said and "돌리지 않음: 10 cm 후진(K) 칸" in said
     new = tmp_path / "three"
     run(new, "E1", "rl", [("L", 0)])
     assert j.three(new, screens, tmp_path) == 0 and "판정 탈출 RL만" in capsys.readouterr().out
     run(new, "C1", "choose", [("L", 0)], build="other")
     assert j.three(new, screens, tmp_path) == 1 and "견주지 않음" in capsys.readouterr().out
-    run(tmp_path, "K3", "back", [("L", 0)], build="other")
+    run(tmp_path, "M3", "moves", [("L", 0)], build="other")
     assert j.four(tmp_path, screens) == 1
     said = capsys.readouterr().out
     assert "견주지 않음" in said and "판정" not in said and "견줌" not in said
