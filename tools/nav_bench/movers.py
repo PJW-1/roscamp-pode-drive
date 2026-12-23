@@ -16,6 +16,13 @@ class Mover:
     once: bool = False
     yield_m: float = 0.0
     start_x: float | None = None  # 로봇의 x가 이 값을 넘어야 출발한다. None이면 처음부터 간다
+    collide: bool = True  # 거짓이면 충돌 모양 없이 보이기만 한다(로봇을 밀지 않는다. Gazebo 라이다는 보이는 모양을 본다)
+
+
+def _flag(value, what) -> bool:
+    if not isinstance(value, bool):  # "false" 같은 글이 참으로 읽히지 않게
+        raise ValueError(f"{what} must be true or false, got {value!r}")
+    return value
 
 
 def load(path) -> dict:
@@ -32,7 +39,8 @@ def load(path) -> dict:
         movers[name] = Mover(name, m["shape"], tuple(m["size"]),
                              tuple(tuple(p) for p in m["path"]), float(m["speed"]),
                              bool(m.get("once", False)), float(m.get("yield_m", 0.0)),
-                             None if m.get("start_x") is None else float(m["start_x"]))
+                             None if m.get("start_x") is None else float(m["start_x"]),
+                             _flag(m.get("collide", True), f"mover {name}: collide"))
     for scenario, names in data["scenarios"].items():
         unknown = set(names) - set(movers)
         if unknown:
@@ -93,8 +101,8 @@ def sdf(mover: Mover) -> str:
         height = mover.size[1]
     return (f"<?xml version='1.0'?><sdf version='1.9'><model name='bench_{mover.name}'>"
             f"<static>true</static><link name='link'><pose>0 0 {height / 2} 0 0 0</pose>"
-            f"<collision name='c'><geometry>{geom}</geometry></collision>"
-            f"<visual name='v'><geometry>{geom}</geometry>"
+            + (f"<collision name='c'><geometry>{geom}</geometry></collision>" if mover.collide else "")
+            + f"<visual name='v'><geometry>{geom}</geometry>"
             f"<material><diffuse>0.9 0.4 0.1 1</diffuse></material></visual>"
             f"</link></model></sdf>")
 

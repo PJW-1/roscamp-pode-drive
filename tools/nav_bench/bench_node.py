@@ -86,6 +86,7 @@ class Bench(Node):
         self.pose_errors = 0
         self.robot = None
         self.robot_yaw = None
+        self.scan = None  # (sim 시각, 거리 목록): 보이기만 하는 모형 확인용 마지막 스캔
         self.rec = None
         self.last_t = None
         self.gz = GzNode()
@@ -100,6 +101,8 @@ class Bench(Node):
         self.create_subscription(Twist, f"/{ns}/cmd_vel", self._on_cmd, 50)
         self.create_subscription(LaserScan, f"/{ns}/scan", self._on_scan, qos_profile_sensor_data)
         self.create_subscription(NavPath, f"/{ns}/plan", self._on_plan, 10)
+        # 다가오면 멈춤 감싸개의 상태(stop · dodge · wait · idle). 감싸개가 없으면 오지 않아 빈 목록으로 남는다
+        self.create_subscription(String, f"/{ns}/closing_guard/state", self._on_guard, 50)
         self.nav = ActionClient(self, NavigateToPose, f"/{ns}/navigate_to_pose")
         self.create_timer(0.05, self._tick)
         self.ctl_pid = find_pid("controller_server", f"/{ns}")
@@ -173,10 +176,53 @@ class Bench(Node):
             pts = [[q.pose.position.x, q.pose.position.y] for q in msg.poses]
             self.rec["plans"].append([self.now(), pts])
 
+    def _on_guard(self, msg):
+        if self.rec is not None:
+            self.rec["guard"].append([self.now(), msg.data])
+
     def _on_scan(self, msg):
+        self.scan = (self.now(), [r if msg.range_min <= r <= msg.range_max else math.inf
+                                  for r in msg.ranges])
         if self.rec is not None:
             valid = [r for r in msg.ranges if msg.range_min <= r <= msg.range_max]
             self.rec["scan_min"].append([self.now(), min(valid) if valid else None])
+
+    def scan_after(self, t):
+        """sim 시각 t보다 뒤에 받은 스캔의 거리 목록(10 sim 초 안에 없으면 None)."""
+        end = self.now() + 10.0
+        while rclpy.ok() and self.now() < end and (self.scan is None or self.scan[0] <= t):
+            rclpy.spin_once(self, timeout_sec=0.05)
+        return None if self.scan is None or self.scan[0] <= t else list(self.scan[1])
+
+    def visibility(self, ahead=0.20):
+        """충돌 없는(보이기만 하는) 모형마다 로봇 앞 ahead m에 놓고 라이다가 보는지 본다: 치운 때보다 0.05 m 넘게 가까워진
+        레이가 있고 그 거리가 0.08 ~ 0.25 m(몸 중심에서 ahead - 반지름, 라이다 자리 몇 cm 차이)면 보인다. 못 보면 멈춘다."""
+        out = {}
+        for i, m in enumerate(self.active):
+            if m.collide:
+                continue
+            self.wait(1.0)
+            base = self.scan_after(self.now() + 0.3)
+            x, y = self.robot
+            self.poses[m.name] = (x + ahead * math.cos(self.robot_yaw), y + ahead * math.sin(self.robot_yaw), 0.0)
+            self.push_poses()
+            seen = self.scan_after(self.now() + 0.5)
+            self.poses[m.name] = self._park(i)
+            self.push_poses()
+            if base is None or seen is None:
+                raise RuntimeError("no scan for the visibility check")
+            closer = [(k, round(b, 3), round(r, 3)) for k, (b, r) in enumerate(zip(base, seen, strict=False))
+                      if math.isfinite(r) and (not math.isfinite(b) or r < b - 0.05)]
+            ok = any(0.08 <= r <= 0.25 for _, _, r in closer)
+            out[m.name] = {"seen": ok, "robot": [x, y, self.robot_yaw], "ahead_m": ahead,
+                           "rays_closer": closer, "front_min_m": min((r for _, _, r in closer), default=None)}
+            self.get_logger().info(f"visibility {m.name}: seen {ok}, {len(closer)} rays closer, "
+                                   f"min {out[m.name]['front_min_m']}")
+        if out:
+            (self.out.parent / f"{self.scenario}_visibility.json").write_text(json.dumps(out), encoding="utf-8")
+            if not all(v["seen"] for v in out.values()):
+                raise RuntimeError(f"the lidar does not see a visual-only mover: {out}")
+        return out
 
     def wait(self, sim_s):
         end = self.now() + sim_s
@@ -257,7 +303,7 @@ class Bench(Node):
 
     @staticmethod
     def new_rec():
-        return {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": []}
+        return {"truth": [], "cmd": [], "scan_min": [], "movers": [], "plans": [], "guard": []}
 
     def pose(self):
         return None if self.robot is None else [*self.robot, self.robot_yaw]
@@ -331,6 +377,7 @@ def main(argv=None):
     node.wait(1.0)
     node.spawn()
     node.place(False)
+    node.visibility()
     done = 0
     try:
         for r in range(repeats):
