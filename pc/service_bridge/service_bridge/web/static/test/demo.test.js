@@ -360,3 +360,7 @@ test("demo: many는 로봇 여섯 줄, 지도에 둘, 안내 줄에 pode3", () =
   eq(robots.length, 6); eq(robots.filter(r => r.kind === "ARM").length, 3);
   eq(v.markers.map(m => m.robotId).sort(), ["pode1", "pode2"]); eq(v.missing, ["pode3"]);
 });
+test("demo: recovery 장면 첫 메시지는 서비스 불가 pode2만 지도 밖", () => {
+  const v = mapView(open("admin", "recovery").msgs[0].data.robots);
+  eq(v.missing, ["pode2"]);
+});

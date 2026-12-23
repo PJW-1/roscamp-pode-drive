@@ -30,7 +30,7 @@ function notTrusted(r, map) {
 export function mapView(robots, map = MAP) {
   const last = new Map();
   for (const r of robots) if (r.kind === "POD") last.set(r.robot_id, r);
-  const ids = [...last.keys()].sort();
+  const ids = [...last.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const markers = [];
   const missing = [];
   for (const id of ids) {

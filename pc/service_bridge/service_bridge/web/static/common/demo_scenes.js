@@ -244,7 +244,7 @@ function recoveryAdmin() {
   d.robots = [
     robot("pode1", "IDLE", "NONE", 86, 1.2, 0.8, "", "POD", "BASKET_CHECK"),
     robot("pode2", "IDLE", "OUT_OF_SERVICE", 40, 2.4, 0.8, ""),
-    robot("pode3", "IDLE", "NONE", 92, 3.4, 0.8, ""),
+    robot("pode3", "IDLE", "NONE", 92, 0.64, 0.103, ""),
   ];
   m.nextNo = 7;
   return m;

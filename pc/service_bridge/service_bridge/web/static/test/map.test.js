@@ -167,3 +167,7 @@ test("map: 화면 글 · 접근성 이름에 내부 이름 없음", () => dom((b
                ...[...b.querySelectorAll("title")].map(e => e.textContent)].join(" ");
   ok(!/LOCALIZING|COMM_LOST|OUT_OF_SERVICE|RECOVERING|ESTOP|yaw|map|fleet|central|DB|\d\.\d/.test(txt), txt);
 }));
+test("map: 이름은 숫자 순(pode2가 pode10보다 앞)", () => {
+  const v = mapView([pod("pode10"), pod("pode2", { x: 0.38 }), pod("pode11", { x: undefined })]);
+  eq(v.markers.map(m => m.robotId), ["pode2", "pode10"]); eq(v.missing, ["pode11"]);
+});
