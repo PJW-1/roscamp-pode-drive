@@ -159,3 +159,18 @@ def test_a_wrapped_leg_without_guard_messages_is_left_out_as_unmeasured(tmp_path
     assert out["legs"][0]["unmeasured"] == ["no closing_guard/state"]
     scene = next(s for s in out["scenes"] if s["scenario"] == "cg_cross")
     assert scene["legs"]["stop"] == 0 and scene["unmeasured"]
+
+
+def test_guard_messages_count_only_inside_the_leg(tmp_path):
+    """다시 시도한 판에 앞 시도의 늦은 글이 남아도, goal을 보낸 뒤 받은 글이 없으면 잴 수 없는 판이다."""
+    (tmp_path / "legs").mkdir()
+    (tmp_path / "cg_cross").mkdir()
+    before = _rec(mo.ARMS["stop"], 0, *_drive())
+    before["guard"] = [[before["t_start"] - 1.0, "idle"]]
+    inside = _rec(mo.ARMS["stop"], 1, *_drive())
+    inside["guard"] = [[inside["t_start"] + 0.2, "idle"]]
+    for name, rec in (("cg_cross_stop_0.json", before), ("cg_cross_stop_1.json", inside)):
+        (tmp_path / "legs" / name).write_text(json.dumps(rec), encoding="utf-8")
+    jd.main([str(tmp_path), "--json", str(tmp_path / "v.json")])
+    out = json.loads((tmp_path / "v.json").read_text(encoding="utf-8"))
+    assert [leg["unmeasured"] for leg in out["legs"]] == [["no closing_guard/state"], []]

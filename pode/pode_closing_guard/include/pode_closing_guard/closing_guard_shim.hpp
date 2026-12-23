@@ -79,7 +79,8 @@ protected:
   void startDodge(const rclcpp::Time & now, const Pose2 & here, const DodgePlan & plan);
   void abortDodge(const rclcpp::Time & now, const std::string & why);
   void endEpisode(const rclcpp::Time & now, const std::string & why);
-  void publishState(const rclcpp::Time & now);
+  // cycle: 계산 주기에서 부를 때 참. 알림(announce_)은 계산 주기에서만 낸다
+  void publishState(const rclcpp::Time & now, bool cycle = false);
   void summary(const rclcpp::Time & now);
   double segDeadline(const Segment & s, double scale) const;
 
@@ -154,7 +155,10 @@ protected:
 
   // ---- 알림 ----
   rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::String>::SharedPtr state_pub_;
-  std::string last_state_;  // 비어 있으면 다음 주기에 지금 상태를 한 번 낸다(activate · reset 뒤, 막기가 안 걸린 goal도 글이 남게)
+  std::string last_state_{"idle"};
+  // 참이면 다음 계산 주기에 지금 상태를 한 번 낸다(activate · reset 뒤). 막기가 안 걸린 goal도 글이 남고, 그 goal에
+  // 안 쓰인 감싸개(reset만 받음)는 글을 내지 않는다
+  bool announce_{true};
   int stops_{0}, dodges_total_{0}, no_room_{0}, aborts_{0};
   long blocked_cycles_{0};
   int sum_stops_{0}, sum_dodges_{0}, sum_no_room_{0}, sum_aborts_{0};

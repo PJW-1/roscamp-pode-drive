@@ -126,7 +126,7 @@ def leg(rec, cfg, body, statics, log_lines):
             "wall_min_m": min((d for _, d in wall_s), default=None),
             "stops": stops, "stop_s": round(stop_s, 2), "dodges": dodges, "dodge_s": round(dodge_s, 2),
             "dodge_kinds": dict(kinds), "log_counts": dict(lines), "dodge_touch_samples": dodge_touch,
-            "guard_msgs": len(guard), "retried": rec.get("retried", False),
+            "guard_msgs": sum(1 for t, _ in guard if t0 <= t <= t1), "retried": rec.get("retried", False),
             "replaced": rec.get("replaced", False), "reason": reason}
 
 
@@ -200,7 +200,8 @@ def main(argv=None):
             lines += log.read_text(encoding="utf-8", errors="replace").splitlines()
         row = leg(rec, cfg, body, statics, lines)
         row["arm"] = arm_of(cfg, rec["controller"])
-        # 잴 수 없는 판: 감싸개 칸인데 상태 글이 없음(빈 기록을 idle로 읽지 않게), 모형 자세 요청이 Gazebo에 안 들어감
+        # 잴 수 없는 판: 감싸개 칸인데 그 판의 goal을 보낸 뒤 받은 상태 글이 없음(빈 기록을 idle로 읽지 않게, 다시 시도 앞의
+        # 늦은 글은 세지 않음), 모형 자세 요청이 Gazebo에 안 들어감
         row["unmeasured"] = ((["no closing_guard/state"] if row["arm"] in ("stop", "dodge") and not row["guard_msgs"] else [])
                              + ([f"mover pose errors {rec.get('pose_errors')}"] if rec.get("pose_errors") else []))
         rows.append(row)

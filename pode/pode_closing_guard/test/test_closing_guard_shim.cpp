@@ -385,8 +385,13 @@ TEST_F(ShimTest, PublishesIdleOnceOnTheFirstCycleSoAQuietRunIsStillSeen)
   }
   ex.spin_some(std::chrono::milliseconds(200));
   EXPECT_EQ(*got, std::vector<std::string>{"idle"});
-  // goal이 끝나면 controller_server가 reset()을 부른다(publishZeroVelocity). 다음 goal도 조용하면 첫 주기에 idle 하나
+  // goal이 끝나면 controller_server가 모든 controller의 reset()을 부른다(publishZeroVelocity). 계산 주기를 돌지 않은
+  // 감싸개(그 goal에 안 쓰인 칸)는 reset만으로 글을 내지 않는다
   shim->reset();
+  shim->reset();
+  ex.spin_some(std::chrono::milliseconds(200));
+  EXPECT_EQ(got->size(), 1u);
+  // 다음 goal도 조용하면 첫 주기에 idle 하나
   drive(*shim, sc, 20);
   for (int i = 0; i < 100 && got->size() < 2; ++i) {
     ex.spin_some(std::chrono::milliseconds(20));

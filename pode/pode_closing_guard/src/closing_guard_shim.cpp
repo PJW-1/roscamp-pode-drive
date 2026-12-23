@@ -188,7 +188,7 @@ void ClosingGuardShim::cleanup()
 void ClosingGuardShim::activate()
 {
   state_pub_->on_activate();
-  last_state_.clear();  // 다시 켜면 첫 주기에 지금 상태를 한 번 낸다
+  announce_ = true;  // 다시 켜면 첫 계산 주기에 지금 상태를 한 번 낸다
   inner_->activate();
 }
 
@@ -241,9 +241,9 @@ void ClosingGuardShim::reset()
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
     endEpisode(clock_->now(), "reset");
-    // controller_server는 goal이 끝날 때마다 reset()을 부른다(publishZeroVelocity). 다음 goal 첫 주기에 지금 상태를
-    // 한 번 내서, 그 goal 내내 막기가 안 걸려도 상태 글이 남게 한다
-    last_state_.clear();
+    // controller_server는 goal이 끝날 때마다 모든 controller의 reset()을 부른다(publishZeroVelocity). 다음 goal의 첫
+    // 계산 주기에 지금 상태를 한 번 내서, 그 goal 내내 막기가 안 걸려도 상태 글이 남게 한다
+    announce_ = true;
   }
   inner_->reset();
 }
@@ -493,7 +493,7 @@ geometry_msgs::msg::TwistStamped ClosingGuardShim::computeVelocityCommands(
       ++sum_blocked_;
     }
   }
-  publishState(now);
+  publishState(now, true);
   summary(now);
   return cmd;
 }
@@ -722,11 +722,15 @@ void ClosingGuardShim::endEpisode(const rclcpp::Time & now, const std::string & 
   publishState(now);
 }
 
-void ClosingGuardShim::publishState(const rclcpp::Time & now)
+void ClosingGuardShim::publishState(const rclcpp::Time & now, bool cycle)
 {
   const std::string s = phaseName(phase_);
   GuardBoard::instance().mark(key_, phase_ != Phase::kIdle, now.nanoseconds());
-  if (s == "idle" && last_state_ == "idle") {
+  const bool announce = cycle && announce_;
+  if (cycle) {
+    announce_ = false;
+  }
+  if (!announce && s == "idle" && last_state_ == "idle") {
     return;
   }
   last_state_ = s;
