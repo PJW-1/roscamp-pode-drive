@@ -8,6 +8,7 @@ judge4.py --four <판들의 뿌리> <확인 판들의 뿌리>   네 칸의 표�
 judge4.py --three <셋째 비교 판들의 뿌리> <확인 판들의 뿌리> <네 칸 판들의 뿌리>   ../backup_then_ai: 탈출 RL만 · 10 cm 후진 뒤 AI가 고름을 네 칸의 기록과 견준다"""
 import json
 import math
+import os
 import re
 import statistics
 import sys
@@ -83,7 +84,7 @@ def paid(root):
 
 
 def cap(root, yaml):
-    used = paid(root)
+    used = paid(root) + float(os.environ.get("PAID_BEFORE", 0))  # 세지 않는 시험 판에서 쓴 돈도 상한에 넣는다
     calls = min(CAP, int((LIMIT_USD - used) / ASK_USD + 1e-9))
     calls = calls if calls >= MIN_CALLS else 0
     put_cap(yaml, calls)

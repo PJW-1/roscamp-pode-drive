@@ -60,11 +60,14 @@ def test_one_number_counts_once(tmp_path):
     assert [r["name"] for r in good] == ["S1", "S2"] and not bad
 
 
-def test_the_money_already_spent_sets_the_next_cap(tmp_path):
+def test_the_money_already_spent_sets_the_next_cap(tmp_path, monkeypatch):
     yaml = tmp_path / "p.yaml"
     yaml.write_text("agent_call_cap: 20 # x\n", encoding="utf-8")
     run(tmp_path, "G1", "agent", [("L", 1)], cost=0.60)  # 0.60 + 시한 넘김 하나 0.05
     assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 14 " in yaml.read_text(encoding="utf-8")  # 0.85 / 0.06
+    monkeypatch.setenv("PAID_BEFORE", "0.25")
+    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 10 " in yaml.read_text(encoding="utf-8")  # 시험 판에서 쓴 돈을 뺀 0.60 / 0.06
+    monkeypatch.delenv("PAID_BEFORE")
     run(tmp_path, "G2", "agent", [("L", 1)], cost=0.60)
     assert j.cap(tmp_path, yaml) == 8 and "agent_call_cap: 0 " in yaml.read_text(encoding="utf-8")  # 네 번은 묻지 않는다
 
