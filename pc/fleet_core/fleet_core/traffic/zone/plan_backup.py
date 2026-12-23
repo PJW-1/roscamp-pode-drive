@@ -35,6 +35,8 @@ class Hold:
     lost: bool = False
     moved: bool = False
     fixes: int = 0
+    still_at: float = 0.0  # 결과를 몰라도 이때부터는 서 있다(로봇의 후진 시한)
+    before: bool = False  # 지금 물러나기를 보내기 전의 moved
 
 
 class PlanBackup:
@@ -60,10 +62,11 @@ class PlanBackup:
         d, here = self.params.plan_fail_backup_m, (m.x, m.y)
         if not inside_held(self.site, tuple(self.grants.held_by(m.name)), here, back_point((*here, m.yaw), d)):
             self._event("INFO", "PLAN_BACKUP_FAILED", f"{d:.2f} m back leaves its zones", m.name)
-            self._agent_place(m, hold, now, RESEND)
+            self._plan_look(m, hold, now)
             return
         goal_id, route = self._next_goal_id(), m.route
-        hold.phase, hold.moved = BACKING, True
+        hold.phase, hold.before, hold.moved = BACKING, hold.moved, True
+        hold.still_at = now + d / self.params.retreat_speed_mps * 2.0 + LOST_EXTRA_S
         self._out.append(RetreatCmd(m.name, goal_id, d, self.params.retreat_speed_mps, ()))
         self._set_goal(m, Goal(PLAN_BACKUP, goal_id, route.done if route is not None else 0, m.node, RETREAT))
         self._event("INFO", "PLAN_BACKUP", f"backs {d:.2f} m from ({m.x:.3f}, {m.y:.3f})", m.name)
@@ -74,23 +77,30 @@ class PlanBackup:
         m = self._robots.get(robot)
         if m is None or m.goal is None or m.goal.kind != PLAN_BACKUP or m.goal.id != goal_id:
             return False
-        p, now = self.params, self._clock()
-        still_at = now  # 이때부터는 서 있다
+        now, hold = self._clock(), self._plan_holds().get(robot)
         if lost:
             self._cancel_goal(m)  # 결과를 모른다: 취소가 닿지 않으면 로봇이 아직 물러나고 있을 수 있다
-            still_at += p.plan_fail_backup_m / p.retreat_speed_mps * 2.0 + LOST_EXTRA_S
         else:
             self._clear_goal(m)
-        m.retry_at = now if success else still_at + p.move_retry_wait_s
         if success:
             self._event("INFO", "PLAN_BACKUP_DONE", f"stands at ({m.x:.3f}, {m.y:.3f})", m.name)
         else:
             self._event("INFO", "PLAN_BACKUP_FAILED", reason or "FAILED", m.name)
-        hold = self._plan_holds().get(robot)
-        if hold is not None:
-            hold.moved = hold.lost or reason not in NOT_STARTED
-            self._agent_place(m, hold, now, RESEND, since=still_at, wait_s=still_at - now + MAP_WAIT_S)
+        if hold is None:
+            m.retry_at = now + self.params.move_retry_wait_s
+            return True
+        if not lost:
+            hold.still_at = now
+        m.retry_at = now if success else hold.still_at + self.params.move_retry_wait_s
+        if reason in NOT_STARTED:
+            hold.moved = hold.before
+        self._plan_look(m, hold, now)
         return True
+
+    def _plan_look(self, m, hold: Hold, now: float) -> None:
+        """로봇이 선 뒤에 만든 지도로 위치를 본다."""
+        since = max(now, hold.still_at)
+        self._agent_place(m, hold, now, RESEND, since=since, wait_s=since - now + MAP_WAIT_S)
 
     # ---- 틱마다: 위치 확인을 이어 가고, 물러나기가 다른 까닭으로 거둬졌으면 거기서 확인한다 ----
     def _plan_backup_tick(self, now: float) -> None:
@@ -102,11 +112,15 @@ class PlanBackup:
                     m.health.pose_doubt = True  # 다른 까닭으로 섰다: 풀 때 위치를 보게 한다
             elif m.health.comm:
                 if m.goal is None:  # 소식이 돌아온 뒤의 자세와 지도로 처음부터 본다
-                    hold.phase, hold.check = PLACING, PoseCheck(RESEND, "", now, now + MAP_WAIT_S)
+                    since = max(now, hold.still_at)
+                    hold.phase, hold.check = PLACING, PoseCheck(RESEND, "", since, since + MAP_WAIT_S)
             elif hold.phase == PLACING:
                 self._agent_placing(m, hold, now)
-            elif m.goal is None:  # STOP이 물러나기를 거뒀다
-                self._agent_place(m, hold, now, RESEND)
+            elif m.goal is None:  # STOP이 물러나기를 거뒀다. 취소가 아직 닿지 않았을 수 있다
+                m.retry_at = max(m.retry_at, hold.still_at)
+                self._plan_look(m, hold, now)
+            elif now >= hold.still_at:  # 결과가 끝내 오지 않는다
+                self._plan_backup_ended(name, m.goal.id, False, "LOST", lost=True)
 
     def _plan_unsure(self, hold: Hold) -> bool:
         return self.params.agent_pose_fit > 0.0 and (hold.lost or hold.moved)

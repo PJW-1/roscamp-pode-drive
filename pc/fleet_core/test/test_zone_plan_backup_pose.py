@@ -168,3 +168,56 @@ def test_a_robot_that_fails_for_another_reason_keeps_it():
     world.run(1.0)
     assert m.health.fault_reason == "ROBOT_ERROR" and m.health.pose_doubt
     assert not world.traffic._agent_holds(m)
+
+
+# ---- 로봇이 멈춘 것을 알 때까지 ----
+
+def still_s(world) -> float:
+    """물러나는 로봇의 제 시한(retreat.py: 거리/속도의 두 배 + 2 s)."""
+    return 0.10 / world.params.retreat_speed_mps * 2.0 + 2.0
+
+
+def test_a_back_up_whose_result_never_comes_does_not_hold_the_robot_for_ever():
+    world, m, bot = going()
+    mark = abort(world, m, bot)
+    began, world.hold_answers = world.now, True
+    bot.cmd, bot.points = None, []  # 멈췄지만 결과가 오지 않는다
+    assert world.run_until(lambda: routes(world, mark), 40.0)
+    assert world.now > began + still_s(world) and world.sent(CancelCmd, NAME)
+
+
+def test_a_refused_second_back_up_does_not_forget_that_the_first_one_moved_it():
+    world, m, bot = going()
+    mark = abort(world, m, bot)
+    no_new_map(world)
+    assert world.run_until(lambda: len(world.sent(RetreatCmd, NAME)) == 2, 20.0)
+    bot.cmd, bot.points = None, []
+    world.traffic.on_goal_rejected(NAME, m.goal.id)
+    world.run(12.0)
+    assert not routes(world, mark)
+    assert m.health.fault_reason == POSE_LOST
+
+
+def test_after_a_stop_the_pose_is_looked_at_only_once_the_robot_must_stand():
+    world, m, bot = going()
+    abort(world, m, bot)
+    began = world.now
+    world.traffic.on_run_mode("STOP")
+    world.run(still_s(world) - 1.0)
+    assert world.traffic._agent_holds(m), "the cancel may not have reached it yet"
+    assert world.run_until(lambda: not world.traffic._agent_holds(m), 10.0) and world.now > began + still_s(world)
+
+
+def test_a_short_silence_does_not_bring_the_look_forward():
+    world, m, bot = going()
+    mark = abort(world, m, bot)
+    ends = world.now + still_s(world)
+    world.traffic.on_goal_lost(NAME, m.goal.id)
+    world.silent.add(NAME)
+    assert world.run_until(lambda: m.health.comm, 10.0)
+    world.silent.clear()
+    world.slip(NAME, 0.06, 0.03, 45.0)
+    sent = len(world.sent(RetreatCmd, NAME))
+    while world.now < ends:
+        world.step()
+        assert not routes(world, mark) and len(world.sent(RetreatCmd, NAME)) == sent and not world.sent(SetPoseCmd)
