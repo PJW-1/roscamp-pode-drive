@@ -1,0 +1,3 @@
+{"run_id": "P1-r1", "robot": "pode1", "situation": "transport|blocked|person:moving|HALL|-|-", "method": "wait:3", "outcome": "solved", "source": "fake", "t": 10.5, "seconds": 5.2}
+{"run_id": "P1-r2", "robot": "pode1", "situation": "transport|blocked|person:moving|HALL|-|-", "method": "wait:3", "outcome": "solved", "source": "fake", "t": 10.5, "seconds": 5.2}
+{"run_id": "P1-r3", "robot": "pode1", "situation": "transport|blocked|person:moving|HALL|-|-", "method": "wait:3", "outcome": "solved", "source": "memory", "t": 10.4, "seconds": 5.1}

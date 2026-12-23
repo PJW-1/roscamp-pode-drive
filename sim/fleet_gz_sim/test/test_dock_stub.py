@@ -256,8 +256,8 @@ def _docking_stub(ros, monkeypatch, sim_of_wall, duration=0.0):
                         SimpleNamespace(monotonic=wall.monotonic, sleep=wall.sleep))
     monkeypatch.setattr(stand_in_node, "stub_may_answer", lambda active, now: True)
     monkeypatch.setattr(node, "_now", lambda: sim_of_wall(wall.t))
-    x, y = node._site.node_pose(node._site.stations["WORK"].dock)[:2]
-    node._pose["pode1"] = (x, y, 0.0)
+    dock = node._site.stations["WORK"].dock
+    node._pose["pode1"] = (*node._site.node_pose(dock)[:2], node._site.nodes[dock].yaw)  # 도크 자리에 도크 방향으로 섰다
     return node, wall
 
 
@@ -397,6 +397,43 @@ def test_a_parking_dock_drives_the_robot_into_the_spot(ros, monkeypatch):
         assert fields["robot"] == "pode1" and fields["dock"] == "P-1" and fields["ok"] == "1"
         assert float(fields["min_wall_m"]) == pytest.approx(0.103 - 0.085, abs=0.01)
         assert float(fields["min_shelf_m"]) > float(fields["min_wall_m"])
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize("station, front, dock", [("WORK", "W_F", "W"), ("OUTBOUND", "O_F", "O")])
+def test_a_side_dock_drives_the_robot_from_the_front_spot_to_the_dock(ros, monkeypatch, station, front, dock):
+    """앞 자리 O_F는 도크 자리 O에서 13.4 cm다. 움직이지 않고 재면 도착 오차 몇 cm에 실패한다."""
+    import math
+    node, _wall, wheels = _parking_stub(ros, monkeypatch, start_node=front)
+    try:
+        x, y = node._site.node_pose(front)
+        node._pose["pode1"] = (x + 0.03, y - 0.03, node._site.fronts[dock].yaw)
+        handle = _ParkHandle(station)
+        result = node._dock("pode1", handle)
+        assert (result.success, handle.ended) == (True, "succeeded")
+        assert handle.phases == ["APPROACH", "ALIGN", "DONE"]
+        x, y, yaw = node._pose["pode1"]
+        assert math.dist((x, y), node._site.node_pose(dock)) < 0.02
+        assert abs(math.remainder(yaw - node._site.nodes[dock].yaw, math.tau)) < math.radians(5)
+        assert wheels.sent[-1] == (0.0, 0.0)
+        assert [m for m in node.said if m.startswith(f"PARK_DOCK robot=pode1 dock={station} ok=1 ")]
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize("pose", [None, "away", "back"])
+def test_a_side_dock_does_not_succeed_without_driving(ros, monkeypatch, pose):
+    """O_F에서 O까지 13.4 cm라, 참 자세를 모르거나 마커를 못 보는 로봇을 움직이지 않고 재면 0.15 m 안이라 성공으로 나온다."""
+    import math
+    node, _wall, wheels = _parking_stub(ros, monkeypatch, start_node="O_F")
+    try:
+        x, y = node._site.node_pose("O_F")
+        yaw = node._site.fronts["O"].yaw
+        node._pose["pode1"] = {None: None, "away": (0.34, 0.95, yaw), "back": (x, y, yaw + math.pi)}[pose]
+        handle = _ParkHandle("OUTBOUND")
+        assert not node._dock("pode1", handle).success and handle.ended == "aborted"
+        assert wheels.sent == []
     finally:
         node.destroy_node()
 

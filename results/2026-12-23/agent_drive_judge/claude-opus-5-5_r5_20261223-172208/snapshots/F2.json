@@ -1,0 +1,167 @@
+{
+ "blockers": [
+  {
+   "dist_m": 0.138,
+   "kind": "object",
+   "x": 0.894,
+   "y": 0.329
+  }
+ ],
+ "camera": null,
+ "carrying": [],
+ "clearance_m": {
+  "back": 0.622,
+  "front": 0.084,
+  "left": 0.43,
+  "right": 0.24
+ },
+ "failure": "",
+ "free_points": [
+  {
+   "dir": "front-left",
+   "dist_m": 0.25,
+   "x": 0.857,
+   "y": 0.531
+  },
+  {
+   "dir": "left",
+   "dist_m": 0.25,
+   "x": 0.666,
+   "y": 0.534
+  },
+  {
+   "dir": "back-left",
+   "dist_m": 0.25,
+   "x": 0.529,
+   "y": 0.4
+  },
+  {
+   "dir": "back",
+   "dist_m": 0.25,
+   "x": 0.527,
+   "y": 0.209
+  }
+ ],
+ "goal": {
+  "dest": "OUTBOUND",
+  "drive": "planned",
+  "node": "N_E",
+  "x": 1.63,
+  "y": 0.65
+ },
+ "in_keepout": false,
+ "keepout_exit": null,
+ "moves": [
+  {
+   "can_turn_after": true,
+   "end": {
+    "x": 0.722,
+    "y": 0.287,
+    "yaw_deg": 22
+   },
+   "steps": "back 0.04"
+  },
+  {
+   "can_turn_after": true,
+   "end": {
+    "x": 0.693,
+    "y": 0.257,
+    "yaw_deg": 47
+   },
+   "steps": "back 0.08 left 25"
+  },
+  {
+   "can_turn_after": true,
+   "end": {
+    "x": 0.628,
+    "y": 0.212,
+    "yaw_deg": 22
+   },
+   "steps": "back 0.08 left 25; back 0.08 right 25"
+  },
+  {
+   "can_turn_after": true,
+   "end": {
+    "x": 0.68,
+    "y": 0.289,
+    "yaw_deg": -3
+   },
+   "steps": "back 0.08 right 25"
+  },
+  {
+   "can_turn_after": true,
+   "end": {
+    "x": 0.602,
+    "y": 0.276,
+    "yaw_deg": 22
+   },
+   "steps": "back 0.08 right 25; back 0.08 left 25"
+  },
+  {
+   "can_turn_after": true,
+   "end": {
+    "x": 0.857,
+    "y": 0.531,
+    "yaw_deg": 67
+   },
+   "steps": "turn left 45; forward 0.25"
+  },
+  {
+   "can_turn_after": true,
+   "end": {
+    "x": 0.666,
+    "y": 0.534,
+    "yaw_deg": 112
+   },
+   "steps": "turn left 90; forward 0.25"
+  },
+  {
+   "can_turn_after": true,
+   "end": {
+    "x": 0.529,
+    "y": 0.4,
+    "yaw_deg": 157
+   },
+   "steps": "turn left 135; forward 0.25"
+  }
+ ],
+ "others": [
+  {
+   "fault": "",
+   "path_ahead": [],
+   "phase": "PARKED",
+   "robot": "pode2",
+   "state": "IDLE",
+   "x": 0.13,
+   "y": 0.15
+  },
+  {
+   "fault": "",
+   "path_ahead": [],
+   "phase": "PARKED",
+   "robot": "pode3",
+   "state": "IDLE",
+   "x": 1.85,
+   "y": 0.15
+  }
+ ],
+ "people": [],
+ "pose": {
+  "x": 0.759,
+  "y": 0.302,
+  "yaw_deg": 21.8
+ },
+ "pose_doubt": false,
+ "pose_spread_m": null,
+ "robot": "pode1",
+ "role": "transport",
+ "same_failures": 0,
+ "still_s": 0.0,
+ "tried": [],
+ "trigger": "blocked",
+ "turn_in_place": {
+  "back_up_m": null,
+  "now": true
+ },
+ "zone": "HALL"
+}

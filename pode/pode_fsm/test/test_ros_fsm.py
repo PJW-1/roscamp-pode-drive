@@ -639,3 +639,54 @@ def test_set_mode_answers_with_the_request_id_and_the_state_shows_the_mode(harne
     assert wait_until(lambda: (s := probe.last_state()) is not None
                       and s.last_request_id == "m-1", 3.0)
     assert probe.last_state().mode == "TEST"
+
+
+# ---- 관제 에이전트의 곧은 이동(target_id "AGENT") ----
+GUARDED = "FollowPathGuarded"
+
+
+def _agent_goal():
+    goal = lane_goal(["P-3", "P-4"], target_id="AGENT")
+    goal.mode, goal.final_goal = "follow_path", True
+    return goal
+
+
+def test_an_agent_line_drives_with_the_guarded_controller_only(harness):
+    fake, probe = start(harness, guarded_controller_id=GUARDED, through_controller_id="FollowPathThrough")
+    assert probe.result(probe.send(_agent_goal())).result.success is True
+    assert set(fake.controller_ids) == {GUARDED}
+    fake.controller_ids.clear()
+    assert probe.result(probe.send(lane_goal(["P-4", "P-5"]))).result.success is True
+    assert GUARDED not in fake.controller_ids
+
+
+def test_an_agent_line_without_the_guarded_controller_never_reaches_nav2(harness):
+    fake, probe = start(harness)
+    res = probe.result(probe.send(_agent_goal())).result
+    assert (res.success, res.reason) == (False, "NAV_UNAVAILABLE") and fake.goals == []
+
+
+@pytest.mark.parametrize("local_yield", [False, True])
+def test_an_agent_line_stops_before_an_obstacle_and_ends_without_backing_up(harness, local_yield):
+    fake, probe = start(harness, guarded_controller_id=GUARDED, local_yield=local_yield)
+    fake.obstacle = (0.35, 1.88)
+    res = probe.result(probe.send(_agent_goal())).result
+    ended = time.monotonic()
+    assert (res.success, res.reason) == (False, "NAV_ABORTED")
+    time.sleep(1.5)
+    assert fake.backups == [] and fake.clears == [] and set(fake.controller_ids) == {GUARDED}
+    assert all(v == 0.0 for t, v in list(fake.speed_log) if t > ended)
+
+
+def test_an_agent_line_ends_when_the_local_costmap_goes_silent(harness):
+    fake, probe = start(harness, guarded_controller_id=GUARDED)
+    fake.speed = 0.05
+    fake._publish_grid = lambda: None
+    for timer in list(fake.timers):
+        if timer.timer_period_ns == 200_000_000:
+            timer.cancel()
+    handle = probe.send(_agent_goal())
+    t0 = time.monotonic()
+    res = probe.result(handle).result
+    assert (res.success, res.reason) == (False, "NAV_ABORTED") and time.monotonic() - t0 < 3.5
+    assert wait_until(lambda: fake.current is None, 2.0)

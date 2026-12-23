@@ -109,7 +109,7 @@ class FollowStub(_Runner):
         super().__init__(nm, FOLLOW, clock)
 
     def send(self, seq: int, poses, final_goal: bool, reverse: bool,
-             free_heading: bool = False) -> bool:
+             free_heading: bool = False, guarded: bool = False, escape: bool = False) -> bool:
         if not poses:
             return False
         wait = self._nm.p.retreat_s if reverse else self._nm.p.move_s

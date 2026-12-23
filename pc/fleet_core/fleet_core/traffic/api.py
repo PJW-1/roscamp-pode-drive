@@ -167,3 +167,10 @@ class TrafficApi(Protocol):
 
     def status_view(self, robot) -> dict:
         """/fleet/robots에 낼 로봇 상태 가운데 교통 계층이 채우는 항목을 돌려준다."""
+
+    # ---- 로봇에서 도는 복구 에이전트(agent_on_robot, 기본 빈 글)와의 글 통로 ----
+    def agent_robots(self) -> tuple[str, ...]:
+        """에이전트가 로봇에서 도는 로봇 이름. 비면 agent_link를 부르지 않는다."""
+
+    def agent_link(self, send):
+        """로봇으로 글을 보낼 send(로봇, 글)를 받아, 로봇에서 온 글을 넣을 deliver(로봇, 글)를 돌려준다."""

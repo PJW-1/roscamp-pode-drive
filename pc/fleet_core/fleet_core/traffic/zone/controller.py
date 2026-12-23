@@ -1,6 +1,8 @@
 # ---- 믹스인들을 모아 ZoneTraffic 조립 ----
 from __future__ import annotations
 
+from .agent_place import AgentPlace
+from .agent_watch import AgentWatch
 from .backoff import Backoff
 from .base import ZoneBase
 from .blocked import Blocked
@@ -28,7 +30,7 @@ from .yard_retreat import YardRetreat
 
 
 # ---- ZoneTraffic 클래스와 틱 순서 ----
-class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
+class ZoneTraffic(AgentWatch, AgentPlace, Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
                   Results, Redock, Progress, Placement, Blocked, DockExit, YardRetreat, Health, Watch,
                   Backoff, GoalLife, CleanShare, Cleaning, ZoneBase):
     # ---- 조회 위임 ----
@@ -79,14 +81,16 @@ class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, 
         self._expire_blocked(now)
         self._mark_book.expire(now)
         self._out.extend(self._mark_book.ask(now))
+        self._agent_tick(now)  # agent_recovery: 끄면 아무것도 안 한다
         for m in self._robots.values():
             if m.result_lost_at is not None:
                 self._settle_lost(m, now)  # 결과 모름 동안 다른 감시는 goal을 건드리지 않는다
             elif m.available:
                 self._judge_arrival(m, now)
                 self._watch_stall(m, now)
-                self._silent.watch_idle(m, now, self.running)
-                self._watch_retreat_wait(m, now)
+                if not self._agent_quiet(m):
+                    self._silent.watch_idle(m, now, self.running)
+                    self._watch_retreat_wait(m, now)
             self._start_watch.watch(m, now, self.running)
             self._silent.watch_silent(m, now, self.running)
             self._spot_wait_watch(m)

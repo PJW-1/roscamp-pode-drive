@@ -35,6 +35,8 @@ from pode_nav_params import (  # noqa: E402
     MPPI,
     merge,
     tree_with_goal_controller,
+    with_agent_escape,
+    with_agent_guard,
     with_aisle_first,
     with_avoidance,
     with_follow_wall,
@@ -130,7 +132,7 @@ class AvoidanceFile(Substitution):
 
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi, goal,
-                 aisle_first, center, escape):
+                 aisle_first, center, escape, guard, agent_escape):
         super().__init__()
         self._goal = normalize_to_list_of_substitutions(goal)
         self._source = normalize_to_list_of_substitutions(source)
@@ -144,6 +146,8 @@ class WithOverlays(Substitution):
         self._aisle_first = normalize_to_list_of_substitutions(aisle_first)
         self._center = normalize_to_list_of_substitutions(center)
         self._escape = normalize_to_list_of_substitutions(escape)
+        self._guard = normalize_to_list_of_substitutions(guard)
+        self._agent_escape = normalize_to_list_of_substitutions(agent_escape)
 
     def perform(self, context) -> str:
         data = _read(perform_substitutions(context, self._source))
@@ -169,6 +173,10 @@ class WithOverlays(Substitution):
             with_aisle_first(data)
         if perform_substitutions(context, self._center) == "true":
             with_rpp_center(data)
+        if perform_substitutions(context, self._guard) == "true":
+            with_agent_guard(data)  # 맨 뒤: 다 만들어진 FollowPath를 본뜬다
+        if perform_substitutions(context, self._agent_escape) == "true":
+            with_agent_escape(data)
         # goal_controller는 이 params의 controller 목록에 있어야 한다(없으면 첫 goal에서야 실패한다)
         goal = perform_substitutions(context, self._goal).strip()
         plugins = data["controller_server"]["ros__parameters"]["controller_plugins"]
@@ -193,6 +201,8 @@ def generate_launch_description():
     aisle_on = Flag("aisle_first", arg("aisle_first"))
     center_on = Flag("rpp_center", arg("rpp_center"))
     escape_on = Flag("keepout_escape", arg("keepout_escape"))
+    guard_on = Flag("agent_guard", arg("agent_guard"))
+    agent_escape_on = Flag("agent_escape", arg("agent_escape"))
     relay_on = Flag("pose_relay", arg("pose_relay"))
     lean_on = Flag("nav_lean", arg("nav_lean"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
@@ -204,7 +214,8 @@ def generate_launch_description():
                                                            arg("narrow_strips"), peers_on,
                                                            wall_on, mppi_on,
                                                            arg("goal_controller"), aisle_on,
-                                                           center_on, escape_on),
+                                                           center_on, escape_on, guard_on,
+                                                           agent_escape_on),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -413,6 +424,17 @@ def generate_launch_description():
                               description="true면 로봇이 keepout 안에 있는 동안만 그 칸들을 막힘이"
                                           " 아닌 가장 비싼 칸으로 낮춰 빠져나올 길을 만들게 한다"
                                           "(KeepoutFilter override_lethal_cost). false면 지금과 같다"),
+        DeclareLaunchArgument("agent_guard", default_value="false",
+                              description="true면 FollowPath를 본떠 충돌 검사를 켠 controller"
+                                          " FollowPathGuarded를 더한다(관제 에이전트의 곧은 이동용."
+                                          " pode_fsm guarded_controller_id와 함께). 다른 controller는"
+                                          " 그대로다. false면 지금과 같다"),
+        DeclareLaunchArgument("agent_escape", default_value="false",
+                              description="true면 끼인 자리에서 빠져나오는 RL controller"
+                                          " FollowPathRLEscape를 더한다(관제 에이전트의 rl_escape용."
+                                          " pode_fsm escape_controller_id와 함께. pode_rl_controller가"
+                                          " 설치되어 있어야 한다). 다른 controller는 그대로다."
+                                          " false면 지금과 같다"),
         DeclareLaunchArgument("vision_obstacles", default_value="false",
                               description="true면 두 costmap의 장애물 층에"
                                           " /<로봇>/vision_obstacles(PointCloud2)를 더한다"),

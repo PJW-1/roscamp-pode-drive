@@ -12,6 +12,8 @@ from pode_fsm.recovery import Obstacle
 # ---- 정지와 장애물로 막힘 판정과 해제 ----
 class ObstacleWatch:
     def _watch_obstacle(self, now, g, pose, speed, obstacle: Obstacle) -> list:
+        if isinstance(g, Move) and g.guarded:
+            return []  # 막힘은 충돌 검사하는 controller가 정하고, 그때 바로 끝낸다
         r = self._recovery
         if r is not None and (r.backup_seq is not None or r.wait_until is not None):
             self._stopped_since = None

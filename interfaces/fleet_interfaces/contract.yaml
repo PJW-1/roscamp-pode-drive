@@ -4,9 +4,19 @@
 #   fake 모드 검사(scripts/check_interfaces.py --mode fake)는 건너뛰고 real 모드는 검사한다.
 # SubmitOrder.srv(0.6 파일)는 쓰지 않는다. SubmitTrip으로 대신한다.
 
-version: "1.10"   # 따옴표 필수: 없으면 YAML이 수 1.1로 읽어 1.1판과 같아짐
+version: "1.13"   # 따옴표 필수: 없으면 YAML이 1.10을 수 1.1로 읽어 1.1판과 같아짐
 
 # ---- 변경 이력 (IR-02: 바꾼 구역) ----
+# 1.13 (2026-12-23): 로봇 ↔ fleet(E) — 에이전트 복구(fleet agent_recovery, 기본 끔)가 로봇의 틀린 위치를 고칠 때 쓰는 토픽.
+#   /{pode}/initialpose(geometry_msgs/PoseWithCovarianceStamped, Nav2 AMCL 표준 토픽, real_only). 새 형 없음 — 다시 빌드 필요 없음
+# 1.12 (2026-12-23): 로봇 ↔ fleet(E) — 복구 에이전트를 로봇에서 돌릴 때(fleet agent_on_robot, 기본 빈 글)만 쓰는 글 둘.
+#   /{pode}/agent/down(fleet → 로봇: 물음 · 도구 답) · /{pode}/agent/up(로봇 → fleet: 살아 있음 · 도구 호출 · 판단).
+#   std_msgs/String JSON, 형식은 fleet_core/agent_recovery/remote.py 머리 주석. 새 형 없음 — 다시 빌드 필요 없음
+# 1.11 (2026-12-21): 로봇 ↔ fleet(E) — 에이전트 복구(fleet agent_recovery, 기본 끔)에 쓰는 둘.
+#   /{pode}/vision/tracks(std_msgs/String JSON, STATE, 기본 꺼짐, not_in_fake): 로봇마다의 추적 노드(pode_vision track_node)가
+#   검출을 물체마다 이어 자리 · 속도 · 2초 뒤 자리를 낸다. 형식은 아래 항목 주석과 pode/pode_vision/README.md 5.2절.
+#   /{pode}/request_nomotion_update(std_srvs/Empty, Nav2 AMCL 표준 서비스, real_only): fleet이 "위치 다시 잡기"에 부름.
+#   새 형 없음 — 다시 빌드 필요 없음
 # 1.10 (2026-12-15): 새 구역 안전(estop 노드, 7회차 비상정지 B안 ES-01) — 토픽 /safety/estop(새 msg EStop, LATCHED,
 #   source ADMIN · TABLET · BOOT), 서비스 /safety/release(새 srv EStopRelease: 해제를 그 정지의 stamp에 묶음) · /safety/set_lock(SetLock,
 #   비상정지 중 락은 fleet을 거치지 않음). 셋 다 not_in_fake(가짜 묶음에 estop 노드 없음).
@@ -88,6 +98,15 @@ topics:
   # ---- 로봇 ↔ fleet ----
   - {key: robot_state, name: "/{pode}/state", type: fleet_interfaces/msg/RobotState, qos: STATE}
   - {key: move_plan, name: "/{pode}/move_plan", type: fleet_interfaces/msg/MovePlan, qos: EVENT, not_in_fake: true}
+  # vision_tracks (1.11, 기본 꺼짐: vision.launch.py tracks:=true): 10 Hz JSON
+  #   {"stamp": 스캔 시각 s | null, "frame": "map" | "odom", "valid": bool,
+  #    "tracks": [{"id": int, "kind": "person" | "robot" | "object" | "unknown", "x", "y" (m), "vx", "vy", "speed" (m/s),
+  #                "x2", "y2" (지금부터 2 s 뒤 등속 자리, m), "valid": bool, "age_s": s, "samples": int}]}
+  #   frame은 최신 map←odom TF가 없으면 "odom"이고 그때 valid는 false. 속도는 로봇이 움직인 만큼을 뺀 값
+  - {key: vision_tracks, name: "/{pode}/vision/tracks", type: std_msgs/msg/String, qos: STATE, not_in_fake: true}
+  - {key: agent_down, name: "/{pode}/agent/down", type: std_msgs/msg/String, qos: EVENT, not_in_fake: true}
+  - {key: agent_up, name: "/{pode}/agent/up", type: std_msgs/msg/String, qos: EVENT, not_in_fake: true}
+  - {key: initialpose, name: "/{pode}/initialpose", type: geometry_msgs/msg/PoseWithCovarianceStamped, qos: EVENT, real_only: true}
   - {key: arm_state, name: "/{arm}/state", type: fleet_interfaces/msg/ArmState, qos: STATE}
   - {key: heartbeat, name: "/fleet/heartbeat", type: std_msgs/msg/Header, qos: HEARTBEAT}
   # ---- 브리지 ↔ central ----
@@ -121,6 +140,7 @@ actions:
 services:
   # ---- 로봇 ↔ fleet ----
   - {key: check_clear, name: "/{pode}/check_clear", type: fleet_interfaces/srv/CheckClear, real_only: true}
+  - {key: request_nomotion_update, name: "/{pode}/request_nomotion_update", type: std_srvs/srv/Empty, real_only: true}
   - {key: robot_set_lock, name: "/{robot}/set_lock", type: fleet_interfaces/srv/SetLock, not_in_fake: true}
   - {key: robot_set_mode, name: "/{robot}/set_mode", type: fleet_interfaces/srv/SetMode, not_in_fake: true}
   - {key: robot_force, name: "/{robot}/force", type: fleet_interfaces/srv/ForceInput, not_in_fake: true}

@@ -272,7 +272,10 @@ class Harness:
             bot.cmd = item
             bot.points = [p[:2] for p in item.path[1:]] if item.path else [(item.x, item.y)]
         elif isinstance(item, RetreatCmd):
-            bot.cmd, bot.points = item, [p[:2] for p in item.path[1:]]
+            # 길 없는 물러나기(에이전트): 로봇의 Nav2 BackUp처럼 보던 방향 그대로 뒤로 distance_m
+            bot.cmd = item
+            bot.points = [p[:2] for p in item.path[1:]] if item.path else [
+                (bot.x - item.distance_m * math.cos(bot.yaw), bot.y - item.distance_m * math.sin(bot.yaw))]
         elif isinstance(item, MoveOrderCmd):
             self._take_order(bot, item)
         elif isinstance(item, DockCmd):

@@ -188,3 +188,25 @@ clean_avoid_hold: false        # true면 다른 로봇 곁 near_m 경계 밖에�
 clean_avoid_sweep: false       # true면 비키기 다리의 앞 막힘 검사가 검사 자리 사이에 쓸린 몸까지 본다. clean_avoid가 켜져 있어야 한다. 기본 끔
 clean_private_leave: false     # true면 공유 구역이 아닌 지점(W · O 등)에서 멀어지는 청소 다리는 그 지점을 쥘 목록에서 뺀다
 clean_private_goal_m: 0        # 청소 로봇이 설 자리(줄 시작 · 끝, 비켜 설 자리)를 그런 지점에서 이 거리(m)보다 멀리 둔다. 0이면 끔, 아니면 clean_reach_m 이상
+# ---- 에이전트 복구(agent_recovery, 12-21). 기본 끔. 설명은 common/params.py와 traffic/zone/agent_watch.py ----
+agent_recovery: false          # true면 막힌 운반 로봇을 LLM 에이전트가 맡아 도구 하나(후진 · 이동 · 대기 · 비키기 · 위치 다시 잡기 · RL 탈출)를 고른다
+agent_still_s: 3.0             # 이만큼 제자리면 부른다(구역 대기 · 도킹 · 작업 · 양보 · 사람 앞은 뺀다)
+agent_still_m: 0.03            # 이만큼 움직이면(또는 0.15 rad 돌면) 제자리가 아니다
+agent_timeout_s: 7.0           # 판단 하나의 시한. 넘거나 오류면 룰 복구가 이어받는다. 12-23 물음 20번 가운데 19번이 7 s 안에 왔다(5 s 안은 13번)
+agent_call_cap: 20             # 관제를 한 번 띄울 때(판)마다 모델 요청 상한
+agent_verify_s: 12.0           # 행동 뒤 풀렸는지 보는 시간
+agent_solved_m: 0.25           # 막힌 자리에서 이만큼 벗어나면(또는 다음 노드를 지나면) 풀린 것
+agent_max_tries: 3             # 한 막힘에 행동을 이만큼 해 보고도 못 풀면 룰 복구로 넘긴다
+agent_rest_s: 20.0             # 넘긴 로봇은 이만큼 다시 맡지 않는다
+agent_map_age_s: 1.5           # 로봇의 local costmap(2 Hz)이 이보다 오래되면 둘레를 "모름"으로 보고 후진 · 이동을 거절한다
+agent_pose_fit: 0.18          # 로봇이 보는 벽이 지도와 맞는 정도가 이보다 낮으면 위치를 다시 찾고, 못 찾으면 원래 길을 보내지 않는다. 0이면 안 봄
+agent_model: claude-opus-5-5   # 모델 이름. 키는 .env의 ANTHROPIC_API_KEY(저장소에 올리지 않는다)
+agent_effort: low              # output_config.effort
+agent_fake: false              # true면 키가 있어도 가짜 응답. 키가 없으면 늘 가짜
+agent_sync: false              # 머리 없는 세계 전용(판단을 틱 안에서 끝내고 걸린 시간만큼 뒤에 따른다)
+agent_memory_path: ~/.ros/fleet_agent_memory.jsonl  # 기억 JSONL 경로(판을 넘어 모은다). 빈 글이면 판 안에서만 기억한다
+agent_run_id: ""               # 기억에 적는 판 이름. 빈 글이면 띄운 시각
+agent_env_dir: ""              # .env를 찾을 폴더. 빈 글이면 관제를 띄운 폴더
+agent_rl_policy: ""            # RL 탈출 정책. 빈 글이면 "쓸 수 없음"(기본). 로봇 escape_controller_id와 함께, 시뮬에서만 켠다
+agent_relocalize: true         # 위치 다시 잡기(AMCL nomotion update) 도구를 쓸 수 있다
+agent_on_robot: ""             # 판단을 자기 안의 에이전트(pode_agent)에 묻는 운반 로봇 이름들. 빈 글이면 모두 관제 PC에서

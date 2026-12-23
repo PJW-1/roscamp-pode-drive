@@ -1,0 +1,54 @@
+# 고르는 판의 주문(README.md 3절): 운반 로봇이 Q2로 가는 길이 끊기지 않게 50 s마다 물건 하나씩 40건. 판은 고장 차례가 끝나면 끝난다
+map: v7
+seed: 67
+timeout_s: 3600
+stock: {arm_left: {A: 20, B: 20}, arm_right: {C: 20, D: 20}}
+orders:
+  - {at_s: 0, id: R-301, items: {A: 1}}
+  - {at_s: 50, id: R-302, items: {C: 1}}
+  - {at_s: 100, id: R-303, items: {B: 1}}
+  - {at_s: 150, id: R-304, items: {D: 1}}
+  - {at_s: 200, id: R-305, items: {A: 1}}
+  - {at_s: 250, id: R-306, items: {C: 1}}
+  - {at_s: 300, id: R-307, items: {B: 1}}
+  - {at_s: 350, id: R-308, items: {D: 1}}
+  - {at_s: 400, id: R-309, items: {A: 1}}
+  - {at_s: 450, id: R-310, items: {C: 1}}
+  - {at_s: 500, id: R-311, items: {B: 1}}
+  - {at_s: 550, id: R-312, items: {D: 1}}
+  - {at_s: 600, id: R-313, items: {A: 1}}
+  - {at_s: 650, id: R-314, items: {C: 1}}
+  - {at_s: 700, id: R-315, items: {B: 1}}
+  - {at_s: 750, id: R-316, items: {D: 1}}
+  - {at_s: 800, id: R-317, items: {A: 1}}
+  - {at_s: 850, id: R-318, items: {C: 1}}
+  - {at_s: 900, id: R-319, items: {B: 1}}
+  - {at_s: 950, id: R-320, items: {D: 1}}
+  - {at_s: 1000, id: R-321, items: {A: 1}}
+  - {at_s: 1050, id: R-322, items: {C: 1}}
+  - {at_s: 1100, id: R-323, items: {B: 1}}
+  - {at_s: 1150, id: R-324, items: {D: 1}}
+  - {at_s: 1200, id: R-325, items: {A: 1}}
+  - {at_s: 1250, id: R-326, items: {C: 1}}
+  - {at_s: 1300, id: R-327, items: {B: 1}}
+  - {at_s: 1350, id: R-328, items: {D: 1}}
+  - {at_s: 1400, id: R-329, items: {A: 1}}
+  - {at_s: 1450, id: R-330, items: {C: 1}}
+  - {at_s: 1500, id: R-331, items: {B: 1}}
+  - {at_s: 1550, id: R-332, items: {D: 1}}
+  - {at_s: 1600, id: R-333, items: {A: 1}}
+  - {at_s: 1650, id: R-334, items: {C: 1}}
+  - {at_s: 1700, id: R-335, items: {B: 1}}
+  - {at_s: 1750, id: R-336, items: {D: 1}}
+  - {at_s: 1800, id: R-337, items: {A: 1}}
+  - {at_s: 1850, id: R-338, items: {C: 1}}
+  - {at_s: 1900, id: R-339, items: {B: 1}}
+  - {at_s: 1950, id: R-340, items: {D: 1}}
+robots:
+  pode1: {start: P-3}
+  pode2: {start: P-2}
+  pode3: {start: P-1}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect: {all_orders_finished: false, orders_shipped: 0, orders_partial: 0, orders_held: 0, events_include: []}

@@ -36,3 +36,6 @@ out_scenarios/
 
 # Playwright 도구 임시 폴더
 .playwright-mcp/
+
+# LLM 키 등 내 PC의 비밀 값(에이전트 복구가 읽음, 예시는 .env.example)
+.env

@@ -320,9 +320,10 @@ def test_report_writes_markdown_and_png(tmp_path):
 def test_planned_path_is_read_from_the_map():
     points, nodes = path_overlay.planned_path()
     assert points[0] == nodes["W"] and points[-1] == nodes["O"]
-    cs = path_overlay.corners(points)
-    # W가 (1.887, 0.495)로 옮겨(팀 #61) W에서 (1.86, 0.722)로 가는 첫 줄이 북쪽에서 서쪽으로 약 7° 기운다
-    assert len(cs) == 1 and math.degrees(cs[0]["turn"]) == pytest.approx(85, abs=3)
+    # W (1.887, 0.505)에서 (1.86, 0.722)로 가는 첫 줄이 북쪽에서 서쪽으로 약 7° 기울어 원호 앞에 2.2° 꺾임이 하나 더 있다
+    small, big = path_overlay.corners(points)
+    assert abs(math.degrees(small["turn"])) < 3
+    assert math.degrees(big["turn"]) == pytest.approx(85, abs=3)
 
 
 def _offset_path(points, bump):
@@ -340,22 +341,23 @@ def _offset_path(points, bump):
 
 def test_outward_deviation_at_the_corner():
     points, _ = path_overlay.planned_path()
-    c = path_overlay.corners(points)[0]
+    c = path_overlay.corners(points)[1]  # 급행으로 드는 원호
     mid = (c["s_from"] + c["s_to"]) / 2
     samples = _offset_path(points, lambda s: 0.02 * math.exp(-((s - mid) / 0.03) ** 2))
     worst, per, used = path_overlay.deviations(points, samples)
     assert worst["outward"] == pytest.approx(0.02, abs=0.001)
-    assert per[0]["outward"] == pytest.approx(0.02, abs=0.001)
+    assert per[1]["outward"] == pytest.approx(0.02, abs=0.001)
     assert used > 0.9 * len(samples)
 
 
 def test_inward_cut_is_not_outward():
     points, _ = path_overlay.planned_path()
-    c = path_overlay.corners(points)[0]
+    c = path_overlay.corners(points)[1]  # 급행으로 드는 원호
     mid = (c["s_from"] + c["s_to"]) / 2
     samples = _offset_path(points, lambda s: -0.02 * math.exp(-((s - mid) / 0.03) ** 2))
-    worst, _, _ = path_overlay.deviations(points, samples)
-    assert worst["outward"] < 0.001
+    worst, per, _ = path_overlay.deviations(points, samples)
+    # 앞의 작은 꺾임(오른쪽)에서는 왼쪽 벗어남이 바깥이라 원호의 값만 본다
+    assert per[1]["outward"] < 0.001
     assert worst["abs"] == pytest.approx(0.02, abs=0.001)
 
 
@@ -365,12 +367,12 @@ def _bump_at(mid, amp):
 
 def test_a_30_cm_outward_excursion_at_the_corner_is_reported():
     points, _ = path_overlay.planned_path()
-    c = path_overlay.corners(points)[0]
+    c = path_overlay.corners(points)[1]  # 급행으로 드는 원호
     mid = (c["s_from"] + c["s_to"]) / 2
     samples = _offset_path(points, _bump_at(mid, 0.30))
     worst, per, used = path_overlay.deviations(points, samples)
     assert worst["outward"] == pytest.approx(0.30, abs=0.005)
-    assert per[0]["outward"] == pytest.approx(0.30, abs=0.005)
+    assert per[1]["outward"] == pytest.approx(0.30, abs=0.005)
     assert worst["abs"] == pytest.approx(0.30, abs=0.005)
 
 
@@ -380,7 +382,7 @@ def test_a_30_cm_excursion_on_a_straight_is_reported():
     samples = _offset_path(points, _bump_at(s_end - 0.6, 0.30))
     worst, per, _ = path_overlay.deviations(points, samples)
     assert worst["abs"] == pytest.approx(0.30, abs=0.005)
-    assert per[0]["outward"] < 0.001
+    assert per[1]["outward"] < 0.001
 
 
 def test_overlay_never_prints_minus_infinity(tmp_path, capsys):

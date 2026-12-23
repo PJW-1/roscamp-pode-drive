@@ -1,0 +1,247 @@
+diff --git a/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py b/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py
+index 47944bf..6b20aac 100644
+--- a/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py
++++ b/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py
+@@ -38,14 +38,15 @@ def share(package: str) -> Path:
+     return Path(get_package_share_directory(package))
+ 
+ 
+-def bridge_args(ns: str) -> tuple[list[str], list[tuple[str, str]]]:
+-    """gz 토픽 /model/<ns>/... ↔ ROS 토픽 /<ns>/... (/clock은 bridge()가 한 번만 넣는다)."""
++def bridge_args(ns: str, cmd_gate: bool = False) -> tuple[list[str], list[tuple[str, str]]]:
++    """gz 토픽 /model/<ns>/... ↔ ROS 토픽 /<ns>/... (/clock은 bridge()가 한 번만 넣는다).
++    cmd_gate: 참이면 바퀴 명령을 /<ns>/cmd_vel 대신 /<ns>/cmd_vel_gated에서 받는다(시험의 바퀴 막기 대역이 잇는다)."""
+     pairs = [
+         ("scan", "scan", "sensor_msgs/msg/LaserScan", "[", "gz.msgs.LaserScan"),
+         ("odom", "odom", "nav_msgs/msg/Odometry", "[", "gz.msgs.Odometry"),
+         ("tf", "tf", "tf2_msgs/msg/TFMessage", "[", "gz.msgs.Pose_V"),
+         ("joint_states", "joint_states", "sensor_msgs/msg/JointState", "[", "gz.msgs.Model"),
+-        ("cmd_vel", "cmd_vel", "geometry_msgs/msg/Twist", "]", "gz.msgs.Twist"),
++        ("cmd_vel", "cmd_vel_gated" if cmd_gate else "cmd_vel", "geometry_msgs/msg/Twist", "]", "gz.msgs.Twist"),
+         ("truth", "sim/truth", "nav_msgs/msg/Odometry", "[", "gz.msgs.Odometry"),
+     ]
+     args, remaps = [], []
+@@ -76,11 +77,11 @@ def world(gui: bool, world_file: str) -> list:
+     return actions
+ 
+ 
+-def bridge(robots) -> Node:
++def bridge(robots, cmd_gate: bool = False) -> Node:
+     """Gazebo 시계와 모든 로봇의 토픽을 잇는 브리지 프로세스 하나. /clock은 한 번만 넣는다."""
+     args, remaps = ["/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"], []
+     for ns in robots:
+-        robot_args, robot_remaps = bridge_args(ns)
++        robot_args, robot_remaps = bridge_args(ns, cmd_gate)
+         args += robot_args
+         remaps += robot_remaps
+     return Node(package="ros_gz_bridge", executable="parameter_bridge", name="gz_bridge",
+@@ -208,12 +209,14 @@ def goal_controller_of(text: str) -> str:
+ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
+                    max_speed: float | None = None, overrides: dict | None = None,
+                    fixed_line_check: bool = True, avoidance: Path | None = None,
+-                   auto_mppi: bool = True, goal_controller: str = "") -> Path:
++                   auto_mppi: bool = True, goal_controller: str = "", after: dict | None = None) -> Path:
+     """base(실물 Nav2 설정)에 시뮬 값을 덮어 out에 쓴다. base는 바꾸지 않는다.
+     덮는 것: FollowPathGoal(회피 파일), AMCL(amcl을 줄 때만, 비면 실물 블록 그대로), overrides, controller 충돌 검사(fixed_line_check가 거짓일 때만 고정 경로 셋을 끔), max_speed 속도 상한.
+     auto_mppi: 거짓이면 FollowPathMPPI를 목록에 저절로 더하지 않는다(10 Hz MPPI 단계 묶음).
+     goal_controller: 주면 nav_ctl_blocks.yaml의 같은 이름 블록을 controller_server에 더하고 controller_plugins 끝에 붙인다
+       (실물 키트 make_params.py --nav-ctl과 같다). vx_max는 max_speed(None이면 블록 값). 없는 이름이거나 이미 있으면 멈춘다.
++    after: 블록을 모두 더한 뒤 맨 끝에 깊이 덮는다(실물 NAV_PROGRESS_S · MPPI_REGEN, results/2026-12-18/mppi_stuck).
++      controller_server의 progress_checker와 이미 있는 controller 블록만 받는다(없는 블록 이름은 멈춘다).
+     """
+     data = yaml.safe_load(base.read_text(encoding="utf-8"))
+     if GOAL_CONTROLLER not in data["controller_server"]["ros__parameters"] and avoidance:
+@@ -272,6 +275,19 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
+                 own = float(rl.get("max_linear_vel", 0.0))
+                 top = min(own, float(max_speed)) if own > 0 else float(max_speed)
+                 controllers[name] = {**rl, "max_linear_vel": top}
++    if after:
++        # planner_server는 GridBased 블록만(실물 NAV_PLANNER=smac2d, results/2026-12-22/agent_gz)
++        if (not set(after) <= {"controller_server", "planner_server"}
++                or any(set(after[k]) != {"ros__parameters"} for k in after)
++                or set(after.get("planner_server", {}).get("ros__parameters", {})) - {"GridBased"}):
++            raise ValueError(f"after may only touch controller_server and planner_server.GridBased: {sorted(after)}")
++        missing = [name for name in after.get("controller_server", {}).get("ros__parameters", {})
++                   if name != "progress_checker" and not isinstance(controllers.get(name), dict)]
++        if missing:
++            raise ValueError(f"after names controller blocks that are not there: {', '.join(missing)}")
++        if "planner_server" in after:  # GridBased는 통째로 바꾼다(NavFn 키가 Smac 블록에 남지 않게)
++            data["planner_server"]["ros__parameters"].pop("GridBased", None)
++        merge(data, copy.deepcopy(after))
+     out.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+     return out
+ 
+@@ -314,10 +330,11 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
+           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
+           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.REAL,
+           auto_mppi: bool = True, follow_wall: bool = False, aisle_first: bool = False,
+-          rpp_center: bool = False,
++          rpp_center: bool = False, plan_keep_timed: bool = False, keepout_escape: bool = False,
++          agent_guard: bool = False,
+           fsm_extra: dict | None = None,
+           amcl_offset: tuple[float, float, float] | None = None,
+-          sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "") -> list:
++          sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "", nav_after: dict | None = None) -> list:
+     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
+     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
+     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
+@@ -363,6 +380,9 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
+                 "follow_wall": "true" if follow_wall else "false",
+                 "aisle_first": "true" if aisle_first else "false",
+                 "rpp_center": "true" if rpp_center else "false",
++                "plan_keep_timed": "true" if plan_keep_timed else "false",
++                "keepout_escape": "true" if keepout_escape else "false",
++                "agent_guard": "true" if agent_guard else "false",
+                 "use_composition": "true" if nav_composition else "false",
+                 "navigation_delay_s": str(float(navigation_delay_s)),
+                 "bt_after_plan_keep": "true" if bt_after_plan_keep else "false",
+@@ -375,7 +395,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
+                     max_speed=nav_max_speed, overrides=nav_overrides,
+                     fixed_line_check=fixed_line_check,
+                     avoidance=avoidance_file(avoidance_package), auto_mppi=auto_mppi,
+-                    goal_controller=goal_controller)),
++                    goal_controller=goal_controller, after=nav_after)),
+             }.items()),
+     ]
+     if fsm:
+@@ -390,6 +410,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
+             fsm_args["battery_topic"] = battery_topic
+         # pode_fsm.launch.py 인자를 그대로 더한다(예: follow_watch_s)
+         fsm_args.update(fsm_extra or {})
++        if agent_guard:  # 실물 real_pode.launch.py와 같게: Nav2 블록과 pode_fsm 값을 함께 켠다
++            fsm_args["guarded_controller_id"] = "FollowPathGuarded"
+         include = IncludeLaunchDescription(
+             PythonLaunchDescriptionSource(str(share("pode_fsm") / "launch" /
+                                               "pode_fsm.launch.py")),
+diff --git a/sim/fleet_gz_sim/fleet_gz_sim/stand_in_node.py b/sim/fleet_gz_sim/fleet_gz_sim/stand_in_node.py
+index 2dc9566..7a77263 100644
+--- a/sim/fleet_gz_sim/fleet_gz_sim/stand_in_node.py
++++ b/sim/fleet_gz_sim/fleet_gz_sim/stand_in_node.py
+@@ -71,6 +71,8 @@ class SimStandIn(Node):
+         self.declare_parameter("peer_lane_m", 0.0)
+         self.declare_parameter("plan_keep_nodes", False)  # main()이 읽는다
+         self.declare_parameter("plan_keep_skip", "")  # 길 유지 노드를 두지 않을 로봇(쉼표)
++        self.declare_parameter("plan_keep_timed", False)  # 길 유지의 시간 조건
++        self.declare_parameter("plan_keep_untimed", "")  # 시간 조건을 받지 않을 로봇(쉼표, 청소 로봇)
+         # 비상정지 확인(contract 1.10): 켜면 /safety/estop의 active=false를 받기 전까지 도킹하지 않는다
+         estop_required = bool(self.declare_parameter("estop_required", False).value)
+         self._estop: bool | None = None if estop_required else False  # None은 아직 모름
+@@ -326,10 +328,15 @@ def plan_keep_nodes(node) -> list:
+     if not node.get_parameter("plan_keep_nodes").value:
+         return []
+     from pode_plan_keep.node import make_fleet
+-    skip = set(filter(None, node.get_parameter("plan_keep_skip").value.split(",")))
++    def names(key):
++        return set(filter(None, node.get_parameter(key).value.split(",")))
++
++    skip, plain = names("plan_keep_skip"), names("plan_keep_untimed")
++    timed = node.get_parameter("plan_keep_timed").value
+     robots = [r for r in node.get_parameter("robots").value if r not in skip]
+-    return make_fleet(robots, True,
+-                      node.get_parameter("use_sim_time").value, node.context)
++    return [keeper for r in robots
++            for keeper in make_fleet([r], True, node.get_parameter("use_sim_time").value, node.context,
++                                     timed=timed and r not in plain)]
+ 
+ 
+ def main(args=None):
+diff --git a/sim/fleet_gz_sim/launch/gz.launch.py b/sim/fleet_gz_sim/launch/gz.launch.py
+index 5317f66..380299e 100644
+--- a/sim/fleet_gz_sim/launch/gz.launch.py
++++ b/sim/fleet_gz_sim/launch/gz.launch.py
+@@ -40,6 +40,12 @@ ARGS = {
+     "fsm_follow_resend_max": ("", "pode_fsm follow_resend_max(다시 보내기 상한). 비면 pode_fsm 기본"),
+     "fsm_loc_trust": ("", "pode_fsm loc_trust(시작 자리 확인 G11). 비면 pode_fsm 기본(true, 켬)"),
+     "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
++    "fsm_plan_fail_retry": ("", "pode_fsm plan_fail_retry(실물 PLAN_FAIL_RETRY). 운반 로봇만. 비면 pode_fsm 기본"),
++    "fsm_hold_last_pose": ("", "pode_fsm hold_last_pose(실물 POSE_HOLD). 모든 로봇. 비면 pode_fsm 기본"),
++    "fsm_early_yield": ("", "pode_fsm early_yield(실물 EARLY_YIELD). 모든 로봇. 비면 pode_fsm 기본"),
++    "fsm_amcl_refresh": ("", "pode_fsm amcl_refresh(실물 AMCL_REFRESH). 모든 로봇. 비면 pode_fsm 기본"),
++    "cmd_gate": ("false", "true면 브리지가 바퀴 명령을 /<로봇>/cmd_vel_gated에서 받는다. 시험의 바퀴 막기 대역"
++                          "(results/2026-12-22/agent_gz/cmd_gate.py)이 /<로봇>/cmd_vel을 그리로 잇는다"),
+     "amcl_start_offset": ("", "시험용 '로봇:dx,dy,dyaw도;...'(예 pode3:0.26,0,0). Gazebo 모델은"
+                               " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),
+     "sim_amcl": ("real", "AMCL 값: real(기본, 비어도)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
+@@ -47,6 +53,13 @@ ARGS = {
+     "goal_controller": ("", "운반 로봇(cleaners에 없는 로봇)의 Nav2 goal controller. 비면 기본. 블록 이름이면"
+                             " pode_nav_config의 nav_ctl_blocks.yaml 블록(예: FollowPathMPPI_G_settle_A3_e_f_g)을"
+                             " 더해 그것으로 몬다. 청소 로봇은 그대로. 블록에 없는 이름이면 멈춘다"),
++    "cleaner_goal_controller": ("false", "true면 청소 로봇(cleaners)도 goal_controller로 몬다(실물 CLEANER_NAV=1)"),
++    "plan_keep_timed": ("false", "true면 길 유지의 시간 조건을 켠다(실물 KEEP_TIMED). 운반 로봇만"),
++    "keepout_escape": ("false", "실물 KEEPOUT_ESCAPE. 운반 로봇만"),
++    "agent_guard": ("false", "실물 AGENT_GUARD(에이전트의 곧은 이동만 충돌 검사를 켠 controller로). 운반 로봇만"),
++    "rpp_center": ("false", "실물 RPP_CENTER. 운반 로봇만"),
++    "transport_nav_after": ("", "운반 로봇만 controller 블록을 더한 뒤 덮을 yaml(실물 NAV_PROGRESS_S · MPPI_REGEN · NAV_PLANNER,"
++                                " results/2026-12-18/mppi_stuck/gz/nav_after.py가 만든다). 비면 없음"),
+     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
+     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
+                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
+@@ -429,6 +442,16 @@ def _start(context):
+     bt_xml = bt_xml_of(value("nav_bt_xml"))
+     if unkept and bt_xml:  # 같은 트리를 모든 로봇에 주므로 길 유지 트리면 청소 로봇이 계획 서버를 못 찾는다
+         raise ValueError("cleaner_plan_keep:=false with nav_bt_xml: the given tree goes to the cleaner too; give one of them")
++    timed = flag(value("plan_keep_timed"), "plan_keep_timed")
++    center = flag(value("rpp_center"), "rpp_center")
++    escape = flag(value("keepout_escape"), "keepout_escape")
++    guard = flag(value("agent_guard"), "agent_guard")
++    after_path = value("transport_nav_after").strip()
++    nav_after = yaml.safe_load(Path(after_path).read_text(encoding="utf-8")) if after_path else None
++    if after_path and not isinstance(nav_after, dict):
++        raise ValueError(f"transport_nav_after must be a yaml mapping: {after_path}")
++    if timed and not keep:
++        raise ValueError("plan_keep_timed needs plan_keep")
+     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
+                              value("battery_low_pct"))
+     max_speed = launch_parts.speed_of(value("nav_max_speed"))
+@@ -446,17 +469,21 @@ def _start(context):
+     late = late_of(value("nav_late"), poses)
+     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
+     battery = has_low_battery(data, scenario_seed)
+-    fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover")
++    fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover",
++                 "hold_last_pose", "early_yield", "amcl_refresh")
+     fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
+                  if value(f"fsm_{name}").strip()}
+     estop = flag(value("estop_required"), "estop_required")
+     fsm_extra["estop_required"] = "true" if estop else "false"
++    retry = value("fsm_plan_fail_retry").strip()
++    drive_extra = {"plan_fail_retry": "true" if flag(retry, "fsm_plan_fail_retry") else "false"} if retry else {}
+     amcl_offsets = amcl_offsets_of(value("amcl_start_offset"), robots)
+     sim_amcl = launch_parts.sim_amcl_of(value("sim_amcl"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
+     goal_controller = launch_parts.goal_controller_of(value("goal_controller"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
+     cleaner_names = set(value("cleaners").split())
++    plain_goal = set() if flag(value("cleaner_goal_controller"), "cleaner_goal_controller") else cleaner_names
+     actions = [*launch_parts.world(flag(value("gui"), "gui"), arena.world),
+-               launch_parts.bridge(robots)]
++               launch_parts.bridge(robots, flag(value("cmd_gate"), "cmd_gate"))]
+     for robot, (x, y, yaw) in poses.items():
+         actions += launch_parts.pode(robot, x, y, yaw,
+                                       nav_map=arena.nav_map, nav_map_fine=arena.nav_map_fine,
+@@ -480,9 +507,16 @@ def _start(context):
+                                       lidar_noise=float(passing("lidar_noise")),
+                                       battery_topic=(launch_parts.BATTERY_TOPIC.format(robot=robot)
+                                                      if battery else ""),
+-                                      follow_wall=robot in walls, fsm_extra=fsm_extra,
++                                      follow_wall=robot in walls,
++                                      fsm_extra=({**fsm_extra, **drive_extra}
++                                                 if robot not in cleaner_names else fsm_extra),
++                                      rpp_center=center and robot not in cleaner_names,
++                                      plan_keep_timed=timed and robot not in cleaner_names,
++                                      keepout_escape=escape and robot not in cleaner_names,
++                                      agent_guard=guard and robot not in cleaner_names,
+                                       amcl_offset=amcl_offsets.get(robot), sim_amcl=sim_amcl,
+-                                      goal_controller="" if robot in cleaner_names else goal_controller)
++                                      goal_controller="" if robot in plain_goal else goal_controller,
++                                      nav_after=None if robot in cleaner_names else nav_after)
+     if value("rviz") == "fleet":
+         actions += fleet_rviz(robots, layout)
+     actions.append(Node(package="fleet_gz_sim", executable="sim_stand_in", name="sim_stand_in",
+@@ -496,6 +530,8 @@ def _start(context):
+                                      "peer_lane_m": float(passing("peer_lane_m")),
+                                      "plan_keep_nodes": keep,
+                                      "plan_keep_skip": ",".join(r for r in robots if r in unkept),
++                                     "plan_keep_timed": timed,
++                                     "plan_keep_untimed": ",".join(r for r in robots if r in cleaner_names),
+                                      "map_file": layout,
+                                      **({} if scenario_seed is None
+                                         else {"scenario_seed": scenario_seed})}]))

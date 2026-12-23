@@ -40,6 +40,8 @@
 #   청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # 금지 구역 탈출은 KEEPOUT_ESCAPE=1 start.sh ...  (keepout_escape:=true, 기본 끔, 운반 로봇만. 로봇이 금지 구역 안에 선 동안만
 #   그 칸들을 막힘 대신 가장 비싼 칸으로 보고 길을 만든다. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+# 에이전트 곧은 이동의 충돌 검사는 AGENT_GUARD=1 start.sh ...  (agent_guard:=true, 기본 끔, 운반 로봇만. 관제 에이전트(AGENT_RECOVERY=1)가
+#   보내는 곧은 이동만 충돌 검사하는 controller로 달린다. 끄면 그 이동을 거절한다. 평소 고정 경로는 그대로다. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 # 마지막 자세 보내기는 POSE_HOLD=1 start.sh ...  (hold_last_pose:=true, 기본 끔. 자세가 낡으면 빈 자세 대신 마지막 자세를
 #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # 닿기 전 양보는 EARLY_YIELD=1 start.sh ...  (early_yield:=true, 기본 끔. 다른 로봇이 앞길 가까이에서 다가오면 낮은 쪽(청소 로봇은
@@ -77,7 +79,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${AMCL_ALPHA:-}${NAV_PROGRESS_S:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA/NAV_PROGRESS_S (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE POSE_HOLD EARLY_YIELD EKF SCAN_DESKEW VISION_LINK \
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE AGENT_GUARD POSE_HOLD EARLY_YIELD EKF SCAN_DESKEW VISION_LINK \
       AMCL_REFRESH MPPI_REGEN; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
@@ -252,6 +254,11 @@ fi
 lean_on KEEPOUT_ESCAPE "${KEEPOUT_ESCAPE:-0}" keepout_escape:=true
 if [ "${KEEPOUT_ESCAPE:-}" = 1 ] && [ -n "$wall" ]; then
   echo "KEEPOUT_ESCAPE=1 does not take CLEANER=1 (transport robots only)"; exit 2
+fi
+# 에이전트 곧은 이동의 충돌 검사도 launch 인자 하나만 더한다
+lean_on AGENT_GUARD "${AGENT_GUARD:-0}" agent_guard:=true
+if [ "${AGENT_GUARD:-}" = 1 ] && [ -n "$wall" ]; then
+  echo "AGENT_GUARD=1 does not take CLEANER=1 (transport robots only)"; exit 2
 fi
 # 마지막 자세 보내기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on POSE_HOLD "${POSE_HOLD:-0}" hold_last_pose:=true

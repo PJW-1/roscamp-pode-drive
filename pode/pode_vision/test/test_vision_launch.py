@@ -61,6 +61,21 @@ def test_camera_can_be_left_out(started):
     assert list(started(detector="true", camera="false")) == ["detector"]
 
 
+def test_tracks_node_is_off_by_default_and_in_the_robot_namespace(started):
+    assert "track_node" not in started(detector="true")
+    nodes = started(detector="true", tracks="true")
+    assert list(nodes) == ["camera_rx", "detector", "track_node"]
+    node = nodes["track_node"]
+    context = LaunchContext()
+
+    def text(value):
+        return value if isinstance(value, str) else "".join(s.perform(context) for s in value)
+
+    assert text(node._Node__node_namespace) == "pode2"
+    assert [(text(a), text(b)) for a, b in node._Node__remappings] == [("/tf", "tf"),
+                                                                       ("/tf_static", "tf_static")]
+
+
 @pytest.mark.parametrize("args", [{"detector": "true", "with_avoid": "true"}, {"detector": "yes"},
                                   {"robot": "pode9"}])
 def test_refuses(started, args):

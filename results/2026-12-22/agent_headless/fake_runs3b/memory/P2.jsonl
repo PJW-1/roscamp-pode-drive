@@ -1,0 +1,9 @@
+{"run_id": "P2-r1", "robot": "pode1", "situation": "transport|blocked|person:standing|HALL|-|-", "method": "detour", "outcome": "failed", "source": "fake", "t": 9.4, "seconds": 0.0}
+{"run_id": "P2-r1", "robot": "pode1", "situation": "transport|blocked|person:standing|HALL|-|-", "method": "back_up:0.06", "outcome": "failed", "source": "fake", "t": 17.3, "seconds": 0.0}
+{"run_id": "P2-r1", "robot": "pode1", "situation": "transport|blocked|person:standing|HALL|-|-", "method": "move_to:0.00:0.25", "outcome": "failed", "source": "fake", "t": 26.1, "seconds": 0.0}
+{"run_id": "P2-r2", "robot": "pode1", "situation": "transport|blocked|person:standing|HALL|-|-", "method": "detour", "outcome": "failed", "source": "fake", "t": 9.4, "seconds": 0.0}
+{"run_id": "P2-r2", "robot": "pode1", "situation": "transport|blocked|person:standing|HALL|-|-", "method": "back_up:0.06", "outcome": "failed", "source": "fake", "t": 17.3, "seconds": 0.0}
+{"run_id": "P2-r2", "robot": "pode1", "situation": "transport|blocked|person:standing|HALL|-|-", "method": "move_to:0.00:0.25", "outcome": "failed", "source": "fake", "t": 26.1, "seconds": 0.0}
+{"run_id": "P2-r3", "robot": "pode1", "situation": "transport|blocked|person:standing|HALL|-|-", "method": "detour", "outcome": "failed", "source": "fake", "t": 9.4, "seconds": 0.0}
+{"run_id": "P2-r3", "robot": "pode1", "situation": "transport|blocked|person:standing|HALL|-|-", "method": "back_up:0.06", "outcome": "failed", "source": "fake", "t": 17.3, "seconds": 0.0}
+{"run_id": "P2-r3", "robot": "pode1", "situation": "transport|blocked|person:standing|HALL|-|-", "method": "move_to:0.00:0.25", "outcome": "failed", "source": "fake", "t": 26.1, "seconds": 0.0}

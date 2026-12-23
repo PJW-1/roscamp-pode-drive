@@ -48,12 +48,13 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
              "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
              "aisle_first", "pose_relay", "nav_lean", "plan_keep_timed",
-             "rpp_center", "keepout_escape")
+             "rpp_center", "keepout_escape", "agent_guard")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
+GUARDED = "FollowPathGuarded"  # 에이전트의 곧은 이동용 controller(pode_nav_params.py)
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
 
 
@@ -75,6 +76,9 @@ def _fsm(context):
     for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "early_yield", "vision_link",
                  "estop_required", "amcl_refresh"):
         given[name] = context.launch_configurations.get(name, "false")
+    # 에이전트의 곧은 이동: 같은 스위치가 nav2.launch.py에 이 controller를 더한다
+    guard = context.launch_configurations.get("agent_guard", "false")
+    given["guarded_controller_id"] = GUARDED if guard.strip().lower() == "true" else ""
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
         given["through_controller_id"] = ""
@@ -239,6 +243,10 @@ def generate_launch_description():
                                           " 벽 가운데로 달린다(pode_rpp_center가 깔려 있어야)"),
         DeclareLaunchArgument("keepout_escape", default_value="false",
                               description="true면 keepout 안에 선 로봇이 빠져나올 길을 Nav2가 만든다"),
+        DeclareLaunchArgument("agent_guard", default_value="false",
+                              description="true면 관제 에이전트의 곧은 이동을 충돌 검사를 켠"
+                                          " controller로 달려, 앞에 물체가 보이면 선다. 평소 고정"
+                                          " 경로는 그대로다. false면 그 이동을 거절한다"),
         DeclareLaunchArgument("pose_relay", default_value="false",
                               description="true면 C++ 자세 중계(pode_pose_relay)를 띄우고 pode_fsm ·"
                                           " aisle_first가 /tf · odom 대신 그것을 듣는다"),

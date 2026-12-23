@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- 영상 한 장(0.9 MB)이 기본 공유메모리(0.5 MB)보다 커서 PC 안에서 버려지는 것을 막는다 -->
+<profiles xmlns="http://www.eprosima.com">
+  <transport_descriptors>
+    <transport_descriptor><transport_id>shm_big</transport_id><type>SHM</type><segment_size>16777216</segment_size></transport_descriptor>
+    <transport_descriptor><transport_id>udp4</transport_id><type>UDPv4</type></transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="camera_big_shm" is_default_profile="true"><rtps>
+    <userTransports><transport_id>shm_big</transport_id><transport_id>udp4</transport_id></userTransports>
+    <useBuiltinTransports>false</useBuiltinTransports>
+  </rtps></participant>
+</profiles>

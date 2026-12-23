@@ -29,6 +29,8 @@ class Move:
     handover_since: float | None = None
     free_heading: bool = False
     resends: int = 0  # 피드백이 없어 다시 보낸 수
+    guarded: bool = False  # 관제 에이전트의 곧은 이동: 막히면 스스로 풀지 않고 끝낸다
+    escape_until: float | None = None  # RL 탈출이면 이 시각에 로봇이 스스로 끝낸다(guarded이기도 하다)
 
 
 # ---- 복구 진행 기록과 도킹 goal 기록 ----

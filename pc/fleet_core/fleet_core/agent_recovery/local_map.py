@@ -1,0 +1,222 @@
+# ---- 로봇의 local costmap(odom 틀)으로 보는 둘레: 네 방향 여유, 후진과 곧은 이동이 몸을 어디에 대는가 ----
+# 이 지도에는 금지 구역 필터가 없어 급행 통로 안의 상자도 보인다(전역 지도에서는 금지 구역 칸에 묻힌다).
+# 치명 칸은 lidar가 맞은 자리다. 모두 로봇 몸 틀(회전 중심이 원점, 앞이 +x)로 옮겨, Nav2 발자국 다각형과 잰다.
+# lidar는 몸에서 약 3 cm 안의 물체를 실제보다 멀게 읽는다(12-10 실측). 그래서 TOUCH_M 안에 보이는 것은 이미 닿아
+# 있을 수 있다고 본다: 그쪽 여유는 0이고, 거기에 더 가까워지는 움직임은 거절한다(멀어지거나 나란한 것만 된다).
+# 곧게 가는 길 앞의 것은 TOUCH_M을 남기고 서야 하고, 옆의 것(벽 · 진열대)은 지금 옆에 있는 것보다 가까워지면 안 된다.
+# 지도가 없거나 오래됐거나, 지나갈 자리가 지도 창(로봇 둘레 약 1 m) 밖이면 "모름"이고 그 움직임은 거절한다
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from fleet_core.coverage import FOOTPRINT
+
+from .contract import UNKNOWN_NEAR
+from .geometry import DIRS
+
+TOUCH_M = 0.03  # 이보다 가깝게 보이면 닿아 있을 수 있다
+NEARER_M = 0.002  # 닿아 있을 수 있는 것에 이만큼까지 가까워지는 것은 나란히 가는 것으로 본다
+LOOK_M = 1.0  # 여유는 이 거리까지만 잰다
+AROUND_M = 0.5  # 여덟 방향의 틈(around)은 이 거리까지만 잰다
+TURN_STEP_RAD = math.radians(3)
+TOUCHES = "the body would touch, or get closer to something it may already touch"
+
+
+def _hull(points) -> np.ndarray:
+    """볼록 껍질(반시계 방향)."""
+    pts = sorted({(round(float(x), 9), round(float(y), 9)) for x, y in points})
+
+    def half(seq):
+        out: list = []
+        for p in seq:
+            while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
+                                     - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+    return np.array(half(pts) + half(reversed(pts)))
+
+
+BODY = _hull(FOOTPRINT)
+BODY_REACH_M = float(np.hypot(BODY[:, 0], BODY[:, 1]).max())  # 회전 중심에서 가장 먼 모서리(뒤쪽)
+TURN_RING = BODY_REACH_M * np.array([(math.cos(k * math.tau / 32), math.sin(k * math.tau / 32)) for k in range(32)])
+
+
+def _turned(shape: np.ndarray, angle: float) -> np.ndarray:
+    c, s = math.cos(angle), math.sin(angle)
+    return shape @ np.array(((c, s), (-s, c)))
+
+
+def _signed_gap(points: np.ndarray, shape: np.ndarray) -> np.ndarray:
+    """점마다 볼록 다각형까지의 거리(안이면 음수)."""
+    a, e = shape, np.roll(shape, -1, axis=0) - shape
+    size = np.hypot(e[:, 0], e[:, 1])
+    d = points[:, None, :] - a[None, :, :]
+    side = (d[:, :, 0] * e[:, 1] - d[:, :, 1] * e[:, 0]) / size  # 반시계 다각형의 바깥쪽이 +
+    t = np.clip((d * e).sum(axis=2) / size ** 2, 0.0, 1.0)
+    out = np.hypot(d[:, :, 0] - t * e[:, 0], d[:, :, 1] - t * e[:, 1]).min(axis=1)
+    deep = side.max(axis=1)
+    return np.where(deep <= 0.0, deep, out)
+
+
+@dataclass(frozen=True)
+class LocalMap:
+    """로봇 하나의 local costmap 치명 칸과, 받을 때의 map -> odom(map에서 본 odom 자세)."""
+    lmap: object  # LethalMap, odom 틀. at은 받은 시각에서 그때 이미 지난 나이를 뺀 것
+    tf: tuple  # (x, y, yaw)
+
+
+class NearView:
+    """판단 하나 동안 쓰는 로봇 둘레. pose는 관제가 아는 로봇 자세(map 틀)."""
+
+    def __init__(self, local: LocalMap, pose):
+        self.local, self.pose = local, tuple(pose)
+        lmap, (tx, ty, th) = local.lmap, local.tf
+        c, s = math.cos(th), math.sin(th)
+        dx, dy = pose[0] - tx, pose[1] - ty
+        self._at = (dx * c + dy * s, -dx * s + dy * c)  # odom 틀의 로봇 자리
+        self._yaw = pose[2] - th
+        self._box = (lmap.ox, lmap.oy, lmap.ox + lmap.width * lmap.res, lmap.oy + lmap.height * lmap.res)
+        cells = np.fromiter(lmap.cells, dtype=np.int64, count=len(lmap.cells))
+        centres = np.column_stack((lmap.ox + (cells % lmap.width + 0.5) * lmap.res,
+                                   lmap.oy + (cells // lmap.width + 0.5) * lmap.res))
+        self._cells = _turned(centres - self._at, -self._yaw)
+        self._cell_m = lmap.res * math.sqrt(0.5)  # 칸 중심에서 모서리까지. 칸 모서리도 빠뜨리지 않게 늘 뺀다
+
+    @property
+    def cells(self) -> np.ndarray:
+        """지도 창 전체의 치명 칸 중심(몸 틀)."""
+        return self._cells
+
+    @property
+    def cell_m(self) -> float:
+        """칸 중심에서 칸 모서리까지."""
+        return self._cell_m
+
+    # ---- 같은 지도를 다른 자세에서(물러난 뒤 돌 수 있는지 미리 본다) ----
+    def at(self, pose) -> NearView:
+        return NearView(self.local, pose)
+
+    # ---- 휘거나 도는 움직임: 지금 몸 기준 자세 (앞, 왼쪽, 돈 각)을 차례로 지날 때. 되면 빈 글 ----
+    def sweep(self, poses, keep_m: float = TOUCH_M) -> str:
+        """둘레와 keep_m을 남겨야 한다. 이미 그보다 가까이 선 것에는 더 다가가지만 않으면 된다."""
+        p = np.asarray(poses, dtype=float)
+        c, s = np.cos(p[:, 2])[:, None], np.sin(p[:, 2])[:, None]
+        x, y = p[:, 0][:, None], p[:, 1][:, None]
+        corners = np.stack((x + BODY[:, 0] * c - BODY[:, 1] * s, y + BODY[:, 0] * s + BODY[:, 1] * c), axis=2)
+        if not self._covers(corners.reshape(-1, 2)):
+            return UNKNOWN_NEAR
+        look = BODY_REACH_M + TOUCH_M + self._cell_m
+        low, high = p[:, :2].min(axis=0) - look, p[:, :2].max(axis=0) + look
+        cells = self._cells[((self._cells > low) & (self._cells < high)).all(axis=1)]
+        if not len(cells):
+            return ""
+        floor = np.minimum(_signed_gap(cells, BODY) - NEARER_M, keep_m + self._cell_m)
+        dx, dy = cells[:, 0] - x, cells[:, 1] - y
+        seen = np.stack((dx * c + dy * s, -dx * s + dy * c), axis=2)  # 자세마다 그 몸에서 본 칸
+        gaps = _signed_gap(seen.reshape(-1, 2), BODY).reshape(len(p), -1)
+        return TOUCHES if (gaps < floor).any() else ""
+
+    # ---- 지도 창 안인가 ----
+    def _covers(self, points: np.ndarray) -> bool:
+        p = _turned(points, self._yaw) + self._at
+        x0, y0, x1, y1 = self._box
+        return bool((p[:, 0] >= x0 + TOUCH_M).all() and (p[:, 0] <= x1 - TOUCH_M).all()
+                    and (p[:, 1] >= y0 + TOUCH_M).all() and (p[:, 1] <= y1 - TOUCH_M).all())
+
+    # ---- 보던 방향 그대로 곧게 뒤로. 되면 빈 글, 안 되면 까닭(go도 같다) ----
+    def back(self, distance_m: float) -> str:
+        return self._drive(BODY, math.pi, distance_m)
+
+    # ---- 제자리에서 점 쪽으로 돈 뒤 곧게 앞으로. (x, y)는 map 틀 ----
+    def go(self, x: float, y: float) -> str:
+        dx, dy = x - self.pose[0], y - self.pose[1]
+        turn = math.remainder(math.atan2(dy, dx) - self.pose[2], math.tau)
+        return self._turn(turn) or self._drive(_turned(BODY, turn), turn, math.hypot(dx, dy))
+
+    def _turn(self, turn: float) -> str:
+        n = max(1, math.ceil(abs(turn) / TURN_STEP_RAD))
+        shapes = [_turned(BODY, turn * k / n) for k in range(1, n + 1)]
+        if not self._covers(np.vstack(shapes)):
+            return UNKNOWN_NEAR
+        near = np.hypot(self._cells[:, 0], self._cells[:, 1]) < BODY_REACH_M + TOUCH_M + self._cell_m
+        cells = self._cells[near]
+        if not len(cells):
+            return ""
+        floor = np.minimum(_signed_gap(cells, BODY) - NEARER_M, TOUCH_M + self._cell_m)
+        return TOUCHES if any((_signed_gap(cells, shape) < floor).any() for shape in shapes) else ""
+
+    def _drive(self, shape: np.ndarray, angle: float, distance_m: float) -> str:
+        """shape(몸)가 angle 쪽으로 distance_m만큼 곧게 옮겨 간다."""
+        step = distance_m * np.array((math.cos(angle), math.sin(angle)))
+        if not self._covers(np.vstack((shape, shape + step))):
+            return UNKNOWN_NEAR
+        cells, body = _turned(self._cells, -angle), _turned(shape, -angle)  # 가는 쪽이 +x
+        if self._room_ahead(cells, body) < distance_m + TOUCH_M:
+            return TOUCHES
+        (rear, low), (front, high) = body.min(axis=0), body.max(axis=0)
+        x = cells[:, 0]
+        for gap in (cells[:, 1] - high - self._cell_m, low - cells[:, 1] - self._cell_m):  # 왼쪽 · 오른쪽 옆
+            beside = (gap >= 0.0) & (gap < TOUCH_M) & (x > rear - TOUCH_M)
+            now = gap[beside & (x < front + TOUCH_M)].min(initial=TOUCH_M)
+            if (gap[beside & (x < front + distance_m + TOUCH_M)] < now - NEARER_M).any():
+                return TOUCHES
+        return ""
+
+    def _room_ahead(self, cells: np.ndarray, body: np.ndarray) -> float:
+        """+x로 갈 때 몸이 지나는 폭 안의 가장 가까운 칸까지(LOOK_M까지만 잰다)."""
+        low, high = body[:, 1].min(), body[:, 1].max()
+        on_way = cells[(cells[:, 0] >= 0.0) & (cells[:, 1] > low - self._cell_m) & (cells[:, 1] < high + self._cell_m)]
+        if not len(on_way):
+            return LOOK_M
+        edge = np.max([_front_edge(body, np.clip(on_way[:, 1] + k * self._cell_m, low, high))
+                       for k in (-1.0, 0.0, 1.0)], axis=0)
+        return min(LOOK_M, float((on_way[:, 0] - self._cell_m - edge).min()))
+
+    # ---- 제자리에서 한 바퀴 돌 때 가장 먼 모서리와 둘레 사이에 남는 거리(음수면 닿는다). 도는 원이 지도 창 밖이면 None(모름) ----
+    def turn_room(self) -> float | None:
+        if not self._covers(TURN_RING):
+            return None
+        if not len(self._cells):
+            return LOOK_M
+        return min(LOOK_M, float(np.hypot(self._cells[:, 0], self._cells[:, 1]).min()) - self._cell_m - BODY_REACH_M)
+
+    # ---- 네 방향으로 몸이 곧게 옮겨 갈 수 있는 거리. 3 cm 안에 보이면 0 ----
+    def clearance(self) -> dict:
+        return {name: self._room(turn) for name, turn in
+                (("front", 0.0), ("left", math.pi / 2), ("back", math.pi), ("right", -math.pi / 2))}
+
+    # ---- 몸 둘레 여덟 방향마다 몸에서 가장 가까운 것까지의 틈. 방향은 회전 중심에서 본다(45도씩) ----
+    def around(self) -> dict:
+        """앞 · 뒤 · 옆으로 곧게 가는 거리(clearance)로는 안 보이는 비스듬한 물체를 알려 준다. 3 cm 안이면 0, 지도 창 밖이면 None."""
+        if not self._covers(TURN_RING * (1.0 + AROUND_M / BODY_REACH_M)):
+            return dict.fromkeys(DIRS)
+        out = np.full(len(DIRS), AROUND_M)
+        if len(self._cells):
+            sector = np.round(np.arctan2(self._cells[:, 1], self._cells[:, 0]) / (math.pi / 4)).astype(int) % len(DIRS)
+            np.minimum.at(out, sector, _signed_gap(self._cells, BODY) - self._cell_m)
+        return {name: 0.0 if gap <= TOUCH_M else math.floor(gap * 1000) / 1000
+                for name, gap in zip(DIRS, out.tolist(), strict=True)}
+
+    def _room(self, angle: float) -> float:
+        room = self._room_ahead(_turned(self._cells, -angle), _turned(BODY, -angle))
+        step = np.array((math.cos(angle), math.sin(angle)))
+        while room > 0.0 and not self._covers(BODY + step * room):  # 지도 창 밖은 모르니 창 끝까지만
+            room -= 0.02
+        return 0.0 if room <= TOUCH_M else math.floor(room * 1000) / 1000
+
+
+def _front_edge(body: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """몸 다각형에서 옆 자리 y마다 가장 앞(+x)."""
+    best = np.full(len(y), -np.inf)
+    for a, b in zip(body, np.roll(body, -1, axis=0), strict=True):
+        lo, hi = min(a[1], b[1]), max(a[1], b[1])
+        if hi - lo < 1e-12:
+            x = np.full(len(y), max(a[0], b[0]))
+        else:
+            x = a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+        best = np.where((y >= lo - 1e-9) & (y <= hi + 1e-9), np.maximum(best, x), best)
+    return best

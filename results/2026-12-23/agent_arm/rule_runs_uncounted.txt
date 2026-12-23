@@ -1,0 +1,5 @@
+RA3    rule  A3 solved 2/3 P4-1=9.612 P1-1=fail:isolated P4-2=10.116 | whole {'pode1:walls': 23.24} held [] before [] | shipped 6 isolated 1 | not counted ['P1-2 cut', 'P1'] | decisions {} llm 0 fake 0 usd 0
+RA3c   rule  A3 solved 0/1 P4-1=fail:isolated | whole {'pode1:walls': 22.2} held [] before [] | shipped 6 isolated 1 | not counted ['P1-1 not_injected', 'P4-2 cut', 'P1', 'P4', 'P1'] | decisions {} llm 0 fake 0 usd 0
+RB3    rule  B3 solved 1/3 P4-1=fail:isolated P1-1=fail:isolated P4-2=13.212 | whole {'pode2:walls': 24.08} held [] before [] | shipped 6 isolated 2 | not counted ['P1-2 cut', 'P1'] | decisions {} llm 0 fake 0 usd 0
+RB3b   rule  B3 solved 2/3 P4-1=13.608 P1-1=fail:isolated P4-2=13.284 | whole {'pode2:walls': 23.58} held [] before [] | shipped 6 isolated 1 | not counted ['P1-2 cut', 'P1'] | decisions {} llm 0 fake 0 usd 0
+  time only recorded: median 66.8 s

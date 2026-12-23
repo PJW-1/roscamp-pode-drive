@@ -26,9 +26,11 @@ from fleet_core.common.commands import (
     MoveCmd,
     MoveOrderCmd,
     PaceCmd,
+    RelocalizeCmd,
     ReportOrderCmd,
     ReportTripCmd,
     RetreatCmd,
+    SetPoseCmd,
     SwapCmd,
 )
 from fleet_core.common.contract import load_contract, to_ros_qos
@@ -67,6 +69,7 @@ from fleet_interfaces.srv import (
     SetPause,
     TripCommand,
 )
+from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import OccupancyGrid
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.action import ActionClient
@@ -76,7 +79,9 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.utilities import remove_ros_args
-from std_msgs.msg import Header
+from std_msgs.msg import Header, String
+from std_srvs.srv import Empty
+from tf2_msgs.msg import TFMessage
 
 from fleet_manager import adapters
 from fleet_manager.admin import (
@@ -271,8 +276,28 @@ class FleetManagerNode(Node):
         self.create_timer(params.heartbeat_period_s, self._publish_heartbeat,
                           clock=Clock(clock_type=ClockType.STEADY_TIME),
                           callback_group=self._core_group)
+        open_agent = getattr(self.core.traffic, "open_agent", None)
+        if open_agent is not None:
+            open_agent()  # agent_recovery 에이전트를 미리 띄운다(첫 판단이 띄우는 시간에 걸리지 않게). 끄면 할 일 없음
+
+    # ---- 로봇에서 도는 복구 에이전트(agent_on_robot, 기본 빈 글)와의 글 통로 ----
+    def _link_robot_agents(self, name) -> None:
+        robots = getattr(self.core.traffic, "agent_robots", tuple)()
+        if not robots:
+            return
+        unknown = sorted(set(robots) - set(self._transports))
+        if unknown:
+            raise ValueError(f"agent_on_robot: not transport robots {unknown}")
+        pubs = {r: self.create_publisher(String, name("agent_down", pode=r), self._qos("agent_down")) for r in robots}
+        deliver = self.core.traffic.agent_link(lambda r, text: pubs[r].publish(String(data=text)))
+        for robot in robots:  # deliver는 글을 판단 일꾼의 줄에 넣기만 한다(코어 상태를 만지지 않음)
+            self.create_subscription(String, name("agent_up", pode=robot), lambda msg, r=robot: deliver(r, msg.data),
+                                     self._qos("agent_up"), callback_group=self._inbox_group)
 
     def destroy_node(self) -> None:
+        close_agent = getattr(self.core.traffic, "close_agent", None)
+        if close_agent is not None:
+            close_agent()  # agent_recovery 판단 일꾼(스레드)을 닫는다. 끄면 할 일 없음
         if self._record_file:
             self._record_file.close()
         super().destroy_node()
@@ -302,10 +327,16 @@ class FleetManagerNode(Node):
             OrderBoard, name("order_board"), partial(self._post, self._on_order_board),
             self._qos("order_board"), callback_group=inbox)
         self._transports = [r for r in robots if r not in self.core.cleaners]  # 운반 Pode (청소 로봇 뺌)
+        self._link_robot_agents(name)
         self._move = {}
         self._dock = {}
         self._retreat = {}
         self._check_clear = {}
+        self._relocalize = {}
+        self._initial_pose = {}  # agent_recovery: 로봇 -> initialpose 발행자
+        self._map_odom = {}  # agent_recovery: 로봇 -> (받은 시각, map -> odom)
+        self._odom_clock = {}  # 로봇 -> (받은 시각, 그때의 로봇 시계 = odom -> 몸의 시각)
+        self._near_map = {}  # 로봇 -> (마지막 local costmap, 그것을 놓은 map -> odom)
         for robot in robots:
             self.create_subscription(
                 RobotState, name("robot_state", pode=robot),
@@ -323,6 +354,30 @@ class FleetManagerNode(Node):
                                                 callback_group=inbox)
             self._check_clear[robot] = self.create_client(
                 CheckClear, name("check_clear", pode=robot), callback_group=inbox)
+            # agent_recovery(기본 끔): 위치 다시 잡기는 로봇 AMCL의 Nav2 표준 서비스를 부른다(contract 1.11)
+            params = self.core.params
+            if params.agent_recovery and params.agent_relocalize:
+                self._relocalize[robot] = self.create_client(
+                    Empty, name("request_nomotion_update", pode=robot), callback_group=inbox)
+            # agent_recovery: 운반 로봇의 카메라 추적(사람 자리 · 속도, pode_vision track_node, 기본 꺼짐)
+            if params.agent_recovery and robot not in self._cleaners:
+                self.create_subscription(
+                    String, name("vision_tracks", pode=robot),
+                    partial(self._post, self._on_vision_tracks, robot), self._qos("vision_tracks"),
+                    callback_group=inbox)
+                # 틀린 위치를 고칠 때 AMCL에 자세를 넣는다(contract 1.13, agent_pose_fit 0이면 열지 않는다)
+                if params.agent_pose_fit > 0.0:
+                    self._initial_pose[robot] = self.create_publisher(
+                        PoseWithCovarianceStamped, name("initialpose", pode=robot), self._qos("initialpose"))
+                # 운반 로봇의 local costmap(odom 틀)과 map -> odom: 에이전트의 여유 · 후진 · 곧은 이동 검사에 쓴다.
+                # 둘 다 Nav2 · AMCL이 이미 내는 토픽이다(rviz_pc.sh도 받는다)
+                self.create_subscription(
+                    TFMessage, f"/{robot}/tf", partial(self._on_agent_tf, robot),
+                    QoSProfile(depth=100, reliability=ReliabilityPolicy.RELIABLE), callback_group=inbox)
+                self.create_subscription(
+                    OccupancyGrid, f"/{robot}/local_costmap/costmap",
+                    partial(self._post, self._on_local_costmap, robot),
+                    QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE), callback_group=inbox)
             # clean_avoid: 청소 로봇의 Nav2 전역 비용 지도(map 틀, transient local로 내보냄)
             if self.core.params.clean_avoid and robot in self._cleaners:
                 topic = self.core.params.clean_avoid_costmap_topic.format(robot=robot)
@@ -481,6 +536,37 @@ class FleetManagerNode(Node):
             return
         self.core.on_costmap(robot, *grid)
 
+    def _on_agent_tf(self, robot, msg: TFMessage) -> None:
+        # 로봇의 tf는 초당 수십 번 온다. map -> odom과 로봇 시계만 적어 두고 코어 그룹으로 넘기지 않는다
+        now, stamp, tf = time.monotonic(), adapters.odom_stamp(msg), adapters.map_to_odom(msg)
+        if stamp is not None:
+            self._odom_clock[robot] = (now, stamp)
+        if tf is None:
+            return
+        self._map_odom[robot] = (now, tf)
+        grid, placed = self._near_map.get(robot, (None, tf))
+        turn = abs(math.remainder(tf[2] - placed[2], math.tau))
+        if grid is not None and (math.dist(tf[:2], placed[:2]) > 0.002 or turn > 0.005):
+            # 위치가 고쳐졌다: 마지막 지도도 새 자리에 다시 놓는다(로봇 자세만 옮겨 가면 둘레가 그만큼 어긋난다)
+            self._near_map[robot] = (grid, tf)
+            self._post(self._on_local_costmap, robot, grid)
+
+    def _on_local_costmap(self, robot, msg) -> None:
+        # 나이는 지도 · map -> odom · 로봇 시계 가운데 가장 오래된 것으로 센다. 지도는 도착한 때가 아니라 찍힌 시각을
+        # 로봇 시계(odom -> 몸의 시각)와 견준다: PC와 로봇의 시계가 어긋나도 되고, 늦게 온 지도가 새것이 되지 않는다
+        now, (at, tf) = time.monotonic(), self._map_odom.get(robot, (-math.inf, None))
+        heard, stamp = self._odom_clock.get(robot, (-math.inf, math.inf))
+        age = max(now - at, now - heard, stamp + now - heard - adapters.stamp_s(msg.header))
+        if age > self.core.params.agent_map_age_s:
+            return  # 언제 · 어디 것인지 모르는 지도는 넘기지 않는다: 관제는 마지막 것이 오래되면 "모름"으로 본다
+        try:
+            grid = adapters.costmap_runs(msg, frame="odom")
+        except ValueError as exc:
+            self.get_logger().warning(f"local costmap of {robot} dropped: {exc}")
+            return
+        self._near_map[robot] = (msg, tf)
+        self.core.on_local_costmap(robot, *grid, tf, age)
+
     def _on_robot_state(self, robot, msg: RobotState) -> None:
         # 첫 위치: 켜진 뒤 LOCALIZING이 아닌 첫 보고. 침묵 · 도달 검사 전에 본다 (F-18).
         # 바구니 확인 대기는 "켜진 순간 어디 있었나"로 가르므로 첫 값만 두고 뒤에 움직여도 바꾸지 않는다.
@@ -504,6 +590,10 @@ class FleetManagerNode(Node):
             if note and note != self._lost_notes.get(robot):
                 self.core.on_robot_note(robot, note)
             self._lost_notes[robot] = note
+
+    def _on_vision_tracks(self, robot, msg: String) -> None:
+        if not self.silent() and self._reachable(robot):
+            self.core.on_vision_tracks(robot, msg.data)
 
     def _on_move_plan(self, robot, msg: MovePlan) -> None:
         if self.silent() or not self._reachable(robot):
@@ -1400,6 +1490,10 @@ class FleetManagerNode(Node):
                 # 로봇에 속도 상한을 보내는 인터페이스가 아직 없다. 켜도 로봇은 제 속도로 간다
                 self.get_logger().warning("merge_slowdown has no robot interface yet: the speed "
                                           "limit is not sent", once=True)
+            case RelocalizeCmd():
+                self._ask_relocalize(command)
+            case SetPoseCmd():
+                self._set_pose(command)
             case CancelCmd():
                 if not self._drop_held_arm_goal(command):
                     self._goals.cancel((command.robot, command.goal_id), now)
@@ -1585,6 +1679,27 @@ class FleetManagerNode(Node):
             self.core.on_clear_check(command.robot, command.check_id, NO_ANSWER)
             return
         future.add_done_callback(partial(self._post, self._clear_answered, command))
+
+    # ---- agent_recovery 위치 고치기: 찾은 자세를 AMCL에 넣는다. 로봇이 받았는지는 코어가 보고 자세와 지도로 확인한다 ----
+    def _set_pose(self, command) -> None:
+        pub = self._initial_pose.get(command.robot)
+        if pub is None:
+            self.get_logger().warning(f"no initialpose publisher for {command.robot}: the pose is not sent")
+            return
+        pub.publish(adapters.initial_pose(command, self.get_clock().now().to_msg()))
+
+    # ---- agent_recovery 위치 다시 잡기: AMCL에 제자리 갱신을 updates번 청한다(답을 기다리지 않음) ----
+    def _ask_relocalize(self, command) -> None:
+        client = self._relocalize.get(command.robot)
+        if client is None or not client.service_is_ready():
+            self.get_logger().warning(f"relocalize on {command.robot}: the AMCL service is not up")
+            return
+        for _ in range(max(1, command.updates)):
+            try:
+                client.call_async(Empty.Request())
+            except Exception as exc:
+                self.get_logger().warning(f"relocalize on {command.robot} was not sent: {exc}")
+                return
 
     def _clear_answered(self, command, future) -> None:
         try:

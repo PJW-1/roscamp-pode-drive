@@ -1,0 +1,4 @@
+GA1    agent A1 solved 1/1 P4-1=23.724 | whole {'pode1:walls': 22.98} held [] before [] | shipped 6 isolated 0 | not counted ['P1-1 not_injected', 'P4-2 cut', 'P1', 'P4', 'P1'] | decisions {'llm': 2} llm 2 fake 0 usd 0.032932
+GA1b   agent A1 solved 3/3 P4-1=9.576 P1-1=24.012 P4-2=17.532 | whole {'pode1:walls': 23.78} held [('pode1', 'walls', 169.0), ('pode1', 'walls', 174.64)] before [('pode1', 'walls', 155.02)] | shipped 6 isolated 0 | not counted ['P1-2 cut', 'P1'] | decisions {'llm': 6} llm 6 fake 0 usd 0.113076
+GA1c   agent A1 solved 2/3 P4-1=40.248 P1-1=fail:isolated P4-2=13.896 | whole {'pode1:walls': 22.5} held [] before [] | shipped 6 isolated 1 | not counted ['P1-2 cut', 'P1'] | decisions {'llm': 5} llm 6 fake 0 usd 0.09452
+  time only recorded: median 23.7 s

@@ -40,6 +40,7 @@ NAV_UNAVAILABLE = "NAV_UNAVAILABLE"
 GOAL_RESULT_LOST = "GOAL_RESULT_LOST"
 ROBOT_TIMEOUT = "ROBOT_TIMEOUT"
 ROBOT_ERROR = "ROBOT_ERROR"  # 로봇이 상태 ERROR를 보고함 (RQ-F3)
+POSE_LOST = "POSE_LOST"  # 보고한 자세가 지도와 맞지 않고 다시 찾지 못함(agent_recovery)
 
 # ---- 운행 모드 ----
 RUN = "RUN"

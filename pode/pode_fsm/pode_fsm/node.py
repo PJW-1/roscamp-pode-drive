@@ -124,6 +124,10 @@ class PodeFsmNode(Node):
         declare("controller_id", "FollowPath")
         declare("through_controller_id", "")
         declare("reverse_controller_id", "FollowPathReverse")
+        # 관제 에이전트의 곧은 이동(target_id "AGENT")을 보낼, 충돌 검사를 켠 controller. 비면 그 이동을 거절한다
+        declare("guarded_controller_id", "")
+        # 관제 에이전트의 RL 탈출(target_id "AGENT_ESCAPE")을 보낼 controller. 비면 거절한다(기본)
+        declare("escape_controller_id", "")
         declare("goal_checker_id", "general_goal_checker")
         declare("reverse_goal_checker_id", "retreat_goal_checker")
         declare("free_heading_goal_checker_id", "free_heading_goal_checker")
@@ -166,6 +170,9 @@ class PodeFsmNode(Node):
         # 비상정지 확인(contract 1.10): 켜면 /safety/estop의 active=false를 받기 전까지 선다
         estop_required = bool(declare("estop_required", False).value)
         fsm_params, order_params = declare_fsm_params(self)
+        fsm_params = dataclasses.replace(
+            fsm_params, agent_guard=bool(self.get_parameter("guarded_controller_id").value),
+            agent_escape=bool(self.get_parameter("escape_controller_id").value))
         person_params = declare_person_params(self)
         start_cfg = declare_loc_trust(self)
         if no_motion:
@@ -367,7 +374,9 @@ class PodeFsmNode(Node):
             self._through_id, self._reverse_id, get("free_heading_goal_checker_id").value,
             self._on_follow_rejected,
             self._on_follow_result, self._on_follow_cancel, client_node=side,
-            on_accepted=self._on_follow_accepted, on_feedback=self._on_follow_feedback)
+            on_accepted=self._on_follow_accepted, on_feedback=self._on_follow_feedback,
+            guarded_id=get("guarded_controller_id").value,
+            escape_id=get("escape_controller_id").value)
         self._backup = BackUpRunner(self, name("backup_action"), self._on_backup_result,
                                     client_node=side)
         self._goals = NavGoalRunner(self, name("navigate_to_pose_action"), self._map_frame,
@@ -602,7 +611,9 @@ class PodeFsmNode(Node):
                 stamp=self.get_clock().now().to_msg()))
 
     def _on_costmap(self, msg: OccupancyGrid) -> None:
-        self._costmap = (_grid_of(msg), msg.header.frame_id, time.monotonic())
+        at = time.monotonic()
+        self._costmap = (_grid_of(msg), msg.header.frame_id, at)
+        self._fsm.see_costmap(at)
 
     def _on_battery(self, msg: BatteryState) -> None:
         if not math.isnan(msg.percentage):
@@ -739,7 +750,7 @@ class PodeFsmNode(Node):
                 self.get_logger().warn(f"{type(cmd).__name__} dropped: ESTOP")
             elif isinstance(cmd, SendPath):
                 if not self._follow.send(cmd.seq, cmd.poses, cmd.final_goal, cmd.reverse,
-                                         cmd.free_heading):
+                                         cmd.free_heading, cmd.guarded, cmd.escape):
                     self.get_logger().warn("follow_path server is not available")
                     self._late.append((cmd.seq, "unavailable"))
                 else:

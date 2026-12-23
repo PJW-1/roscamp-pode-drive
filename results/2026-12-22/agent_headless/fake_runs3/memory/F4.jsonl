@@ -1,0 +1,3 @@
+{"run_id": "F4-r1", "robot": "pode1", "situation": "transport|plan_fail|none|HALL|-|-", "method": "relocalize", "outcome": "solved", "source": "fake", "t": 5.5, "seconds": 5.3}
+{"run_id": "F4-r2", "robot": "pode1", "situation": "transport|plan_fail|none|HALL|-|-", "method": "relocalize", "outcome": "solved", "source": "fake", "t": 5.4, "seconds": 5.2}
+{"run_id": "F4-r3", "robot": "pode1", "situation": "transport|plan_fail|none|HALL|-|-", "method": "relocalize", "outcome": "solved", "source": "memory", "t": 5.3, "seconds": 5.1}

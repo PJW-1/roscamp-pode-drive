@@ -14,6 +14,7 @@ from fleet_core.traffic.mission import (
     LOCALIZING,
     NOT_AT_TARGET,
     OUT_OF_SERVICE,
+    POSE_LOST,
     RUN,
 )
 from fleet_core.traffic.selector import RobotSelector
@@ -211,7 +212,7 @@ class ZoneBase:
         first = m.health.fault != ERROR
         if first:
             m.health.fault_xy = (m.x, m.y)
-        m.health.pose_doubt = m.health.pose_doubt or reason == NOT_AT_TARGET
+        m.health.pose_doubt = m.health.pose_doubt or reason in (NOT_AT_TARGET, POSE_LOST)
         m.health.fault = ERROR
         m.health.fault_reason = reason
         m.called = False
@@ -227,7 +228,14 @@ class ZoneBase:
             why = f"{reason} ({note})" if note else reason
             self._event("ERROR", "ROBOT_ISOLATED", f"{why}; holds {held}", m.name)
 
-    def _goal_failed(self, m, reason: str) -> None:
+    def _goal_failed(self, m, reason: str, agent_may_take: bool = False) -> None:
+        # agent_may_take: 이동 실패 · 멈춤 감시 자리. agent_recovery가 켜져 있으면 에이전트가 먼저 맡을 수 있고,
+        # 넘길 때 _count_failure를 그대로 부른다(끄면 늘 아래로)
+        if agent_may_take and self._agent_take_failure(m, reason):
+            return
+        self._count_failure(m, reason)
+
+    def _count_failure(self, m, reason: str) -> None:
         m.attempts += 1
         m.retry_at = self._clock() + self.params.move_retry_wait_s
         if m.attempts > self.params.move_retry_limit:

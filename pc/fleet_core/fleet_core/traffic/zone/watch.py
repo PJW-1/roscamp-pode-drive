@@ -22,6 +22,8 @@ from .routes import Route
 # ---- goal 중 움직임이 없으면 멈춤 처리 ----
 class Watch:
     def _watch_stall(self, m, now: float) -> None:
+        if self._agent_holds(m):
+            return  # agent_recovery가 맡은 로봇(끄면 늘 False)
         p = self.params
         waiting = m.move_order is not None and m.move_order.waiting
         # 청소 로봇 집 칸 도킹은 goal 종류가 CLEAN이고 mode가 DOCK이다
@@ -50,7 +52,7 @@ class Watch:
             self._arrived_anyway(m, STALLED, end, goal)
             m.retry_at = now + p.arrival_settle_s
         else:
-            self._goal_failed(m, STALLED)
+            self._goal_failed(m, STALLED, agent_may_take=True)
 
     # ---- 잡은 구역 밖 로봇 경고와 그 자리 구역 잡기 ----
     def _watch_outside(self, m) -> None:
@@ -86,7 +88,7 @@ class Watch:
         # LOCALIZING 로봇의 자세는 묵은 값이라 뺀다
         def roams(m) -> bool:
             return (m.available and m.goal is not None and m.goal.kind == MOVE
-                    and m.result_lost_at is None
+                    and m.result_lost_at is None and not self._agent_holds(m)
                     and self._mode(m) == NAV_GOAL and not self._localizing(m))
 
         moving = [m for m in self._robots.values() if roams(m)]
@@ -152,7 +154,7 @@ class Watch:
     def _to_parking(self, m, level: str, code: str, why: str, clear_of=None) -> bool:
         # step을 거치지 않는 길이라 LOCALIZING 로봇과 청소 로봇에는 보내지 않는다
         if (m.goal is not None or m.mode_wait or m.manual_hold or self._localizing(m)
-                or m.name in self._cleaners):
+                or m.name in self._cleaners or self._agent_holds(m)):
             return False
         waited = self.grants.waiting().get(m.name)
         reserved = self._reserved(m)

@@ -1252,3 +1252,84 @@ def test_a_nav_lean_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="nav_lean must be true or false"):
         _expand("true", nav_lean="yes")
+
+
+# ---- 에이전트의 곧은 이동 controller(agent_guard): 기본 끔. 켜면 FollowPath를 본뜬 블록 하나만 더한다 ----
+GUARDED = "FollowPathGuarded"
+GUARD_KEYS = {"use_collision_detection": True, "max_allowed_time_to_collision_up_to_carrot": 1.0,
+              "rotate_to_heading_min_angle": 0.15}
+
+
+def _real_params(tmp_path, *args):
+    """실물 키트 make_params.py가 만든 사본(고정 경로 충돌 검사 끔)."""
+    import subprocess
+    import sys
+    kit = PKG.parents[1] / "tools" / "real_pode" / "make_params.py"
+    subprocess.run([sys.executable, str(kit), "--speed", "0.12", "--out", str(tmp_path), *args],
+                   check=True, capture_output=True)
+    return str(tmp_path / "nav2_params.yaml")
+
+
+@pytest.mark.parametrize("extra", [{}, {"rpp_center": "true"}, {"follow_wall": "true"},
+                                   {"keepout_mask": MASK, "keepout_escape": "true"}])
+def test_agent_guard_adds_one_controller_and_changes_nothing_else(tmp_path, extra):
+    if "follow_wall" in extra:
+        pytest.importorskip("ament_index_python")
+        try:
+            launch_ros.substitutions.FindPackageShare("pode_follow_wall").find("pode_follow_wall")
+        except Exception:  # noqa: BLE001 - 설치되지 않은 작업 공간
+            pytest.skip("pode_follow_wall not installed")
+    params = _real_params(tmp_path)
+    plain, off, on = (_param_files([n for n, _ in _expand(
+        "false", params_file=params, **extra, **more)[1]][NAMES.index("controller_server")])
+        for more in ({}, {"agent_guard": "false"}, {"agent_guard": "true"}))
+    assert off == plain and yaml.safe_dump(off, sort_keys=False) == yaml.safe_dump(plain, sort_keys=False)
+    ctl = on["pode1"]["controller_server"]["ros__parameters"]
+    guarded = ctl.pop(GUARDED)
+    assert ctl["controller_plugins"].pop() == GUARDED
+    assert on == plain  # FollowPath · Through · Reverse · Goal까지 그대로
+    assert ctl["FollowPath"]["use_collision_detection"] is False
+    assert guarded == {**ctl["FollowPath"], **GUARD_KEYS} and guarded["desired_linear_vel"] == 0.12
+
+
+def test_the_guarded_controller_never_drives_faster_than_the_checked_speed(tmp_path):
+    fast = tmp_path / "fast.yaml"
+    fast.write_text((PKG / "params" / "nav2_params.yaml").read_text(encoding="utf-8").replace(
+        "desired_linear_vel: 0.12", "desired_linear_vel: 0.2"), encoding="utf-8")
+    ctl = _controllers(_expand("false", params_file=str(fast), agent_guard="true")[1])
+    assert (ctl[GUARDED]["desired_linear_vel"], ctl["FollowPath"]["desired_linear_vel"]) == (0.12, 0.2)
+
+
+@pytest.mark.parametrize("extra", [{}, {"agent_guard": "true"}])
+def test_agent_escape_adds_one_controller_that_stops_for_what_comes_near(tmp_path, extra):
+    params = _real_params(tmp_path)
+    plain, off, on = (_param_files([n for n, _ in _expand(
+        "false", params_file=params, **extra, **more)[1]][NAMES.index("controller_server")])
+        for more in ({}, {"agent_escape": "false"}, {"agent_escape": "true"}))
+    assert off == plain
+    ctl = on["pode1"]["controller_server"]["ros__parameters"]
+    escape = ctl.pop("FollowPathRLEscape")
+    assert ctl["controller_plugins"].pop() == "FollowPathRLEscape"
+    assert on == plain
+    assert (escape["plugin"], escape["policy"]) == ("pode_rl_controller::FollowPathRL", "store_arena_escape_E1")
+    assert escape["closing_stop_range"] == 0.26
+
+
+def test_the_escape_controller_is_the_one_measured_alone():
+    """results/2026-12-23/rl_escape_gz에서 재는 블록과 같다."""
+    bench = PKG.parents[1] / "results" / "2026-12-23" / "rl_escape_gz" / "overrides.yaml"
+    want = yaml.safe_load(bench.read_text(encoding="utf-8"))["controller_server"]["ros__parameters"]
+    ctl = _controllers(_expand("false", agent_escape="true")[1])
+    assert ctl["FollowPathRLEscape"] == want["FollowPathRLEscape"]
+
+
+def test_an_agent_escape_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="agent_escape must be true or false"):
+        _expand("false", agent_escape="yes")
+
+
+def test_an_agent_guard_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="agent_guard must be true or false"):
+        _expand("false", agent_guard="yes")

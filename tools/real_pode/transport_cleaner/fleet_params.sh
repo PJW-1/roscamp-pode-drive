@@ -35,6 +35,11 @@
 #                   둘 다 0이 아니면 CLEAN_CORNER_R처럼 가장자리 바퀴가 있어야 한다
 #   CLEAN_WAIT_NEAR_M 비면 그대로. 주면 0 이상의 실수를 clean_wait_near_m에 쓴다(0=끔, 키가 없으면 거절)
 #   ETA_PROFILE     비면 그대로. rpp 또는 mppi를 eta_profile에 쓴다(키가 없으면 거절). 값이 비어 있는 프로필(mppi)은 load_params가 거절한다
+#   AGENT_RECOVERY  비면 그대로. 0 또는 1을 agent_recovery(false · true)에 쓴다(키가 없으면 거절, LLM 에이전트 복구, 기본 끔)
+#   AGENT_FAKE      비면 그대로. 0 또는 1을 agent_fake에 쓴다(1이면 키가 있어도 가짜 응답. 가짜 판은 결과로 세지 않는다)
+#   AGENT_MEMORY    비면 그대로. 에이전트 기억 JSONL 경로를 agent_memory_path에 쓴다(글자 A-Za-z0-9 _ . / ~ -만)
+#   AGENT_RUN_ID    비면 그대로. 기억에 적는 판 이름을 agent_run_id에 쓴다(글자 A-Za-z0-9 _ . -만)
+#   AGENT_ENV_DIR   AGENT_RECOVERY=1일 때만 본다. 비면 그대로. .env(LLM 키)를 찾을 폴더를 agent_env_dir에 쓴다(글자 A-Za-z0-9 _ . / ~ -만). fleet.sh는 비면 저장소 맨 위를 준다
 #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
 # 성공하면 0과 함께 PARAM_KEYS("키=값 ..." 바꾼 키), DOCK_ARG(launch 인자 이름), ARMS_ARG(fake_arms 인자 또는 빈 값),
 # PARAM_NOTE(시작 줄에 찍을 요약)를 둔다. 거절하면 이유를 stderr에 쓰고 0이 아닌 값
@@ -113,6 +118,26 @@ make_params() {
     grep -Eq "^$sk: *[a-z]+( |\$)" "$src" || { echo "$sn 거절: $src에 $sk 키가 없다" >&2; return 2; }
     sedargs+=(-e "s/^$sk: *[a-z]+( |\$)/$sk: $sv\\1/")
     PARAM_KEYS+=" $sk=$sv"
+  done
+  # 에이전트 복구(results/2026-12-22/agent_gz): 룰 칸과 에이전트 칸은 AGENT_RECOVERY 하나만 다르다
+  for sw in AGENT_RECOVERY:agent_recovery AGENT_FAKE:agent_fake; do
+    sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
+    [ -n "$sv" ] || continue
+    case $sv in 0) sv=false ;; 1) sv=true ;; *) echo "bad $sn: $sv (0 또는 1)" >&2; return 2 ;; esac
+    grep -Eq "^$sk: *[a-z]+( |\$)" "$src" || { echo "$sn 거절: $src에 $sk 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s/^$sk: *[a-z]+( |\$)/$sk: $sv\\1/")
+    PARAM_KEYS+=" $sk=$sv"
+  done
+  for sw in AGENT_MEMORY:agent_memory_path:'^[A-Za-z0-9_./~-]+$' AGENT_RUN_ID:agent_run_id:'^[A-Za-z0-9_.-]+$' AGENT_ENV_DIR:agent_env_dir:'^[A-Za-z0-9_./~-]+$'; do
+    IFS=: read -r sn sk lo <<< "$sw"
+    [ "$sn" != AGENT_ENV_DIR ] || [ "${AGENT_RECOVERY:-}" = 1 ] || continue  # 끄면 보지도 쓰지도 않는다
+    sv=${!sn:-}
+    [ -n "$sv" ] || continue
+    [[ $sv =~ $lo ]] || { echo "bad $sn: $sv (글자 ${lo})" >&2; return 2; }
+    ov='("[^"]*"|[^"# ][^# ]*)'  # 원본 값은 따옴표가 있거나 없다(agent_memory_path: ~/.ros/...)
+    grep -Eq "^$sk: *$ov( |\$)" "$src" || { echo "$sn 거절: $src에 $sk 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s,^$sk: *$ov( |\$),$sk: \"$sv\"\\2,")  # 값에 쉼표가 없다(위 글자 검사)
+    PARAM_KEYS+=" $sk=\"$sv\""
   done
   if [ -n "$wn" ]; then
     [[ $wn =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad CLEAN_WAIT_NEAR_M: $wn (0 이상의 실수, 0=끔)" >&2; return 2; }

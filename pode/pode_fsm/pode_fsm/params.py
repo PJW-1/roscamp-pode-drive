@@ -77,6 +77,11 @@ class FsmParams:
     plan_fail_backup_m: float = 0.10  # 상한. 관제가 놓은 구역에 몸이 들지 않게 0.12 이하로
     plan_fail_wait_s: float = 3.0
     plan_fail_max: int = 3  # 기다렸다 다시 짜는 상한
+    # 관제 에이전트의 곧은 이동을 받을 충돌 검사 controller가 있다. 없으면 그 이동은 거절한다
+    agent_guard: bool = False
+    # 관제 에이전트의 RL 탈출(target_id "AGENT_ESCAPE")을 받을 controller가 있다. 없으면 거절한다
+    agent_escape: bool = False
+    agent_escape_s: float = 6.0  # 관제(5 s)가 못 세워도 이만큼 뒤에는 로봇이 스스로 멈춘다
 
     # ---- 통신 끊김 정책 값 검사 ----
     def __post_init__(self):

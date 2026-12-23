@@ -7,6 +7,7 @@
 #   BENCH_LOCK     같이 쓰는 무거운 작업 잠금 폴더(기본 /mnt/c/Users/pjw/ros2camp/.heavy_run.lock). 비우면 잠그지 않는다
 #   BENCH_REPEATS  시나리오마다 컨트롤러마다 판 수(기본은 scenarios.yaml의 repeats)
 #   BENCH_OVERRIDES  nav_overrides yaml(비교용 값 덮기). 비면 없음
+#   BENCH_NODE     bench_node.py 대신 돌릴 파이썬(같은 인자를 받는다). 비면 bench_node.py
 #   BENCH_LAUNCH_ARGS  one_pode.launch.py에 더 줄 인자(예: plan_keep:=true). 비면 없음
 #   BENCH_LIDAR_NOISE  라이다 거리 잡음(m, 기본 0.003 = 학습·실물 맞춤 값). 비우면 모델 기본값 0.02
 #   BENCH_LOCK_GAP_S 잠금을 놓은 뒤 다음 시나리오 전에 쉬는 초(180 이상만 받는다. 기다리는 다른 작업이 잡게)
@@ -67,7 +68,7 @@ for scenario in "$@"; do
   done
   if [ $ok = 1 ]; then
     sleep 5
-    BENCH_RUN=$$ GZ_PARTITION=nav_bench_$$_$scenario python3 "$HERE/bench_node.py" \
+    BENCH_RUN=$$ GZ_PARTITION=nav_bench_$$_$scenario python3 "${BENCH_NODE:-$HERE/bench_node.py}" \
       --config "${BENCH_CONFIG:-$HERE/scenarios.yaml}" --scenario "$scenario" --out "$OUT/legs" \
       ${BENCH_REPEATS:+--repeats $BENCH_REPEATS} ${BENCH_CONTROLLERS:+--controllers $BENCH_CONTROLLERS} \
       > "$R/bench.out" 2>&1
