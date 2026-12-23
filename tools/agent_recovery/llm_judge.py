@@ -7,7 +7,7 @@
 snapshot을 저장한 뒤, 판단마다 새 FrozenGateway(frame)로 Advisor에 묻는다(받아들여진 도구 하나가 물음 하나를 끝낸다).
 로봇은 움직이지 않는다. 답의 좋고 나쁨과 합격 기준은 results/2026-12-23/agent_drive_judge/README.md의 json 블록에 있다.
 --fake는 FakeModel(네트워크 없음): 배관 확인일 뿐 "가짜 응답: 성능 아님".
-키는 .env 또는 환경 변수 ANTHROPIC_API_KEY에서 Advisor가 읽는다. 이 도구는 키를 읽거나 찍지 않는다.
+키는 .env(--env-dir 폴더) 또는 환경 변수 ANTHROPIC_API_KEY에서 읽는다. 이 도구는 키를 읽거나 찍지 않는다.
 """
 from __future__ import annotations
 
@@ -286,12 +286,13 @@ def main(argv=None) -> int:
     ap.add_argument("--fake", action="store_true", help="FakeModel, no network (가짜 응답: 성능 아님)")
     ap.add_argument("--labels", default=str(LABELS_MD))
     ap.add_argument("--allow-dirty", action="store_true", help="labels file with uncommitted changes (recorded)")
+    ap.add_argument("--env-dir", default=str(ROOT), help="folder that holds .env (the key is never printed)")
     ap.add_argument("--out", default="")
     args = ap.parse_args(argv)
 
     if not args.fake:
         from fleet_core.agent_recovery.advisor import load_env
-        if not load_env(ROOT):
+        if not load_env(Path(args.env_dir).expanduser()):
             print(NO_KEY)
             return 1
     state = labels_state(Path(args.labels))
