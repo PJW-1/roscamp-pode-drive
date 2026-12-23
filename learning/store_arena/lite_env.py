@@ -27,6 +27,7 @@ import mover_spec as ms  # noqa: E402
 import person_sense  # noqa: E402
 import person_table as pt  # noqa: E402
 import route_spec as rs  # noqa: E402
+import scan_follow as sf  # noqa: E402
 import task_spec as ts  # noqa: E402
 import track_gap as tg  # noqa: E402
 import vision_sim as vsim  # noqa: E402
@@ -65,7 +66,7 @@ def clean_routes(site):
 
 
 class Lite:
-    def __init__(self, n, scene, robot, routes_npz, seed, still=True):
+    def __init__(self, n, scene, robot, routes_npz, seed, still=True, movers=0):
         self.n, self.scene, self.robot = n, scene, robot
         self.gen = torch.Generator().manual_seed(seed)
         site = arena.load_site()
@@ -87,7 +88,8 @@ class Lite:
         spec = arena.ArenaSpec()
         self.sp = ms.splus_routes(self.path, self.cum, self.npts, ms.find_openings(shelves, self.bounds), self.rects,
                                   self.bounds, start, goal, NEAR_R, spec)
-        self.sense = person_sense.PersonSense(n, DT, 4, 0, self.boxes, "cpu", seed + 11, bounds=self.bounds if still else None)
+        self.sense = person_sense.PersonSense(n, DT, 4, 0, self.boxes, "cpu", seed + 11, bounds=self.bounds if still else None,
+                                               params=sf.FollowParams(movers=int(movers)))
         self.kinds = torch.tensor([vsim.PERSON, vsim.CART, vsim.CART, vsim.CART]).expand(n, -1)
         f = torch.zeros
         self.xy, self.yaw, self.cmd = f(n, 2), f(n), f(n, 2)
@@ -117,7 +119,11 @@ class Lite:
             self.legs["speed"][ids] = ms.splus_speed(m, lambda k: self.rand(k))
             total = self.cum[r, self.npts[r] - 1]
             self.off[ids] = 0.16 * self.rand(m) - 0.08
-            self.walk[ids] = 0.9 + self.rand(m) * (total - 0.9)  # 로봇 앞 0.9 m 넘는 곳에서 마주 온다
+            # 로봇 앞 0.9 m 넘는 곳에서 마주 온다. 청소 바퀴는 출발점 옆을 다시 지나므로 곧은 거리도 0.6 m 넘는 곳을 고른다
+            s = 0.9 + self.rand(m, 16) * (total - 0.9)[:, None]
+            at = torch.searchsorted(self.cum[r].contiguous(), s.contiguous()).clamp(max=self.path.shape[1] - 1)
+            far = (self.path[r[:, None], at] - self.path[r, 0][:, None]).norm(dim=-1)
+            self.walk[ids] = s[torch.arange(m), torch.where((far >= 0.6).any(1), (far >= 0.6).float().argmax(1), far.argmax(1))]
         self.route[ids], self.d[ids] = r, d
         p = self.path[r]
         self.xy[ids] = p[:, 0]
@@ -174,8 +180,8 @@ class Lite:
                 arena.cylinder_clearance(box, self.yaw, h, pos, NEAR_R))
 
 
-def run(scene, robot, rule, routes, n=192, episodes=2, seed=1, cfg=None, truth=False, log=None, fit=True, still=True):
-    e = Lite(n, scene, robot, routes, seed, still)
+def run(scene, robot, rule, routes, n=192, episodes=2, seed=1, cfg=None, truth=False, log=None, fit=True, still=True, movers=0):
+    e = Lite(n, scene, robot, routes, seed, still, movers)
     e.sense.fit = fit
     table = pt.PersonTable(n, DT, "cpu", e.boxes, cfg) if rule == "table" else None
     cap = torch.full((n,), CAP)
@@ -254,6 +260,7 @@ def summary(rows):
     ok = rows[code == 0]
     react = rows[np.isfinite(rows[:, 5]), 5]
     return {"episodes": n, "success": rate(code == 0), "person": rate(code == 1), "wall": rate(code == 2), "timeout": rate(code == 3),
+            "person_while_standing": rate((code == 1) & (np.abs(rows[:, 4]) < 0.01)),
             "time_s": round(float(np.median(ok[:, 2])), 1) if len(ok) else None,
             "react_s": round(float(np.median(react)), 2) if len(react) else None, "help": rate(rows[:, 6] > 0),
             "mode_s": dict(zip(pt.NAMES, rows[:, 8:].mean(0).round(1).tolist(), strict=True)),
@@ -269,12 +276,13 @@ def main():
     ap.add_argument("--set", default="", help="person_table 값: NAME=VALUE,...")
     ap.add_argument("--truth", action="store_true", help="추적 대신 참 위치 (까닭을 가를 때만)")
     ap.add_argument("--kalman", action="store_true", help="속도를 칼만 추적 그대로 (기본은 최근 자리의 직선)")
+    ap.add_argument("--movers", action="store_true", help="카메라가 못 본, 움직이는 덩어리도 사람으로 봄")
     ap.add_argument("--n", type=int, default=192)
     ap.add_argument("--episodes", type=int, default=2)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
-    rows, _ = run(a.scene, a.robot, a.rule, a.routes, a.n, a.episodes, a.seed, pt.parse(a.set), a.truth, fit=not a.kalman)
-    print(a.scene, a.robot, a.rule, a.set, "truth" if a.truth else "kalman" if a.kalman else "", json.dumps(summary(rows)), flush=True)
+    rows, _ = run(a.scene, a.robot, a.rule, a.routes, a.n, a.episodes, a.seed, pt.parse(a.set), a.truth, fit=not a.kalman, movers=a.movers)
+    print(a.scene, a.robot, a.rule, a.set, "truth" if a.truth else "kalman" if a.kalman else "", "movers" if a.movers else "", json.dumps(summary(rows)), flush=True)
 
 
 if __name__ == "__main__":

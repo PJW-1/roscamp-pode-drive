@@ -30,6 +30,10 @@ class FollowParams:
     min_points: int = 2  # matching.cluster_min_points
     max_width_m: float = 0.25  # 이보다 넓은 덩어리는 사람이 아니다
     last_s: float = 0.15  # 이 시간 안에 잰 것이 있으면 예측 자리 대신 직전에 잰 자리에서 가장 가까운 덩어리를 고른다 (0 = 늘 예측 자리)
+    movers: int = 0  # 1: 카메라가 아직 아무 말도 없는, 설명되지 않는 움직이는 덩어리도 사람으로 본다 (옆 · 뒤에서 오는 사람)
+    mover_mps: float = 0.04  # 이보다 빠르게
+    mover_m: float = 0.05  # 이만큼은 옮겨 갔을 때
+    mover_near_m: float = 0.8  # 이 안의 것만
     person_r: float = 0.04  # 사람 반지름 (fitted 가 가까운 면을 중심으로 옮길 때만 씀)
     label_m: float = 0.15  # 검출과 추적이 이 안이면 같은 물체 (person_watch.match_m)
     votes: int = 10  # 종류표에 남기는 최근 검출 수
@@ -169,6 +173,9 @@ class ScanFollow:
         self.h_xy = torch.zeros(n, self.HIST, 2, **f64)
         self.h_z = torch.zeros(n, self.HIST, 2, **f64)  # 칼만을 거치지 않은 잰 자리, 사람 중심으로 옮긴 것 (fitted)
         self.z_last = torch.zeros(n, 2, **f64)  # 직전에 잰 자리 (가까운 면)
+        self.c_from, self.c_at = torch.zeros(n, 2, **f64), torch.zeros(n, 2, **f64)  # 움직이는 덩어리 후보: 처음 자리, 지금 자리
+        self.c_t0, self.c_t = torch.full((n,), -1e9, **f64), torch.full((n,), -1e9, **f64)
+        self.guess = torch.zeros(n, dtype=torch.bool, device=device)  # 카메라 없이 움직임만으로 시작한 추적
         self.H = torch.tensor(pv.H, **f64)
         self.R = torch.tensor(pv.R, **f64)
         self.P0 = torch.diag(torch.tensor([pv.MEAS_STD**2] * 2 + [pv.INIT_VEL_STD**2] * 2, **f64))
@@ -182,6 +189,7 @@ class ScanFollow:
 
     def _drop(self, m) -> None:
         self.has = self.has & ~m
+        self.guess = self.guess & ~m
         self.samples = torch.where(m, 0, self.samples)
         self.vote = torch.where(m[:, None], -1, self.vote)
         self.far = torch.where(m, 0, self.far)
@@ -306,6 +314,36 @@ class ScanFollow:
         self.samples = self.samples + upd.long()
         self.z_last = torch.where(upd[:, None], z[rows, k], self.z_last)
         self._remember(upd, t, self.x[:, :2], self._centre(z[rows, k], origin))
+        if self.p.movers and origin is not None:
+            self._movers(t, z, good, origin.double())
+
+    def _movers(self, t, z, good, origin) -> None:
+        """추적이 없을 때: 가까운 덩어리 하나를 스캔마다 이어 보고, mover_m 넘게 mover_mps 보다 빠르게 옮겨 갔으면 사람으로 보고
+        추적을 시작한다. 지도 · 다른 로봇 · 가만히 있던 것은 이미 빠져 있다. 카메라가 사람이 아니라고 하면 종류표가 버린다."""
+        p, rows = self.p, torch.arange(self.n, device=self.device)
+        free = ~self.has
+        d = torch.where(good, (z - self.c_at[:, None]).norm(dim=-1), float("inf"))
+        near, k = d.min(1)
+        go_on = free & (t - self.c_t <= pv.RESET_GAP_S) & (near <= 0.05)
+        r = torch.where(good, (z - origin[:, None]).norm(dim=-1), float("inf"))
+        rn, kn = r.min(1)
+        start = free & ~go_on & (rn <= p.mover_near_m) & (t - self.c_t > 0.25)
+        at = torch.where(go_on[:, None], z[rows, k], z[rows, kn])
+        self.c_from = torch.where(start[:, None], at, self.c_from)
+        self.c_t0 = torch.where(start, t, self.c_t0)
+        self.c_at = torch.where((go_on | start)[:, None], at, self.c_at)
+        self.c_t = torch.where(go_on | start, t, self.c_t)
+        gone, dt = (self.c_at - self.c_from).norm(dim=-1), t - self.c_t0
+        slow = go_on & (dt > 1.0) & (gone < p.mover_mps * dt)  # 1 s 넘게 보아도 느리면 처음부터 다시
+        self.c_from = torch.where(slow[:, None], self.c_at, self.c_from)
+        self.c_t0 = torch.where(slow, t, self.c_t0)
+        take = go_on & ~slow & (gone >= p.mover_m) & (gone >= p.mover_mps * dt)
+        v = (self.c_at - self.c_from) / dt.clamp(min=0.1)[:, None]
+        self._begin(take, self.c_at, t, origin)
+        self.x = torch.where(take[:, None], torch.cat((self.c_at, v), -1), self.x)
+        self.start = torch.where(take, self.c_t0, self.start)
+        self.guess = self.guess | take
+        self.c_t = torch.where(take, -1e9, self.c_t)
 
     def moving_only(self, pts, ok, ranges, origin, yaw):
         """ok (unexplained) 에서 가만히 있던 것의 점을 뺀다 (still 이 없으면 그대로). 스캔마다 cluster_points 앞에서 한 번."""
@@ -326,8 +364,7 @@ class ScanFollow:
             & (self.samples >= pv.MIN_SAMPLES)
             & (self.stamp - self.start >= pv.MIN_DURATION_S - pv.EPS_S)
             & (age <= pv.MAX_AGE_S + pv.EPS_S)
-            & (yes >= self.p.votes_min)
-            & (2 * yes > all_)
+            & (((yes >= self.p.votes_min) & (2 * yes > all_)) | (self.guess & (2 * yes >= all_)))
         )
         xy = self.x[:, :2] + self.x[:, 2:] * age[:, None]
         return xy, self.x[:, 2:], valid, now - self.seen_at

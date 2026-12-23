@@ -48,10 +48,12 @@ class TableCfg:
     band_rest_once: int = 1  # BandSpec.rest_once
     ttc_s: float = 2.0
     touch_m: float = 0.03  # 표면 사이가 이 안이면 닿는 것으로 본다
+    unsure_mps: float = 0.03  # 움직이기 전에는 사람 속도가 이만큼 틀릴 수 있다고 본다 (추적 속도 오차): 서는 것에만 쓴다
     commit_m: float = 0.03  # 띠를 지나는 중에는, 그대로 지나가는 것보다 이만큼은 더 멀어질 때만 피한다 (앞뒤로 오가며 시간을 잃지 않게)
     back_v: float = 0.10  # m/s
     look_s: float = 2.0  # 후보를 굴려 보는 시간
-    static_m: float = 0.012  # 벽 · 상자 · 로봇과 남길 틈
+    static_m: float = 0.025  # 벽 · 상자 · 로봇과 남길 틈 (라이다 거리 오차 1 cm 의 두 배 남짓)
+    creep_m: float = 0.0  # 이미 그보다 가까우면 지금보다 이만큼까지만 더 가까워질 수 있음
     side_v: tuple = (-0.10, 0.06, 0.12)
     side_w: tuple = (-1.0, -0.5, 0.0, 0.5, 1.0)
     keep_m: float = 0.01  # 하던 회피를 바꾸려면 이만큼은 더 좋아야 한다
@@ -157,17 +159,22 @@ class PersonTable:
         meet = known & ((gap_go <= c.touch_m) & look).any(-1)
         danger = meet & ((gap_stand <= c.touch_m) & look).any(-1)
         coming = self._coming(path, cum, npts, prog, xy, person, vel, known & ~on)
-        wait = on | meet
+        wait = on | meet | (known & ((gap_go <= c.touch_m + c.unsure_mps * self.t) & (gap_go < gap_stand - 0.005) & look).any(-1))
         through = torch.zeros_like(meet)
         if self.band is not None:
             # 가로질러 걷는 사람: 서고 가는 것을 띠 규칙이 정한다. 띠 안이거나 지나가기로 정했으면 줄이지도 서지도 않는다
             _, hold = self.band.step(base, path, cum, npts, prog, xy, yaw, cap, person, vel, known)
             has, _, inside, going, _ = self.band.state.unbind(-1)
-            cross = has & (torch.isfinite(self.band.left) | inside) & self.band.crossing
+            along_me, head_on = self._head_on(path, npts, prog, xy, person, vel)
+            cross = has & (torch.isfinite(self.band.left) | inside) & self.band.crossing & ~head_on
             wait = torch.where(cross, hold, wait)
             coming = coming & ~(cross & (inside | going))
             on = torch.where(cross, hold, on)
-            through = cross & (inside | going)
+            # 내 길과 나란히 걷는 사람 쪽으로 더 다가가 1 s 안에 닿을 만큼 가까워질 때는 지나가기를 고집하지 않는다 (모퉁이)
+            soon = self.t <= 1.0 + 1e-6
+            into = known & along_me & ((gap_go <= c.touch_m) & (gap_go < gap_stand - 0.005) & soon).any(-1)
+            through = cross & (inside | going) & ~into
+            wait = wait | (cross & into)
         out = base.clone()
         pick = torch.full((n,), -1, dtype=torch.long, device=self.device)
         stuck = torch.zeros(n, dtype=torch.bool, device=self.device)
@@ -193,6 +200,19 @@ class PersonTable:
         out = torch.where((pick >= 0)[:, None], move, out)
         self.last, self.mode = pick, mode
         return out
+
+    def _head_on(self, path, npts, prog, xy, person, vel):
+        """(내 길과 나란히 걷는지, 그 가운데 나를 향해 마주 걸어오는지) (n,). 모퉁이 앞에서는 띠가 모퉁이 뒤의 길과 만나서 가로지르는 것처럼 보인다."""
+        c, rows = self.cfg, torch.arange(self.n, device=self.device)
+        d = path[rows, torch.minimum(prog + 2, npts - 1)] - path[rows, prog]
+        d = d / d.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+        speed = vel.norm(dim=-1)
+        u = vel / speed.clamp(min=1e-6)[:, None]
+        q = xy - person
+        off = (q[:, 0] * u[:, 1] - q[:, 1] * u[:, 0]).abs()
+        along = (u[:, 0] * d[:, 1] - u[:, 1] * d[:, 0]).abs() < 0.5  # 30 도 안
+        along = along & (speed > 0.02)
+        return along, along & ((q * u).sum(-1) > 0) & (off < c.foot_y + c.person_r + c.touch_m)
 
     def _ahead(self, path, cum, npts, prog):
         """진행점부터 path_n 개의 경로점만 (계산을 줄임)."""
@@ -221,7 +241,7 @@ class PersonTable:
         for h in range(1, x.shape[-1], 2):  # 0.2 s 간격이면 넉넉하다 (2 cm)
             g = box_gap(sx[:, None], sy[:, None], x[..., h, None], y[..., h, None], a[..., h, None], c)
             wall = torch.minimum(wall, g.amin(-1))
-        room = wall >= torch.minimum(torch.full_like(still, c.static_m), still - 0.002)[:, None]
+        room = wall >= torch.minimum(torch.full_like(still, c.static_m), still - c.creep_m)[:, None]
         far = (box_gap(px[ids][:, None], py[ids][:, None], x, y, a, c) - c.person_r).amin(-1)  # (m, K)
         safe = room & (far > c.touch_m)
         score = torch.where(room, far, -1.0)

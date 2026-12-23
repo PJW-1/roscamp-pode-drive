@@ -410,3 +410,32 @@ def test_after_a_gap_the_prediction_is_used_again():
         scan(fol, t + 0.1 * i, [(1.0, 0.01 * i)])
     scan(fol, t + 1.9, [(1.0, 0.19), (1.0, 0.12)])  # 0.4 s 못 봄: 0.15 에 가까운 것이 아니라 0.19 에 온 것
     assert abs(float(fol.x[0, 1]) - 0.19) < 0.02
+
+
+def walk_by(fol, v, label=(), n=25):
+    for i in range(n):
+        world(fol, 0.1 * i, [(0.4, -0.12 + 0.1 * v * i, 0.04)], label=[(*q,) for q in label])
+    return fol.state(f64(0.1 * (n - 1)))
+
+
+def test_something_moving_that_the_camera_never_named_is_a_person_only_when_asked():
+    b = (-1.0, -1.0, 1.0, 1.0)
+    off = walk_by(sf.ScanFollow(1, "cpu", still=sf.StillMap(1, b, "cpu")), 0.1)
+    fol = sf.ScanFollow(1, "cpu", sf.FollowParams(movers=1), sf.StillMap(1, b, "cpu"))
+    xy, vel, ok, _ = walk_by(fol, 0.1)
+    assert not bool(off[2][0]) and bool(ok[0])
+    assert abs(float(vel[0, 1]) - 0.1) < 0.03 and abs(float(xy[0, 1]) - 0.12) < 0.03
+
+
+def test_something_standing_is_not_a_mover():
+    fol = sf.ScanFollow(1, "cpu", sf.FollowParams(movers=1), sf.StillMap(1, (-1.0, -1.0, 1.0, 1.0), "cpu"))
+    assert not bool(walk_by(fol, 0.0, n=60)[2][0]) and not bool(fol.has[0])
+
+
+def test_the_camera_can_say_a_mover_is_not_a_person():
+    fol = sf.ScanFollow(1, "cpu", sf.FollowParams(movers=1), sf.StillMap(1, (-1.0, -1.0, 1.0, 1.0), "cpu"))
+    walk_by(fol, 0.1)
+    y = float(fol.x[0, 1])
+    for _ in range(4):
+        labels(fol, 2.4, [(float(fol.x[0, 0]), y, False)])
+    assert not bool(fol.has[0])
