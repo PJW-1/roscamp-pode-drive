@@ -57,7 +57,7 @@
 | 할 일 | 결과 |
 |---|---|
 | 출고 마커(북쪽 벽 ID 1, 서쪽 벽에서 25 cm. 서쪽 벽 ID 3은 뗌) | |
-| `run.sh deploy`(세 대 빌드 · md5) | |
+| `run.sh deploy`(세 대 빌드 · md5) | 16:59 세 대 `eff1a8748`: 빌드 실패 0(pode1 16 · pode2 19 · pode3 16 패키지), md5 같음, 다른 사람 폴더 그대로. pode2 홈은 앞 배포 `bd7af28ba`와 같은 것을 확인하고 `INTO_HOME=1`로 넣음. 17:06 pode1 · pode2는 통신 분리 커밋 `ff611887d`로 다시 배포(빌드 실패 0, md5 같음). **pode3은 아직 `eff1a8748`이라 5단계 앞에서 다시 배포해야 한다** |
 | `run.sh person`(로봇마다) | 건너뜀(사용자 결정: 모델이 같음). pode2는 1단계에서 모형을 `person`으로 봤고 pode1 · pode3은 보지 않았다. `PERSON_SKIP=1`로 비전을 켠 채 간다 |
 | `up` 뒤 운반 로봇의 `cost_travel_multiplier` 4.0 | |
 
