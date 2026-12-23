@@ -1,0 +1,24 @@
+[37;1m2026-12-23 17:57:48.249 [31;1m[[37;1mRTPS_TRANSPORT_SHM[31;1m Error] [37mFailed init_port fastrtps_port7018: open_and_lock_file failed[34;1m -> Function [36mopen_port_internal[m
+[INFO] [1798016268.643919069] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1798016268.644029507] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1798016268.673583682] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1798016270.249804784] [rviz2]: Trying to create a map of size 228 x 128 using 1 swatches
+[WARN] [1798016270.667135111] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016271.274368236] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016273.290810946] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016275.279942340] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016277.192093270] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016279.176613738] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016281.192679871] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016283.176602099] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016285.192896194] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016287.177115039] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016289.161167302] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016291.093566325] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016297.464690139] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016298.107821091] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[WARN] [1798016302.984952867] [rviz2]: Negative eigenvalue found for position. Is the covariance matrix correct (positive semidefinite)?
+[INFO] [1798016328.231171023] [rviz]: Message Filter dropping message: frame 'base_footprint' at time 1798016327.626 for reason 'discarding message because the queue is full'
+[INFO] [1798016825.729951812] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1798016825.732151303] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1798016825.734073314] [rclcpp]: signal_handler(SIGINT/SIGTERM)

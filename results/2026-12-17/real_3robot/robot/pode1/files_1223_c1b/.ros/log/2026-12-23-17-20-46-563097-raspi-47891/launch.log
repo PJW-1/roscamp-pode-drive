@@ -1,0 +1,43 @@
+1798014046.5669832 [INFO] [launch]: All log files can be found below /home/pinky/ifp_1216/.ros/log/2026-12-23-17-20-46-563097-raspi-47891
+1798014046.5675220 [INFO] [launch]: Default logging verbosity is set to INFO
+1798014051.2998531 [INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+1798014051.3006837 [INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode1/dock_fsm (PC dock stub must serve /pode1/dock)
+1798014053.4479637 [INFO] [robot_state_publisher-1]: process started with pid [47928]
+1798014053.4487062 [INFO] [sllidar_node-2]: process started with pid [47929]
+1798014053.4491611 [INFO] [bringup-3]: process started with pid [47930]
+1798014053.4495318 [INFO] [battery_publisher-4]: process started with pid [47931]
+1798014053.4500368 [INFO] [cmd_watchdog-5]: process started with pid [47932]
+1798014053.4504719 [INFO] [component_container_isolated-6]: process started with pid [47933]
+1798014053.4572203 [INFO] [plan_keep-7]: process started with pid [47934]
+1798014053.4578981 [INFO] [peer_obstacles-8]: process started with pid [47935]
+1798014053.4584024 [INFO] [pode_fsm_node-9]: process started with pid [47936]
+1798014053.4589622 [INFO] [main_node-10]: process started with pid [47937]
+1798014054.3874135 [robot_state_publisher-1] [INFO] [1798014054.383924385] [pode1.robot_state_publisher]: Robot initialized
+1798014056.5402246 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+1798014057.1056530 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+1798014058.1060555 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+1798014058.2578127 [WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode1/lifecycle_manager_navigation waits
+1798014060.0277057 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+1798014060.4298489 [bringup-3] [INFO] [1798014060.428932952] [pode1.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+1798014060.4470901 [bringup-3] [INFO] [1798014060.439453664] [pode1.pinky_bringup]: Wheel radius: 0.027
+1798014060.4594800 [bringup-3] [INFO] [1798014060.451982910] [pode1.pinky_bringup]: Wheel separation: 0.0961
+1798014060.4601574 [bringup-3] [INFO] [1798014060.455267510] [pode1.pinky_bringup]: 1. Opening serial port...
+1798014060.4759214 [bringup-3] [INFO] [1798014060.471422182] [pode1.pinky_bringup]: 2. Initializing motors...
+1798014061.5253172 [bringup-3] [INFO] [1798014061.523520002] [pode1.pinky_bringup]: Waiting for motors to be ready...
+1798014061.6344438 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+1798014062.1391406 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+1798014062.5414150 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+1798014062.5463936 [bringup-3] [INFO] [1798014062.541441311] [pode1.pinky_bringup]: 3. Setting initial RPM to zero...
+1798014062.5513043 [bringup-3] [INFO] [1798014062.548947029] [pode1.pinky_bringup]: 4. Reading initial encoder values...
+1798014062.5863159 [bringup-3] [INFO] [1798014062.583432199] [pode1.pinky_bringup]: Initial Encoder read: L=3206, R=2021. Controller is responsive.
+1798014062.8114591 [bringup-3] [INFO] [1798014062.809344060] [pode1.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+1798014062.9693124 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+1798014063.7510605 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+1798014063.7942636 [INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 10.6 s, starting /pode1/lifecycle_manager_navigation
+1798014064.9860480 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+1798014065.6748993 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+1798014066.2432399 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+1798014067.3219466 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/pose_relay' in container '/pode1/nav2_container'
+1798014068.7958448 [WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+1798014073.8378780 [WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+1798014077.0594468 [INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded

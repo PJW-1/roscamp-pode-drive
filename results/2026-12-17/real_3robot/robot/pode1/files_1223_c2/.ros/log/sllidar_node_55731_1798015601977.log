@@ -1,0 +1,7 @@
+[INFO] [1798015602.288940579] [pode1.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[INFO] [1798015602.815884865] [pode1.sllidar_node]: SLLidar S/N: CAE7E18DC2E699D6C89792F43044416E
+[INFO] [1798015602.816027029] [pode1.sllidar_node]: Firmware Ver: 1.02
+[INFO] [1798015602.816071380] [pode1.sllidar_node]: Hardware Rev: 18
+[INFO] [1798015602.816624611] [pode1.sllidar_node]: SLLidar health status : 0
+[INFO] [1798015602.816731961] [pode1.sllidar_node]: SLLidar health status : OK.
+[INFO] [1798015603.009671961] [pode1.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 

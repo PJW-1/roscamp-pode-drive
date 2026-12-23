@@ -1,0 +1,23 @@
+[INFO] [1798014024.079721661] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [1798014024.667089200] [pode2.pode_fsm]: vision link: waits for a person or a robot seen on /pode2/vision/detections
+[INFO] [1798014025.125259373] [pode2.pode_fsm]: amcl refresh on: /pode2/request_nomotion_update every 2.0 s after 1.0 s standing
+[INFO] [1798014025.140896662] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=false
+[INFO] [1798014030.205940720] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1798014032.978018472] [pode2.pode_fsm]: start pose trusted: score 0.85 over 40 beams at (0.12, 0.10, 90 deg)
+[WARN] [1798014243.545090392] [pode2.pode_fsm]: stale pose: last one is 1.03 s old
+[WARN] [1798014249.332373969] [pode2.pode_fsm]: stale pose: last one is 1.04 s old
+[INFO] [1798014249.343246684] [pode2.pode_fsm]: goal ended: NAV_ABORTED
+[INFO] [1798014262.324089270] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014374.090463754] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014386.993179817] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014387.025450800] [pode2.pode_fsm]: PEER_STOP peer=pode1 gap=0.30
+[INFO] [1798014387.027932593] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 0)
+[INFO] [1798014388.533723637] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014388.570019196] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798014390.396622176] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014390.480318880] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014401.198461035] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014406.599574352] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014412.008539159] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014434.869138112] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798014434.906828889] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)

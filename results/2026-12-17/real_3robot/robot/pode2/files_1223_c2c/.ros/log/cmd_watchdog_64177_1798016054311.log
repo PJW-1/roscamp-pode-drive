@@ -1,0 +1,3 @@
+[INFO] [1798016054.636756466] [cmd_watchdog]: watching /pode2/cmd_vel
+[WARN] [1798016809.887425671] [cmd_watchdog]: command not renewed: zero velocity sent
+[INFO] [1798016811.871544233] [rclcpp]: signal_handler(SIGINT/SIGTERM)

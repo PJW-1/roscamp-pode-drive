@@ -1,0 +1,37 @@
+1798014010.7311049 [INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-23-17-20-10-727494-raspi-51846
+1798014010.7316737 [INFO] [launch]: Default logging verbosity is set to INFO
+1798014015.3813219 [INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+1798014015.3818657 [INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+1798014016.2608283 [INFO] [robot_state_publisher-1]: process started with pid [51882]
+1798014016.2614956 [INFO] [sllidar_node-2]: process started with pid [51883]
+1798014016.2621307 [INFO] [bringup-3]: process started with pid [51884]
+1798014016.2626421 [INFO] [battery_publisher-4]: process started with pid [51885]
+1798014016.2631238 [INFO] [cmd_watchdog-5]: process started with pid [51886]
+1798014016.2635329 [INFO] [component_container_isolated-6]: process started with pid [51887]
+1798014016.2702429 [INFO] [peer_obstacles-7]: process started with pid [51888]
+1798014016.2706749 [INFO] [pode_fsm_node-8]: process started with pid [51889]
+1798014016.2711387 [INFO] [main_node-9]: process started with pid [51890]
+1798014016.7163823 [robot_state_publisher-1] [INFO] [1798014016.712276848] [pode2.robot_state_publisher]: Robot initialized
+1798014018.4360893 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+1798014018.6440439 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+1798014018.9686322 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+1798014019.7612302 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+1798014020.1870737 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+1798014020.4360516 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+1798014020.6721320 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+1798014020.8110995 [bringup-3] [INFO] [1798014020.808517274] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+1798014020.8381619 [bringup-3] [INFO] [1798014020.824444622] [pode2.pinky_bringup]: Wheel radius: 0.027
+1798014020.8444316 [bringup-3] [INFO] [1798014020.827617144] [pode2.pinky_bringup]: Wheel separation: 0.0961
+1798014020.8449392 [bringup-3] [INFO] [1798014020.831466777] [pode2.pinky_bringup]: 1. Opening serial port...
+1798014020.8543131 [bringup-3] [INFO] [1798014020.848447682] [pode2.pinky_bringup]: 2. Initializing motors...
+1798014020.9300807 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+1798014021.1951830 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+1798014021.7189744 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+1798014021.9112399 [bringup-3] [INFO] [1798014021.909391364] [pode2.pinky_bringup]: Waiting for motors to be ready...
+1798014022.1153214 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+1798014022.3690164 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+1798014022.9239156 [bringup-3] [INFO] [1798014022.922351019] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+1798014022.9384284 [bringup-3] [INFO] [1798014022.933756714] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+1798014022.9425039 [bringup-3] [INFO] [1798014022.939479126] [pode2.pinky_bringup]: Initial Encoder read: L=2033, R=1915. Controller is responsive.
+1798014022.9649050 [INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/pose_relay' in container '/pode2/nav2_container'
+1798014023.0613346 [bringup-3] [INFO] [1798014023.058862024] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.

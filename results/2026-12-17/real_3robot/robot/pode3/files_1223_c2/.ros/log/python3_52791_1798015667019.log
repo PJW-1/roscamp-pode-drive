@@ -1,0 +1,6 @@
+[INFO] [1798015667.881981273] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [1798015668.226190051] [pode3.pode_fsm]: vision link: waits for a person or a robot seen on /pode3/vision/detections
+[INFO] [1798015668.325564637] [pode3.pode_fsm]: amcl refresh on: /pode3/request_nomotion_update every 2.0 s after 1.0 s standing
+[INFO] [1798015668.332104768] [pode3.pode_fsm]: pode_fsm for pode3 ready, estop_required=false
+[INFO] [1798015701.745155779] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1798015704.320171290] [pode3.pode_fsm]: start pose trusted: score 0.89 over 72 beams at (0.64, 0.10, 90 deg)

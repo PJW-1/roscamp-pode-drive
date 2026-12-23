@@ -1,0 +1,102 @@
+16:46:01 == 배포 64d828fad540ef0249af231531bc1d88856226ce → pode1 pode2 pode3
+16:46:26 pode2 배포 실패: 이 로봇에는 우리 폴더가 따로 있다(ifp_it1218). 홈에는 다른 사람 작업이 있을 수 있어 복사하지 않았다: deploy.sh pinky@192.168.2.201:<폴더> 로 부른다(홈에 깔려면 INTO_HOME=1)
+16:47:35 == 배포 eff1a874872b0486e9403107fc50689f82e625a3 → pode1 pode2 pode3
+16:58:35 pode1 빌드: Summary: 16 packages finished [10min 6s] 
+16:58:41 pode1: 다른 사람 폴더 그대로
+16:58:41 pode2 빌드: Summary: 19 packages finished [9min 13s] 
+16:58:46 pode3 빌드: Summary: 16 packages finished [10min 16s] 
+16:58:56 pode3: 다른 사람 폴더 그대로
+eff1a874872b0486e9403107fc50689f82e625a3: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개
+pinky@192.168.2.200:ifp_1216 같음: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개, SOURCE_COMMIT eff1a874872b0486e9403107fc50689f82e625a3
+pinky@192.168.2.201 같음: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개, SOURCE_COMMIT eff1a874872b0486e9403107fc50689f82e625a3
+pinky@192.168.2.11:ifp_1217 같음: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개, SOURCE_COMMIT eff1a874872b0486e9403107fc50689f82e625a3
+16:59:09 == 배포 끝
+17:04:30 == 배포 ff611887d666a9619d3bb90117149cc409f0f815 → pode1 pode2
+17:05:57 pode1 빌드: Summary: 16 packages finished [42.3s] 
+17:06:02 pode1: 다른 사람 폴더 그대로
+17:06:02 pode2 빌드: Summary: 19 packages finished [46.7s] 
+ff611887d666a9619d3bb90117149cc409f0f815: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개
+pinky@192.168.2.200:ifp_1216 같음: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개, SOURCE_COMMIT ff611887d666a9619d3bb90117149cc409f0f815
+pinky@192.168.2.201 같음: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개, SOURCE_COMMIT ff611887d666a9619d3bb90117149cc409f0f815
+17:06:11 == 배포 끝
+17:13:26 == 배포 b7b39c71cdfaded4a61891dd5d5e8399595ff65e → pode3
+17:14:34 pode3 빌드: Summary: 16 packages finished [45.8s] 
+17:14:39 pode3: 다른 사람 폴더 그대로
+b7b39c71cdfaded4a61891dd5d5e8399595ff65e: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개
+pinky@192.168.2.11:ifp_1217 같음: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개, SOURCE_COMMIT b7b39c71cdfaded4a61891dd5d5e8399595ff65e
+17:14:42 == 배포 끝
+17:15:24 == 준비 1223_c1: pode1 pode2 (청소 pode2 P-1, 운반 pode1 P-2, 운반 pode3 P-3)
+17:15:25 pode1 ff611887d666a9619d3bb90117149cc409f0f815 temp=62.8'C throttled=0xe0000 
+17:15:25 pode2 ff611887d666a9619d3bb90117149cc409f0f815 temp=60.3'C throttled=0xe0000 
+17:17:32 pode1 카메라 17.171 Hz, 상태 'IDLE'
+17:17:47 pode2 카메라 12.503 Hz, 상태 'IDLE'
+17:17:48 준비 실패(카메라 · 상태 · 도킹 서버 확인): 켠 것을 내린다
+17:18:03 pode1 남은 프로세스 0, bag 8.0M
+17:18:19 pode2 남은 프로세스 0, bag 12M
+17:18:19 == 내림 끝
+17:19:58 == 준비 1223_c1b: pode1 pode2 (청소 pode2 P-1, 운반 pode1 P-2, 운반 pode3 P-3)
+17:19:59 pode1 ff611887d666a9619d3bb90117149cc409f0f815 temp=66.2'C throttled=0xe0000 
+17:20:00 pode2 ff611887d666a9619d3bb90117149cc409f0f815 temp=64.7'C throttled=0xe0000 
+17:21:54 pode1 카메라 17.210 Hz, 상태 'IDLE'
+17:22:10 pode2 카메라 17.465 Hz, 상태 'IDLE'
+17:22:11 == 준비 통과. 다음: TAG=1223_c1b run.sh fleet
+17:23:53 == 관제 시작 1223_c1b (e7a838044)
+17:30:02 pode1 남은 프로세스 0, bag 51M
+17:30:22 pode2 남은 프로세스 0, bag 54M
+17:30:22 == 내림 끝
+17:34:01 == 배포 bd6643305edddb7c47683c39ea1d76ea138e127b → pode1 pode2 pode3
+17:35:53 pode1 빌드: Summary: 16 packages finished [42.0s] 
+17:35:58 pode1: 다른 사람 폴더 그대로
+17:35:58 pode2 빌드: Summary: 19 packages finished [46.6s] 
+17:36:02 pode3 빌드: Summary: 16 packages finished [45.4s] 
+17:36:07 pode3: 다른 사람 폴더 그대로
+bd6643305edddb7c47683c39ea1d76ea138e127b: 패키지 316개 항목(목록 md5 43f924188387), 실행 묶음 76개
+pinky@192.168.2.200:ifp_1216 같음: 패키지 316개 항목(목록 md5 43f924188387), 실행 묶음 76개, SOURCE_COMMIT bd6643305edddb7c47683c39ea1d76ea138e127b
+pinky@192.168.2.201 같음: 패키지 316개 항목(목록 md5 43f924188387), 실행 묶음 76개, SOURCE_COMMIT bd6643305edddb7c47683c39ea1d76ea138e127b
+pinky@192.168.2.11:ifp_1217 같음: 패키지 316개 항목(목록 md5 43f924188387), 실행 묶음 76개, SOURCE_COMMIT bd6643305edddb7c47683c39ea1d76ea138e127b
+17:36:16 == 배포 끝
+17:41:33 == 배포 9f753756c684236b6fcc609613fa31cc7219aa13 → pode1 pode2 pode3
+17:43:25 pode1 빌드: Summary: 16 packages finished [42.3s] 
+17:43:29 pode1: 다른 사람 폴더 그대로
+17:43:29 pode2 빌드: Summary: 19 packages finished [46.5s] 
+17:43:33 pode3 빌드: Summary: 16 packages finished [45.6s] 
+17:43:38 pode3: 다른 사람 폴더 그대로
+9f753756c684236b6fcc609613fa31cc7219aa13: 패키지 316개 항목(목록 md5 081f8568ef98), 실행 묶음 76개
+pinky@192.168.2.200:ifp_1216 같음: 패키지 316개 항목(목록 md5 081f8568ef98), 실행 묶음 76개, SOURCE_COMMIT 9f753756c684236b6fcc609613fa31cc7219aa13
+pinky@192.168.2.201 같음: 패키지 316개 항목(목록 md5 081f8568ef98), 실행 묶음 76개, SOURCE_COMMIT 9f753756c684236b6fcc609613fa31cc7219aa13
+pinky@192.168.2.11:ifp_1217 같음: 패키지 316개 항목(목록 md5 081f8568ef98), 실행 묶음 76개, SOURCE_COMMIT 9f753756c684236b6fcc609613fa31cc7219aa13
+17:43:47 == 배포 끝
+17:45:43 == 준비 1223_c2: pode1 pode2 pode3 (청소 pode2 P-1, 운반 pode1 P-2, 운반 pode3 P-3)
+17:45:43 pode1 9f753756c684236b6fcc609613fa31cc7219aa13 temp=65.7'C throttled=0xe0000 
+17:45:44 pode2 9f753756c684236b6fcc609613fa31cc7219aa13 temp=60.8'C throttled=0xe0000 
+17:45:45 pode3 9f753756c684236b6fcc609613fa31cc7219aa13 temp=61.3'C throttled=0xe0000 
+17:49:05 pode1 카메라 16.882 Hz, 상태 'IDLE'
+17:49:19 pode2 카메라 10.482 Hz, 상태 'IDLE'
+17:49:34 pode3 카메라 15.929 Hz, 상태 'IDLE'
+17:49:35 준비 실패(카메라 · 상태 · 도킹 서버 확인): 켠 것을 내린다
+17:49:55 pode1 남은 프로세스 0, bag 17M
+17:50:05 pode2 남은 프로세스 0, bag 21M
+17:50:14 pode3 남은 프로세스 0, bag 9.5M
+17:50:14 == 내림 끝
+17:52:49 == 준비 1223_c2b: pode1 pode2 pode3 (청소 pode2 P-1, 운반 pode1 P-2, 운반 pode3 P-3)
+17:52:49 pode1 9f753756c684236b6fcc609613fa31cc7219aa13 temp=65.7'C throttled=0xe0000 
+17:52:50 pode2 9f753756c684236b6fcc609613fa31cc7219aa13 temp=64.2'C throttled=0xe0000 
+17:52:51 pode3 9f753756c684236b6fcc609613fa31cc7219aa13 temp=63.3'C throttled=0xe0000 
+17:53:29 pode1 남은 프로세스 0, bag 
+17:53:37 pode2 남은 프로세스 0, bag 776K
+17:53:44 pode3 남은 프로세스 0, bag 
+17:53:44 !! 못 옮긴 기록: pode1:bag pode1:cpu pode3:bag pode3:cpu (로봇에는 남아 있다)
+17:53:44 == 내림 실패: 위 줄을 본다
+17:53:55 == 준비 1223_c2c: pode1 pode2 pode3 (청소 pode2 P-1, 운반 pode1 P-2, 운반 pode3 P-3)
+17:53:56 pode1 9f753756c684236b6fcc609613fa31cc7219aa13 temp=65.2'C throttled=0xe0000 
+17:53:57 pode2 9f753756c684236b6fcc609613fa31cc7219aa13 temp=64.7'C throttled=0xe0000 
+17:53:57 pode3 9f753756c684236b6fcc609613fa31cc7219aa13 temp=60.8'C throttled=0xe0000 
+17:57:11 pode1 카메라 17.156 Hz, 상태 'IDLE'
+17:57:25 pode2 카메라 17.211 Hz, 상태 'IDLE'
+17:57:39 pode3 카메라 15.892 Hz, 상태 'IDLE'
+17:57:40 == 준비 통과. 다음: TAG=1223_c2c run.sh fleet
+17:58:05 == 관제 시작 1223_c2c (dee9850e5)
+18:07:21 pode1 남은 프로세스 0, bag 70M
+18:07:40 pode2 남은 프로세스 0, bag 74M
+18:07:55 pode3 남은 프로세스 0, bag 58M
+18:07:55 == 내림 끝

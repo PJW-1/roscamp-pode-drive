@@ -1,0 +1,21 @@
+[INFO] [1798015643.575093179] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1798015643.575139678] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1798015643.592324381] [rosbag2_recorder]: Starting recording to 'bags/1223_c2'
+[INFO] [1798015643.601841155] [rosbag2_recorder]: Listening for topics...
+[INFO] [1798015643.602023005] [rosbag2_recorder]: Recording...
+[INFO] [1798015643.602254372] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1798015657.676028530] [rosbag2_recorder]: Subscribed to topic '/pode3/scan'
+[INFO] [1798015658.198738398] [rosbag2_recorder]: Subscribed to topic '/pode3/tf'
+[INFO] [1798015658.261809162] [rosbag2_recorder]: Subscribed to topic '/pode3/tf_static'
+[INFO] [1798015658.777529146] [rosbag2_recorder]: Subscribed to topic '/pode3/cmd_vel'
+[INFO] [1798015658.913697587] [rosbag2_recorder]: Subscribed to topic '/pode3/imu_raw'
+[INFO] [1798015675.347767231] [rosbag2_recorder]: Subscribed to topic '/pode3/amcl_pose'
+[INFO] [1798015677.482300435] [rosbag2_recorder]: Subscribed to topic '/pode3/odom'
+[INFO] [1798015677.631192881] [rosbag2_recorder]: Subscribed to topic '/pode3/plan_kept'
+[INFO] [1798015677.747368916] [rosbag2_recorder]: Subscribed to topic '/pode3/state'
+[INFO] [1798015684.884707552] [rosbag2_recorder]: Subscribed to topic '/pode3/center_correction'
+[INFO] [1798015692.148826097] [rosbag2_recorder]: Subscribed to topic '/pode3/plan'
+[INFO] [1798015784.573792286] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1798015784.574592478] [rosbag2_recorder]: Pausing recording.
+[INFO] [1798015784.574804383] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798015784.597239936] [rosbag2_recorder]: Recording stopped

@@ -1,0 +1,6 @@
+[ERROR] [1798013804.420751201] [pode1.planner_server]: Inflation layer either not found or inflation is not set sufficiently for optimized non-circular collision checking capabilities. It is HIGHLY recommended to set the inflation radius to be at MINIMUM half of the robot's largest cross-section. See github.com/ros-planning/navigation2/tree/main/nav2_smac_planner#potential-fields for full instructions. This will substantially impact run-time performance.
+[WARN] [1798013806.672323609] [pode1.controller_server]: Parameter controller_server.verbose not found
+[ERROR] [1798013869.443076099] [pode1.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[WARN] [1798013869.454950969] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[WARN] [1798013869.455038542] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[ERROR] [1798013869.455070374] [pode1.amcl]: Unable to start transition 4 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355

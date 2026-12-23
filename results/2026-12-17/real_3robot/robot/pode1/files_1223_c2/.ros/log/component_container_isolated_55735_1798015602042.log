@@ -1,0 +1,2 @@
+[ERROR] [1798015622.751942607] [pode1.planner_server]: Inflation layer either not found or inflation is not set sufficiently for optimized non-circular collision checking capabilities. It is HIGHLY recommended to set the inflation radius to be at MINIMUM half of the robot's largest cross-section. See github.com/ros-planning/navigation2/tree/main/nav2_smac_planner#potential-fields for full instructions. This will substantially impact run-time performance.
+[WARN] [1798015625.725832728] [pode1.controller_server]: Parameter controller_server.verbose not found

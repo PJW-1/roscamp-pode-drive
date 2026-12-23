@@ -1,0 +1,10 @@
+[INFO] [1798015569.204577162] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [1798015569.881050395] [pode2.pode_fsm]: vision link: waits for a person or a robot seen on /pode2/vision/detections
+[INFO] [1798015570.281213253] [pode2.pode_fsm]: amcl refresh on: /pode2/request_nomotion_update every 2.0 s after 1.0 s standing
+[INFO] [1798015570.294583696] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=false
+[INFO] [1798015576.962631640] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1798015579.182207089] [pode2.pode_fsm]: start pose trusted: score 0.97 over 36 beams at (0.12, 0.10, 90 deg)
+[WARN] [1798015663.663095809] [pode2.pode_fsm]: stale pose: last one is 1.03 s old
+[WARN] [1798015670.114093799] [pode2.pode_fsm]: stale pose: last one is 1.02 s old
+[WARN] [1798015675.163677661] [pode2.pode_fsm]: stale pose: last one is 6.07 s old
+[WARN] [1798015680.178665128] [pode2.pode_fsm]: stale pose: last one is 11.08 s old

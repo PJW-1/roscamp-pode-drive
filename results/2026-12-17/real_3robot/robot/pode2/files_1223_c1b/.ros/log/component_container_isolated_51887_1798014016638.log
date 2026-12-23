@@ -1,0 +1,20 @@
+[WARN] [1798014026.708227690] [pode2.controller_server]: Parameter controller_server.verbose not found
+[WARN] [1798014248.416306090] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 5.9827 Hz.
+[WARN] [1798014249.032404106] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.7676 Hz.
+[WARN] [1798014249.299954527] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 3.7399 Hz.
+[WARN] [1798014400.511976246] [pode2.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[WARN] [1798014411.909795269] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.3020 Hz.
+[ERROR] [1798014412.037505713] [pode2.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[WARN] [1798014419.150651934] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=22.47 p95=22.47 max=22.47 over_slow=0 window_s=392.4 slow_ms=50.0 total_n=1
+[WARN] [1798014419.158339771] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1707 Hz.
+[WARN] [1798014429.199806777] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=172 p50=13.69 p95=21.69 max=45.48 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=173
+[WARN] [1798014505.634176523] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=90 p50=10.78 p95=15.02 max=15.89 over_slow=0 window_s=76.4 slow_ms=50.0 total_n=263
+[WARN] [1798014506.710124224] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.2195 Hz.
+[WARN] [1798014507.715148096] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.2668 Hz.
+[WARN] [1798014508.774418145] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.9879 Hz.
+[WARN] [1798014509.776046265] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4766 Hz.
+[ERROR] [1798014575.687417859] [pode2.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
+[WARN] [1798014575.713898873] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[WARN] [1798014575.713974002] [rcl_lifecycle]: No transition matching 4 found for current state deactivating
+[ERROR] [1798014575.714003298] [pode2.amcl]: Unable to start transition 4 from current state deactivating: Transition is not registered., at ./src/rcl_lifecycle.c:355
+[ERROR] [1798014575.725473242] [pode2.lifecycle_manager_localization]: Failed to change state for node: amcl

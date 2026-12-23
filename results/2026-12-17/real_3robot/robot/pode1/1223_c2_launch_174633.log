@@ -1,0 +1,63 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_1216/.ros/log/2026-12-23-17-46-34-657289-raspi-55690
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode1/dock_fsm (PC dock stub must serve /pode1/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [55730]
+[INFO] [sllidar_node-2]: process started with pid [55731]
+[INFO] [bringup-3]: process started with pid [55732]
+[INFO] [battery_publisher-4]: process started with pid [55733]
+[INFO] [cmd_watchdog-5]: process started with pid [55734]
+[INFO] [component_container_isolated-6]: process started with pid [55735]
+[INFO] [plan_keep-7]: process started with pid [55736]
+[INFO] [peer_obstacles-8]: process started with pid [55737]
+[INFO] [pode_fsm_node-9]: process started with pid [55738]
+[INFO] [main_node-10]: process started with pid [55739]
+[sllidar_node-2] [INFO] [1798015602.288940579] [pode1.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[cmd_watchdog-5] [INFO] [1798015602.349939535] [cmd_watchdog]: watching /pode1/cmd_vel
+[main_node-10] [INFO] [1798015602.515718719] [pode1.pinky_imu_bno055]: Initializing BNO055 without software reset
+[robot_state_publisher-1] [INFO] [1798015602.609404798] [pode1.robot_state_publisher]: Robot initialized
+[main_node-10] [INFO] [1798015602.650022090] [pode1.pinky_imu_bno055]: Start measurement...
+[sllidar_node-2] [INFO] [1798015602.815884865] [pode1.sllidar_node]: SLLidar S/N: CAE7E18DC2E699D6C89792F43044416E
+[sllidar_node-2] [INFO] [1798015602.816027029] [pode1.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1798015602.816071380] [pode1.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1798015602.816624611] [pode1.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1798015602.816731961] [pode1.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1798015603.009671961] [pode1.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode1/lifecycle_manager_navigation waits
+[bringup-3] [INFO] [1798015607.062623212] [pode1.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1798015607.075455514] [pode1.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1798015607.085266241] [pode1.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1798015607.092823325] [pode1.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1798015607.102648367] [pode1.pinky_bringup]: 2. Initializing motors...
+[bringup-3] [INFO] [1798015608.132471010] [pode1.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+[bringup-3] [INFO] [1798015609.145734068] [pode1.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1798015609.159288968] [pode1.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1798015609.175074567] [pode1.pinky_bringup]: Initial Encoder read: L=604, R=2160. Controller is responsive.
+[bringup-3] [INFO] [1798015609.737900455] [pode1.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+[pode_fsm_node-9] [INFO] [1798015611.846557398] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 11 s, /pode1/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 11.3 s, starting /pode1/lifecycle_manager_navigation
+[pode_fsm_node-9] [INFO] [1798015612.781722350] [pode1.pode_fsm]: vision link: waits for a person or a robot seen on /pode1/vision/detections
+[pode_fsm_node-9] [INFO] [1798015613.280168788] [pode1.pode_fsm]: amcl refresh on: /pode1/request_nomotion_update every 2.0 s after 1.0 s standing
+[pode_fsm_node-9] [INFO] [1798015613.288453507] [pode1.pode_fsm]: pode_fsm for pode1 ready, estop_required=false
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/pose_relay' in container '/pode1/nav2_container'
+[component_container_isolated-6] [ERROR] [1798015622.751942607] [pode1.planner_server]: Inflation layer either not found or inflation is not set sufficiently for optimized non-circular collision checking capabilities. It is HIGHLY recommended to set the inflation radius to be at MINIMUM half of the robot's largest cross-section. See github.com/ros-planning/navigation2/tree/main/nav2_smac_planner#potential-fields for full instructions. This will substantially impact run-time performance.
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[component_container_isolated-6] [WARN] [1798015625.725832728] [pode1.controller_server]: Parameter controller_server.verbose not found
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-9] [INFO] [1798015629.941761603] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-9] [INFO] [1798015632.165258886] [pode1.pode_fsm]: start pose trusted: score 0.98 over 57 beams at (0.38, 0.10, 90 deg)

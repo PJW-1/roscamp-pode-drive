@@ -1,0 +1,41 @@
+[WARN] [ros2bag]: Positional "topics" argument deprecated. Please use optional "--topics" argument instead.
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1798016286.365026785] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1798016286.365519293] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1798016286.370346817] [rosbag2_recorder]: Starting recording to '/home/ane/ros2camp/wt/data-real-1217/results/2026-12-17/real_3robot/pc_bag_1223_c2c'
+[INFO] [1798016286.373012242] [rosbag2_recorder]: Listening for topics...
+[INFO] [1798016286.373066666] [rosbag2_recorder]: Recording...
+[INFO] [1798016286.373339402] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1798016287.139876744] [rosbag2_recorder]: Subscribed to topic '/pode1/camera/camera_info'
+[INFO] [1798016287.147833216] [rosbag2_recorder]: Subscribed to topic '/pode1/move_plan'
+[INFO] [1798016287.486471026] [rosbag2_recorder]: Subscribed to topic '/pode1/state'
+[INFO] [1798016287.488951505] [rosbag2_recorder]: Subscribed to topic '/pode2/camera/camera_info'
+[INFO] [1798016287.494825729] [rosbag2_recorder]: Subscribed to topic '/pode3/move_plan'
+[INFO] [1798016287.499916710] [rosbag2_recorder]: Subscribed to topic '/pode3/camera/camera_info'
+[INFO] [1798016287.502244948] [rosbag2_recorder]: Subscribed to topic '/pode3/state'
+[INFO] [1798016287.506349382] [rosbag2_recorder]: Subscribed to topic '/pode2/move_plan'
+[INFO] [1798016287.508801042] [rosbag2_recorder]: Subscribed to topic '/pode2/state'
+[WARN] [1798016292.218729146] [rosbag2_cpp]: Message definition for topic '/pode2/dock/_action/feedback' with type 'fleet_interfaces/action/Dock_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1798016292.221105380] [rosbag2_recorder]: Subscribed to topic '/pode2/dock/_action/feedback'
+[WARN] [1798016292.221609487] [rosbag2_cpp]: Message definition for topic '/pode2/dock/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1798016292.234629144] [rosbag2_recorder]: Subscribed to topic '/pode2/dock/_action/status'
+[WARN] [1798016292.247873581] [rosbag2_cpp]: Message definition for topic '/pode3/dock/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1798016292.251275625] [rosbag2_recorder]: Subscribed to topic '/pode3/dock/_action/status'
+[WARN] [1798016292.251800665] [rosbag2_cpp]: Message definition for topic '/pode3/dock/_action/feedback' with type 'fleet_interfaces/action/Dock_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1798016292.259899898] [rosbag2_recorder]: Subscribed to topic '/pode3/dock/_action/feedback'
+[WARN] [1798016292.260374724] [rosbag2_cpp]: Message definition for topic '/pode1/dock/_action/status' with type 'action_msgs/msg/GoalStatusArray' not found. Message definition will be left empty in bag.
+[INFO] [1798016292.264529446] [rosbag2_recorder]: Subscribed to topic '/pode1/dock/_action/status'
+[WARN] [1798016292.265181650] [rosbag2_cpp]: Message definition for topic '/pode1/dock/_action/feedback' with type 'fleet_interfaces/action/Dock_FeedbackMessage' not found. Message definition will be left empty in bag.
+[INFO] [1798016292.273224635] [rosbag2_recorder]: Subscribed to topic '/pode1/dock/_action/feedback'
+[INFO] [1798016299.488311721] [rosbag2_recorder]: Subscribed to topic '/pode2/vision/detections'
+[INFO] [1798016299.503418085] [rosbag2_recorder]: Subscribed to topic '/pode2/vision/boxes'
+[INFO] [1798016299.565348695] [rosbag2_recorder]: Subscribed to topic '/pode1/vision/detections'
+[INFO] [1798016299.585170671] [rosbag2_recorder]: Subscribed to topic '/pode1/vision/boxes'
+[INFO] [1798016299.771001013] [rosbag2_recorder]: Subscribed to topic '/pode3/vision/detections'
+[INFO] [1798016299.796385767] [rosbag2_recorder]: Subscribed to topic '/pode3/vision/boxes'
+[INFO] [1798016299.796442684] [rosbag2_recorder]: All requested topics are subscribed. Stopping discovery...
+[INFO] [1798016299.796456196] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1798016826.860829496] [rosbag2_recorder]: Pausing recording.
+[INFO] [1798016826.860917173] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798016826.876246426] [rosbag2_recorder]: Recording stopped
+[WARN] [1798016826.876305318] [rosbag2_recorder]: Number of messages lost on the transport layer: 10
+[INFO] [1798016826.891248842] [rosbag2_recorder]: Event publisher thread: Exited

@@ -1,0 +1,146 @@
+[INFO] [launch]: All log files can be found below /home/pinky/ifp_1216/.ros/log/2026-12-23-17-54-44-387794-raspi-59289
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode1/dock_fsm (PC dock stub must serve /pode1/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [59338]
+[INFO] [sllidar_node-2]: process started with pid [59339]
+[INFO] [bringup-3]: process started with pid [59340]
+[INFO] [battery_publisher-4]: process started with pid [59341]
+[INFO] [cmd_watchdog-5]: process started with pid [59342]
+[INFO] [component_container_isolated-6]: process started with pid [59343]
+[INFO] [plan_keep-7]: process started with pid [59344]
+[INFO] [peer_obstacles-8]: process started with pid [59345]
+[INFO] [pode_fsm_node-9]: process started with pid [59346]
+[INFO] [main_node-10]: process started with pid [59347]
+[cmd_watchdog-5] [INFO] [1798016091.561566912] [cmd_watchdog]: watching /pode1/cmd_vel
+[robot_state_publisher-1] [INFO] [1798016091.652744749] [pode1.robot_state_publisher]: Robot initialized
+[sllidar_node-2] [INFO] [1798016092.034441126] [pode1.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[main_node-10] [INFO] [1798016092.227757284] [pode1.pinky_imu_bno055]: Initializing BNO055 without software reset
+[main_node-10] [INFO] [1798016092.362623059] [pode1.pinky_imu_bno055]: Start measurement...
+[sllidar_node-2] [INFO] [1798016092.545128638] [pode1.sllidar_node]: SLLidar S/N: CAE7E18DC2E699D6C89792F43044416E
+[sllidar_node-2] [INFO] [1798016092.545298338] [pode1.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1798016092.545344189] [pode1.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1798016092.546209061] [pode1.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1798016092.546375705] [pode1.sllidar_node]: SLLidar health status : OK.
+[sllidar_node-2] [INFO] [1798016092.758097327] [pode1.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/map_server_fine' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/amcl' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/compute_path_keep or /pode1/lifecycle_manager_navigation/manage_nodes is not up after 5 s, /pode1/lifecycle_manager_navigation waits
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/controller_server' in container '/pode1/nav2_container'
+[bringup-3] [INFO] [1798016097.091061378] [pode1.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1798016097.099522320] [pode1.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1798016097.107722711] [pode1.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1798016097.112416468] [pode1.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1798016097.123854794] [pode1.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/planner_server' in container '/pode1/nav2_container'
+[bringup-3] [INFO] [1798016098.186408750] [pode1.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/behavior_server' in container '/pode1/nav2_container'
+[bringup-3] [INFO] [1798016099.200310571] [pode1.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1798016099.233907212] [pode1.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1798016099.244065508] [pode1.pinky_bringup]: Initial Encoder read: L=604, R=2160. Controller is responsive.
+[bringup-3] [INFO] [1798016099.481535261] [pode1.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/bt_navigator' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_localization' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_navigation' in container '/pode1/nav2_container'
+[INFO] [pode1.start_after_plan_keep]: /pode1/compute_path_keep is up after 9.8 s, starting /pode1/lifecycle_manager_navigation
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/keepout_mask_server' in container '/pode1/nav2_container'
+[pode_fsm_node-9] [INFO] [1798016102.364581333] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-9] [INFO] [1798016103.251452333] [pode1.pode_fsm]: vision link: waits for a person or a robot seen on /pode1/vision/detections
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/costmap_filter_info_server' in container '/pode1/nav2_container'
+[pode_fsm_node-9] [INFO] [1798016103.913151296] [pode1.pode_fsm]: amcl refresh on: /pode1/request_nomotion_update every 2.0 s after 1.0 s standing
+[pode_fsm_node-9] [INFO] [1798016103.935977004] [pode1.pode_fsm]: pode_fsm for pode1 ready, estop_required=false
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/lifecycle_manager_keepout' in container '/pode1/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode1/pose_relay' in container '/pode1/nav2_container'
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 5 s, still waiting
+[component_container_isolated-6] [ERROR] [1798016109.782747604] [pode1.planner_server]: Inflation layer either not found or inflation is not set sufficiently for optimized non-circular collision checking capabilities. It is HIGHLY recommended to set the inflation radius to be at MINIMUM half of the robot's largest cross-section. See github.com/ros-planning/navigation2/tree/main/nav2_smac_planner#potential-fields for full instructions. This will substantially impact run-time performance.
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 10 s, still waiting
+[component_container_isolated-6] [WARN] [1798016112.388562888] [pode1.controller_server]: Parameter controller_server.verbose not found
+[WARNING] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup has not answered after 15 s, still waiting
+[INFO] [pode1.start_after_plan_keep]: /pode1/lifecycle_manager_navigation startup succeeded
+[pode_fsm_node-9] [INFO] [1798016116.595920626] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[pode_fsm_node-9] [INFO] [1798016119.226363675] [pode1.pode_fsm]: start pose trusted: score 0.98 over 56 beams at (0.38, 0.10, 90 deg)
+[pode_fsm_node-9] [WARN] [1798016294.778734820] [pode1.pode_fsm]: stale pose: last one is 1.22 s old
+[component_container_isolated-6] [WARN] [1798016332.229091588] [pode1.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[component_container_isolated-6] [WARN] [1798016332.535900290] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=10.78 p95=10.78 max=10.78 over_slow=0 window_s=220.1 slow_ms=50.0 total_n=1
+[component_container_isolated-6] [WARN] [1798016332.536644277] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3957 Hz.
+[component_container_isolated-6] [WARN] [1798016335.341087345] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.6580 Hz.
+[component_container_isolated-6] [WARN] [1798016340.553144582] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.3442 Hz.
+[component_container_isolated-6] [WARN] [1798016342.577096524] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=186 p50=11.92 p95=22.79 max=40.70 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=187
+[component_container_isolated-6] [WARN] [1798016344.905336471] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.2932 Hz.
+[pode_fsm_node-9] [INFO] [1798016354.002405576] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[pode_fsm_node-9] [INFO] [1798016377.926862285] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-6] [WARN] [1798016379.940480744] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016425.939877586] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016428.939032495] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016430.939631240] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016432.941247652] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016435.938156360] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016437.943643370] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[pode_fsm_node-9] [INFO] [1798016439.395432654] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-6] [WARN] [1798016439.399158532] [pode1.controller_server]: center: FollowPath corridor done, used 157, refused 0, most 0.007 m 3.3 deg
+[component_container_isolated-6] [WARN] [1798016440.941264565] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016443.938731429] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016445.940213177] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016448.939181774] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016450.940021404] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016453.939818449] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016456.939111281] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016458.940046353] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016460.941716209] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016463.939393773] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016465.939574822] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016468.941997210] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016471.938760845] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016473.939385461] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016475.940478494] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016478.940221225] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016481.939490686] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016483.942644924] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016486.941127714] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016489.940971129] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016491.076258179] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=70 p50=12.26 p95=27.43 max=33.39 over_slow=0 window_s=148.5 slow_ms=50.0 total_n=257
+[pode_fsm_node-9] [INFO] [1798016498.518889412] [pode1.pode_fsm]: VISION_STOP kind=person at=(1.35,0.24)
+[component_container_isolated-6] [ERROR] [1798016498.521747287] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[pode_fsm_node-9] [INFO] [1798016501.559113184] [pode1.pode_fsm]: VISION_GO why=limit kind=person after=3.0s
+[component_container_isolated-6] [WARN] [1798016501.688927990] [pode1.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[component_container_isolated-6] [WARN] [1798016501.700810835] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=150 p50=11.89 p95=21.24 max=41.43 over_slow=0 window_s=10.6 slow_ms=50.0 total_n=407
+[component_container_isolated-6] [WARN] [1798016504.133132157] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0489 Hz.
+[component_container_isolated-6] [WARN] [1798016505.195788293] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.0444 Hz.
+[pode_fsm_node-9] [INFO] [1798016505.805721929] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-6] [WARN] [1798016507.302234252] [pode1.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8231 Hz.
+[pode_fsm_node-9] [INFO] [1798016507.623501716] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-6] [ERROR] [1798016507.674229204] [pode1.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[component_container_isolated-6] [WARN] [1798016512.940104078] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016514.940664454] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016516.940935390] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016556.947251305] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016559.939273414] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016562.939533729] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016564.939635668] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[pode_fsm_node-9] [INFO] [1798016567.004284980] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[component_container_isolated-6] [WARN] [1798016567.938297863] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016569.940843222] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016571.115087229] [pode1.controller_server]: center: FollowPath corridor done, used 154, refused 0, most 0.018 m 5.2 deg
+[component_container_isolated-6] [WARN] [1798016572.938431084] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016574.939778742] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016576.941434838] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016578.942774960] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016580.946822903] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016583.940305412] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016585.943354780] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016588.940161193] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016590.943403836] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016593.940508929] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016595.942296431] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016598.939269322] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016600.939488222] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016602.942286373] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016605.941166305] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016608.940338842] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016611.940348828] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016614.939899600] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016617.941136341] [pode1.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[component_container_isolated-6] [WARN] [1798016619.701358520] [pode1.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=120 p50=13.26 p95=25.33 max=38.26 over_slow=0 window_s=118.0 slow_ms=50.0 total_n=527
+[pode_fsm_node-9] [INFO] [1798016624.654905902] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[pode_fsm_node-9] [INFO] [1798016625.397278927] [pode1.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)

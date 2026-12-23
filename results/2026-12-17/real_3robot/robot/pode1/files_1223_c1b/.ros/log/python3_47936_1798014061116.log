@@ -1,0 +1,33 @@
+[INFO] [1798014062.959097151] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [1798014063.795933116] [pode1.pode_fsm]: vision link: waits for a person or a robot seen on /pode1/vision/detections
+[INFO] [1798014064.398664794] [pode1.pode_fsm]: amcl refresh on: /pode1/request_nomotion_update every 2.0 s after 1.0 s standing
+[INFO] [1798014064.417674315] [pode1.pode_fsm]: pode_fsm for pode1 ready, estop_required=false
+[INFO] [1798014077.072477045] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1798014079.756073039] [pode1.pode_fsm]: start pose trusted: score 0.95 over 58 beams at (0.38, 0.10, 90 deg)
+[INFO] [1798014272.639808188] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798014274.537683357] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798014330.909120950] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798014389.373385801] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798014389.471079869] [pode1.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798014391.245487994] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798014391.557912416] [pode1.pode_fsm]: navigate_to_pose #2 canceled: 208 
+[INFO] [1798014394.588180751] [pode1.pode_fsm]: state RECOVERING -> RECOVERING retry (self-recovery attempts used 0)
+[WARN] [1798014395.510646040] [pode1.pode_fsm]: no path, retry step 'wait' (own cell blocked: False)
+[INFO] [1798014395.521907644] [pode1.pode_fsm]: state RECOVERING -> RECOVERING wait (self-recovery attempts used 0)
+[INFO] [1798014395.529040851] [pode1.pode_fsm]: navigate_to_pose #3 canceled: 208 
+[INFO] [1798014398.526505038] [pode1.pode_fsm]: state RECOVERING -> RECOVERING retry (self-recovery attempts used 0)
+[WARN] [1798014399.526036519] [pode1.pode_fsm]: no path, retry step 'wait' (own cell blocked: False)
+[INFO] [1798014399.534139169] [pode1.pode_fsm]: navigate_to_pose #4 canceled: 208 
+[INFO] [1798014399.573186671] [pode1.pode_fsm]: state RECOVERING -> RECOVERING wait (self-recovery attempts used 0)
+[INFO] [1798014402.595250229] [pode1.pode_fsm]: state RECOVERING -> RECOVERING retry (self-recovery attempts used 0)
+[WARN] [1798014403.518896550] [pode1.pode_fsm]: no path, retry step 'give up' (own cell blocked: False)
+[INFO] [1798014403.527853145] [pode1.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 0)
+[INFO] [1798014413.892110040] [pode1.pode_fsm]: goal ended: CANCELED
+[INFO] [1798014413.937006164] [pode1.pode_fsm]: navigate_to_pose #5 canceled: 208 
+[INFO] [1798014419.927347280] [pode1.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798014420.372431392] [pode1.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798014428.084983566] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798014430.501411963] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798014485.908557673] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798014544.899444736] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798014546.703329595] [pode1.pode_fsm]: goal ended: SUPERSEDED

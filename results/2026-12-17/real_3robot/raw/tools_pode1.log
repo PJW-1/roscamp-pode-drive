@@ -1,0 +1,88 @@
+/opt/ros/jazzy
+/usr/bin/gst-launch-1.0
+Factory Details:
+  Rank                     primary (256)
+  Long-name                libcamera Source
+  Klass                    Source/Video
+  Description              Linux Camera source using libcamera
+  Author                   Nicolas Dufresne <nicolas.dufresne@collabora.com
+
+Plugin Details:
+  Name                     libcamera
+  Description              libcamera capture plugin
+  Filename                 /usr/lib/aarch64-linux-gnu/gstreamer-1.0/libgstlibcamera.so
+  Version                  0.2.0
+  License                  LGPL
+  Source module            libcamera
+  Binary package           libcamera
+  Origin URL               https://libcamera.org
+
+GObject
+ +----GInitiallyUnowned
+       +----GstObject
+             +----GstElement
+                   +----GstLibcameraSrc
+
+Pad Templates:
+  SRC template: 'src'
+    Availability: Always
+    Capabilities:
+      video/x-raw
+      image/jpeg
+      video/x-bayer
+    Type: GstLibcameraPad
+    Pad Properties:
+    
+      stream-role         : The selected stream role
+                            flags: readable, writable, changeable only in NULL or READY state
+                            Enum "GstLibcameraStreamRole" Default: 2, "video-recording"
+                               (1): still-capture    - libcamera::StillCapture
+                               (2): video-recording  - libcamera::VideoRecording
+                               (3): view-finder      - libcamera::Viewfinder
+      
+  
+  SRC template: 'src_%u'
+    Availability: On request
+    Capabilities:
+      video/x-raw
+      image/jpeg
+      video/x-bayer
+    Type: GstLibcameraPad
+    Pad Properties:
+    
+      stream-role         : The selected stream role
+                            flags: readable, writable, changeable only in NULL or READY state
+                            Enum "GstLibcameraStreamRole" Default: 2, "video-recording"
+                               (1): still-capture    - libcamera::StillCapture
+                               (2): video-recording  - libcamera::VideoRecording
+                               (3): view-finder      - libcamera::Viewfinder
+      
+
+Element has no clocking capabilities.
+Element has no URI handling capabilities.
+
+Pads:
+  SRC: 'src'
+    Pad Template: 'src'
+
+Element Properties:
+
+  auto-focus-mode     : Available options: AfModeManual, AfModeAuto or AfModeContinuous.
+                        flags: writable
+                        Enum "GstLibcameraAutoFocus" Default: 0, "manual-focus"
+                           (0): manual-focus     - AfModeManual
+                           (1): automatic-auto-focus - AfModeAuto
+                           (2): continuous-auto-focus - AfModeContinuous Write only
+  
+  camera-name         : Select by name which camera to use.
+                        flags: readable, writable, changeable only in NULL or READY state
+                        String. Default: null
+  
+  name                : The name of the object
+                        flags: readable, writable
+                        String. Default: "libcamerasrc0"
+  
+  parent              : The parent of the object
+                        flags: readable, writable
+                        Object of type "GstObject"
+  

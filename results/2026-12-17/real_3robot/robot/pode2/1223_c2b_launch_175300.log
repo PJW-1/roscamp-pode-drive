@@ -1,0 +1,52 @@
+[INFO] [launch]: All log files can be found below /home/pinky/.ros/log/2026-12-23-17-53-01-931283-raspi-62862
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: real_pode: pode_fsm horizon_cap_mps 0.12
+[INFO] [launch.user]: real_pode: dock_aside on, pode_fsm Dock -> /pode2/dock_fsm (PC dock stub must serve /pode2/dock)
+[INFO] [robot_state_publisher-1]: process started with pid [62904]
+[INFO] [sllidar_node-2]: process started with pid [62905]
+[INFO] [bringup-3]: process started with pid [62906]
+[INFO] [battery_publisher-4]: process started with pid [62907]
+[INFO] [cmd_watchdog-5]: process started with pid [62908]
+[INFO] [component_container_isolated-6]: process started with pid [62909]
+[INFO] [peer_obstacles-7]: process started with pid [62910]
+[INFO] [pode_fsm_node-8]: process started with pid [62911]
+[INFO] [main_node-9]: process started with pid [62912]
+[sllidar_node-2] [INFO] [1798015987.782261263] [pode2.sllidar_node]: SLLidar running on ROS2 package SLLidar.ROS2 SDK Version:1.0.1, SLLIDAR SDK Version:2.1.0
+[robot_state_publisher-1] [INFO] [1798015988.072509552] [pode2.robot_state_publisher]: Robot initialized
+[cmd_watchdog-5] [INFO] [1798015988.152683199] [cmd_watchdog]: watching /pode2/cmd_vel
+[main_node-9] [INFO] [1798015988.245740871] [pode2.pinky_imu_bno055]: Initializing BNO055 without software reset
+[sllidar_node-2] [INFO] [1798015988.289407802] [pode2.sllidar_node]: SLLidar S/N: D68BE195C1E79ED8B5E29EF1525C4A7D
+[sllidar_node-2] [INFO] [1798015988.289544908] [pode2.sllidar_node]: Firmware Ver: 1.02
+[sllidar_node-2] [INFO] [1798015988.289578629] [pode2.sllidar_node]: Hardware Rev: 18
+[sllidar_node-2] [INFO] [1798015988.290894613] [pode2.sllidar_node]: SLLidar health status : 0
+[sllidar_node-2] [INFO] [1798015988.291026515] [pode2.sllidar_node]: SLLidar health status : OK.
+[main_node-9] [INFO] [1798015988.378246271] [pode2.pinky_imu_bno055]: Start measurement...
+[sllidar_node-2] [INFO] [1798015988.462807262] [pode2.sllidar_node]: current scan mode: DenseBoost, sample rate: 5 Khz, max_distance: 40.0 m, scan frequency:10.0 Hz, 
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/map_server_fine' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/amcl' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/controller_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/planner_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/behavior_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/bt_navigator' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_localization' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_navigation' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1798015992.617192725] [pode2.pinky_bringup]: Initializing Pinky Bringup Node with Dynamixel...
+[bringup-3] [INFO] [1798015992.635331859] [pode2.pinky_bringup]: Wheel radius: 0.027
+[bringup-3] [INFO] [1798015992.638157136] [pode2.pinky_bringup]: Wheel separation: 0.0961
+[bringup-3] [INFO] [1798015992.649318101] [pode2.pinky_bringup]: 1. Opening serial port...
+[bringup-3] [INFO] [1798015992.660157857] [pode2.pinky_bringup]: 2. Initializing motors...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/keepout_mask_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/costmap_filter_info_server' in container '/pode2/nav2_container'
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/lifecycle_manager_keepout' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1798015993.702884884] [pode2.pinky_bringup]: Waiting for motors to be ready...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/pode2/pose_relay' in container '/pode2/nav2_container'
+[bringup-3] [INFO] [1798015994.706397665] [pode2.pinky_bringup]: 3. Setting initial RPM to zero...
+[bringup-3] [INFO] [1798015994.709513876] [pode2.pinky_bringup]: 4. Reading initial encoder values...
+[bringup-3] [INFO] [1798015994.714349721] [pode2.pinky_bringup]: Initial Encoder read: L=3894, R=148. Controller is responsive.
+[bringup-3] [INFO] [1798015994.856235538] [pode2.pinky_bringup]: Pinky Bringup with Dynamixel has been started successfully.
+[pode_fsm_node-8] [INFO] [1798015995.787282853] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[pode_fsm_node-8] [INFO] [1798015996.517326481] [pode2.pode_fsm]: vision link: waits for a person or a robot seen on /pode2/vision/detections
+[pode_fsm_node-8] [INFO] [1798015996.918127665] [pode2.pode_fsm]: amcl refresh on: /pode2/request_nomotion_update every 2.0 s after 1.0 s standing
+[pode_fsm_node-8] [INFO] [1798015996.933898561] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=false
+[component_container_isolated-6] [WARN] [1798015997.917033353] [pode2.controller_server]: Parameter controller_server.verbose not found

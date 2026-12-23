@@ -1,0 +1,62 @@
+[WARN] [1798016064.487460201] [pode2.controller_server]: Parameter controller_server.verbose not found
+[WARN] [1798016340.499254006] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 6.6097 Hz.
+[WARN] [1798016358.270579756] [pode2.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[WARN] [1798016359.460251293] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=15.54 p95=15.54 max=15.54 over_slow=0 window_s=295.0 slow_ms=50.0 total_n=1
+[WARN] [1798016381.769400057] [pode2.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[WARN] [1798016381.791397954] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=111 p50=13.96 p95=24.16 max=30.16 over_slow=0 window_s=22.3 slow_ms=50.0 total_n=112
+[WARN] [1798016382.910337598] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4995 Hz.
+[WARN] [1798016383.319562672] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.0496 Hz.
+[WARN] [1798016387.297720781] [pode2.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[WARN] [1798016410.480972534] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=50 p50=13.13 p95=20.44 max=22.87 over_slow=0 window_s=28.7 slow_ms=50.0 total_n=162
+[WARN] [1798016410.560118238] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.8008 Hz.
+[WARN] [1798016411.560728387] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.8926 Hz.
+[WARN] [1798016413.621142822] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.6946 Hz.
+[WARN] [1798016414.207155451] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016414.626251515] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.3787 Hz.
+[WARN] [1798016416.679768621] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7923 Hz.
+[WARN] [1798016417.682085370] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4556 Hz.
+[WARN] [1798016443.277904193] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=171 p50=15.16 p95=21.94 max=33.24 over_slow=0 window_s=32.8 slow_ms=50.0 total_n=333
+[WARN] [1798016448.558239216] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.2610 Hz.
+[WARN] [1798016449.158763438] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.9237 Hz.
+[WARN] [1798016450.220190857] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.4556 Hz.
+[WARN] [1798016451.245758142] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.3289 Hz.
+[WARN] [1798016452.251114803] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1956 Hz.
+[WARN] [1798016453.285767171] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=191 p50=14.31 p95=24.75 max=40.70 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=524
+[WARN] [1798016547.579821401] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8241 Hz.
+[WARN] [1798016551.280313763] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=91 p50=10.19 p95=15.07 max=26.56 over_slow=0 window_s=98.0 slow_ms=50.0 total_n=615
+[WARN] [1798016552.455821300] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.3265 Hz.
+[WARN] [1798016556.437316135] [pode2.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[WARN] [1798016557.187518223] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016557.223929242] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016557.280082421] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016557.323503340] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016558.379583111] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016558.578189898] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 14.3475 Hz.
+[WARN] [1798016558.706294621] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016566.288049677] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=90 p50=18.02 p95=27.34 max=30.94 over_slow=0 window_s=15.0 slow_ms=50.0 total_n=705
+[WARN] [1798016566.291537749] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1275 Hz.
+[WARN] [1798016570.449273133] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8960 Hz.
+[WARN] [1798016574.555302959] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.0419 Hz.
+[WARN] [1798016575.617860282] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.6618 Hz.
+[WARN] [1798016576.332814146] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=201 p50=11.12 p95=15.80 max=35.57 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=906
+[WARN] [1798016576.634846396] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.0209 Hz.
+[WARN] [1798016621.625102696] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.6970 Hz.
+[WARN] [1798016624.984364926] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=13 p50=10.75 p95=18.78 max=18.78 over_slow=0 window_s=48.7 slow_ms=50.0 total_n=919
+[WARN] [1798016624.985095499] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.4310 Hz.
+[WARN] [1798016629.692072715] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3869 Hz.
+[WARN] [1798016629.755094552] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.9298 Hz.
+[WARN] [1798016635.177206584] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=158 p50=14.27 p95=22.32 max=27.46 over_slow=0 window_s=10.2 slow_ms=50.0 total_n=1077
+[WARN] [1798016635.955261891] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0505 Hz.
+[WARN] [1798016656.981652845] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=92 p50=14.69 p95=22.55 max=28.61 over_slow=0 window_s=21.8 slow_ms=50.0 total_n=1169
+[WARN] [1798016656.988439777] [pode2.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[WARN] [1798016659.039979380] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.3754 Hz.
+[WARN] [1798016659.416411837] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016659.461273524] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016659.522271192] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016659.567438575] [pode2.controller_server]: Optimizer fail to compute path
+[WARN] [1798016712.217358793] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1459 Hz.
+[WARN] [1798016712.350841170] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=88 p50=16.82 p95=29.40 max=38.67 over_slow=0 window_s=55.4 slow_ms=50.0 total_n=1257
+[WARN] [1798016787.226798540] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.6828 Hz.
+[WARN] [1798016790.181991541] [pode2.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=56 p50=10.24 p95=14.07 max=18.97 over_slow=0 window_s=77.8 slow_ms=50.0 total_n=1313
+[WARN] [1798016790.182937092] [pode2.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1170 Hz.
+[ERROR] [1798016811.878943529] [pode2.lifecycle_manager_localization]: CRITICAL FAILURE: SERVER map_server IS DOWN after not receiving a heartbeat for 4000 ms. Shutting down related nodes.
