@@ -1,0 +1,451 @@
+// ClosingGuardShim · GuardProgressChecker 시험: 가짜 안쪽 controller를 넣고 2D 장면(벽 · 사람)을 흉내 낸다.
+// 로봇 자세는 낸 명령대로 바로 움직인다(미끄럼 없음). 라이다는 실물처럼 base 뒤 1.7 cm에 거꾸로 달렸다
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+#include "geometry_msgs/msg/transform_stamped.hpp"
+#include "nav2_costmap_2d/costmap_2d_ros.hpp"
+#include "pode_closing_guard/closing_guard_shim.hpp"
+#include "pode_closing_guard/dodge.hpp"
+#include "pode_closing_guard/guard_board.hpp"
+#include "pode_closing_guard/guard_progress_checker.hpp"
+#include "rclcpp/rclcpp.hpp"
+#include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "tf2_ros/buffer.h"
+
+using pode_closing_guard::ClosingGuardShim;
+using pode_closing_guard::DodgeKind;
+using Phase = pode_closing_guard::ClosingGuardShim::Phase;
+
+namespace
+{
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kDt = 0.05;
+const std::vector<pode_closing_guard::Pt> kBody{
+  {0.040, 0.056}, {0.040, -0.056}, {-0.076, -0.056}, {-0.076, 0.056}};
+
+class FakeInner : public nav2_core::Controller
+{
+public:
+  void configure(
+    const rclcpp_lifecycle::LifecycleNode::WeakPtr &, std::string,
+    std::shared_ptr<tf2_ros::Buffer>, std::shared_ptr<nav2_costmap_2d::Costmap2DROS>) override {}
+  void cleanup() override {}
+  void activate() override {}
+  void deactivate() override {}
+  void setPlan(const nav_msgs::msg::Path &) override {++plans;}
+  geometry_msgs::msg::TwistStamped computeVelocityCommands(
+    const geometry_msgs::msg::PoseStamped &, const geometry_msgs::msg::Twist &,
+    nav2_core::GoalChecker *) override
+  {
+    ++calls;
+    geometry_msgs::msg::TwistStamped t;
+    t.twist.linear.x = v;
+    t.twist.angular.z = w;
+    return t;
+  }
+  bool cancel() override {++cancels; return true;}
+  void setSpeedLimit(const double &, const bool &) override {}
+  double v{0.12};
+  double w{0.0};
+  int calls{0};
+  int plans{0};
+  int cancels{0};
+};
+
+class TestShim : public ClosingGuardShim
+{
+public:
+  std::shared_ptr<FakeInner> fake = std::make_shared<FakeInner>();
+
+protected:
+  nav2_core::Controller::Ptr createInner(const std::string &) override {return fake;}
+};
+
+class FakeChecker : public nav2_core::ProgressChecker
+{
+public:
+  void initialize(const rclcpp_lifecycle::LifecycleNode::WeakPtr &, const std::string &) override {}
+  bool check(geometry_msgs::msg::PoseStamped &) override {++checks; return answer;}
+  void reset() override {++resets;}
+  bool answer{false};
+  int checks{0};
+  int resets{0};
+};
+
+class TestChecker : public pode_closing_guard::GuardProgressChecker
+{
+public:
+  std::shared_ptr<FakeChecker> fake = std::make_shared<FakeChecker>();
+
+protected:
+  nav2_core::ProgressChecker::Ptr createInner(const std::string &) override {return fake;}
+};
+
+struct Pose {double x, y, yaw;};
+
+Pose mul(const Pose & a, const Pose & b)
+{
+  return {a.x + std::cos(a.yaw) * b.x - std::sin(a.yaw) * b.y,
+    a.y + std::sin(a.yaw) * b.x + std::cos(a.yaw) * b.y, std::remainder(a.yaw + b.yaw, 2.0 * kPi)};
+}
+
+struct Seg {double x0, y0, x1, y1;};
+struct Circle {double x, y, r;};
+
+// 장면: 벽은 그대로, 사람은 시각과 로봇 자세에 따라 움직인다
+struct Scene
+{
+  std::vector<Seg> walls;
+  std::function<std::vector<Circle>(double t, const Pose & robot)> people;
+};
+
+struct Trace
+{
+  int steps{0};
+  double min_person_gap{9.0};
+  double min_x{9.0};
+  std::vector<double> v_out;
+  std::vector<double> w_out;
+  std::vector<Phase> phase;
+};
+
+class ShimTest : public ::testing::Test
+{
+protected:
+  static void SetUpTestSuite() {rclcpp::init(0, nullptr);}
+  static void TearDownTestSuite() {rclcpp::shutdown();}
+
+  void SetUp() override
+  {
+    static int serial = 0;
+    tag_ = std::to_string(serial++);
+    node_ = std::make_shared<rclcpp_lifecycle::LifecycleNode>("cg_test" + tag_);
+    clock_ = node_->get_clock();
+    ASSERT_EQ(rcl_enable_ros_time_override(clock_->get_clock_handle()), RCL_RET_OK);
+    setTime();
+    tf_ = std::make_shared<tf2_ros::Buffer>(clock_);
+    tf_->setUsingDedicatedThread(true);
+    costmap_ = std::make_shared<nav2_costmap_2d::Costmap2DROS>("cg_costmap" + tag_);
+    costmap_->set_parameter(rclcpp::Parameter("global_frame", std::string("odom")));
+    costmap_->set_parameter(rclcpp::Parameter("robot_base_frame", std::string("base")));
+    costmap_->set_parameter(rclcpp::Parameter("width", 4));
+    costmap_->set_parameter(rclcpp::Parameter("height", 4));
+    costmap_->set_parameter(rclcpp::Parameter("origin_x", -2.0));
+    costmap_->set_parameter(rclcpp::Parameter("origin_y", -2.0));
+    costmap_->set_parameter(rclcpp::Parameter("footprint_padding", 0.0));
+    costmap_->set_parameter(rclcpp::Parameter(
+        "footprint", std::string("[[0.04, 0.056], [0.04, -0.056], [-0.076, -0.056], [-0.076, 0.056]]")));
+    costmap_->on_configure(rclcpp_lifecycle::State());
+  }
+
+  void setTime()
+  {
+    (void)!rcl_set_ros_time_override(clock_->get_clock_handle(), static_cast<int64_t>(t_ * 1e9));
+  }
+
+  void tfSet(const std::string & a, const std::string & b, const Pose & p, double t, bool st)
+  {
+    geometry_msgs::msg::TransformStamped m;
+    m.header.frame_id = a;
+    m.child_frame_id = b;
+    m.header.stamp = rclcpp::Time(static_cast<int64_t>(t * 1e9), RCL_ROS_TIME);
+    m.transform.translation.x = p.x;
+    m.transform.translation.y = p.y;
+    m.transform.rotation.z = std::sin(0.5 * p.yaw);
+    m.transform.rotation.w = std::cos(0.5 * p.yaw);
+    tf_->setTransform(m, "test", st);
+  }
+
+  sensor_msgs::msg::LaserScan::SharedPtr scan(const Pose & robot, const Scene & sc, double t)
+  {
+    auto s = std::make_shared<sensor_msgs::msg::LaserScan>();
+    s->header.frame_id = "laser";
+    s->header.stamp = rclcpp::Time(static_cast<int64_t>(t * 1e9), RCL_ROS_TIME);
+    s->angle_min = -kPi;
+    s->angle_increment = 2.0 * kPi / 720.0;
+    s->scan_time = 0.1;
+    s->range_min = 0.02;
+    s->range_max = 12.0;
+    const Pose l = mul(robot, {-0.017, 0.0, kPi});
+    const auto people = sc.people ? sc.people(t, robot) : std::vector<Circle>{};
+    std::normal_distribution<double> noise(0.0, 0.003);
+    for (int i = 0; i < 720; ++i) {
+      const double a = l.yaw + s->angle_min + i * s->angle_increment;
+      const double dx = std::cos(a), dy = std::sin(a);
+      double best = INFINITY;
+      for (const auto & g : sc.walls) {
+        const double ex = g.x1 - g.x0, ey = g.y1 - g.y0, den = dx * ey - dy * ex;
+        if (std::abs(den) < 1e-12) {
+          continue;
+        }
+        const double r = ((g.x0 - l.x) * ey - (g.y0 - l.y) * ex) / den;
+        const double u = ((g.x0 - l.x) * dy - (g.y0 - l.y) * dx) / den;
+        if (r > 0.0 && u >= 0.0 && u <= 1.0) {
+          best = std::min(best, r);
+        }
+      }
+      for (const auto & c : people) {
+        const double fx = l.x - c.x, fy = l.y - c.y;
+        const double b = fx * dx + fy * dy;
+        const double q = fx * fx + fy * fy - c.r * c.r;
+        const double disc = b * b - q;
+        if (disc >= 0.0) {
+          const double r = -b - std::sqrt(disc);
+          if (r > 0.0) {
+            best = std::min(best, r);
+          }
+        }
+      }
+      s->ranges.push_back(std::isfinite(best) ? static_cast<float>(best + noise(rng_)) : INFINITY);
+    }
+    return s;
+  }
+
+  std::shared_ptr<TestShim> make(const std::string & mode, double after_s = 1.0)
+  {
+    const std::string n = "FollowPath.";
+    node_->declare_parameter(n + "closing_guard_inner_controller", std::string("fake::Inner"));
+    node_->declare_parameter(n + "closing_guard_mode", mode);
+    node_->declare_parameter(n + "closing_dodge_use_costmap", false);
+    node_->declare_parameter(n + "closing_dodge_after_s", after_s);
+    auto s = std::make_shared<TestShim>();
+    tfSet("base", "laser", {-0.017, 0.0, kPi}, t_, true);
+    tfSet("odom", "base", robot_, t_, false);
+    s->configure(node_, "FollowPath", tf_, costmap_);
+    s->activate();
+    return s;
+  }
+
+  // n 주기 돌린다. stop_when이 참이면 일찍 멈춘다
+  Trace drive(
+    TestShim & shim, const Scene & sc, int n,
+    const std::function<bool(const Trace &)> & stop_when = {})
+  {
+    Trace out;
+    for (int i = 0; i < n; ++i) {
+      t_ += kDt;
+      setTime();
+      robot_ = mul(robot_, {v_ * kDt, 0.0, w_ * kDt});
+      tfSet("odom", "base", robot_, t_, false);
+      if (i % 2 == 0) {
+        shim.onScan(scan(robot_, sc, t_));
+      }
+      geometry_msgs::msg::PoseStamped pose;
+      pose.header.frame_id = "odom";
+      pose.pose.position.x = robot_.x;
+      pose.pose.position.y = robot_.y;
+      pose.pose.orientation.z = std::sin(0.5 * robot_.yaw);
+      pose.pose.orientation.w = std::cos(0.5 * robot_.yaw);
+      geometry_msgs::msg::Twist vel;
+      vel.linear.x = v_;
+      vel.angular.z = w_;
+      const auto cmd = shim.computeVelocityCommands(pose, vel, nullptr);
+      v_ = cmd.twist.linear.x;
+      w_ = cmd.twist.angular.z;
+      out.v_out.push_back(v_);
+      out.w_out.push_back(w_);
+      out.phase.push_back(shim.phase());
+      out.min_x = std::min(out.min_x, robot_.x);
+      if (sc.people) {
+        for (const auto & c : sc.people(t_, robot_)) {
+          // 몸 다각형과 원 사이
+          const double cx = c.x - robot_.x, cy = c.y - robot_.y;
+          const double bx = std::cos(-robot_.yaw) * cx - std::sin(-robot_.yaw) * cy;
+          const double by = std::sin(-robot_.yaw) * cx + std::cos(-robot_.yaw) * cy;
+          out.min_person_gap = std::min(
+            out.min_person_gap, pode_closing_guard::polygon_distance(kBody, {bx, by}) - c.r);
+        }
+      }
+      ++out.steps;
+      if (stop_when && stop_when(out)) {
+        break;
+      }
+    }
+    return out;
+  }
+
+  std::string tag_;
+  rclcpp_lifecycle::LifecycleNode::SharedPtr node_;
+  rclcpp::Clock::SharedPtr clock_;
+  std::shared_ptr<tf2_ros::Buffer> tf_;
+  std::shared_ptr<nav2_costmap_2d::Costmap2DROS> costmap_;
+  std::mt19937 rng_{7};
+  double t_{100.0};
+  Pose robot_{0.0, 0.0, 0.0};
+  double v_{0.0}, w_{0.0};
+};
+
+// 폭 0.35 m 통로(y = +-0.175), x -1.5 ~ 2.5
+std::vector<Seg> corridorWalls()
+{
+  return {{-1.5, 0.175, 2.5, 0.175}, {-1.5, -0.175, 2.5, -0.175}};
+}
+
+// 앞에서 0.10 m/s로 걸어오는 사람. 로봇 중심과 stand_gap까지 오면 그 자리에 선다(한 번 서면 계속)
+std::function<std::vector<Circle>(double, const Pose &)> walker(
+  double x0, double t0, double speed, double stand_gap)
+{
+  auto stood = std::make_shared<double>(NAN);
+  auto last_x = std::make_shared<double>(x0);
+  auto last_t = std::make_shared<double>(NAN);
+  return [=](double t, const Pose & robot) {
+           if (std::isnan(*last_t)) {
+             *last_t = t;
+           }
+           if (std::isnan(*stood) && t > *last_t) {
+             const double moving = t >= t0 ? speed * (t - *last_t) : 0.0;
+             *last_x -= moving;
+             if (*last_x - robot.x <= stand_gap) {
+               *stood = *last_x;
+             }
+           }
+           *last_t = std::max(*last_t, t);
+           return std::vector<Circle>{{std::isnan(*stood) ? *last_x : *stood, 0.0, 0.04}};
+         };
+}
+}  // namespace
+
+TEST_F(ShimTest, StopModeIgnoresAWallTheRobotDrivesUpTo)
+{
+  auto shim = make("stop");
+  const Scene sc{{{0.85, -1.0, 0.85, 1.0}}, {}};  // 앞 벽: 끝에서 라이다까지 약 0.12 m
+  const auto r = drive(*shim, sc, 100);  // 5 s, 0.6 m
+  EXPECT_EQ(shim->stops(), 0);
+  EXPECT_EQ(std::count(r.phase.begin(), r.phase.end(), Phase::kIdle), r.steps);
+  EXPECT_NEAR(r.v_out.back(), 0.12, 1e-12);
+}
+
+TEST_F(ShimTest, StopModeBlocksOnlyForwardForAPersonAndGoesOnWhenItStands)
+{
+  auto shim = make("stop");
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.15, 0.20)};
+  auto r = drive(*shim, sc, 200, [&](const Trace & run) {return run.phase.back() == Phase::kStop;});
+  ASSERT_EQ(r.phase.back(), Phase::kStop);
+  EXPECT_EQ(shim->stops(), 1);
+  // 막는 동안: 전진만 0, 회전과 후진은 그대로
+  shim->fake->w = 0.5;
+  r = drive(*shim, sc, 1);
+  EXPECT_DOUBLE_EQ(r.v_out.back(), 0.0);
+  EXPECT_DOUBLE_EQ(r.w_out.back(), 0.5);
+  shim->fake->w = 0.0;
+  shim->fake->v = -0.05;
+  r = drive(*shim, sc, 1);
+  EXPECT_DOUBLE_EQ(r.v_out.back(), -0.05);
+  shim->fake->v = 0.12;
+  // 사람이 서면(다가오지 않으면) 다시 간다. stop은 비키지 않는다
+  r = drive(*shim, sc, 200, [&](const Trace & run) {return run.phase.back() == Phase::kIdle;});
+  EXPECT_EQ(r.phase.back(), Phase::kIdle);
+  EXPECT_NEAR(r.v_out.back(), 0.12, 1e-12);
+  EXPECT_EQ(shim->dodges(), 0);
+  EXPECT_GT(r.min_person_gap, 0.0);
+}
+
+TEST_F(ShimTest, DodgeModeBacksOutOfACorridorAndThenGoesOnToTheGoal)
+{
+  auto shim = make("dodge");
+  // 사람은 로봇 중심 0.16 m까지 계속 온다(몸 사이 8 cm)
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  const auto r = drive(*shim, sc, 600, [&](const Trace & run) {
+        return shim->dodges() > 0 && run.phase.back() == Phase::kIdle;
+      });
+  ASSERT_GE(shim->dodges(), 1);
+  ASSERT_TRUE(shim->lastKind().has_value());
+  EXPECT_EQ(*shim->lastKind(), DodgeKind::kBack);
+  EXPECT_EQ(r.phase.back(), Phase::kIdle);
+  // 비키는 동안 뒤로만 갔고(회전 없음), 사람과 닿지 않았다
+  bool backed = false;
+  for (size_t i = 0; i < r.v_out.size(); ++i) {
+    if (r.phase[i] == Phase::kDodge) {
+      backed = backed || r.v_out[i] < 0.0;
+      EXPECT_LE(r.v_out[i], 0.0) << i;
+    }
+  }
+  EXPECT_TRUE(backed);
+  EXPECT_GT(r.min_person_gap, 0.0);
+  // 길이 비면 안쪽 controller 명령(전진)으로 돌아간다
+  EXPECT_NEAR(r.v_out.back(), 0.12, 1e-12);
+}
+
+TEST_F(ShimTest, DodgeModeStandsWhenThereIsNoRoom)
+{
+  auto shim = make("dodge");
+  // 뒤 벽: 몸 뒤 4 cm. 사람은 로봇 중심 0.16 m까지 온다
+  Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  sc.walls.push_back({-0.116, -0.175, -0.116, 0.175});
+  // 로봇이 앞으로 가면 뒤 벽에서 멀어지므로 안쪽 명령은 0(제자리)으로 둔다
+  shim->fake->v = 0.0;
+  const auto r = drive(*shim, sc, 400, [&](const Trace &) {return shim->noRooms() > 0;});
+  EXPECT_GE(shim->noRooms(), 1);
+  EXPECT_EQ(shim->dodges(), 0);
+  for (const double v : r.v_out) {
+    EXPECT_LE(std::abs(v), 1e-12);
+  }
+  EXPECT_NE(r.phase.back(), Phase::kIdle);
+}
+
+TEST_F(ShimTest, CancelEndsTheEpisode)
+{
+  auto shim = make("stop");
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.15, 0.20)};
+  drive(*shim, sc, 200, [&](const Trace & run) {return run.phase.back() == Phase::kStop;});
+  ASSERT_EQ(shim->phase(), Phase::kStop);
+  EXPECT_TRUE(shim->cancel());
+  EXPECT_EQ(shim->phase(), Phase::kIdle);
+  EXPECT_EQ(shim->fake->cancels, 1);
+}
+
+TEST_F(ShimTest, BadModeStopsConfigure)
+{
+  node_->declare_parameter("FollowPath.closing_guard_inner_controller", std::string("fake::Inner"));
+  node_->declare_parameter("FollowPath.closing_guard_mode", std::string("wave"));
+  TestShim s;
+  EXPECT_THROW(s.configure(node_, "FollowPath", tf_, costmap_), std::runtime_error);
+}
+
+TEST_F(ShimTest, ProgressCheckerExcusesOnlyWhileTheGuardActsAndUpToTheCap)
+{
+  node_->declare_parameter(
+    "progress_checker.closing_guard_inner_progress_checker", std::string("fake::Checker"));
+  node_->declare_parameter("progress_checker.closing_guard_excuse_s", 5.0);
+  TestChecker c;
+  c.initialize(node_, "progress_checker");
+  auto & board = pode_closing_guard::GuardBoard::instance();
+  const std::string key = node_->get_fully_qualified_name();
+  geometry_msgs::msg::PoseStamped pose;
+  const auto at = [&](double t) {
+      t_ = t;
+      setTime();
+      return static_cast<int64_t>(t * 1e9);
+    };
+  // 막기가 없으면 안쪽 검사 그대로
+  EXPECT_FALSE(c.check(pose));
+  EXPECT_EQ(c.fake->checks, 1);
+  // 막는 동안: 안쪽을 되돌리고 진행 중으로 답한다
+  board.mark(key, true, at(200.0));
+  EXPECT_TRUE(c.check(pose));
+  EXPECT_EQ(c.fake->checks, 1);
+  EXPECT_GE(c.fake->resets, 1);
+  // 끝난 뒤 1 s(grace)까지 봐주고, 그 뒤는 안쪽 검사(shim은 막는 동안 주기마다 적는다)
+  board.mark(key, true, at(201.0));
+  board.mark(key, false, at(201.05));
+  at(201.5);
+  EXPECT_TRUE(c.check(pose));
+  at(202.5);
+  EXPECT_FALSE(c.check(pose));
+  EXPECT_EQ(c.fake->checks, 2);
+  // 이어진 막기가 상한(5 s)을 넘으면 더 봐주지 않는다
+  for (double t = 210.0; t <= 216.0; t += 0.5) {
+    board.mark(key, true, at(t));
+  }
+  EXPECT_FALSE(c.check(pose));
+  EXPECT_EQ(c.cappedCount(), 1);
+  board.clear(key);
+}

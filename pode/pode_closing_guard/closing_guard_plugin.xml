@@ -1,0 +1,8 @@
+<library path="pode_closing_guard_plugin">
+  <class type="pode_closing_guard::ClosingGuardShim" base_class_type="nav2_core::Controller">
+    <description>Wraps another controller: stops forward motion while the lidar sees something come closer; in dodge mode backs or steps aside into free space and then lets the inner controller go on</description>
+  </class>
+  <class type="pode_closing_guard::GuardProgressChecker" base_class_type="nav2_core::ProgressChecker">
+    <description>Wraps another progress checker and does not report a stall while ClosingGuardShim stops or dodges</description>
+  </class>
+</library>
