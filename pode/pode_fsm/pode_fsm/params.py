@@ -69,6 +69,8 @@ class FsmParams:
     early_yield_close_m: float = 0.02  # 그 사이 상대가 내 자리에 이만큼 넘게 다가와야 다가옴
     early_yield_wait_s: float = 5.0  # 서 있는 상한. 지나면 다시 가고, 막히면 지금 양보가 잇는다
     early_yield_clear_s: float = 1.0  # 상대가 앞길에서 이만큼 계속 없으면 다시 간다
+    # 다가오면 멈춤(closing_guard): 막는 동안 정체 시계를 멈추는 상한(한 정체 구간마다). 글이 없으면 쓰지 않는다
+    closing_guard_excuse_s: float = 10.0
     follow_lost_detect_s: float = 1.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 H2 기록(0이면 감지 끔)
     follow_watch_s: float = 0.0  # 수락 뒤 피드백 · 결과 없이 이만큼이면 다시 보냄(0이면 끔)
     follow_resend_max: int = 2  # 한 목표에 다시 보내기 상한

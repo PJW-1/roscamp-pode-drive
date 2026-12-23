@@ -21,6 +21,8 @@ packages=(interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config
   pode/pode_aisle_first pode/pode_pose_relay pode/pode_cmd_watchdog
   pode/pode_rpp_center pode/pode_gyro_fix
   pode/pode_scan_deskew)
+# CLOSING_GUARD용 pode_closing_guard는 커밋에 있을 때만 보낸다(옛 커밋과도 쓸 수 있게, md5_check.sh도 같다)
+git -C "$repo" cat-file -e "HEAD:pode/pode_closing_guard" 2>/dev/null && packages+=(pode/pode_closing_guard)
 kit=tools/real_pode
 # WITH_RL은 1이면 켜고, 비었거나 0이면 끈다. 그 밖의 값은 거절한다
 with_rl=${WITH_RL:-0}

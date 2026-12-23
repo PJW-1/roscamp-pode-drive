@@ -557,7 +557,7 @@ def _team_package(tmp_path, monkeypatch, peer_layer=None):
                        f"{prefix}{os.pathsep}{os.environ.get('AMENT_PREFIX_PATH', '')}")
 
 
-def _controller_server(found):
+def _controllers(found):
     controller = [node for node, _ in found][NAMES.index("controller_server")]
     return _param_files(controller)["pode1"]["controller_server"]["ros__parameters"]
 
@@ -575,14 +575,14 @@ def _given(node):
 
 def test_the_default_avoidance_package_is_the_temporary_one():
     _, found = _expand("false")
-    assert _controller_server(found)["FollowPathGoal"] == _avoidance_file()["follow_path_goal"]
+    assert _controllers(found)["FollowPathGoal"] == _avoidance_file()["follow_path_goal"]
 
 
 def test_another_avoidance_package_swaps_the_goal_controller_and_the_nodes(tmp_path, monkeypatch):
     _team_package(tmp_path, monkeypatch)
     _, found = _expand("false", avoidance_package="team_avoidance", vision_obstacles="true")
-    assert _controller_server(found)["FollowPathGoal"] == TEAM_GOAL
-    assert _controller_server(found)["FollowPath"]["plugin"], "the user's controllers stay"
+    assert _controllers(found)["FollowPathGoal"] == TEAM_GOAL
+    assert _controllers(found)["FollowPath"]["plugin"], "the user's controllers stay"
     for layer in _obstacle_layers(found).values():
         assert layer["vision"]["obstacle_max_range"] == 3.0
     [team] = [n for n, _ in found if isinstance(n, Node) and n.node_name == "/pode1/team_vision"]
@@ -600,7 +600,7 @@ def test_an_avoidance_params_file_still_wins_over_the_package(tmp_path, monkeypa
     mine.write_text(yaml.safe_dump({"follow_path_goal": {"plugin": "mine::Goal"}}),
                     encoding="utf-8")
     _, found = _expand("false", avoidance=str(mine), avoidance_package="team_avoidance")
-    assert _controller_server(found)["FollowPathGoal"] == {"plugin": "mine::Goal"}
+    assert _controllers(found)["FollowPathGoal"] == {"plugin": "mine::Goal"}
     assert "/pode1/team_vision" in [n.node_name for n, _ in found], "nodes stay the package's"
 
 
@@ -1142,6 +1142,40 @@ def test_an_rpp_center_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="rpp_center must be true or false"):
         _expand("false", rpp_center="yes")
+
+
+# ---- 다가오면 멈춤(closing_guard): 기본 끔. 켜면 앞으로 가는 controller와 진행 검사를 가장 바깥에서 감싼다 ----
+CLOSING_SHIM = "pode_closing_guard::ClosingGuardShim"
+
+
+@pytest.mark.parametrize("value", ["", "0", "off"])
+def test_closing_guard_off_values_give_todays_params(value):
+    _, plain = _expand("false")
+    _, found = _expand("false", closing_guard=value)
+    assert _controllers(found) == _controllers(plain)
+
+
+@pytest.mark.parametrize("mode", ["stop", "dodge"])
+def test_closing_guard_wraps_the_forward_controllers_outside_rpp_center(mode):
+    _, plain = _expand("false", rpp_center="true")
+    _, found = _expand("false", rpp_center="true", closing_guard=mode)
+    before, after = _controllers(plain), _controllers(found)
+    for name in ("FollowPath", "FollowPathThrough", "FollowPathGoal"):
+        inner = before[name].pop("plugin")
+        assert after[name].pop("plugin") == CLOSING_SHIM
+        assert after[name].pop("closing_guard_inner_controller") == inner
+        assert after[name].pop("closing_guard_mode") == mode
+    assert after["FollowPath"]["center_inner_controller"] == RPP
+    inner = before["progress_checker"].pop("plugin")
+    assert after["progress_checker"].pop("plugin") == "pode_closing_guard::GuardProgressChecker"
+    assert after["progress_checker"].pop("closing_guard_inner_progress_checker") == inner
+    assert after == before  # FollowPathReverse와 다른 값은 그대로
+
+
+def test_a_closing_guard_value_that_is_not_known_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="closing_guard must be one of"):
+        _expand("false", closing_guard="on")
 
 
 # ---- 자세 중계(pose_relay): 기본 끔. 켜면 중계 노드를 더하고 aisle_first가 그 토픽을 듣는다 ----

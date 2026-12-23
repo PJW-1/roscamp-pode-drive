@@ -44,6 +44,9 @@
 #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # 닿기 전 양보는 EARLY_YIELD=1 start.sh ...  (early_yield:=true, 기본 끔. 다른 로봇이 앞길 가까이에서 다가오면 낮은 쪽(청소 로봇은
 #   늘 낮음)이 닿기 전에 선다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
+# 다가오면 멈춤은 CLOSING_GUARD=stop|dodge start.sh ...  (closing_guard:=<값>, 기본 끔(비움 · 0 · off). 라이다로 다가오는 것을 보면
+#   앞으로 가는 controller의 전진만 0으로 하고, dodge는 그래도 계속 다가오면 빈 쪽으로 비킨다. pode_fsm은 그동안 정체 규칙을 쉰다.
+#   pode_closing_guard가 깔려 있어야. 청소 로봇도 받는다(FollowWall은 감싸지 않는다). NO_MOTION=1과는 함께 받지 않는다)
 # AMCL 바퀴 믿음 값은 AMCL_ALPHA=0.05 start.sh ...  (alpha1 ~ 4를 그 값으로, 0.05 ~ 0.4. 비우면 파일 값. 청소 로봇도 받는다)
 # 서 있는 동안 AMCL 다시 맞추기는 AMCL_REFRESH=1 start.sh ...  (amcl_refresh:=true, 기본 끔. 1 s 서 있으면 pode_fsm이
 #   request_nomotion_update를 2 s마다 불러 AMCL이 지금 스캔으로 다시 맞춘다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
@@ -81,6 +84,7 @@ if [ -n "$nomo" ]; then
       AMCL_REFRESH MPPI_REGEN; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
+  case ${CLOSING_GUARD:-} in ''|0|off) ;; *) echo "NO_MOTION=1 does not take CLOSING_GUARD (no Nav2, no wheels)"; exit 2 ;; esac
   if [ $# -eq 1 ]; then
     # 로봇별 기본 시작 자리: fleet_map_v7 주차 P-1~P-3 (x y yaw, dock_markers가 만든 자리)
     case $1 in
@@ -261,6 +265,13 @@ lean_on EARLY_YIELD "${EARLY_YIELD:-0}" early_yield:=true
 lean_on VISION_LINK "${VISION_LINK:-0}" vision_link:=true
 # 서 있는 동안 AMCL 다시 맞추기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on AMCL_REFRESH "${AMCL_REFRESH:-0}" amcl_refresh:=true
+# 다가오면 멈춤도 launch 인자 하나만 더한다(청소 로봇도 받는다). real_pode.launch.py가 pode_fsm에 상태 토픽을 준다
+closing=${CLOSING_GUARD:-}
+case $closing in
+  ''|0|off) closing= ;;
+  stop|dodge) lean+=" closing_guard:=$closing" ;;
+  *) echo "bad CLOSING_GUARD: use stop or dodge (or unset/0/off)"; exit 2 ;;
+esac
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
 if [ -n "$aisle" ] && [ -n "$wall" ]; then
   echo "AISLE_FIRST=1 does not take CLEANER=1 (transport robots only)"; exit 2
@@ -381,6 +392,14 @@ if [ -n "$center" ]; then
   [ -n "$rcpkg" ] || { echo "RPP_CENTER=1 needs pode_rpp_center built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select pode_rpp_center); not started. Use RPP_CENTER=0 instead"; exit 1; }
 fi
+# 다가오면 멈춤은 pode_closing_guard가 이 로봇에 빌드돼 있어야 한다(deploy.sh가 보냄). 없으면 launch 전에 멈춘다
+if [ -n "$closing" ]; then
+  cgpkg=
+  IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+  for p in "${prefixes[@]}"; do [ -f "$p/share/pode_closing_guard/package.xml" ] && cgpkg=$p; done
+  [ -n "$cgpkg" ] || { echo "CLOSING_GUARD=$closing needs pode_closing_guard built on this robot (cd ~/nav2fleet_ws &&" \
+    "colcon build --packages-select pode_closing_guard); not started. Use CLOSING_GUARD=off instead"; exit 1; }
+fi
 # CPU 줄이기용 패키지도 빌드돼 있어야 한다. 없으면 launch 전에 멈춘다
 IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
 for need in $leanpkg; do
@@ -487,6 +506,7 @@ else
   [ -z "$aisle" ] || echo "aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)"
   [ -z "$center" ] || echo "rpp center on: fixed paths keep to the middle of narrow corridors (pode_rpp_center)"
   [ -z "$imu" ] || echo "imu rec on: pinky_imu_bno055 publishes imu_raw (recording only)"
+  [ -z "$closing" ] || echo "closing guard $closing: forward driving stops for things coming closer (pode_closing_guard)"
   [ -z "$nojsp" ] || echo "no joint_state_publisher: bringup without it (wheel and caster frames are not published)"
   [ -z "$nojs" ] || echo "bringup joint_states moved to an unused name (no empty tf)"
   [ -z "$lean" ] || echo "cpu lean on:$lean"

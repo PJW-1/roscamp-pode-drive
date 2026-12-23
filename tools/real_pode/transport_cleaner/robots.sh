@@ -19,6 +19,7 @@
 #                         # IMU_REC=1이면 모든 로봇의 start.sh에 IMU_REC=1을, bag_record.sh에 BAG_IMU=1을 붙인다(IMU는 녹화만)
 #                         # POSE_HOLD=1(마지막 자세 보내기, 기본 끔)도 모든 로봇 start.sh에 붙인다
 #                         # EARLY_YIELD=1(닿기 전 양보, 기본 끔)도 모든 로봇 start.sh에 붙인다
+#                         # CLOSING_GUARD=stop|dodge(다가오면 멈춤, 기본 끔)도 모든 로봇 start.sh에 붙인다(비움 · 0 · off는 안 붙임)
 #                         # AMCL_ALPHA=0.05(AMCL alpha1 ~ 4, 0.05 ~ 0.4)는 청소 로봇까지 모든 로봇의 start.sh에 붙인다(비우면 파일 값)
 #                         # AMCL_REFRESH=1(서 있는 동안 AMCL 다시 맞추기, 기본 끔)도 모든 로봇 start.sh에 붙인다
 #                         # EKF=1(바퀴 + 자이로 EKF, 기본 끔)도 모든 로봇에 붙이고 bag에 imu_raw를 더한다(NO_JSP=1이 있어야)
@@ -115,6 +116,7 @@ nav_env() {
     [ "${!v:-}" = 1 ] && { NV+="$v=1 "; NVK+=" $v"; }
   done
   [ -z "${AMCL_ALPHA:-}" ] || { NV+="AMCL_ALPHA=$AMCL_ALPHA "; NVK+=" AMCL_ALPHA"; }
+  case ${CLOSING_GUARD:-} in stop|dodge) NV+="CLOSING_GUARD=$CLOSING_GUARD "; NVK+=" CLOSING_GUARD" ;; esac
   [ "$1" = "$CLEANER" ] && [ "${CLEANER_NAV:-}" != 1 ] && return 0
   for v in NAV_CTL NAV_PLANNER LOCAL_INFLATION KEEP_TIMED; do
     # 계획기는 운반 로봇만 바꾼다(사용자 12-20). 청소 로봇은 CLEANER_NAV=1이어도 NavFn 그대로다
@@ -296,6 +298,8 @@ case ${1:-} in
     case ${KEEPOUT_ESCAPE-} in ''|0|1) ;; *) echo "bad KEEPOUT_ESCAPE: use 0 or 1 (or unset)"; exit 2 ;; esac
     case ${RPP_CENTER-} in ''|0|1) ;; *) echo "bad RPP_CENTER: use 0 or 1 (or unset)"; exit 2 ;; esac
     case ${MPPI_REGEN-} in ''|0|1) ;; *) echo "bad MPPI_REGEN: use 0 or 1 (or unset)"; exit 2 ;; esac
+    # CLOSING_GUARD: 모든 로봇 start.sh의 다가오면 멈춤 스위치(stop · dodge만 붙인다)
+    case ${CLOSING_GUARD-} in ''|0|off|stop|dodge) ;; *) echo "bad CLOSING_GUARD: use stop or dodge (or unset/0/off)"; exit 2 ;; esac
     # NAV_PROGRESS_S: 범위는 로봇 make_params.py와 같은 함수로 본다
     [ -z "${NAV_PROGRESS_S-}" ] || python3 - "$here/.." "$NAV_PROGRESS_S" <<'PY' \
       || { echo "bad NAV_PROGRESS_S: use seconds within 2 ~ 10 (or unset)"; exit 2; }
@@ -376,7 +380,7 @@ PY
     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1, NAV_PLANNER는 빼고)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
       "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), 진행 검사 ${NAV_PROGRESS_S:-파일 값 10} s · MPPI 잡음 매 주기 ${MPPI_REGEN:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
-      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 닿기 전 양보 ${EARLY_YIELD:-0}(모든 로봇), 비전 연결 ${VISION_LINK:-0}(${VISION_OFF:+$VISION_OFF 빼고 }모든 로봇)"
+      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 닿기 전 양보 ${EARLY_YIELD:-0}(모든 로봇), 다가오면 멈춤 ${CLOSING_GUARD:-off}(모든 로봇), 비전 연결 ${VISION_LINK:-0}(${VISION_OFF:+$VISION_OFF 빼고 }모든 로봇)"
     [ "${IMU_REC:-}" != 1 ] || echo "IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)"
     echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0} AMCL_REFRESH=${AMCL_REFRESH:-0}"
     [ -z "${KEEP_TIMED-}" ] || echo "길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)"

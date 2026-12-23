@@ -168,3 +168,58 @@ def with_aisle_first(data: dict) -> dict:
 def _obstacle_layer(data: dict, costmap: str) -> dict:
     node = data.get(costmap, {}).get(costmap, {})
     return node.get("ros__parameters", {}).get("obstacle_layer", {})
+
+
+# ---- 다가오면 멈춤(closing_guard): 앞으로 가는 controller를 가장 바깥에서 감싼다 ----
+CLOSING_SHIM = "pode_closing_guard::ClosingGuardShim"
+CLOSING_CHECKER = "pode_closing_guard::GuardProgressChecker"
+CLOSING_MODES = ("stop", "dodge")
+CLOSING_OFF = ("", "0", "off")
+# 감싸지 않는 것: 후진 전용, 가장자리 FollowWall, RL(자기 막기가 있다)
+CLOSING_SKIP_NAME = "Reverse"
+CLOSING_SKIP_PLUGINS = ("pode_follow_wall::", "pode_rl_controller::")
+
+
+def closing_guard_mode(text: str) -> str | None:
+    """launch 인자 closing_guard를 읽는다. 끔이면 None, 그 밖의 모르는 값은 멈춘다."""
+    value = text.strip().lower()
+    if value in CLOSING_OFF:
+        return None
+    if value not in CLOSING_MODES:
+        raise ValueError(f"closing_guard must be one of off, stop, dodge (or empty, 0), got {text!r}")
+    return value
+
+
+def closing_guard_targets(data: dict) -> list[str]:
+    """controller_plugins 가운데 감쌀 것(앞으로 가는 것)만. 이미 감싼 것은 빼서 두 번 감싸지 않는다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    targets = []
+    for name in controllers["controller_plugins"]:
+        block = controllers[name]
+        values = [v for v in block.values() if isinstance(v, str)]
+        if (CLOSING_SKIP_NAME in name or block["plugin"] == CLOSING_SHIM
+                or any(v.startswith(CLOSING_SKIP_PLUGINS) for v in values)):
+            continue
+        targets.append(name)
+    return targets
+
+
+def with_closing_guard(data: dict, mode: str | None) -> dict:
+    """mode가 stop · dodge이면 앞으로 가는 controller와 진행 검사를 감싼다. 품은 플러그인의 값은
+    같은 이름에 그대로 두어 안쪽이 읽는다. None이면 아무것도 바꾸지 않는다.
+    다른 감싸기(rpp_center 등) 뒤에 불러 가장 바깥이 되게 한다."""
+    if mode is None:
+        return data
+    if mode not in CLOSING_MODES:
+        raise ValueError(f"closing_guard mode must be one of {CLOSING_MODES}, got {mode!r}")
+    controllers = data["controller_server"]["ros__parameters"]
+    for name in closing_guard_targets(data):
+        block = controllers[name]
+        block.update(plugin=CLOSING_SHIM, closing_guard_inner_controller=block["plugin"],
+                     closing_guard_mode=mode)
+    for name in controllers["progress_checker_plugins"]:
+        block = controllers[name]
+        if block["plugin"] != CLOSING_CHECKER:
+            block.update(plugin=CLOSING_CHECKER,
+                         closing_guard_inner_progress_checker=block["plugin"])
+    return data

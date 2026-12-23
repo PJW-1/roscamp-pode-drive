@@ -29,7 +29,7 @@ from rclpy.qos import (
 )
 from rclpy.time import Time
 from sensor_msgs.msg import BatteryState
-from std_msgs.msg import Float32, Header
+from std_msgs.msg import Float32, Header, String
 from std_srvs.srv import Empty, Trigger
 from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer, TransformException, TransformListener
@@ -128,6 +128,8 @@ class PodeFsmNode(Node):
         declare("reverse_goal_checker_id", "retreat_goal_checker")
         declare("free_heading_goal_checker_id", "free_heading_goal_checker")
         declare("progress_checker_id", "progress_checker")
+        # 다가오면 멈춤(pode_closing_guard)의 상태 글. 비우면(기본) 구독하지 않는다
+        declare("closing_guard_topic", "")
         declare("odom_topic", "odom")
         # 주면 /tf와 odom 대신 이 토픽(pode_pose_relay/PoseRelay)에서 자세와 속도를 받는다
         declare("pose_relay_topic", "")
@@ -278,6 +280,9 @@ class PodeFsmNode(Node):
             msg_type, callback = kinds[kind]
             self.create_subscription(msg_type, get("battery_topic").value, callback,
                                      qos_profile_sensor_data)
+        if get("closing_guard_topic").value:
+            self.create_subscription(String, get("closing_guard_topic").value,
+                                     self._on_closing_guard, 10, callback_group=group)
         # ---- Nav2 액션 실행기(동작 없음이면 대역), 서비스, 액션 서버 만들기 ----
         self._plan_retry = fsm_params.plan_fail_retry
         self._nm: NoMotion | None = None
@@ -500,6 +505,10 @@ class PodeFsmNode(Node):
         return super().destroy_node()
 
     # ---- 하트비트, 상대 로봇, 속도, 코스트맵, 배터리 구독 콜백 ----
+    def _on_closing_guard(self, msg: String) -> None:
+        with self._lock:
+            self._fsm.see_guard(time.monotonic(), msg.data)
+
     def _on_heartbeat(self, _msg) -> None:
         with self._lock:
             self._fsm.heartbeat(time.monotonic())
@@ -892,7 +901,8 @@ class PodeFsmNode(Node):
                                            f"#{again[-1]}")
                 self._run(cmds)
             self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
-            for text in self._fsm.take_person_logs() + self._fsm.take_peer_logs():
+            for text in (self._fsm.take_person_logs() + self._fsm.take_peer_logs()
+                         + self._fsm.take_guard_logs()):
                 self.get_logger().info(text)
             if self._nm is not None:
                 # heartbeat 끊김을 먼저 본 뒤에 끝난 대역 일을 알린다

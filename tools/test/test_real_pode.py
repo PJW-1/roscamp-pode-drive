@@ -2977,3 +2977,60 @@ def test_launch_vision_link_is_off_by_default_and_reaches_the_fsm():
     assert _declared_default("vision_link") == "false"
     assert _fsm_given()["vision_link"] == "false"
     assert _fsm_given(vision_link="true")["vision_link"] == "true"
+
+
+# ---- 다가오면 멈춤: CLOSING_GUARD=stop|dodge -> closing_guard:=<값> (기본 끔, 청소 로봇도 받음) ----
+def _closing_pkg(tmp_path):
+    share = tmp_path / "closing_prefix" / "share" / "pode_closing_guard"
+    share.mkdir(parents=True)
+    (share / "package.xml").write_text("<package/>\n")
+    return {"AMENT_PREFIX_PATH": str(tmp_path / "closing_prefix")}
+
+
+@pytest.mark.parametrize("extra, want", [
+    ({}, []), ({"CLOSING_GUARD": ""}, []), ({"CLOSING_GUARD": "0"}, []),
+    ({"CLOSING_GUARD": "off"}, []),
+    ({"CLOSING_GUARD": "stop"}, ["closing_guard:=stop"]),
+    ({"CLOSING_GUARD": "dodge"}, ["closing_guard:=dodge"]),
+    ({"CLOSING_GUARD": "dodge", "CLEANER": "1"}, ["closing_guard:=dodge"])])
+def test_start_closing_guard(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, {**_closing_pkg(tmp_path), **extra})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("closing_guard:=")] == want
+    assert ("closing guard " in run.stdout) == bool(want)
+
+
+@pytest.mark.parametrize("value", ["1", "on", "true", "STOP", "stop dodge", " stop"])
+def test_start_refuses_bad_closing_guard(tmp_path, value):
+    run, args = _start_args(tmp_path, {**_closing_pkg(tmp_path), "CLOSING_GUARD": value})
+    assert run.returncode == 2 and "bad CLOSING_GUARD" in run.stdout and args is None
+
+
+def test_start_closing_guard_needs_the_package_built(tmp_path):
+    run, args = _start_args(tmp_path, {"CLOSING_GUARD": "stop", "AMENT_PREFIX_PATH": "/nonexistent"})
+    assert run.returncode == 1 and "needs pode_closing_guard" in run.stdout, run.stdout + run.stderr
+    assert args is None
+
+
+def test_no_motion_start_refuses_closing_guard(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", CLOSING_GUARD="stop")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take CLOSING_GUARD" in run.stdout
+
+
+def test_closing_guard_goes_to_nav2_and_the_package_is_deployed_when_committed():
+    assert "closing_guard" in _constant("NAV2_ARGS")
+    deploy = (KIT / "deploy.sh").read_text(encoding="utf-8")
+    assert ('git -C "$repo" cat-file -e "HEAD:pode/pode_closing_guard" 2>/dev/null'
+            ' && packages+=(pode/pode_closing_guard)') in deploy
+    md5 = (KIT / "transport_cleaner" / "md5_check.sh").read_text(encoding="utf-8")
+    assert "pode/pode_closing_guard" in md5
+
+
+def test_launch_closing_guard_is_off_by_default_and_gives_the_fsm_its_topic_only_when_on():
+    assert _declared_default("closing_guard") == "off"
+    assert _fsm_given()["closing_guard_topic"] == ""
+    for value in ("off", "0", ""):
+        assert _fsm_given(closing_guard=value)["closing_guard_topic"] == ""
+    for value in ("stop", "dodge"):
+        assert _fsm_given(closing_guard=value)["closing_guard_topic"] == "closing_guard/state"

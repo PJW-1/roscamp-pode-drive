@@ -113,6 +113,21 @@ def sim_amcl_of(text: str) -> str:
         raise ValueError(f"sim_amcl must be {SIM_AMCL_REAL} or {SIM_AMCL_LEGACY}, got {text!r}")
     return mode
 
+
+# 다가오면 멈춤(pode_closing_guard): nav2.launch.py closing_guard 인자 값, 켜면 pode_fsm이 받는 상태 토픽
+CLOSING_OFF, CLOSING_MODES = ("", "0", "off"), ("stop", "dodge")
+CLOSING_TOPIC = "closing_guard/state"
+
+
+def closing_guard_of(text: str) -> str:
+    """closing_guard 인자를 off · stop · dodge로. 비움 · 0은 off, 그 밖이면 멈춘다(Gazebo를 띄우기 전에)."""
+    mode = text.strip().lower()
+    if mode in CLOSING_OFF:
+        return "off"
+    if mode not in CLOSING_MODES:
+        raise ValueError(f"closing_guard must be one of off, stop, dodge (or empty, 0), got {text!r}")
+    return mode
+
 # Nav2 controller 넷(pode_nav_config): 잠금 경계 경로, Retreat 경로, nav_goal(bt_navigator)용.
 THROUGH_CONTROLLER = "FollowPathThrough"
 REVERSE_CONTROLLER = "FollowPathReverse"
@@ -336,6 +351,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.REAL,
           auto_mppi: bool = True, follow_wall: bool = False, aisle_first: bool = False,
           rpp_center: bool = False, plan_keep_timed: bool = False, keepout_escape: bool = False,
+          closing_guard: str = "off",
           fsm_extra: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None,
           sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "", nav_after: dict | None = None) -> list:
@@ -357,7 +373,10 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
     goal_controller: Nav2 goal을 모는 controller 블록 이름(sim_nav_params()). 비면 pode_nav_config 기본.
     aisle_first: 통로 먼저. nav2.launch.py가 전역 장애물 층을 끄고 pode_aisle_first 노드를 띄운다(실물과 같다).
     rpp_center: 고정 경로 RPP가 좁은 통로에서 라이다로 잰 가운데로 달린다(pode_rpp_center, 실물과 같다).
+    closing_guard: off(기본) · stop · dodge. 앞으로 가는 controller를 다가오면 멈춤으로 감싸고
+      pode_fsm이 그 상태 글을 받는다(pode_closing_guard, 실물과 같다).
     """
+    closing_guard = closing_guard_of(closing_guard)
     nav = share("pode_nav_config")
     nav_max_speed = nav_speed_mps() if nav_max_speed is None else nav_max_speed
     # 시험용: AMCL 시작 자세만 amcl_offset (dx, dy, dyaw rad)만큼 옮긴다. 모델은 제자리
@@ -386,6 +405,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "rpp_center": "true" if rpp_center else "false",
                 "plan_keep_timed": "true" if plan_keep_timed else "false",
                 "keepout_escape": "true" if keepout_escape else "false",
+                "closing_guard": closing_guard,
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "bt_after_plan_keep": "true" if bt_after_plan_keep else "false",
@@ -411,6 +431,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                     "move_plan_source_topic": "plan_kept" if plan_keep else "plan"}
         if battery_topic:
             fsm_args["battery_topic"] = battery_topic
+        if closing_guard != "off":
+            fsm_args["closing_guard_topic"] = CLOSING_TOPIC
         # pode_fsm.launch.py 인자를 그대로 더한다(예: follow_watch_s)
         fsm_args.update(fsm_extra or {})
         include = IncludeLaunchDescription(

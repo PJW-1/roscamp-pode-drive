@@ -57,6 +57,9 @@ ARGS = {
     "rpp_center": ("false", "실물 RPP_CENTER. 운반 로봇만"),
     "transport_nav_after": ("", "운반 로봇만 controller 블록을 더한 뒤 덮을 yaml(실물 NAV_PROGRESS_S · MPPI_REGEN ·"
                                 " NAV_PLANNER, results/2026-12-23/closing_guard/gz/order/nav_after.py가 만든다). 비면 없음"),
+    "closing_guard": ("off", "다가오면 멈춤: off(기본, 비움 · 0도 끔) · stop · dodge. 켜면 모든 로봇(청소 로봇"
+                             " 포함)의 앞으로 가는 controller를 감싸고 pode_fsm이 그 상태를 받는다"
+                             "(pode_closing_guard, 실물 CLOSING_GUARD와 같다). 그 밖이면 멈춘다"),
     "nav_log_level": ("warn", "Nav2 노드 로그 수준"),
     "nav_composition": ("true", "로봇마다 Nav2 노드를 프로세스 하나로. false면 노드마다"
                                 "(3대면 DDS 참여자가 LOCALHOST 탐색 한도 32개를 넘는다)"),
@@ -478,6 +481,7 @@ def _start(context):
     goal_controller = launch_parts.goal_controller_of(value("goal_controller"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     cleaner_names = set(value("cleaners").split())
     plain_goal = set() if flag(value("cleaner_goal_controller"), "cleaner_goal_controller") else cleaner_names
+    closing = launch_parts.closing_guard_of(value("closing_guard"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     actions = [*launch_parts.world(flag(value("gui"), "gui"), arena.world),
                launch_parts.bridge(robots)]
     for robot, (x, y, yaw) in poses.items():
@@ -510,6 +514,7 @@ def _start(context):
                                       plan_keep_timed=timed and robot not in cleaner_names,
                                       keepout_escape=escape and robot not in cleaner_names,
                                       amcl_offset=amcl_offsets.get(robot), sim_amcl=sim_amcl,
+                                      closing_guard=closing,
                                       goal_controller="" if robot in plain_goal else goal_controller,
                                       nav_after=None if robot in cleaner_names else nav_after)
     if value("rviz") == "fleet":

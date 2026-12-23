@@ -395,3 +395,39 @@ def test_keepout_mask_file_must_exist(one, tmp_path):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     with pytest.raises(ValueError, match="keepout_mask_file"):
         run(one, layout="v7", start="O_IN", keepout_mask_file=str(tmp_path / "missing.yaml"))
+
+
+# ---- 다가오면 멈춤(closing_guard): 기본 끔, 켜면 nav2에 값과 pode_fsm에 상태 토픽 ----
+def fsm_arguments(actions) -> dict:
+    from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
+    context = launch.LaunchContext()
+
+    def text(subs):
+        return perform_substitutions(context, normalize_to_list_of_substitutions(subs))
+    found = []
+    for a in actions:
+        inner = a.get_sub_entities() if type(a).__name__ == "GroupAction" else [a]
+        found += [{text(k): text(v) for k, v in i.launch_arguments} for i in inner
+                  if type(i).__name__ == "IncludeLaunchDescription"]
+    [fsm] = [args for args in found if "horizon_cap_mps" in args]  # pode_fsm.launch.py만 받는다
+    return fsm
+
+
+def test_closing_guard_is_off_by_default_and_a_typo_stops(one, monkeypatch):
+    assert one.ARGS["closing_guard"][0] == "off"
+    default, _ = pode_call(one, monkeypatch)
+    assert default["closing_guard"] == "off"
+    for text in ("", "0", "OFF"):
+        assert pode_call(one, monkeypatch, closing_guard=text)[0]["closing_guard"] == "off"
+    assert pode_call(one, monkeypatch, closing_guard="dodge")[0]["closing_guard"] == "dodge"
+    with pytest.raises(ValueError, match="closing_guard must be one of"):
+        pode_call(one, monkeypatch, closing_guard="1")
+
+
+@pytest.mark.parametrize("mode, topic", [("off", None), ("stop", "closing_guard/state"),
+                                         ("dodge", "closing_guard/state")])
+def test_one_pode_passes_closing_guard_to_nav2_and_the_fsm(one, mode, topic):
+    need("pinky_description", "pode_nav_config", "pode_fsm")
+    actions = run(one, closing_guard=mode)
+    assert nav_arguments(actions)["closing_guard"] == mode
+    assert fsm_arguments(actions).get("closing_guard_topic") == topic

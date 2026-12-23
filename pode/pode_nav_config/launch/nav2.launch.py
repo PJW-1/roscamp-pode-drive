@@ -3,6 +3,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import launch.logging
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -33,10 +34,13 @@ from nav2_common.launch import ReplaceString, RewrittenYaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pode_nav_params import (  # noqa: E402
     MPPI,
+    closing_guard_mode,
+    closing_guard_targets,
     merge,
     tree_with_goal_controller,
     with_aisle_first,
     with_avoidance,
+    with_closing_guard,
     with_follow_wall,
     with_mppi_timed,
     with_peers,
@@ -130,8 +134,9 @@ class AvoidanceFile(Substitution):
 
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi, goal,
-                 aisle_first, center, escape):
+                 aisle_first, center, escape, closing="off"):
         super().__init__()
+        self._closing = normalize_to_list_of_substitutions(closing)
         self._goal = normalize_to_list_of_substitutions(goal)
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -169,6 +174,13 @@ class WithOverlays(Substitution):
             with_aisle_first(data)
         if perform_substitutions(context, self._center) == "true":
             with_rpp_center(data)
+        # 다가오면 멈춤은 다른 감싸기가 다 끝난 뒤에 끼워 가장 바깥이 되게 한다
+        closing = closing_guard_mode(perform_substitutions(context, self._closing))
+        if closing is not None:
+            targets = closing_guard_targets(data)
+            with_closing_guard(data, closing)
+            launch.logging.get_logger("nav2.launch").info(
+                f"closing_guard:={closing} wraps {', '.join(targets)} and the progress checker")
         # goal_controller는 이 params의 controller 목록에 있어야 한다(없으면 첫 goal에서야 실패한다)
         goal = perform_substitutions(context, self._goal).strip()
         plugins = data["controller_server"]["ros__parameters"]["controller_plugins"]
@@ -204,7 +216,8 @@ def generate_launch_description():
                                                            arg("narrow_strips"), peers_on,
                                                            wall_on, mppi_on,
                                                            arg("goal_controller"), aisle_on,
-                                                           center_on, escape_on),
+                                                           center_on, escape_on,
+                                                           arg("closing_guard")),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -453,6 +466,11 @@ def generate_launch_description():
                               description="true면 고정 경로 RPP(FollowPath · FollowPathThrough)가"
                                           " 좁은 통로에서 라이다로 잰 양쪽 벽 가운데로 달린다"
                                           "(pode_rpp_center). false면 지금과 같다"),
+        DeclareLaunchArgument("closing_guard", default_value="off",
+                              description="off(비움 · 0도 끔) · stop · dodge. 켜면 앞으로 가는"
+                                          " controller와 진행 검사를 다가오면 멈춤"
+                                          "(pode_closing_guard)으로 감싼다. 후진 · FollowWall ·"
+                                          " RL은 그대로. off면 지금과 같다"),
         DeclareLaunchArgument("pose_relay", default_value="false",
                               description="true면 자세 중계 노드(pode_pose_relay)를 띄우고"
                                           " aisle_first가 /tf 대신 pose_relay_slow를 듣는다."

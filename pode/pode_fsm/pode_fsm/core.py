@@ -12,6 +12,7 @@ from pode_fsm.commands import (
     SendPath,
 )
 from pode_fsm.geometry import Point, Polyline, Pose, joined_rest, poses_along
+from pode_fsm.guard_excuse import GuardExcuse
 from pode_fsm.local_yield import NO_PRIORITY, Peer
 from pode_fsm.nav_goal import MODE_NAV_GOAL, MODES, NavGoal, NavGoals
 from pode_fsm.nav_moves import NavGoalMoves
@@ -76,7 +77,7 @@ __all__ = [
 
 # ---- 믹스인을 묶은 PodeFsm과 내부 상태 초기화 ----
 class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, SelfRecovery,
-              ObstacleWatch, PersonMoves, PeerMoves):
+              ObstacleWatch, PersonMoves, PeerMoves, GuardExcuse):
     def __init__(self, params: FsmParams, robot_id: str = "",
                  person: PersonParams | None = None):
         self.p = params
@@ -122,6 +123,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         self._backup_unanswered: dict[int, float] = {}
         self._person_init(person)
         self._peer_init()
+        self._guard_init()
 
     # ---- Nav2 follow_path·navigate_to_pose 서버 준비 ----
     def set_nav_ready(self, ready: bool) -> None:
@@ -388,6 +390,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             g = None
         if isinstance(g, Move) and pose is not None:
             g.s = self._track(g, pose)
+        # ---- 다가오면 멈춤이 막는 동안은 아래 정체 시계를 멈춘다(closing_guard, 구간마다 상한까지) ----
+        self._guard_excuse(now, g, pose)
         # ---- goal 넘겨받기와 NavGoal 감시, 로봇단 교착 처리 ----
         if self._handing_over(g):
             cmds += self._hand_over(now, g, pose, speed)
