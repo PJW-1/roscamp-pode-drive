@@ -4,6 +4,7 @@ LLM은 부르지 않는다. 판단은 시험이 넣는 가짜 advisor(Scripted)�
 test_agent_advisor.py가 본다(그 패키지가 있을 때만).
 """
 import math
+import time
 from dataclasses import replace
 
 import numpy as np
@@ -13,6 +14,7 @@ from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery.geometry import Scene, clearance
 from fleet_core.agent_recovery.local_map import LocalMap, NearView
 from fleet_core.agent_recovery.memory import SOLVED, Memory, Record, situation_of
+from fleet_core.agent_recovery.remote import RobotAgent
 from fleet_core.agent_recovery.runner import Runner
 from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, people_near, snapshot
 from fleet_core.common.commands import CancelCmd, RelocalizeCmd, RetreatCmd
@@ -960,3 +962,71 @@ def test_open_agent_does_nothing_when_off():
     world = start()[0]
     world.traffic.open_agent()
     assert "_agent_bk" not in world.traffic.__dict__
+
+
+# ---- 판단을 로봇에서 도는 에이전트에 묻기(agent_on_robot) ----
+def robot_side(world, plan, latency=0.0):
+    """관제의 글 통로에 로봇 쪽 일꾼을 잇는다. 돌려준 사전의 cut을 켜면 로봇 쪽 글이 사라진다."""
+    link = {"cut": False, "asked": []}
+    deliver = world.traffic.agent_link(lambda robot, text: link["cut"] or link["agent"].on_message(text))
+
+    def make(gateway):
+        inner = Scripted(gateway, plan, latency)
+
+        class Far:
+            source = C.FROM_FAKE
+            close = staticmethod(lambda: None)
+
+            def decide(self, snapshot, timeout_s=None):
+                link["asked"].append(snapshot)
+                return inner.decide(snapshot)
+        return Far()
+    link["agent"] = RobotAgent("pode1", make, lambda text: link["cut"] or deliver("pode1", text))
+    link["agent"].warm()
+    end = time.monotonic() + 5.0
+    while not world.traffic._agent_book().desk.alive("pode1") and time.monotonic() < end:
+        link["agent"].hello()
+        time.sleep(0.01)
+    world.traffic._agent_book().desk.alive_s = 1e9  # 세계 시간은 벽시계보다 빨리 간다: 끊김은 cut으로만 본다
+    return link
+
+
+def test_agent_on_robot_is_empty_in_the_shipped_params():
+    assert load_params().agent_on_robot == ""
+    world, _ = start(on())
+    assert world.traffic.agent_robots() == ()
+
+
+def test_a_robot_with_its_own_agent_gets_out():
+    world, _ = start(on(agent_on_robot="pode1"))
+    link = robot_side(world, [(C.DETOUR, {})])
+    world.obstacles.append(EXPRESS_BOX)
+    try:
+        assert world.run_until(lambda: "AGENT_SOLVED" in codes(world), 200.0)
+        assert [a["robot"] for a in link["asked"]] == ["pode1"] and "AGENT_HANDOFF" not in codes(world)
+    finally:
+        world.traffic.close_agent()
+
+
+def test_the_fleet_still_checks_what_the_robot_asks_for():
+    world, _ = start(on(agent_on_robot="pode1"))
+    link = robot_side(world, [(C.BACK_UP, {"distance_m": 9.0})])
+    world.obstacles.append(EXPRESS_BOX)
+    try:
+        assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
+        assert link["asked"] and "AGENT_ACT" not in codes(world)
+    finally:
+        world.traffic.close_agent()
+
+
+def test_a_cut_link_ends_in_the_rule_recovery():
+    world, _ = start(on(agent_on_robot="pode1", agent_timeout_s=0.5))
+    link = robot_side(world, [(C.BACK_UP, {"distance_m": 0.1})] * 5)
+    link["cut"] = True
+    world.obstacles.append(EXPRESS_BOX)
+    try:
+        assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
+        assert "AGENT_ACT" not in codes(world)
+        assert world.run_until(lambda: "ZONE_MARKED_BLOCKED" in codes(world), 120.0), "the rules took over"
+    finally:
+        world.traffic.close_agent()

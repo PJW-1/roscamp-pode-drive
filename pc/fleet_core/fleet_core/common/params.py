@@ -17,7 +17,7 @@ CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_h
 AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_call_cap",
               "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s",
               "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path",
-              "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize")
+              "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
@@ -341,6 +341,9 @@ class FleetParams:
     agent_env_dir: str = ""  # .env를 찾을 폴더. 빈 글이면 관제를 띄운 폴더
     agent_rl_policy: str = ""  # RL 탈출 정책. 자리만 있다(빈 글이면 "쓸 수 없음")
     agent_relocalize: bool = True  # 위치 다시 잡기(AMCL nomotion update) 도구를 쓸 수 있다
+    # 판단을 로봇에서 도는 에이전트(pode_agent)에 묻는 운반 로봇 이름들("pode1" · "pode1 pode2"). 빈 글이면 모두 관제 PC에서.
+    # 로봇의 에이전트가 없거나 끊기면 PC 에이전트로 넘기지 않고 룰 복구가 이어받는다(agent_recovery/remote.py)
+    agent_on_robot: str = ""
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):

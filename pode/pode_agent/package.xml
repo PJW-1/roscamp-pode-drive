@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>pode_agent</name>
+  <version>0.1.0</version>
+  <description>Recovery agent that runs on one Pode: it answers the fleet's question about its own stuck robot by picking one recovery tool. It never publishes motion; every tool call goes to the fleet, which checks and executes it. Needs a Python environment with strands-agents, mcp and anthropic.</description>
+  <maintainer email="team@example.com">team-2</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>fleet_core</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

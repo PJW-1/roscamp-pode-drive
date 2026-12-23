@@ -37,17 +37,6 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
 }
 
-# 도구마다 모델이 넘기는 인자 이름(허가 열쇠 · Action.args · tried가 이 이름을 쓴다)
-TOOL_ARGS = {
-    c.BACK_UP: ("distance_m",),
-    c.MOVE_TO: ("x", "y"),
-    c.WAIT: ("seconds",),
-    c.MAKE_WAY: ("other_robot",),
-    c.RELOCALIZE: (),
-    c.RL_ESCAPE: (),
-    c.DETOUR: (),
-}
-
 _NOTE_MAX = 200
 _END_TEXT = "[fleet] decision closed"  # 관제가 끝낸 차례의 글(까닭에서 뺀다)
 
@@ -81,7 +70,7 @@ def _norm(value: Any) -> Any:
 def action_key(tool: str, args: dict | None) -> str:
     """도구와 인자를 비교용 글 하나로(모르는 인자는 뺀다)."""
     args = args or {}
-    names = TOOL_ARGS.get(tool, tuple(sorted(args)))
+    names = c.TOOL_ARGS.get(tool, tuple(sorted(args)))
     return json.dumps([tool, {n: _norm(args.get(n)) for n in names}], sort_keys=True)
 
 
@@ -91,10 +80,11 @@ class AdvisorConfig:
     effort: str = "low"  # output_config.effort. 빈 글이면 보내지 않는다
     timeout_s: float = 5.0  # decide 시작부터의 벽시계 시한
     call_cap: int = 20  # 판(Advisor 하나)의 모델 요청 수 상한
-    max_tool_calls: int = 2  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 한 번 더)
+    max_tool_calls: int = c.MAX_TOOL_CALLS  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 한 번 더)
     max_tokens: int = 1024
     fake: bool | None = None  # None = 키가 없을 때 가짜
     fake_delay_s: float = 0.0  # 가짜 모델의 인공 지연(시한 시험용)
+    base_url: str = ""  # 모델 요청을 보낼 곳(relay.py). 빈 글이면 SDK 기본. 로봇에는 진짜 키를 두지 않는다
 
 
 class Ledger:
@@ -257,7 +247,8 @@ def make_anthropic_model(config: AdvisorConfig, api_key: str) -> Model:
     # 연결은 요청마다 닫는다: strands는 판단마다 이벤트 루프를 새로 열고 닫아서, 살려 둔 연결은 닫힌 루프에 묶여 다음 요청이 바로 실패한다
     return AnthropicModel(
         client_args={"api_key": api_key, "timeout": config.timeout_s, "max_retries": 0,
-                     "default_headers": {"Connection": "close"}}, **kwargs
+                     "default_headers": {"Connection": "close"},
+                     **({"base_url": config.base_url} if config.base_url else {})}, **kwargs
     )
 
 
@@ -451,16 +442,17 @@ class Advisor:
                 return " ".join(t for t in texts if t)[:_NOTE_MAX]
         return ""
 
-    def decide(self, snapshot: dict) -> c.Decision:
-        """판단 하나. 한 번에 한 판단만 돈다(도구가 막힌 로봇을 current_robot 하나로 알기 때문). 앞 판단이
+    def decide(self, snapshot: dict, timeout_s: float | None = None) -> c.Decision:
+        """판단 하나(timeout_s를 주면 이번만 그 시한). 한 번에 한 판단만 돈다(도구가 막힌 로봇을 current_robot 하나로 알기 때문). 앞 판단이
         시한 안에 안 끝나면 기다린 만큼 시한을 쓰고, 다 쓰면 TIMEOUT."""
         t0 = time.monotonic()
-        deadline = t0 + self.config.timeout_s
+        limit = self.config.timeout_s if timeout_s is None else timeout_s
+        deadline = t0 + limit
         if self.ledger.calls_left() <= 0:
             decision = c.Decision(source=self.source, handoff=c.BUDGET, note="call cap reached")
             self.ledger.record(decision)
             return decision
-        if not self._decide_lock.acquire(timeout=self.config.timeout_s):
+        if not self._decide_lock.acquire(timeout=limit):
             decision = c.Decision(
                 source=self.source, handoff=c.TIMEOUT, note="advisor busy", latency_s=time.monotonic() - t0
             )
@@ -517,7 +509,7 @@ class Advisor:
             decision.action, decision.result = slot.action, slot.result
         elif timed_out:
             decision.handoff = c.TIMEOUT
-            decision.note = f"no accepted action within {self.config.timeout_s} s"
+            decision.note = f"no accepted action within {deadline - t0:.1f} s"
         elif "error" in box:
             exc = box["error"]
             decision.handoff = c.ERROR

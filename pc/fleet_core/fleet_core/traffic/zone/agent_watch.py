@@ -30,6 +30,7 @@ from fleet_core.agent_recovery.memory import (
     method_of,
     situation_of,
 )
+from fleet_core.agent_recovery.remote import RemoteDesk, Routed
 from fleet_core.agent_recovery.runner import Runner
 from fleet_core.agent_recovery.view import (
     Frame,
@@ -113,6 +114,7 @@ class AgentBook:
     rest: dict = field(default_factory=dict)  # 이름 -> 이 시각까지 다시 맡지 않음
     fails: dict = field(default_factory=dict)  # 이름 -> 마지막 실패 사유
     runner: Runner | None = None
+    desk: RemoteDesk | None = None  # 로봇에서 도는 에이전트에 묻는 창구(agent_on_robot)
     memory: Memory | None = None
     run_id: str = ""
     tracks: dict = field(default_factory=dict)  # 로봇 -> (받은 시각, vision/tracks 사전)
@@ -138,7 +140,20 @@ class AgentWatch:
         book = self._agent_book()
         if book.runner is None:
             book.runner = Runner(self._agent_factory(), sync=self.params.agent_sync)
+            if self.agent_robots():
+                book.desk = RemoteDesk(book.runner.dispatch, self.params.agent_timeout_s)
         return book.runner
+
+    def agent_robots(self) -> tuple[str, ...]:
+        """자기 안의 에이전트에 묻는 로봇 이름들(agent_on_robot). 끄면 빈 튜플."""
+        return tuple(self.params.agent_on_robot.replace(",", " ").split()) if self._agent_on() else ()
+
+    def agent_link(self, send):
+        """관제 노드가 부른다: send(로봇, 글)로 보내고, 로봇에서 온 글은 돌려준 deliver(로봇, 글)에 넣는다."""
+        self._agent_runner()
+        desk = self._agent_book().desk
+        desk.send = send
+        return desk.deliver
 
     def _agent_factory(self):
         p = self.params
@@ -149,7 +164,14 @@ class AgentWatch:
                                    timeout_s=p.agent_timeout_s, call_cap=p.agent_call_cap,
                                    fake=True if p.agent_fake else None)
             return Advisor(config, dispatch, p.agent_env_dir or os.getcwd())
-        return make
+
+        def route(dispatch):
+            names = self.agent_robots()
+            routed = Routed(names, self._agent_book().desk, lambda: make(dispatch))
+            if any(n not in names and n not in self._cleaners for n in self.robots):
+                routed.warm_local()  # 관제 PC에 묻는 로봇도 있다: 첫 판단이 띄우는 시간에 걸리지 않게
+            return routed
+        return route if self.agent_robots() else make
 
     def _agent_holds(self, m) -> bool:
         if not self._agent_on():

@@ -116,7 +116,7 @@ def test_order_report_keeps_the_team_0_6_text():
 def test_the_contract_is_version_1_11():
     import yaml
     # 따옴표로 써야 글자 "1.11"로 읽힌다(1.10은 따옴표가 없으면 수 1.1)
-    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.11"
+    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.12"
 
 
 # ---- 계약 1.11: 에이전트 복구 — 로봇마다 물체 추적(기본 꺼짐) · AMCL 위치 다시 잡기(실물 · Gazebo만) ----
@@ -126,6 +126,14 @@ def test_contract_1_11_adds_vision_tracks_and_amcl_relocalize_left_out_of_the_fa
     names = {f"/{p}/{n}" for p in ("pode1", "pode2", "pode3")
              for n in ("vision/tracks", "request_nomotion_update")}
     assert names <= real and not names & fake
+
+
+# ---- 계약 1.12: 로봇에서 도는 복구 에이전트와 오가는 글(기본 꺼짐) ----
+def test_contract_1_12_adds_the_agent_link_left_out_of_the_fake_check(contract):
+    fake = {e.name for e in contract.expanded(include_real_only=False)}
+    names = {f"/{p}/agent/{way}" for p in ("pode1", "pode2", "pode3") for way in ("down", "up")}
+    assert names <= {e.name for e in contract.expanded(include_real_only=True)} and not names & fake
+    assert contract.qos("agent_up") == contract.qos("agent_down") == contract.qos("move_plan")
 
 
 # ---- 계약 1.7: 개발자 강제 종료 · 수동 출고 완료 명령, 사건 코드 ----

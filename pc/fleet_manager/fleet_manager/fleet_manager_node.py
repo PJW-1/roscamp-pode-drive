@@ -278,6 +278,20 @@ class FleetManagerNode(Node):
         if open_agent is not None:
             open_agent()  # agent_recovery 에이전트를 미리 띄운다(첫 판단이 띄우는 시간에 걸리지 않게). 끄면 할 일 없음
 
+    # ---- 로봇에서 도는 복구 에이전트(agent_on_robot, 기본 빈 글)와의 글 통로 ----
+    def _link_robot_agents(self, name) -> None:
+        robots = getattr(self.core.traffic, "agent_robots", tuple)()
+        if not robots:
+            return
+        unknown = sorted(set(robots) - set(self._transports))
+        if unknown:
+            raise ValueError(f"agent_on_robot: not transport robots {unknown}")
+        pubs = {r: self.create_publisher(String, name("agent_down", pode=r), self._qos("agent_down")) for r in robots}
+        deliver = self.core.traffic.agent_link(lambda r, text: pubs[r].publish(String(data=text)))
+        for robot in robots:  # deliver는 글을 판단 일꾼의 줄에 넣기만 한다(코어 상태를 만지지 않음)
+            self.create_subscription(String, name("agent_up", pode=robot), lambda msg, r=robot: deliver(r, msg.data),
+                                     self._qos("agent_up"), callback_group=self._inbox_group)
+
     def destroy_node(self) -> None:
         close_agent = getattr(self.core.traffic, "close_agent", None)
         if close_agent is not None:
@@ -311,6 +325,7 @@ class FleetManagerNode(Node):
             OrderBoard, name("order_board"), partial(self._post, self._on_order_board),
             self._qos("order_board"), callback_group=inbox)
         self._transports = [r for r in robots if r not in self.core.cleaners]  # 운반 Pode (청소 로봇 뺌)
+        self._link_robot_agents(name)
         self._move = {}
         self._dock = {}
         self._retreat = {}

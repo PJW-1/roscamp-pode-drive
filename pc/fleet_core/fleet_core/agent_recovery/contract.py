@@ -16,6 +16,10 @@ RELOCALIZE = "relocalize"  # 위치 다시 잡기
 RL_ESCAPE = "rl_escape"  # RL 탈출 정책(정책이 없으면 "쓸 수 없음")
 DETOUR = "detour"  # 이 길을 막힌 것으로 두고 다른 길로(관제 룰의 막힘 표시를 지금 쓴다)
 TOOLS = (BACK_UP, MOVE_TO, WAIT, MAKE_WAY, RELOCALIZE, RL_ESCAPE, DETOUR)
+# 도구마다 받는 인자 이름(Action.args · tried · 로봇과의 글이 이 이름을 쓴다)
+TOOL_ARGS = {BACK_UP: ("distance_m",), MOVE_TO: ("x", "y"), WAIT: ("seconds",), MAKE_WAY: ("other_robot",),
+             RELOCALIZE: (), RL_ESCAPE: (), DETOUR: ()}
+MAX_TOOL_CALLS = 2  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 한 번 더)
 
 # ---- 도구 값의 범위(관제가 다시 검사한다. 넘으면 거절) ----
 BACK_UP_MIN_M, BACK_UP_MAX_M = 0.03, 0.15  # pode_fsm backup_max_m 0.15와 같은 상한

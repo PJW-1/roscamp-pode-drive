@@ -1,0 +1,20 @@
+from glob import glob
+
+from setuptools import setup
+
+PACKAGE = "pode_agent"
+
+setup(
+    name=PACKAGE,
+    version="0.1.0",
+    packages=[PACKAGE],
+    data_files=[
+        ("share/ament_index/resource_index/packages", [f"resource/{PACKAGE}"]),
+        (f"share/{PACKAGE}", ["package.xml"]),
+        (f"share/{PACKAGE}/launch", glob("launch/*.launch.py")),
+    ],
+    install_requires=["setuptools"],
+    tests_require=["pytest"],
+    zip_safe=True,
+    entry_points={"console_scripts": [f"agent_node = {PACKAGE}.agent_node:main"]},
+)
