@@ -283,12 +283,13 @@ python -m pytest learning/isaac_ros2 -p no:cacheprovider
 
 ```bash
 git archive -o C:/Users/pjw/agent_src.tar 21068314b
-# WSL: 새 폴더에 tar로 풀고, patch -p1 < results/2026-12-22/agent_gz/sim.patch, source .../wt/w6_env.sh 뒤
+git show e7adae582:pc/fleet_core/fleet_core/agent_recovery/advisor.py > C:/Users/pjw/advisor.py  # 없으면 두 번째 판단부터 연결 오류
+# WSL: 새 폴더에 tar로 풀고, patch -p1 < results/2026-12-22/agent_gz/sim.patch, advisor.py를 pc/fleet_core/fleet_core/agent_recovery/에 덮어쓰고, source .../wt/w6_env.sh 뒤
 colcon build --executor sequential --packages-up-to fleet_gz_sim fake_robots fleet_manager pode_fsm pode_nav_config pode_plan_keep pode_scan_filter pode_avoidance pode_follow_wall pode_rpp_center
-echo "21068314b+sim.patch(877e00a9af)" > install/.built_head
+echo "21068314b+sim.patch(877e00a9af)+e7adae582" > install/.built_head
 ```
 
-- 12-23부터 이 빌드에는 e7adae582의 `advisor.py`(요청마다 연결을 닫음)를 더 얹고 `fleet_core`만 다시 빌드했다. 빌드 이름은 `21068314b+sim.patch(877e00a9af)+e7adae582`다.
+- e7adae582의 `advisor.py`(요청마다 연결을 닫음)는 12-23에 더한 것이다. 그 전 판의 빌드 이름은 `21068314b+sim.patch(877e00a9af)`다.
 - 그 커밋의 지도는 우리 것과 도크 마커, 그 둘레 지점(W_F가 1 cm), 구역 하나가 다르다. 벽 · 진열대 · 경기장 크기는 같아 Isaac의 상자와 닿음 판정은 그대로 쓴다.
 - 운반 로봇의 계획기(Smac 2D)와 진행 검사(3 s)는 실물 키트 값에서 뽑아 덮는다. 다른 Nav2 값은 fleet_2와 같고, 실물의 나머지 스위치(목표 controller A3g, `EARLY_YIELD` 따위)는 켜지 않는다.
 - 에이전트를 켜는 관제 값은 `agent_recovery`, `agent_fake`, `agent_run_id`, `agent_memory_path`, `agent_env_dir`이다(`fleet.launch.py`가 결과 폴더에 사본을 만든다). 기억은 판마다 빈 채로 시작한다.
