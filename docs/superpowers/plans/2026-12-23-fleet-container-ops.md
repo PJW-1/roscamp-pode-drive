@@ -81,7 +81,7 @@ MOCK_ACTIONS: dict[str, tuple[str, ...]]         # 키 DEVICE_KEYS. podeN → (/
 DEVICE_LABELS = {"pode1": "Pode1", "pode2": "Pode2", "pode3": "Pode3", "phody": "Phody", "phony": "Phony"}
 ```
 
-- [ ] **Step 1: 실패하는 시험**
+- [x] **Step 1: 실패하는 시험**
 
 ```python
 def test_launch_args_mixed_podes():
@@ -96,10 +96,10 @@ def test_choice_notes_any_real_pode(): Pode 하나라도 실물이면 ["실물 P
 def test_real_devices_order(): Choice(pode3_mock=False, phony_mock=False).real_devices() == ["pode3", "phony"]
 ```
 
-- [ ] **Step 2: 실패 확인** — Run: `PYTHONPATH=tools/run python -m pytest tools/run/test -q` Expected: 새 시험 FAIL(`pode1_mock` 없음)
-- [ ] **Step 3: 구현** — 위 Interfaces대로. 저장 파일 칸은 `pode1` · `pode2` · `pode3`(값 `mock` · `real`), 옛 `pode`는 새 칸이 없을 때만 그 값으로. 실행 창은 `DEVICES`를 다섯 줄(`Pode1` · `Pode2` · `Pode3` · `Phody` · `Phony`)로, 서버 칸 · 상태 줄의 `grid` 행 번호를 그만큼 내림.
-- [ ] **Step 4: 통과 확인** — 공통 pytest 둘 다 PASS(ROS 없는 셸에서도). `ruff check tools/run tools/ops` 깨끗
-- [ ] **Step 5: 커밋** — `feat(fleet-launcher): Pode 대수별 실물/목업 선택(사용자 12-23)`
+- [x] **Step 2: 실패 확인** — Run: `PYTHONPATH=tools/run python -m pytest tools/run/test -q` Expected: 새 시험 FAIL(`pode1_mock` 없음)
+- [x] **Step 3: 구현** — 위 Interfaces대로. 저장 파일 칸은 `pode1` · `pode2` · `pode3`(값 `mock` · `real`), 옛 `pode`는 새 칸이 없을 때만 그 값으로. 실행 창은 `DEVICES`를 다섯 줄(`Pode1` · `Pode2` · `Pode3` · `Phody` · `Phony`)로, 서버 칸 · 상태 줄의 `grid` 행 번호를 그만큼 내림.
+- [x] **Step 4: 통과 확인** — 공통 pytest 둘 다 PASS(ROS 없는 셸에서도). `ruff check tools/run tools/ops` 깨끗
+- [x] **Step 5: 커밋** — `feat(fleet-launcher): Pode 대수별 실물/목업 선택(사용자 12-23)`
 
 ### Task 2: 이미지 · compose · entrypoint (`docker/fleet/`)
 
@@ -112,11 +112,11 @@ def test_real_devices_order(): Choice(pode3_mock=False, phony_mock=False).real_d
   - entrypoint 첫 인자: `fleet` | `central` | `check`. 서비스 `fleet`의 `command: ["fleet"]`, `central`의 `command: ["central"]`.
   - `check` 출력: 노드 목록, 한 줄 `---SERVICES---`, 서비스 목록(`fleet_launcher_sys.SPLIT`과 같은 글). 종료 코드 0이 아니면 실패.
 
-- [ ] **Step 1: Dockerfile** — 브리지 Dockerfile과 같은 층 순서. `package.xml` 먼저: `interfaces/fleet_interfaces pc/fleet_core pc/fleet_manager pc/estop pc/central sim/fake_robots pode/pode_fsm <pode_nav_config 경로> <pode_dock 경로> bringup/iponic_bringup`(경로는 `git ls-files '*package.xml'`로 확인해 적음), rosdep(`-t buildtool -t build -t exec`), `pc/requirements.txt`에서 이 패키지가 import하는 것만 venv에, 의존 순서대로 `colcon build --packages-select`(symlink 없이), `tools/net/net_ds.sh` · `docker/fleet/entrypoint.sh` 복사, `ENV IPONIC_REPO=/opt/iponic`, `IPONIC_GIT_REV` 빌드 뒤 층, `ENTRYPOINT`.
-- [ ] **Step 2: compose.yaml** — `name: iponic-fleet`, 서비스 `fleet` · `central`, 같은 `build`/`image: iponic/fleet:dev`, Global Constraints의 실행 설정, `environment`는 위 칸 + `HOME: /tmp/home`, `ROS_LOG_DIR: /tmp/home/.ros/log`, 볼륨 `${HOME}/.ros:/tmp/home/.ros`, `${HOME}/iponic_logs/comm:/tmp/home/iponic_logs/comm`. `stop_grace_period`는 `fleet` 20s, `central` 15s(설계 12장 빌더 몫, 실행 창 정지 20초에 맞춤).
-- [ ] **Step 3: entrypoint.sh** — `set -euo pipefail`. `source /opt/ros/jazzy/setup.bash`, `install/setup.bash`. 망: `IPONIC_NET=local`이면 `FLEET_DOMAIN_ID=$IPONIC_MY_DOMAIN FLEET_LOCAL=1 source tools/net/net_ds.sh`, `real`이면 `FLEET_DS=$IPONIC_FLEET_DS FLEET_DOMAIN_ID=${IPONIC_FLEET_DOMAIN_ID:-6} source …`, 그 밖이면 "IPONIC_NET이 local · real이 아닙니다"로 끝냄(브리지 entrypoint와 같은 문구 꼴). 첫 줄 알림 `주행 관제 컨테이너: <모드>, 도메인 $ROS_DOMAIN_ID, 서버 …, 커밋 $IPONIC_GIT_REV`. 모드별 `exec`: `fleet` → `ros2 launch iponic_bringup estop_it.launch.py fake_robots:="$IPONIC_FAKE_ROBOTS" fake_arms:="$IPONIC_FAKE_ARMS"`, `central` → `ros2 run central central`, `check` → `fleet_launcher_sys.Probe.network`의 두 목록 명령(`--no-daemon --spin-time 4`, 숨은 서비스 포함)과 `---SERVICES---` 출력.
-- [ ] **Step 4: 확인** — Run: `docker compose -f docker/fleet/compose.yaml config -q` (필요한 환경 값을 가짜로 넣고) → 오류 없음. `IPONIC_UID=$(id -u) IPONIC_GID=$(id -g) docker compose -f docker/fleet/compose.yaml build` → 성공, 걸린 시간 기록. `docker run --rm --entrypoint bash iponic/fleet:dev -c 'source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 pkg list'`에 Step 1 패키지가 모두 보임.
-- [ ] **Step 5: 커밋** — `feat(fleet-docker): 주행 관제 · central 이미지와 compose(사용자 12-23)`
+- [x] **Step 1: Dockerfile** — 브리지 Dockerfile과 같은 층 순서. `package.xml` 먼저: `interfaces/fleet_interfaces pc/fleet_core pc/fleet_manager pc/estop pc/central sim/fake_robots pode/pode_fsm <pode_nav_config 경로> <pode_dock 경로> bringup/iponic_bringup`(경로는 `git ls-files '*package.xml'`로 확인해 적음), rosdep(`-t buildtool -t build -t exec`), `pc/requirements.txt`에서 이 패키지가 import하는 것만 venv에, 의존 순서대로 `colcon build --packages-select`(symlink 없이), `tools/net/net_ds.sh` · `docker/fleet/entrypoint.sh` 복사, `ENV IPONIC_REPO=/opt/iponic`, `IPONIC_GIT_REV` 빌드 뒤 층, `ENTRYPOINT`.
+- [x] **Step 2: compose.yaml** — `name: iponic-fleet`, 서비스 `fleet` · `central`, 같은 `build`/`image: iponic/fleet:dev`, Global Constraints의 실행 설정, `environment`는 위 칸 + `HOME: /tmp/home`, `ROS_LOG_DIR: /tmp/home/.ros/log`, 볼륨 `${HOME}/.ros:/tmp/home/.ros`, `${HOME}/iponic_logs/comm:/tmp/home/iponic_logs/comm`. `stop_grace_period`는 `fleet` 20s, `central` 15s(설계 12장 빌더 몫, 실행 창 정지 20초에 맞춤).
+- [x] **Step 3: entrypoint.sh** — `set -euo pipefail`. `source /opt/ros/jazzy/setup.bash`, `install/setup.bash`. 망: `IPONIC_NET=local`이면 `FLEET_DOMAIN_ID=$IPONIC_MY_DOMAIN FLEET_LOCAL=1 source tools/net/net_ds.sh`, `real`이면 `FLEET_DS=$IPONIC_FLEET_DS FLEET_DOMAIN_ID=${IPONIC_FLEET_DOMAIN_ID:-6} source …`, 그 밖이면 "IPONIC_NET이 local · real이 아닙니다"로 끝냄(브리지 entrypoint와 같은 문구 꼴). 첫 줄 알림 `주행 관제 컨테이너: <모드>, 도메인 $ROS_DOMAIN_ID, 서버 …, 커밋 $IPONIC_GIT_REV`. 모드별 `exec`: `fleet` → `ros2 launch iponic_bringup estop_it.launch.py fake_robots:="$IPONIC_FAKE_ROBOTS" fake_arms:="$IPONIC_FAKE_ARMS"`, `central` → `ros2 run central central`, `check` → `fleet_launcher_sys.Probe.network`의 두 목록 명령(`--no-daemon --spin-time 4`, 숨은 서비스 포함)과 `---SERVICES---` 출력.
+- [x] **Step 4: 확인** — Run: `docker compose -f docker/fleet/compose.yaml config -q` (필요한 환경 값을 가짜로 넣고) → 오류 없음. `IPONIC_UID=$(id -u) IPONIC_GID=$(id -g) docker compose -f docker/fleet/compose.yaml build` → 성공, 걸린 시간 기록. `docker run --rm --entrypoint bash iponic/fleet:dev -c 'source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 pkg list'`에 Step 1 패키지가 모두 보임.
+- [x] **Step 5: 커밋** — `feat(fleet-docker): 주행 관제 · central 이미지와 compose(사용자 12-23)`
 
 ### Task 3: `tools/run/fleet_docker.sh` · 셸 시험
 
@@ -138,7 +138,7 @@ fleet_docker.sh logs <fleet|central> [-f]
   - 함수 접두사 `fd_`, 파싱 결과 변수 `FD_NET` · `FD_ACTION` · `FD_SERVICE` · `FD_DETACH` · `FD_FAKE_ROBOTS` · `FD_FAKE_ARMS` · `FD_CONFIRMED_REAL_DEVICES`(시작값 0, 바깥 환경 무시).
   - `--fake-robots` 기본 `"pode1 pode2 pode3"`, `--fake-arms` 기본 `"arm_left arm_right arm_ship"`(모두 목업).
 
-- [ ] **Step 1: 실패하는 셸 시험** — 브리지 시험의 `t_eq` · `t_has` · `bd_call` 도우미 꼴을 따름(`fd_call`). 고정할 것:
+- [x] **Step 1: 실패하는 셸 시험** — 브리지 시험의 `t_eq` · `t_has` · `bd_call` 도우미 꼴을 따름(`fd_call`). 고정할 것:
   - 파싱: `local up fleet -d` → `local|up|fleet|1|pode1 pode2 pode3|arm_left arm_right arm_ship|0`, `real up fleet --fake-robots "pode2" --fake-arms none --confirmed-real-devices` → `real|up|fleet|0|pode2|none|1`, `local up central` → 서비스 central, `down central`, `logs fleet -f`, `real check`.
   - 거절(쓰는 법 오류, 종료 2): 서비스 없음, `up central --fake-robots pode1`, `--fake-robots "pode4"`, `--fake-robots "pode1 pode1"`, `--fake-arms "arm_left"`(오른쪽 없이), `--confirmed-real-devices` 두 번, `--confirmed-real-devices=1`.
   - `t_fake_robots_rejects_injection`: `--fake-robots 'pode1;rm -rf /'` · `'$(id)'` → 종료 2, compose 안 불림.
@@ -146,10 +146,10 @@ fleet_docker.sh logs <fleet|central> [-f]
   - 실물 장치 확인: 실물이 있고 터미널 아님 · 인자 없음 → 종료 1 "실물 장치를 움직입니다: Pode1 … 터미널에서 실행하거나 운영 화면에서 켜세요", 인자 있음 → 알림 줄 + `(--confirmed-real-devices 인자로 확인함)` 후 compose 부름, 바깥 `FD_CONFIRMED_REAL_DEVICES=1`로는 안 됨, 실물이 없으면 인자가 있어도 질문 · 알림 없음.
   - `real`인데 `FLEET_DS` 없음 · 모양 틀림 → 종료 1. `local`인데 `IPONIC_MY_DOMAIN` 없음 · `6` → 종료 1.
   - compose 호출 모양(가짜 `docker`): `up fleet -d` → `docker compose -f …/docker/fleet/compose.yaml up --build -d fleet`, 환경에 `IPONIC_FAKE_ROBOTS` · `IPONIC_FAKE_ARMS` · `IPONIC_NET` · `IPONIC_FLEET_DS`. `down central` → `stop central` 다음 `rm -f central`(다른 서비스 안 건드림, `down` 안 씀). `check` → `run --rm --build fleet check`.
-- [ ] **Step 2: 실패 확인** — Run: `bash docker/fleet/test_fleet_docker.sh` Expected: 스크립트 없음으로 FAIL
-- [ ] **Step 3: 구현** — `bridge_docker.sh`의 구조(루트 찾기, docker 확인, uid/gid, `IPONIC_GIT_REV`, 신호 처리, `-d` 아닐 때 기다리기)를 따름. 실물 장치 = 기본 전체 목록에서 `--fake-robots` · `--fake-arms`에 빠진 장치. 이름 표시는 `Pode1` · `Pode2` · `Pode3` · `작업셀 팔(Phody)` · `출고 팔(Phony)`.
-- [ ] **Step 4: 통과 확인** — 셸 시험 둘(fleet · bridge) 실패 0
-- [ ] **Step 5: 커밋** — `feat(fleet-docker): fleet_docker.sh — 켜기 · 끄기 · 망 검사, 실물 장치 확인 인자`
+- [x] **Step 2: 실패 확인** — Run: `bash docker/fleet/test_fleet_docker.sh` Expected: 스크립트 없음으로 FAIL
+- [x] **Step 3: 구현** — `bridge_docker.sh`의 구조(루트 찾기, docker 확인, uid/gid, `IPONIC_GIT_REV`, 신호 처리, `-d` 아닐 때 기다리기)를 따름. 실물 장치 = 기본 전체 목록에서 `--fake-robots` · `--fake-arms`에 빠진 장치. 이름 표시는 `Pode1` · `Pode2` · `Pode3` · `작업셀 팔(Phody)` · `출고 팔(Phony)`.
+- [x] **Step 4: 통과 확인** — 셸 시험 둘(fleet · bridge) 실패 0
+- [x] **Step 5: 커밋** — `feat(fleet-docker): fleet_docker.sh — 켜기 · 끄기 · 망 검사, 실물 장치 확인 인자`
 
 ### Task 4: `ops_core` — 새 조작 · 상태 · 막는 조건
 
@@ -193,7 +193,7 @@ def start_notes(a: Action, s: OpsState) -> list[str]   # 막지 않는 알림(�
   - `history_record`: 칸에 `server` · `devices`(없으면 `None`) 더함.
   - `state_json`: `central`, `ds.locked` 더함.
 
-- [ ] **Step 1: 실패하는 시험** — `st()` 도우미에 `central` · `fleet_net` · `fleet_server` · `bridge_server` · `ds_locked` 칸을 더함. 고정할 것:
+- [x] **Step 1: 실패하는 시험** — `st()` 도우미에 `central` · `fleet_net` · `fleet_server` · `bridge_server` · `ds_locked` 칸을 더함. 고정할 것:
 
 ```python
 def test_parse_fleet_start(): {"target":"fleet","verb":"start","net":"real","server":"10.0.0.5:11811","devices":{...5키...}} → Action(..., server="10.0.0.5:11811", devices=(("pode1","mock"),…))
@@ -224,10 +224,10 @@ def test_history_record_fields(): set(rec) == {"at","user","target","verb","net"
 def test_state_json_central_and_lock(): rec["central"]["health"] == "꺼짐", rec["ds"]["locked"] is False
 ```
   - 기존 `test_history_record_has_no_env` · `test_bridge_real_*`는 새 칸에 맞춰 고침(브리지 real은 `server` 필수).
-- [ ] **Step 2: 실패 확인** — 공통 ops pytest, 새 시험 FAIL
-- [ ] **Step 3: 구현** — 막는 순서: 이미 켜짐 → 확인 불가 → 외부 실행(그 까닭 하나만) → 그 밖을 쌓아 모두(포트, 망 · 도메인, `local` 실물, 같은 망). 같은 망 글의 망 이름은 "개인 망" · "실물 망 <주소>". 확인 질문은 까닭이 없을 때만. `real` 디스커버리 TCP 응답과 망 검사는 여기서 하지 않음(입출력, Task 5 · 6).
-- [ ] **Step 4: 통과 확인** — PASS, ruff 깨끗
-- [ ] **Step 5: 커밋** — `feat(ops): 주행 관제 · central 조작 판단 — 장치 선택 · 같은 망 · 끄기 조건`
+- [x] **Step 2: 실패 확인** — 공통 ops pytest, 새 시험 FAIL
+- [x] **Step 3: 구현** — 막는 순서: 이미 켜짐 → 확인 불가 → 외부 실행(그 까닭 하나만) → 그 밖을 쌓아 모두(포트, 망 · 도메인, `local` 실물, 같은 망). 같은 망 글의 망 이름은 "개인 망" · "실물 망 <주소>". 확인 질문은 까닭이 없을 때만. `real` 디스커버리 TCP 응답과 망 검사는 여기서 하지 않음(입출력, Task 5 · 6).
+- [x] **Step 4: 통과 확인** — PASS, ruff 깨끗
+- [x] **Step 5: 커밋** — `feat(ops): 주행 관제 · central 조작 판단 — 장치 선택 · 같은 망 · 끄기 조건`
 
 ### Task 5: `ops_sys` — 컨테이너 상태 · 망 검사 · 명령
 
@@ -254,7 +254,7 @@ class OpsProbe:
   - `network_blockers`: `fleet_docker.sh real check`를 `FLEET_DS=a.server`로 부름(시간 한도 900초, 첫 빌드 포함). 실패 · 시간 초과 → `[NET_ERROR 꼴 글]`. 주행 관제: `network_verdict(nodes, services, choice_of(a))`의 막는 까닭. central: 노드 `/central`이 보이면 `["망에 이미 주문 처리(central)가 떠 있습니다(다른 PC일 수 있음). 먼저 그쪽을 끄세요"]`.
   - `run_action` 명령: 설계 6-1 표 그대로. 환경은 `env` 복사본에 `real`이면 `FLEET_DS=a.server`를 더함(다른 값은 더하거나 빼지 않음). 주행 관제 켜기가 성공하면 `save_settings(home/SETTINGS_REL, choice_of(a))`. 시간 한도 900초.
 
-- [ ] **Step 1: 실패하는 시험** — 기존 가짜 실행기 · 가짜 /proc 도우미에 컨테이너 inspect 답을 더함. 고정할 것:
+- [x] **Step 1: 실패하는 시험** — 기존 가짜 실행기 · 가짜 /proc 도우미에 컨테이너 inspect 답을 더함. 고정할 것:
 
 ```python
 def test_fleet_container_on(): inspect running|Pid 700|…, /proc에 700 자손 fleet_manager_node · estop_node → fleet.status "켜짐", net/server/running 읽힘
@@ -275,10 +275,10 @@ def test_run_central_start_and_stop(): [fd,"local","up","central","-d"], [fd,"do
 def test_run_bridge_real_passes_server(): env FLEET_DS == a.server (운영 화면 셸의 FLEET_DS를 덮음)
 def test_logs_central(): ["bash","-c","docker logs --tail 200 iponic-fleet-central-1 2>&1"]
 ```
-- [ ] **Step 2: 실패 확인**
-- [ ] **Step 3: 구현** — 위 Interfaces대로. `fleet_docker.sh` 경로는 `repo / "tools/run/fleet_docker.sh"`.
-- [ ] **Step 4: 통과 확인** — PASS, ruff 깨끗. 이 PC에서 `read_state` 한 번(읽기만) 돌려 컨테이너 없음 · 외부 없음이 맞게 나오는지 확인
-- [ ] **Step 5: 커밋** — `feat(ops): 주행 관제 · central 컨테이너 상태 · 망 검사 · 명령`
+- [x] **Step 2: 실패 확인**
+- [x] **Step 3: 구현** — 위 Interfaces대로. `fleet_docker.sh` 경로는 `repo / "tools/run/fleet_docker.sh"`.
+- [x] **Step 4: 통과 확인** — PASS, ruff 깨끗. 이 PC에서 `read_state` 한 번(읽기만) 돌려 컨테이너 없음 · 외부 없음이 맞게 나오는지 확인
+- [x] **Step 5: 커밋** — `feat(ops): 주행 관제 · central 컨테이너 상태 · 망 검사 · 명령`
 
 ### Task 6: `ops_web` · 화면
 
@@ -291,7 +291,7 @@ def test_logs_central(): ["bash","-c","docker logs --tail 200 iponic-fleet-centr
 - 판단 순서(`decide`, 잠금 안): `blockers` → 까닭이 없고 `real`이면 `probe.server_ok(a.server)`가 거짓일 때 `"디스커버리 서버(<주소>)가 응답하지 않습니다"` → 그래도 없고 `fleet`·`central` `start`면 `probe.network_blockers(a, env)` → 까닭이 있으면 `{"blocked": …}`, 없으면 질문 → 없으면 실행. 응답에 `"notes": start_notes(a, s)`를 함께 실음(202 · 질문 응답 모두).
 - `LOG_TARGETS`에 `central`.
 
-- [ ] **Step 1: 실패하는 시험**
+- [x] **Step 1: 실패하는 시험**
 
 ```python
 def test_fleet_start_real_runs_network_check_then_asks(): 가짜 probe network_blockers [] , 실물 장치 → {"confirm": "실물 장치를 움직입니다: …"}; network_blockers 호출 1회
@@ -302,10 +302,10 @@ def test_start_notes_in_response(): central 꺼짐에서 fleet start → 202 본
 def test_logs_central(): 200
 def test_page_has_central_and_fleet_controls(): "/"의 보이는 글에 "Pode1" · "Pode2" · "Pode3" · "출고 팔(Phony)" · "[실행]" 대신 버튼 글 "실행" · "정지"가 주행 관제 · 주문 처리 칸에 있음, 보이는 글에 fleet · estop 없음(기존 시험 유지)
 ```
-- [ ] **Step 2: 실패 확인**
-- [ ] **Step 3: 구현** — 화면(설계 6-6 그림): 주문 처리(central) 칸에 단계 · 망 고르기 · [실행] · [정지] · [로그], 주행 관제 칸에 망 · 장치 다섯 고르기 · [실행] · [정지] · [로그] · "실행 중:" 줄, 디스커버리 서버 칸에 주소 입력란(`ds.locked`면 읽기 전용, 값은 `ds.addr`). 켜져 있는 칸의 고르기는 지금 도는 값으로 잠금. 모든 켜기 요청은 망이 `real`이면 입력란 값을 `server`로 보냄(브리지 포함). `notes`는 메시지 칸에 한 줄씩. 조작 이름 표시에 central · 주행 관제 더함, 이력의 `devices`는 "실물: Pode1, 출고 팔(Phony)" 꼴(모두 목업이면 "모두 목업").
-- [ ] **Step 4: 통과 확인** — PASS, ruff, `node --check tools/ops/static/ops.js`. 운영 화면을 띄워 브라우저로 열고(조작은 누르지 않음) 콘솔 오류 없음 · 칸 배치 확인 뒤 서버 끔
-- [ ] **Step 5: 커밋** — `feat(ops): 운영 화면 — 주행 관제 · central 실행 · 정지와 디스커버리 주소 입력`
+- [x] **Step 2: 실패 확인**
+- [x] **Step 3: 구현** — 화면(설계 6-6 그림): 주문 처리(central) 칸에 단계 · 망 고르기 · [실행] · [정지] · [로그], 주행 관제 칸에 망 · 장치 다섯 고르기 · [실행] · [정지] · [로그] · "실행 중:" 줄, 디스커버리 서버 칸에 주소 입력란(`ds.locked`면 읽기 전용, 값은 `ds.addr`). 켜져 있는 칸의 고르기는 지금 도는 값으로 잠금. 모든 켜기 요청은 망이 `real`이면 입력란 값을 `server`로 보냄(브리지 포함). `notes`는 메시지 칸에 한 줄씩. 조작 이름 표시에 central · 주행 관제 더함, 이력의 `devices`는 "실물: Pode1, 출고 팔(Phony)" 꼴(모두 목업이면 "모두 목업").
+- [x] **Step 4: 통과 확인** — PASS, ruff, `node --check tools/ops/static/ops.js`. 운영 화면을 띄워 브라우저로 열고(조작은 누르지 않음) 콘솔 오류 없음 · 칸 배치 확인 뒤 서버 끔
+- [x] **Step 5: 커밋** — `feat(ops): 운영 화면 — 주행 관제 · central 실행 · 정지와 디스커버리 주소 입력`
 
 ### Task 7: 문서 · 손 확인
 
@@ -314,8 +314,8 @@ def test_page_has_central_and_fleet_controls(): "/"의 보이는 글에 "Pode1" 
 - Create: `docker/fleet/README.md`
 - 커밋하지 않음: 로드맵(`reports/스프린트_8회차/주문-운영-로드맵.md`, U8-10 닫음 · U8-12 바뀜), 박정욱 님 협의 초안(항목 추가)
 
-- [ ] **Step 1: 문서** — 설계 10장 목록대로(Q-30 덧붙임에 "협의 대신 PR 리뷰로 확인(사용자 12-23)", LAN v0.4는 6장 2번 · 3번, 3-1 · 3-2, 2장 표, R-3 줄). `docker/fleet/README.md`: 무엇 · 띄우기(운영 화면이 기본, 스크립트 직접 쓰기는 실행 전 검사를 건너뜀) · `local`/`real` · 실물 장치 확인 · 붙이는 폴더 · 첫 빌드 시간 · 셸 시험 명령. `tools/ops/README.md`: 할 수 있는 것 표에 두 줄, 운영 순서(설계 8장), tmuxp와 섞지 않음(설계 9장).
-- [ ] **Step 2: 확인** — 공통 pytest 둘(ROS 없는 셸) · 셸 시험 둘 · ruff · `diff CLAUDE.md AGENTS.md`가 3행만 다름
+- [x] **Step 1: 문서** — 설계 10장 목록대로(Q-30 덧붙임에 "협의 대신 PR 리뷰로 확인(사용자 12-23)", LAN v0.4는 6장 2번 · 3번, 3-1 · 3-2, 2장 표, R-3 줄). `docker/fleet/README.md`: 무엇 · 띄우기(운영 화면이 기본, 스크립트 직접 쓰기는 실행 전 검사를 건너뜀) · `local`/`real` · 실물 장치 확인 · 붙이는 폴더 · 첫 빌드 시간 · 셸 시험 명령. `tools/ops/README.md`: 할 수 있는 것 표에 두 줄, 운영 순서(설계 8장), tmuxp와 섞지 않음(설계 9장).
+- [x] **Step 2: 확인** — 공통 pytest 둘(ROS 없는 셸) · 셸 시험 둘 · ruff · `diff CLAUDE.md AGENTS.md`가 3행만 다름
 - [ ] **Step 3: 손 확인(사용자와, 설계 11장)**
   1. 운영 화면에서 DB → 브리지 `local` → central `local` → 주행 관제 `local`(모두 목업) 켜기. central 단계 "실행 중", 주행 관제 "켜짐".
   2. 주행 관제 `local`에서 Pode1을 실물로 고르면 막힘. 브리지가 `local`인데 주행 관제를 `real`로 켜면 막힘.
@@ -323,4 +323,4 @@ def test_page_has_central_and_fleet_controls(): "/"의 보이는 글에 "Pode1" 
   4. `RUN` 동안 주행 관제 · central 끄기 막힘 → [서비스 정지] → 주행 관제 · central · 브리지 끔. `~/.ros/estop_state.json` · `~/iponic_logs/comm` 남음.
   5. 실행 창으로 주행 관제를 켠 채 운영 화면에서 "외부 실행" · 켜기 막힘.
   6. (학원 망, 박정욱 님 일정) `real` + 실물 Pode 하나: 확인 창 → 켜짐 → 끔.
-- [ ] **Step 4: 커밋** — `docs: 주행 관제 · central 컨테이너 — Q-30 · LAN 설계 v0.4 · 실행 창 설계 v0.6 · README`
+- [x] **Step 4: 커밋** — `docs: 주행 관제 · central 컨테이너 — Q-30 · LAN 설계 v0.4 · 실행 창 설계 v0.6 · README`
