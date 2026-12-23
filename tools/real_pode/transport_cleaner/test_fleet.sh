@@ -38,6 +38,7 @@ EOF
 chmod +x "$root/bin/ros2" "$root/bin/vpy"
 # 가짜 fleet_core: "키: 값" 줄만 읽는다(기본 파일은 FAKE_PARAMS_DEFAULT)
 : > "$root/py/fleet_core/__init__.py"; : > "$root/py/fleet_core/common/__init__.py"
+echo '__version__ = "1.2.1"' > "$root/py/brotli.py"  # 이 PC의 brotli 판에 시험이 걸리지 않게
 cat > "$root/py/fleet_core/common/params.py" <<'EOF'
 import dataclasses, os, re
 from pathlib import Path
@@ -264,6 +265,14 @@ if python3 -c 'import anthropic, dotenv, mcp, strands' 2>/dev/null; then echo "�
   go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_VENV="$root/venv_bad"
   check "꾸러미 하나(mcp)를 못 읽어도 거절" "$(refused plain && grep -q "No module named 'mcp'" <<< "$O" && echo 0 || echo 1)"
 fi
+rm -rf "$root/py/__pycache__"; echo '__version__ = "1.1.0"' > "$root/py/brotli.py"  # Ubuntu 24.04의 apt판: 정상 응답도 APIConnectionError가 된다
+go plain AGENT_RECOVERY=1 ANTHROPIC_API_KEY=test
+check "brotli가 1.2보다 옛것이면 AGENT_RECOVERY=1 거절" "$(refused plain && grep -q 'brotli 1.1.0' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1
+check "가짜 응답은 옛 brotli로도 뜬다(rc $rc)" "$(started && echo 0 || echo 1)"
+go plain
+check "AGENT_RECOVERY가 비면 brotli를 보지 않는다(rc $rc)" "$(started && echo 0 || echo 1)"
+rm -rf "$root/py/__pycache__"; echo '__version__ = "1.2.1"' > "$root/py/brotli.py"
 go plain AGENT_RECOVERY=1
 check "키가 없으면 AGENT_RECOVERY=1 거절(가짜 응답으로 로봇을 움직이지 않는다)" "$(refused plain && grep -q 'ANTHROPIC_API_KEY가 없다' <<< "$O" && echo 0 || echo 1)"
 go plain AGENT_RECOVERY=1 AGENT_FAKE=1

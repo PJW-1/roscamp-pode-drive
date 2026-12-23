@@ -13,6 +13,16 @@ agent_ready() {
     err=$(python3 -c "$need" 2>&1) || { echo "AGENT_RECOVERY=1 거절: 에이전트 꾸러미를 못 읽음: ${err##*$'\n'}" >&2; return 1; }
   fi
   [ "${AGENT_FAKE:-}" = 1 ] && return 0
+  # SDK는 br로 압축된 응답을 brotli 1.2부터 푼다. Ubuntu 24.04의 apt판 1.1.0이 잡히면 키가 맞아도 모든 답이 APIConnectionError가 된다(12-23)
+  err=$(python3 - 2>&1 <<'PY'
+try:
+    import brotli
+except ImportError:  # 없으면 SDK가 br을 청하지 않는다
+    raise SystemExit(0)
+if tuple(int(n) for n in brotli.__version__.split(".")[:2]) < (1, 2):
+    raise SystemExit(f"brotli {brotli.__version__}({brotli.__file__})")
+PY
+  ) || { echo "AGENT_RECOVERY=1 거절: ${err##*$'\n'}는 옛것이라 LLM의 답을 못 읽는다. 1.2 이상을 에이전트 가상환경에 넣는다: README.md" >&2; return 1; }
   # 관제(advisor.py load_env)와 같은 차례로 읽는다: export된 환경 변수가 앞서고, 빈 값이라도 .env가 덮지 않는다
   python3 - "$1/.env" <<'PY' ||
 import os
