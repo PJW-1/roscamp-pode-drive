@@ -22,6 +22,7 @@
 #   CLEAN_YIELD_FAST 비면 그대로. true 또는 false면 SRC의 clean_yield_fast 키에 쓴다(키가 없으면 거절, 비킬 자리 찾기를 빠르게 · 시간 상한)
 #   CLEAN_CLOSE_ON_POSE 비면 그대로. true 또는 false면 SRC의 clean_close_on_pose 키에 쓴다(키가 없으면 거절, 다가옴은 새 자세로만 판단)
 #   CLEAN_CLOSE_MARGIN_M 비면 그대로. 0 이상의 실수를 clean_close_margin_m에 쓴다(0=여유 없음, 키가 없으면 거절, 세운 뒤 다시 보내는 문턱 여유)
+#   CLEAN_CLOSE_SKIP_DOCK 비면 그대로. true 또는 false면 SRC의 clean_close_skip_dock 키에 쓴다(키가 없으면 거절, 도킹 중인 로봇은 다가옴으로 보지 않기)
 #   CLEAN_HOME_MEET 비면 그대로. true 또는 false면 SRC의 clean_home_meet 키에 쓴다(키가 없으면 거절, 집 가는 다리에서도 만나면 서기)
 #   CLEAN_CONFLICT_SKIP_START 비면 그대로. true 또는 false면 SRC의 clean_conflict_skip_start 키에 쓴다(키가 없으면 거절, 곁에 선 로봇 검사에서 다리 첫 점 빼기)
 #   CLEAN_REJOIN_CHECK 비면 그대로. true 또는 false면 SRC의 clean_rejoin_check 키에 쓴다(키가 없으면 거절, 회피 다리를 보내기 전에 복귀점 앞 줄 보기)
@@ -103,7 +104,7 @@ make_params() {
   fi
   for sw in KEEPOUT_BACKOUT:keepout_backout CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked CLEAN_AVOID_REMEMBER:clean_avoid_remember \
     CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep CLEAN_HOLD_ETA:clean_hold_eta CLEAN_NO_PREWAIT:clean_no_prewait CLEAN_YIELD_FAST:clean_yield_fast CLEAN_CLOSE_ON_POSE:clean_close_on_pose \
-    CLEAN_HOME_MEET:clean_home_meet CLEAN_CONFLICT_SKIP_START:clean_conflict_skip_start CLEAN_REJOIN_CHECK:clean_rejoin_check \
+    CLEAN_CLOSE_SKIP_DOCK:clean_close_skip_dock CLEAN_HOME_MEET:clean_home_meet CLEAN_CONFLICT_SKIP_START:clean_conflict_skip_start CLEAN_REJOIN_CHECK:clean_rejoin_check \
     CLEAN_YIELD_BAND_AHEAD:clean_yield_band_ahead CLEAN_YIELD_MARGIN_ZERO:clean_yield_margin_zero \
     CLEAN_PRIVATE_LEAVE:clean_private_leave \
     CLEAN_SHARE:clean_share; do

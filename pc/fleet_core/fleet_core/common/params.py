@@ -22,7 +22,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
                        "clean_hold_eta", "clean_hold_eta_s",
                        "clean_no_prewait", "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose",
-                       "clean_close_margin_m", "clean_home_meet",
+                       "clean_close_margin_m", "clean_close_skip_dock", "clean_home_meet",
                        "clean_conflict_skip_start",
                        "clean_yield_band_ahead", "clean_yield_margin_zero",
                        "clean_rejoin_check", "clean_rejoin_min_m",
@@ -242,6 +242,9 @@ class FleetParams:
     # clean_close_on_pose에서 세운 뒤에는 clean_yield_near_m + 이 값 밖으로 나가거나, 가장 가까웠던 때보다 이 값만큼
     # 멀어지거나, goal이 없어져야 다시 보낸다(자세 흔들림 · 조금씩 다가옴으로 되풀이하지 않게). 0이면 여유 없음
     clean_close_margin_m: float = 0.0
+    # 켜면 도킹 중(DOCK goal)인 운반 로봇은 다가오는 로봇으로 보지 않는다. 앞길에 그 로봇이 있는지는 전처럼
+    # 거리로 본다(12-23 실물에서 줄을 두 번 끊음, cleaning.py _closes_in). 기본 끔
+    clean_close_skip_dock: bool = False
     # 켜면 청소 로봇이 집으로 가는 다리(피난 · 경로 다리)에서도 만남 검사를 하고 만나면 선다. 만남이
     # clean_yield_wait_s 넘게 이어지면 끔처럼 다시 집으로 간다(12-18 box3_1 접촉, cleaning.py _clean_home_meet). 기본 끔
     # clean_close_on_pose와 함께 켠다: 없으면 새 자세가 없는 차례마다 다가옴이 풀려 집 가는 다리를 0.2 s마다 보냈다 거둔다

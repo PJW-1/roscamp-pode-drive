@@ -1369,8 +1369,10 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         새 자세가 없는 차례에는 앞 판단을 그대로 쓴다. 관제는 0.1 s마다, 자세는 약 0.2 s마다 와서
         새 자세가 없는 차례를 '다가오지 않음'으로 보면 세웠다 보냈다를 되풀이한다."""
         p = self.params
+        # 도킹 중인 로봇은 도크 앞에서 자세만 조금씩 바뀐다. 다가옴으로 보면 도킹이 끝날 때까지 풀리지 않는다
+        moving = other.goal is not None and not (p.clean_close_skip_dock and other.goal.kind == DOCK)
         if not p.clean_close_on_pose:
-            return (other.goal is not None and last is not None
+            return (moving and last is not None
                     and gap <= p.clean_yield_near_m and gap < last - 1e-3)
         stamp, spot = other.health.pose_at, (other.x, other.y)
         seen = job.close_seen.get(other.name)
@@ -1379,19 +1381,19 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         if seen is not None and (stamp is None or stamp == seen[0]):
             # 앞 판단은 그 자세가 오래되지 않았고 상대 goal이 있을 때만 쓴다. 자세가 끊기면 끔처럼 '다가오지 않음'.
             # goal이 없어지면 판단을 놓아 둔다: 새 자세 없이 새 goal이 생겨도 되살리지 않는다(다음 새 자세로 다시 본다)
-            kept = seen[3] and other.goal is not None
+            kept = seen[3] and moving
             job.close_seen[other.name] = (*seen[:2], now, kept, seen[4])
             return kept and stamp is not None and now - stamp <= 2 * p.move_retry_wait_s
         # 앞 자세가 너무 오래전이면 앞 판단 · 가장 가까운 거리는 쓰지 않는다. 견줄 앞 자리는 쓴다(끔과 같이 첫 자세에서 다가옴을 본다)
         fresh = seen is not None and seen[0] is not None and stamp - seen[0] <= 2 * p.move_retry_wait_s
-        closing = (other.goal is not None and seen is not None and gap <= p.clean_yield_near_m
+        closing = (moving and seen is not None and gap <= p.clean_yield_near_m
                    and gap < math.dist((m.x, m.y), seen[1]) - 1e-3)
         closest = gap
         margin = p.clean_close_margin_m
         if margin > 0 and fresh and seen[3]:
             # 문턱 여유: 세운 뒤에는 문턱 + 여유 밖이거나, 가장 가까웠던 때보다 여유만큼 멀어지거나, goal이 없어야 놓는다
             closest = min(seen[4], gap)
-            closing = (other.goal is not None and gap <= p.clean_yield_near_m + margin
+            closing = (moving and gap <= p.clean_yield_near_m + margin
                        and gap < closest + margin)
         job.close_seen[other.name] = (stamp, spot, now, closing, closest)
         return closing
