@@ -187,7 +187,7 @@ def test_the_run_waits_only_for_a_fault_that_was_put_in(tmp_path, whats, open_):
 
 
 @needs_bash
-@pytest.mark.parametrize("ended", [False, True])
+@pytest.mark.parametrize("ended", [False, True])  # "end:"은 정리를 시작할 때 쓴다: 그 뒤에 셸이 죽어도 남은 것이 있다
 def test_what_a_dead_shell_left_running_is_stopped(tmp_path, ended):
     def left(name):
         return subprocess.Popen(["bash", "-c", f"trap '' INT; exec -a {name} sleep 60"], start_new_session=True)
@@ -200,10 +200,9 @@ def test_what_a_dead_shell_left_running_is_stopped(tmp_path, ended):
     try:
         assert mine.poll() is None  # 셸이 살아 있는 동안에는 건드리지 않는다
         shell.wait(5)
-        if not ended:
-            mine.wait(10)
+        mine.wait(10)
         guard.wait(15)
-        assert (mine.poll() is None) is ended and other.poll() is None  # 남의 프로그램은 PID가 적혀 있어도 멈추지 않는다
+        assert other.poll() is None  # 남의 프로그램은 PID가 적혀 있어도 멈추지 않는다
     finally:
         for p in (mine, other):
             p.kill()
