@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import judge as J  # noqa: E402
+import learn_judge as L  # noqa: E402
 
 N = 2000
 
@@ -76,3 +77,42 @@ def test_a_verdict_needs_every_run_of_both_seeds_from_one_commit(tmp_path):
     assert "s12" in J.why_not(finished(tmp_path / "b", seeds=(11,)))
     assert "커밋" in J.why_not(finished(tmp_path / "c", other="def"))
     assert "true" in J.why_not(finished(tmp_path / "d", source="true"))
+
+
+def test_a_learned_policy_is_judged_against_the_stand_and_the_start_policy():
+    def rows(robot, **bad):
+        got = {(c, s): run(0.05) for c in L.CARRY + L.CLEAN for s in J.SEEDS}
+        got.update(bad.get("got", {}))
+        stop = {(c, s): run(0.3) for c in ("carry_xcross", "clean_xcross") for s in J.SEEDS}
+        start = {(c, s): run(0.06) for c in L.CARRY[1:] for s in J.SEEDS}
+        return all(r[-1] for r in L.verdict(got, stop, start, robot))
+
+    assert rows("carry") and rows("clean")
+    assert not rows("carry", got={("carry_aisle", 12): run(0.05, wall=0.05)})  # 상자 앞에서 나빠짐
+    assert not rows("clean", got={("clean_xcross", 11): run(0.12)})
+    assert rows("carry", got={("clean_xcross", 11): run(0.12)})  # 로봇마다 따로
+
+
+def test_the_tables_are_written_from_saved_runs(tmp_path, monkeypatch):
+    learn, rule = tmp_path / "learn", tmp_path / "rule"
+
+    def save(root, name, person):
+        d = root / name
+        d.mkdir(parents=True)
+        r = run(person)
+        np.savez(d / "episodes.npz", env=np.arange(N), keys=["success", "collision", "oob", "timeout"], hit_kinds=["wall_shelf", "box", "mover", "robot"],
+                 code=r["person"].astype(int), hit_kind=np.full(N, 2), person_react=np.ones((N, 2)), length_s=np.ones(N),
+                 env_scene_hash=np.arange(N), person_table_use=np.zeros((0, 7)))
+        (d / ".done").write_text("src=abc")
+
+    for s in J.SEEDS:
+        for c in L.CARRY + L.CLEAN:
+            save(learn, f"{c}_imit_both_s{s}", 0.04)
+            save(learn, f"{c}_start_s{s}", 0.05)
+        for c in ("carry_xcross", "clean_xcross"):
+            save(rule, f"{c}_stop3_s{s}", 0.3)
+    out = tmp_path / "out.md"
+    monkeypatch.setattr(sys, "argv", ["learn_judge.py", str(learn), str(rule), str(out), "imit", "both"])
+    L.main()
+    text = out.read_text(encoding="utf-8")
+    assert "**carry: 합격**" in text and "**clean: 합격**" in text and "| carry_demo1 | start | 12 | 5.0" in text

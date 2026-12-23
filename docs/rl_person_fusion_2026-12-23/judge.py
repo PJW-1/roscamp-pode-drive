@@ -92,11 +92,16 @@ def verdict(data, seeds):
     return out
 
 
-def table(data, seeds):
+def report(robot, rows):
+    lines = ["", f"**{robot}: {'합격' if all(r[-1] for r in rows) else '불합격'}**", "", "| 조건 | seed | 값 | 한도 | |", "|---|---|---|---|---|"]
+    return lines + [f"| {n} | {s} | {100 * v:+.2f} % | {100 * lim:+.2f} % | {'채움' if good else '**못 채움**'} |" for n, s, v, lim, good in rows]
+
+
+def table(data, seeds, cells=CELLS, arms=ARMS):
     lines = ["| 장면 | 방식 | seed | 사람 충돌 | 도착 | 시간 초과 | 벽 · 상자 | 로봇끼리 | 걸린 시간 | 반응까지 | 반응 안 함 | 넘김 |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    for c in CELLS:
-        for a in ARMS:
+    for c in cells:
+        for a in arms:
             for s in seeds:
                 if (c, a, s) not in data:
                     continue
@@ -105,11 +110,11 @@ def table(data, seeds):
                 came = ~np.isnan(d["react"])
                 got = np.isfinite(d["react"])
                 ok = d["success"] > 0
-                cells = [f"{100 * p:.1f} ± {100 * se:.1f} %", *(f"{100 * d[k].mean():.1f} %" for k in ("success", "timeout", "wall", "robot")),
+                row = [f"{100 * p:.1f} ± {100 * se:.1f} %", *(f"{100 * d[k].mean():.1f} %" for k in ("success", "timeout", "wall", "robot")),
                          f"{np.median(d['len'][ok]):.1f} s" if ok.any() else "-", f"{np.median(d['react'][got]):.2f} s" if got.any() else "-",
                          f"{100 * (came & ~got).sum() / max(came.sum(), 1):.0f} %",
                          "-" if np.isnan(d["help"]).all() else f"{100 * d['help'].mean():.0f} %"]
-                lines.append(f"| {c} | {a} | {s} | " + " | ".join(cells) + " |")
+                lines.append(f"| {c} | {a} | {s} | " + " | ".join(row) + " |")
     return lines
 
 
@@ -122,8 +127,7 @@ def main():
     no = why_not(root)
     if not no and set(seeds) >= set(SEEDS):
         for robot, rows in verdict(data, SEEDS).items():
-            lines += ["", f"**{robot}: {'합격' if all(r[-1] for r in rows) else '불합격'}**", "", "| 조건 | seed | 값 | 한도 | |", "|---|---|---|---|---|"]
-            lines += [f"| {n} | {s} | {100 * v:+.2f} % | {100 * lim:+.2f} % | {'채움' if good else '**못 채움**'} |" for n, s, v, lim, good in rows]
+            lines += report(robot, rows)
     else:
         lines += ["", f"판정 못 함: {no or 'seed 를 골라 표만 냄'}"]
     with open(out, "w", encoding="utf-8", newline="\n") as f:
