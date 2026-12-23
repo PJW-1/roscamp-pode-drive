@@ -76,12 +76,18 @@ W4에서는 `dock_front`를 껐다. PC의 도킹 대역이 주차 도킹(P-1)을
 ## 다시 돌리기
 
 ```bash
-export LIBS=<lib6_orig · lib6_fix가 든 폴더> OUT=<결과 폴더> WS=<감시 가지를 빌드한 곳> FSM_SRC=<감시 가지>
-./batch.sh 1 20; python3 tally.py $OUT/runs.csv                # N1 · N2
-./param_loop.sh n3_slow 3000 600 99 8-11                        # N3
-./recover.sh w1_1 hang 240 100 0-3; python3 judge_recover.py $OUT w1_1   # W1 (cut: W2, normal: W3)
-./recover_fleet.sh w4_1 101 0-3; python3 judge_fleet.py $OUT w4_1        # W4
+export LIBS=<lib6_orig · lib6_fix가 든 폴더> OUT=<새로 만든 빈 결과 폴더> WS=<감시 가지를 빌드한 곳> FSM_SRC=<감시 가지>
+# 지연 파일. 없으면 지연 없이 돌아 교착이 거의 나지 않는다
+for n in evslow evslow_only; do gcc -O2 -shared -fPIC -o $LIBS/../$n.so $n.c -ldl; done
+./batch.sh 1 20; python3 tally.py $OUT/runs.csv                          # N1 · N2
+./param_loop.sh n3_plain 0 600 98 4-7; ./param_loop.sh n3_slow 3000 600 99 8-11   # N3
+./recover.sh w1_1 hang 240 100 0-3; python3 judge_recover.py $OUT w1_1     # W1
+./recover.sh w2_1 cut 65 99 8-11; python3 judge_norestart.py $OUT w2_1     # W2
+./recover.sh w3 normal 600 98 4-7; python3 judge_norestart.py $OUT w3      # W3
+./recover_fleet.sh w4_1 101 0-3; python3 judge_fleet.py $OUT w4_1          # W4
 ```
+
+결과 폴더는 늘 새로 만든다. 쓰던 폴더에서 다시 돌리면 `runs.csv`에 앞 결과가 섞이고, 같은 이름의 판 기록은 지워진다.
 
 `evslow.c`와 `evslow_only.c`는 이벤트 스레드가 잠금을 잡기 직전 10번에 1번꼴로 3 ms 늦어지게 한다(LD_PRELOAD). 교착이 자주 나게 하려고
 넣은 것이고, 실제 로봇에서 얼마나 자주 나는지는 이 숫자로 알 수 없다.
