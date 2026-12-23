@@ -6,7 +6,7 @@ from itertools import pairwise
 import pytest
 from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery import escape
-from fleet_core.agent_recovery.view import FrozenGateway, Other, refusal, snapshot
+from fleet_core.agent_recovery.view import ESCAPE_FACTS, FrozenGateway, Other, refusal, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd
 from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.traffic.zone.agent_watch import Episode
@@ -49,7 +49,7 @@ def test_a_robot_in_a_tight_spot_gets_it():
     f = tight()
     gate = FrozenGateway(f)
     assert gate.rl_escape("pode1").ok and refusal(f, gate.chosen) == ""
-    assert snapshot(f)["rl_escape"] == {"fits_now": True, "why_not": None}
+    assert snapshot(f)["rl_escape"] == {"fits_now": True, "why_not": None, "facts": ESCAPE_FACTS}
     assert FrozenGateway(f).rl_escape("pode2").status == C.REJECTED
 
 

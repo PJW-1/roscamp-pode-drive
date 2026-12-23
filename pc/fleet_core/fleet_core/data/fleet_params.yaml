@@ -211,4 +211,6 @@ agent_env_dir: ""              # .env를 찾을 폴더. 빈 글이면 관제를 
 agent_rl_policy: ""            # RL 탈출 정책. 빈 글이면 "쓸 수 없음"(기본). 로봇 escape_controller_id와 함께, 시뮬에서만 켠다
 agent_relocalize: true         # 위치 다시 잡기(AMCL nomotion update) 도구를 쓸 수 있다
 agent_on_robot: ""             # 판단을 자기 안의 에이전트(pode_agent)에 묻는 운반 로봇 이름들. 빈 글이면 모두 관제 PC에서
+agent_back_first_m: 0          # 길 찾기 실패로 막힌 로봇이 에이전트에 묻기 전에 이만큼(m) 곧게 물러나 본다. 안 풀릴 때만 묻는다. 0이면 끔(기본), 아니면 0.03 ~ 0.15
+agent_rl_only: false           # true면 모델에 묻지 않고 탈출 RL만 쓴다(agent_rl_policy도 켜야 한다, 비교용). 기본 끔
 agent_by_rule: false           # true면 모델에 묻지 않고 정해 둔 움직임을 하나씩 검사해 되는 것을 고른다(agent_recovery도 켜야 한다). 기본 끔

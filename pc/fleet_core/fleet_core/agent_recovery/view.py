@@ -37,6 +37,10 @@ from .geometry import Scene, clearance, free_points, keepout_exit
 INSIDE_TOL_M = 0.01  # 쥔 구역 밖 허용(머리 없는 세계의 불변식과 같다)
 SAMPLE_M = 0.02
 BACK_MARGIN_M = 0.01  # 후진 거리에 더해 비어 있어야 할 여유
+# rl_escape를 켰을 때만 모델에 보내는 사실(results/2026-12-23/rl_escape_gz 6절의 진열대 · 금지 구역 40자세, 규칙 켬)
+ESCAPE_FACTS = ("a learned policy drives for at most 5 s, about 1 s when it works; in simulation it got free in 34 of 40 tight "
+                "spots beside a shelf or in a keepout and touched something in the other 6; only 1 of those 40 had a box within "
+                "12 cm of the body; if it does not get free the rules take over and you are not asked again")
 # 행동 뒤 원래 길을 다시 보내려면 제자리에서 돌 때 이만큼 남아야 한다. 길을 다시 보낸 24번을 참 자세로 재니
 # 돌다가 진열대에 닿은 자리의 여유는 -1.5 cm였고, 3.6 cm부터는 모두 돌고도 닿지 않았다. 그 사이의 표본은 없다
 # (results/2026-12-22/agent_gz README 8.3). turn_room은 칸 크기 때문에 실제보다 0 ~ 1.8 cm 좁게 잰다
@@ -121,7 +125,7 @@ def snapshot(f: Frame) -> dict:
     }
     if f.rl_policy:  # 끄면 상태가 지금과 같다
         bad = _check_escape(f)
-        snap["rl_escape"] = {"fits_now": bad is None, "why_not": bad.detail if bad else None}
+        snap["rl_escape"] = {"fits_now": bad is None, "why_not": bad.detail if bad else None, "facts": ESCAPE_FACTS}
     return snap
 
 

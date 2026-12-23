@@ -8,6 +8,8 @@
 # 후진은 길 없이 거리만 보내 로봇의 Nav2 BackUp이 뒤를 보며 가고, 곧은 이동은 target_id "AGENT"를 달아 로봇이
 # 앞의 물체를 보면 서게 한다(로봇 쪽 agent_guard. 꺼진 로봇은 그 이동을 거절한다).
 # 풀림 확인 동안에만, 보고 자세가 지도와 맞고(agent_place.py) 제자리에서 돌 자리가 있을 때만 원래 길을 다시 달린다.
+# agent_back_first_m을 켜면 길 찾기 실패에서는 먼저 그만큼 곧게 물러나 보고(plan_backup.py와 같은 후진), 안 풀릴 때만 묻는다.
+# agent_rl_policy를 켰는데 답이 없거나 오류면(시한 · 오류 · 호출 상한) 탈출 RL이 합격한 종류의 자리에서는 rl_escape를 바로 쓴다.
 # 에이전트가 못 하면(시간 초과 · 오류 · 호출 상한 · 도구 안 고름 · 횟수) 맡기를 풀고, 가로챈 실패가 있으면 룰 복구가 세는 자리(_count_failure)를 그대로 부른다.
 # 끼어드는 자리는 원래 메서드 안에 있다: step(drive.py) · _watch_stall(watch.py) · _goal_failed(base.py) ·
 # on_move_result · on_retreat_result(results.py). 믹스인끼리 같은 메서드를 정의하지 않는다(test_zone_mixins).
@@ -39,6 +41,7 @@ from fleet_core.agent_recovery.view import (
     Frame,
     FrozenGateway,
     Other,
+    back_point,
     inside_held,
     move_mode,
     people_near,
@@ -74,6 +77,7 @@ TURN_RAD = 0.15  # 이만큼 돌면 제자리가 아니다
 ANSWER_SLACK_S = 1.0  # 일꾼이 시한(agent_timeout_s)을 넘기면 이만큼 더 기다린 뒤 넘긴다
 MOVE_SPEED_MPS = 0.08  # 행동 시한을 셀 때 쓰는 느린 속도
 ACT_SLACK_S = 10.0
+NO_ANSWER = (C.TIMEOUT, C.ERROR, C.BUDGET)  # 모델이 답을 주지 못한 넘김 사유
 RELOCALIZE_S = 3.0  # 위치 다시 잡기 뒤 보고 자세가 바뀔 시간
 MAKE_WAY_MOVED_M = 0.2
 GO_ON_S = 1.0  # 한 단계가 끝난 뒤 자세가 새로 올 때까지
@@ -147,9 +151,13 @@ class AgentWatch:
             book = self.__dict__["_agent_bk"] = AgentBook()
             p = self.params
             book.run_id = p.agent_run_id or time.strftime("%Y%m%d-%H%M%S")
-            asks = self._agent_on() and not p.agent_by_rule  # 모델에 묻지 않으면 기억 파일을 읽지도 쓰지도 않는다
-            book.memory = Memory((p.agent_memory_path or None) if asks else None)
+            # 모델에 묻지 않으면 기억 파일을 읽지도 쓰지도 않는다
+            book.memory = Memory((p.agent_memory_path or None) if self._agent_asks() else None)
         return book
+
+    def _agent_asks(self) -> bool:
+        """모델에 묻는가(정해 둔 움직임만 · RL만 쓰는 때는 묻지 않는다)."""
+        return self._agent_on() and not self.params.agent_by_rule and not self.params.agent_rl_only
 
     def _agent_runner(self) -> Runner:
         book = self._agent_book()
@@ -380,7 +388,30 @@ class AgentWatch:
         why = (f"{failure} " if failure else f"still {still_s:.1f} s " if still_s
                else f"reports BLOCKED ({_blocker_kind(m) or 'unknown'}) " if trigger == C.BLOCKED_NOW else "")
         self._event("WARN", C.EV_TRIGGER, f"{trigger}: {why}at ({m.x:.3f}, {m.y:.3f})", m.name)
+        if self._agent_back_first(m, ep, now):
+            return
         self._agent_place(m, ep, now, ASK, since=now - self.params.agent_map_age_s, wait_s=0.0)
+
+    def _agent_back_first(self, m, ep: Episode, now: float) -> bool:
+        """묻기 전에 곧은 후진 한 번(agent_back_first_m). plan_backup.py와 같은 때(길을 찾아 달리는 다리의 길 찾기 실패)에
+        같은 후진을 쥔 구역만 보고 보낸다(뒤의 물체는 로봇의 Nav2 BackUp이 보고 선다). 안 풀리면 해 본 것으로 적고 묻는다.
+        시도 수에는 세지 않는다."""
+        d, here, route = self.params.agent_back_first_m, (m.x, m.y), m.route
+        if not d or ep.trigger != C.PLAN_FAIL or self._agent_barred(m):
+            return False
+        if route is None or route.done >= len(route.edges) or route.edges[route.done].mode != NAV_GOAL:
+            return False
+        if not inside_held(self.site, tuple(self.grants.held_by(m.name)), here, back_point((*here, m.yaw), d)):
+            self._event("INFO", C.EV_ACT, f"no {d:.2f} m back first: it leaves its zones", m.name)
+            return False
+        action = C.Action(C.BACK_UP, {"distance_m": d})
+        ep.action, ep.source, ep.method = action, C.FROM_RULE, method_of(action, (*here, m.yaw))
+        ep.tried.append({"tool": action.tool, "args": dict(action.args), "result": C.ACCEPTED,
+                         "solved": None, "method": ep.method, "source": ep.source})
+        self._event("INFO", C.EV_ACT, f"{ep.source} {action.tool} {action.args}", m.name)
+        ep.phase, ep.tries = ACTING, -1
+        self._agent_back(m, ep, d, now)
+        return True
 
     def _agent_frame(self, m, ep: Episode, now: float) -> Frame:
         p, book = self.params, self._agent_book()
@@ -440,6 +471,9 @@ class AgentWatch:
             ep.situation = situation_of(snap, frame.zone).key()
         gate = FrozenGateway(frame)
         ep.gate, ep.phase, ep.asked_at, ep.job = gate, ASKING, now, None
+        if self.params.agent_rl_only:
+            self._agent_no_answer(m, ep, now, C.NO_ACTION, "only the learned escape is used")
+            return
         if self.params.agent_by_rule:  # 모델 · 기억 없이 정해 둔 움직임에서 고른다
             from fleet_core.agent_recovery import fixed_moves
             decision = fixed_moves.decide(m.name, gate, {t["args"].get("steps") for t in ep.tried})
@@ -469,14 +503,14 @@ class AgentWatch:
             if now > limit:
                 job.cancel()
                 self._agent_runner().finish(m.name, ep.gate)
-                self._agent_handoff(m, ep, now, C.TIMEOUT, "no answer from the advisor")
+                self._agent_no_answer(m, ep, now, C.TIMEOUT, "no answer from the advisor")
             return
         decision = job.result()
         # 머리 없는 세계(agent_sync): 벽시계로 걸린 만큼 세계 시간도 지난 뒤에 따른다
         ready = ep.asked_at + decision.latency_s if p.agent_sync else now
         if ready > limit:
             self._agent_runner().finish(m.name, ep.gate)
-            self._agent_handoff(m, ep, now, C.TIMEOUT, f"the answer came after {ready - ep.asked_at:.1f} s")
+            self._agent_no_answer(m, ep, now, C.TIMEOUT, f"the answer came after {ready - ep.asked_at:.1f} s")
             return  # 시한 뒤에 온 답은 따르지 않는다(룰 복구가 이어받는다)
         if now < ready:
             return
@@ -492,17 +526,34 @@ class AgentWatch:
         chosen = ep.gate.chosen
         detail = (f"{d.source or '-'} {chosen.tool if chosen else 'none'} "
                   f"{chosen.args if chosen else ''} in {d.latency_s:.2f} s, calls {d.calls}"
-                  f"{', ' + d.handoff if d.handoff else ''}{': ' + d.note[:120] if d.note else ''}")
+                  f"{', ' + d.handoff if d.handoff else ''}{': ' + d.note[:200] if d.note else ''}")
         self._event("INFO", C.EV_DECISION, detail, m.name)
         if d.source in (C.FROM_LLM, C.FROM_FAKE):
             usage = self._agent_runner().usage()
             if usage:
                 self._event("INFO", C.EV_USAGE, " ".join(f"{k}={v}" for k, v in sorted(usage.items())),
                             m.name)
+        if d.handoff in NO_ANSWER:
+            self._agent_no_answer(m, ep, now, d.handoff, d.note or "no tool chosen")
+            return
         if chosen is None or d.handoff:
             self._agent_handoff(m, ep, now, d.handoff or C.NO_ACTION, d.note or "no tool chosen")
             return
         self._agent_apply(m, ep, chosen, d.source or C.FROM_LLM, now)
+
+    def _agent_no_answer(self, m, ep: Episode, now: float, why: str, note: str) -> None:
+        """모델의 답이 없다: 탈출 RL이 합격한 종류의 자리면(escape.check) rl_escape를 바로 쓰고, 아니면 룰 복구로 넘긴다."""
+        if self.params.agent_rl_policy:
+            gate = ep.gate = FrozenGateway(self._agent_frame(m, ep, now))
+            result = gate.rl_escape(m.name)
+            gate.close()
+            if result.ok:
+                self._event("INFO", C.EV_DECISION, f"{C.FROM_RULE} {C.RL_ESCAPE} {{}} in 0.00 s, calls 0: {why}: {note}"[:200],
+                            m.name)
+                self._agent_apply(m, ep, gate.chosen, C.FROM_RULE, now)
+                return
+            note = f"{note}; no {C.RL_ESCAPE}: {result.detail}"
+        self._agent_handoff(m, ep, now, why, note)
 
     # ---- 행동 ----
     def _agent_apply(self, m, ep: Episode, action: C.Action, source: str, now: float) -> None:
@@ -762,8 +813,9 @@ class AgentWatch:
     def _agent_solved(self, m, ep: Episode, now: float) -> None:
         book = self._agent_book()
         ep.tried[-1]["solved"] = True
-        book.memory.add(Record(book.run_id, m.name, ep.situation, ep.method, SOLVED, ep.source, now,
-                               round(now - ep.started, 2)))
+        if ep.source != C.FROM_RULE:  # 기억은 모델이 고른 방법만 모은다
+            book.memory.add(Record(book.run_id, m.name, ep.situation, ep.method, SOLVED, ep.source, now,
+                                   round(now - ep.started, 2)))
         self._event("INFO", C.EV_SOLVED, f"{ep.action.tool} ({ep.source}) after {ep.tries + 1} "
                     f"tries in {now - ep.started:.1f} s", m.name)
         del book.eps[m.name]
@@ -785,7 +837,8 @@ class AgentWatch:
         if ep.tried and ep.tried[-1]["solved"] is None:
             ep.tried[-1]["solved"] = False
             ep.tried[-1]["result"] = f"accepted, not solved: {why}"
-            book.memory.add(Record(book.run_id, m.name, ep.situation, ep.method, FAILED, ep.source, now))
+            if ep.source != C.FROM_RULE:
+                book.memory.add(Record(book.run_id, m.name, ep.situation, ep.method, FAILED, ep.source, now))
         if m.goal is not None and m.goal.kind != AGENT_GOAL and ep.phase == VERIFYING:
             self._cancel_goal(m)  # 확인 중 다시 막힌 원래 goal은 멈추고 다시 묻는다
         elif m.goal is not None and m.goal.kind == AGENT_GOAL:
@@ -834,7 +887,7 @@ class AgentWatch:
 
     def open_agent(self) -> None:
         """관제 노드가 뜰 때 부른다: 켰으면 에이전트를 미리 띄운다. 끄면 할 일 없음."""
-        if self._agent_on() and not self.params.agent_by_rule:
+        if self._agent_asks():
             self._agent_runner().warm()
         if self.params.watches_pose and self.params.agent_pose_fit > 0.0:
             from fleet_core.agent_recovery import pose_fit

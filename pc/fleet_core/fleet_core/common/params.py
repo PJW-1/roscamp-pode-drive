@@ -17,7 +17,8 @@ CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_h
 AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_call_cap",
               "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s", "agent_pose_fit",
               "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path",
-              "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot", "agent_by_rule")
+              "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot", "agent_by_rule",
+              "agent_back_first_m", "agent_rl_only")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
@@ -49,7 +50,7 @@ ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "s
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
                             "clean_wait_near_m", "clean_yield_eta_s", "clean_private_goal_m",
                             "clean_edge_gap_m", "clean_edge_end_in_m", "clean_close_margin_m",
-                            "plan_fail_backup_m"})
+                            "plan_fail_backup_m", "agent_back_first_m"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -356,6 +357,10 @@ class FleetParams:
     # 켜면(agent_recovery도 켜야 한다) 모델에 묻지 않고 정해 둔 움직임을 하나씩 검사해 되는 것을 고른다
     # (agent_recovery/fixed_moves.py). 부르는 때 · 검사 · 확인 · 넘기기는 에이전트와 같다. API 키와 꾸러미가 필요 없다
     agent_by_rule: bool = False
+    # 0보다 크면 길 찾기 실패로 막힌 로봇은 묻기 전에 이만큼 곧게 물러나 본다. 안 풀릴 때만 에이전트가 고른다. 0이면 끔
+    agent_back_first_m: float = 0.0
+    # 켜면(agent_rl_policy도 켜야 한다) 모델에 묻지 않고 탈출 RL만 쓴다. 합격한 종류의 자리가 아니면 룰 복구로 넘긴다(비교용)
+    agent_rl_only: bool = False
 
     @property
     def watches_pose(self) -> bool:
@@ -402,12 +407,15 @@ class FleetParams:
         for name in CLEAN_AVOID_MORE:
             if getattr(self, name) is True and self.clean_avoid is not True:
                 raise ValueError(f"{name} needs clean_avoid: it widens what that one sees")
-        back = self.plan_fail_backup_m
-        if (isinstance(back, bool) or not isinstance(back, (int, float)) or not _finite(back)
-                or (back != 0 and not 0.03 <= back <= 0.15)):
-            raise ValueError(f"plan_fail_backup_m must be 0 (off) or in [0.03, 0.15], got {back!r}")
+        for name in ("plan_fail_backup_m", "agent_back_first_m"):
+            back = getattr(self, name)
+            if (isinstance(back, bool) or not isinstance(back, (int, float)) or not _finite(back)
+                    or (back != 0 and not 0.03 <= back <= 0.15)):
+                raise ValueError(f"{name} must be 0 (off) or in [0.03, 0.15], got {back!r}")
         if self.agent_by_rule is True and self.agent_recovery is not True:
             raise ValueError("agent_by_rule needs agent_recovery: it only replaces who picks the move")
+        if self.agent_rl_only is True and (not self.agent_recovery or not self.agent_rl_policy or self.agent_by_rule):
+            raise ValueError("agent_rl_only needs agent_recovery and agent_rl_policy, and not agent_by_rule")
         late = self.clean_yield_eta_s
         if (isinstance(late, bool) or not isinstance(late, (int, float)) or not _finite(late)
                 or late < 0):
