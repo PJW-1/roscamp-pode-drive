@@ -130,7 +130,7 @@ def test_a_lost_back_up_is_looked_at_only_after_the_robot_must_have_stopped():
     world, m, bot = going()
     mark = abort(world, m, bot)
     world.traffic.on_goal_lost(NAME, m.goal.id)
-    ends = world.now + 0.10 / world.params.retreat_speed_mps * 2.0 + 2.0  # 로봇의 후진 시한(retreat.py)
+    ends = world.now + still_s(world)
     assert world.run_until(lambda: routes(world, mark), 40.0)
     assert world.now > ends and world.sent(CancelCmd, NAME)
 
@@ -173,8 +173,8 @@ def test_a_robot_that_fails_for_another_reason_keeps_it():
 # ---- 로봇이 멈춘 것을 알 때까지 ----
 
 def still_s(world) -> float:
-    """물러나는 로봇의 제 시한(retreat.py: 거리/속도의 두 배 + 2 s)."""
-    return 0.10 / world.params.retreat_speed_mps * 2.0 + 2.0
+    """물러나는 로봇이 늦어도 서는 때(retreat.py): 앞 주행이 서기를 3 s까지 기다린 뒤, 거리/속도의 두 배 + 2 s."""
+    return 3.0 + 0.10 / world.params.retreat_speed_mps * 2.0 + 2.0
 
 
 def test_a_back_up_whose_result_never_comes_does_not_hold_the_robot_for_ever():

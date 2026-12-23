@@ -21,8 +21,9 @@ from .robots import Goal
 PLAN_BACKUP = "plan_backup"  # 이 후진 goal의 종류(관제의 다른 결과 처리가 손대지 않는다)
 BACKING = "backing"
 NOT_STARTED = ("REJECTED", "NOT_SENT")  # 로봇이 움직이지 않은 끝
-# 결과를 잃은 후진도 로봇의 제 시한(retreat.py: 거리/속도의 두 배 + 2 s)이면 끝난다. 1 s는 명령이 닿는 시간
-LOST_EXTRA_S = 3.0
+# 결과를 몰라도 로봇은 늦어도 이때 선다(retreat.py): 앞 주행이 서기를 retreat_stop_wait_s(3 s)까지 기다린 뒤 거리/속도의 두 배 + 2 s.
+# 1 s는 명령이 닿는 시간
+LOST_EXTRA_S = 6.0
 
 
 @dataclass
