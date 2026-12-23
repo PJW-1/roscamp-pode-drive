@@ -254,8 +254,10 @@ def make_anthropic_model(config: AdvisorConfig, api_key: str) -> Model:
     if config.effort:
         kwargs["params"] = {"output_config": {"effort": config.effort}}
     # 시한이 짧으니 SDK 재시도는 끄고 요청 시한을 판단 시한에 맞춘다
+    # 연결은 요청마다 닫는다: strands는 판단마다 이벤트 루프를 새로 열고 닫아서, 살려 둔 연결은 닫힌 루프에 묶여 다음 요청이 바로 실패한다
     return AnthropicModel(
-        client_args={"api_key": api_key, "timeout": config.timeout_s, "max_retries": 0}, **kwargs
+        client_args={"api_key": api_key, "timeout": config.timeout_s, "max_retries": 0,
+                     "default_headers": {"Connection": "close"}}, **kwargs
     )
 
 

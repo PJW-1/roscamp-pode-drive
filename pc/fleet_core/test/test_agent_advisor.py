@@ -1,9 +1,11 @@
 """에이전트 복구 LLM 판단(advisor) · MCP 도구 서버 · 지시문. strands/mcp가 없는 CI에서는 건너뛴다."""
 import asyncio
 import importlib.util
+import json
 import os
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from fleet_core.agent_recovery import contract as c
@@ -285,6 +287,62 @@ def test_anthropic_request_shape(make_advisor):
     for banned in ("temperature", "top_p", "top_k", "thinking", "tool_choice"):
         assert banned not in req and banned not in req.get("extra_body", {})
     assert model.client.max_retries == 0
+
+
+class KeepAliveApi(ThreadingHTTPServer):
+    """연결을 살려 두는 가짜 Messages API. 물을 때마다 wait 도구 하나를 고른 스트림을 준다."""
+
+    daemon_threads = True
+
+    def __init__(self):
+        self.asked = 0
+        api = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"  # 응답 뒤에도 연결을 닫지 않는다
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                api.asked += 1
+                events = [
+                    {"type": "message_start", "message": {
+                        "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5", "content": [],
+                        "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}},
+                    {"type": "content_block_start", "index": 0,
+                     "content_block": {"type": "tool_use", "id": f"toolu_{api.asked}", "name": c.WAIT, "input": {}}},
+                    {"type": "content_block_delta", "index": 0,
+                     "delta": {"type": "input_json_delta", "partial_json": '{"seconds": 3}'}},
+                    {"type": "content_block_stop", "index": 0},
+                    {"type": "message_delta", "delta": {"stop_reason": "tool_use", "stop_sequence": None},
+                     "usage": {"output_tokens": 5}},
+                    {"type": "message_stop"},
+                ]
+                body = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        super().__init__(("127.0.0.1", 0), Handler)
+
+
+def test_one_advisor_can_ask_the_real_client_again_and_again(make_advisor, monkeypatch):
+    """strands는 판단마다 이벤트 루프를 새로 연다. 앞 판단의 연결을 다시 쓰면 두 번째마다 APIConnectionError가 났다(12-23)."""
+    api = KeepAliveApi()
+    threading.Thread(target=api.serve_forever, daemon=True).start()
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", f"http://127.0.0.1:{api.server_address[1]}")
+    try:
+        adv, gw = make_advisor(model=make_anthropic_model(AdvisorConfig(), "sk-test-not-real"))
+        got = [adv.decide(snap()) for _ in range(3)]
+    finally:
+        api.shutdown()
+        api.server_close()
+    assert [(d.action.tool if d.action else None, d.handoff, d.note) for d in got] == [(c.WAIT, "", "")] * 3
+    assert api.asked == 3 and [call[0] for call in gw.calls] == [c.WAIT] * 3
 
 
 # ---- .env ----
