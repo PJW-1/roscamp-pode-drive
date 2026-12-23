@@ -77,7 +77,7 @@ class _Usage:
 class RemoteDesk:
     """막힌 로봇 하나의 상태를 그 로봇의 에이전트에 묻는다. decide는 한 번에 하나만 돈다(Runner의 일꾼 하나)."""
 
-    def __init__(self, gateway: c.Gateway, timeout_s: float = 5.0,
+    def __init__(self, gateway: c.Gateway, timeout_s: float = 7.0,
                  send: Callable[[str, str], None] | None = None, alive_s: float = ALIVE_S):
         self.gateway, self.timeout_s, self.alive_s = gateway, timeout_s, alive_s
         self.send = send  # (로봇, 글) -> 없음. 관제 노드가 토픽에 잇는다

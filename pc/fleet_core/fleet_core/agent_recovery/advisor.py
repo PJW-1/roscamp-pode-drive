@@ -78,7 +78,7 @@ def action_key(tool: str, args: dict | None) -> str:
 class AdvisorConfig:
     model_id: str = "claude-opus-5-5"
     effort: str = "low"  # output_config.effort. 빈 글이면 보내지 않는다
-    timeout_s: float = 5.0  # decide 시작부터의 벽시계 시한
+    timeout_s: float = 7.0  # decide 시작부터의 벽시계 시한
     call_cap: int = 20  # 판(Advisor 하나)의 모델 요청 수 상한
     max_tool_calls: int = c.MAX_TOOL_CALLS  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 한 번 더)
     max_tokens: int = 1024

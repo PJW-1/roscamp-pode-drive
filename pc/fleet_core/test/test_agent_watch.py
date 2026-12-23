@@ -118,11 +118,11 @@ class Scripted:
         elif tool == C.DETOUR:
             result = self.dispatch.detour(robot)
         elif tool == "never":
-            return C.Decision(C.FROM_FAKE, handoff=C.TIMEOUT, calls=1, latency_s=5.0)
+            return C.Decision(C.FROM_FAKE, handoff=C.TIMEOUT, calls=1, latency_s=7.0)
         elif tool == "late":  # 시한을 넘겨 온 후진
             result = self.dispatch.back_up(robot, 0.06)
             return C.Decision(C.FROM_FAKE, C.Action(C.BACK_UP, {"distance_m": 0.06}), result, calls=1,
-                              latency_s=7.0)
+                              latency_s=9.0)
         elif tool == "error_after":  # 도구는 받았지만 판단이 오류로 끝남
             result = self.dispatch.wait(robot, 2.0)
             return C.Decision(C.FROM_FAKE, C.Action(C.WAIT, {"seconds": 2.0}), result, handoff=C.ERROR,
@@ -153,7 +153,20 @@ def codes(world, robot="pode1"):
 def test_the_switch_is_off_in_the_shipped_params():
     p = load_params()
     assert p.agent_recovery is False
-    assert p.agent_still_s == 3.0 and p.agent_timeout_s == 5.0 and p.agent_call_cap == 20
+    assert p.agent_still_s == 3.0 and p.agent_timeout_s == 7.0 and p.agent_call_cap == 20
+
+
+def test_every_default_deadline_is_the_shipped_one():
+    import inspect
+
+    from fleet_core.agent_recovery import relay
+    from fleet_core.agent_recovery.advisor import AdvisorConfig
+    from fleet_core.agent_recovery.remote import RemoteDesk
+    from fleet_core.common.params import FleetParams
+    limit = load_params().agent_timeout_s
+    desk = inspect.signature(RemoteDesk.__init__).parameters["timeout_s"].default
+    assert (FleetParams.agent_timeout_s, AdvisorConfig().timeout_s, desk) == (limit, limit, limit)
+    assert relay.WAIT_S > limit  # 중계가 판단보다 먼저 끊지 않는다
 
 
 def test_off_nothing_changes_for_a_blocked_robot():

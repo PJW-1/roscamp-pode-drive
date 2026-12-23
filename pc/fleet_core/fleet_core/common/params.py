@@ -324,7 +324,7 @@ class FleetParams:
     agent_recovery: bool = False
     agent_still_s: float = 3.0  # 이만큼 제자리면 부른다(정상으로 서 있는 때는 뺀다)
     agent_still_m: float = 0.03  # 이만큼 움직이면(또는 0.15 rad 돌면) 제자리가 아니다
-    agent_timeout_s: float = 5.0  # 판단 하나의 시한. 넘으면 룰 복구가 이어받는다
+    agent_timeout_s: float = 7.0  # 판단 하나의 시한. 넘으면 룰 복구가 이어받는다
     agent_call_cap: int = 20  # 판(관제 한 번 띄움)마다 모델 요청 상한
     agent_verify_s: float = 12.0  # 행동 뒤 풀렸는지 보는 시간
     agent_solved_m: float = 0.25  # 막힌 자리에서 이만큼 벗어나면(또는 다음 노드를 지나면) 풀린 것

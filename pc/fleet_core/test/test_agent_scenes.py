@@ -226,12 +226,22 @@ def test_the_fourth_judge_only_changes_the_deadline(caught):
     assert row["within"] == {"5": 2, "7": 3, "10": 5} and row["pass"] is True and before["pass"] is False
 
 
-def test_the_added_gaps_show_which_side_is_free_behind(caught):
-    """보기(moves) 없이도 어느 쪽으로 휠지 알 수 있어야 한다. 실제 관제의 상태 글에는 없다."""
-    around = _tool("around")
-    right, left = (around.around(caught[name][1].near) for name in ("D2", "D4"))
+def test_the_eight_gaps_show_which_side_is_free_behind(caught):
+    """보기(moves) 없이도 어느 쪽으로 휠지 알 수 있어야 한다."""
+    right, left = (caught[name][2]["around_m"] for name in ("D2", "D4"))
     assert right["back-right"] < 0.10 < right["back-left"] and left["back-left"] < 0.10 < left["back-right"]
-    assert around.around(None) is None and "around_m" not in caught["D2"][2]
+
+
+def test_the_state_and_the_prompt_are_those_of_the_fourth_judge(caught):
+    """10초 시험에서 물은 글과 같아야 그 결과를 지금 제품에 댈 수 있다(그 시험은 moves를 비워 보냈다)."""
+    import json
+    from fleet_core.agent_recovery import prompts
+    judge = _tool("llm_judge")
+    for name in ("F2", "D2", "D3", "D4"):
+        asked = json.loads((judge.ROOT / f"results/2026-12-23/agent_free_drive_judge_10s/run1/snapshots/{name}.json").read_text(encoding="utf-8"))
+        now = json.loads(json.dumps({**caught[name][2], "moves": []}, default=str))
+        assert now == asked, name
+    assert prompts.SYSTEM_PROMPT.count("around_m (gap from the body to the nearest thing in each of eight\n") == 1
 
 
 def test_the_judge_stops_asking_at_the_money_limit():

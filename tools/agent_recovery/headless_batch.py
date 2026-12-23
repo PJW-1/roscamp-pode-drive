@@ -213,6 +213,7 @@ def table_md(recs: list, meta: dict) -> str:
 
 def main(argv=None) -> int:
     import agent_scenes as scenes
+    from fleet_core.common.params import FleetParams
     from llm_judge import git_sha
 
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -221,7 +222,7 @@ def main(argv=None) -> int:
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--real", action="store_true", help="real model (needs ANTHROPIC_API_KEY in .env)")
     ap.add_argument("--model", default="claude-opus-5-5")
-    ap.add_argument("--timeout", type=float, default=5.0)
+    ap.add_argument("--timeout", type=float, default=FleetParams.agent_timeout_s)
     ap.add_argument("--out", default="")
     args = ap.parse_args(argv)
     if args.real:

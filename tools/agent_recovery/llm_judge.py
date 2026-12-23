@@ -267,7 +267,7 @@ def table_md(summary: dict, meta: dict, skipped: dict) -> str:
              f"workers {meta['workers']}",
              f"- commit: `{meta['commit']}`, labels: `{meta['labels']}` sha256 `{meta['labels_sha256']}`, "
              f"커밋 안 된 바뀜: {meta['labels_dirty']}, --allow-dirty: {meta['allow_dirty']}",
-             f"- 비워서 보낸 상태 항목: {', '.join(meta['dropped']) or '없음'}, 더한 항목: {'around_m' if meta['around'] else '없음'}, 물은 수 {meta['asked']}/{meta['planned']}", ""]
+             f"- 비워서 보낸 상태 항목: {', '.join(meta['dropped']) or '없음'}, 물은 수 {meta['asked']}/{meta['planned']}", ""]
     rows = ["| 장면 | 답(도구: 수) | 좋음 | 괜찮음 | 나쁨 | 기타 | 좋음+괜찮음 | 나쁨 비율 | 시한 넘김 | "
             f"시한 안 | {' · '.join(f'{t:g} s' for t in WITHIN_S)} 안에 온 답 | 지연 평균/최대 s | 돌 자리 | 첫 답 통과 | 거절 | 호출 | 비용 $ | 판정 |",
             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -329,7 +329,6 @@ def main(argv=None) -> int:
     ap.add_argument("--effort", default=AdvisorConfig.effort)
     ap.add_argument("--timeout", type=float, default=AdvisorConfig.timeout_s)
     ap.add_argument("--drop", nargs="*", default=[], help="snapshot keys sent as empty lists, e.g. moves (recorded)")
-    ap.add_argument("--around", action="store_true", help="add around_m to the snapshot and the prompt (around.py, this test only)")
     ap.add_argument("--max-cost", type=float, default=0.0, help="stop asking once this many dollars are spent (0 = off)")
     ap.add_argument("--fake", action="store_true", help="FakeModel, no network (가짜 응답: 성능 아님)")
     ap.add_argument("--labels", default=str(LABELS_MD))
@@ -359,9 +358,6 @@ def main(argv=None) -> int:
         f"{tag}_r{args.repeat}_{time.strftime('%Y%m%d-%H%M%S')}"
     (out / "snapshots").mkdir(parents=True, exist_ok=True)
 
-    if args.around:
-        import around
-        around.explain()
     frames, skipped, snaps = {}, {}, {}
     for name in args.scenes:
         built, frame, snap = scenes.capture(name)
@@ -370,8 +366,6 @@ def main(argv=None) -> int:
                              else "장면이 AGENT_TRIGGER에 닿지 않음")
             continue
         snap = {**snap, **{key: [] for key in args.drop}}
-        if args.around:
-            snap["around_m"] = around.around(frame.near)
         frames[name] = (frame, snap)
         snaps[name] = snap
         (out / "snapshots" / f"{name}.json").write_text(
@@ -407,8 +401,7 @@ def main(argv=None) -> int:
     meta = {"started": started, "fake": args.fake, "model": "fake" if args.fake else args.model,
             "effort": args.effort, "timeout_s": args.timeout, "repeat": args.repeat, "workers": args.workers,
             "in_time_s": labels["criteria"].get("in_time_s", IN_TIME_S), "scenes": args.scenes, "dropped": args.drop,
-            "around": args.around, "asked": len(records),
-            "planned": len(jobs), "commit": git_sha(),
+            "asked": len(records), "planned": len(jobs), "commit": git_sha(),
             "labels": str(Path(args.labels).resolve().relative_to(ROOT))
             if Path(args.labels).resolve().is_relative_to(ROOT) else args.labels,
             "labels_sha256": state["sha256"], "labels_dirty": state["dirty"], "allow_dirty": args.allow_dirty}
