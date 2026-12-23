@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -19,6 +20,7 @@
 #include "pode_closing_guard/guard_progress_checker.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "std_msgs/msg/string.hpp"
 #include "tf2_ros/buffer.h"
 
 using pode_closing_guard::ClosingGuardShim;
@@ -359,6 +361,31 @@ double dodgeSpeedMax(const Trace & r)
   return m;
 }
 }  // namespace
+
+// 막기가 한 번도 걸리지 않은 판도 상태 글 하나(idle)는 남아, 판정이 "감싸개가 돌았다"를 볼 수 있다
+TEST_F(ShimTest, PublishesIdleOnceOnTheFirstCycleSoAQuietRunIsStillSeen)
+{
+  const std::string topic = "cg_state_" + tag_;
+  auto listener = std::make_shared<rclcpp::Node>("cg_listen" + tag_);
+  auto got = std::make_shared<std::vector<std::string>>();
+  auto sub = listener->create_subscription<std_msgs::msg::String>(
+    topic, rclcpp::QoS(10), [got](const std_msgs::msg::String & m) {got->push_back(m.data);});
+  auto shim = make("stop", 1.0, false, {rclcpp::Parameter("closing_state_topic", topic)});
+  for (int i = 0; i < 250 && node_->count_subscribers(topic) == 0; ++i) {
+    rclcpp::sleep_for(std::chrono::milliseconds(20));
+  }
+  ASSERT_GE(node_->count_subscribers(topic), 1u);
+  const Scene sc{{}, {}};  // 빈 바닥: 막기는 한 번도 걸리지 않는다
+  drive(*shim, sc, 40);
+  EXPECT_EQ(shim->stops(), 0);
+  rclcpp::executors::SingleThreadedExecutor ex;
+  ex.add_node(listener);
+  for (int i = 0; i < 100 && got->empty(); ++i) {
+    ex.spin_some(std::chrono::milliseconds(20));
+  }
+  ex.spin_some(std::chrono::milliseconds(200));
+  EXPECT_EQ(*got, std::vector<std::string>{"idle"});
+}
 
 TEST_F(ShimTest, StopModeIgnoresAWallTheRobotDrivesUpTo)
 {

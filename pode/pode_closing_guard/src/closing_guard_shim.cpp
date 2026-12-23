@@ -188,6 +188,7 @@ void ClosingGuardShim::cleanup()
 void ClosingGuardShim::activate()
 {
   state_pub_->on_activate();
+  last_state_.clear();  // 다시 켜면 첫 주기에 지금 상태를 한 번 낸다
   inner_->activate();
 }
 
