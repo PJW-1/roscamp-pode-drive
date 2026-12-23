@@ -103,6 +103,9 @@ def main():
             tied2 = [n for n in tied1 if allm[n][0]["rate"] == allm[best][0]["rate"]]
             if len(tied2) > 1:
                 step = 3
+                tied3 = [n for n in tied2 if allm[n][0]["frac"] == allm[best][0]["frac"]]
+                if len(tied3) > 1:
+                    best, step = "동률(" + ", ".join(tied3) + ")", "없음: 3단계까지 같음"
         L.append(f"고르는 규칙(3.3절 차례): 차례 {' > '.join(order)}; 고른 것 **{best}**, 정한 단계 {step}"
                  f"(1단계 남은 수가 같은 후보: {', '.join(tied1)})")
         print(f"choice {best} (rule step {step}); order {order}")

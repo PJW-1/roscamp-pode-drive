@@ -400,7 +400,7 @@ x > 0 이고 |y| ≤ 0.10 m(V2) · ≤ 0.08 m(V3)일 때만 센다(`CG_PATH_Y`, 
   영향이 없다. 스캔마다 가려진 레이는 평균 약 300 / 360개다(작은 경기장이라 대부분 지도 벽 · 진열대에 닿음).
 - 시험 `test_map_mask.py`(5개): 가린 레이는 걸리지 않음(줄 절반만 가리면 남은 쪽으로 걸림), 가림은 쌓아 둔 레이를 바꾸지 않고
   가린 스텝 말고는 걸림이 같음, mask None · 모두 거짓이면 `closing_cases.json` 네 장면의 기록된 판정과 같음, `map_mask`의 레이
-  방향 · 라이다 원점 · map 회전 · nan 레이, map 자세가 없으면 None. 같음 · 세기 시험과 함께 `pytest_parity.txt` 18 passed.
+  방향 · 라이다 원점 · map 회전 · nan 레이, map 자세가 없으면 None. 같음 · 세기 시험과 함께 18 passed(14절 시험을 더한 지금 `pytest_parity.txt`는 20 passed).
 - 기준 판은 다시 돌려 `per_bag/`와 c1b · c2c 다섯 json이 한 글자도 다르지 않음을 확인했고(`variant` · `mask_stat` 새 칸 빼고),
   A도 다시 돌려 `per_bag_drop_no_return/`와 같음을 확인했다. 결과: `per_bag_A/` · `per_bag_B/` · `per_bag_AB/`,
   `tables_A.md` · `tables_B.md` · `tables_AB.md`(사건 목록), `replay_run_A.log` · `_B` · `_AB`, 비교 `compare_candidates.py` →
@@ -454,6 +454,9 @@ python3 compare_candidates.py tables_candidates.md 1223_c1b,1223_c2c per_bag A=p
 
 - 1단계(기준 정당한 멈춤 10번 가운데 남은 수가 가장 많은 후보): A 3 · B 2 · A+B 2 → **A** 하나뿐이라 1단계에서 끝났다.
   2 · 3단계(괜히 멈춤 수 · 시간)로 가면 A+B가 가장 좋지만(4.4번 / 10분, 0.29 %) 규칙 차례대로 A를 고른다.
+- 겹침은 JSON에 0.01 s로 반올림된 t0 · dur로 본다(Codex 지적). 기준 정당한 멈춤 구간 경계와 후보 멈춤 경계의 가장 가까운 차이가
+  c1b · c2c · c3 모든 비교에서 0.11 s라 반올림(최대 0.01 s)으로 판정이 바뀌는 경우는 없다. 세 단계가 모두 같으면 이제 "동률"로 적는다
+  (전에는 입력 순서로 골랐다. 이번 선택은 1단계 단독이라 영향 없음).
 - A의 판정: (a) 23.5번 / 10분(바 1) **불합격**, (b) 2.76 %(바 1 %) **불합격**, (c) 6번(바 0) **불합격**. 세 후보 모두 (a) · (c)
   불합격이고, (b)는 A+B만 합격이다.
 - 정당한 멈춤 가운데 남은 것: A 3 / 10(c1b pode1 207.01 · 332.39, c2c pode2 559.83), B · A+B 2 / 10(207.01 · 332.39).
