@@ -1,0 +1,31 @@
+# 새 비교 판(README 8절)의 종류 A: gz_v7_6a.yaml의 주문 6건을 같은 60 s 간격으로 한 번 더 낸다(12건). 그 밖의 값은 모두 같다
+map: v7
+seed: 65
+timeout_s: 1800
+stock: {arm_left: {A: 20, B: 20}, arm_right: {C: 20, D: 20}}
+orders:
+  - {at_s: 0, id: R-001, items: {A: 1, C: 1}}
+  - {at_s: 60, id: R-002, items: {B: 1}}
+  - {at_s: 120, id: R-003, items: {D: 1, A: 1}}
+  - {at_s: 180, id: R-004, items: {C: 1}}
+  - {at_s: 240, id: R-005, items: {B: 1, D: 1}}
+  - {at_s: 300, id: R-006, items: {A: 1}}
+  - {at_s: 360, id: R-007, items: {A: 1, C: 1}}
+  - {at_s: 420, id: R-008, items: {B: 1}}
+  - {at_s: 480, id: R-009, items: {D: 1, A: 1}}
+  - {at_s: 540, id: R-010, items: {C: 1}}
+  - {at_s: 600, id: R-011, items: {B: 1, D: 1}}
+  - {at_s: 660, id: R-012, items: {A: 1}}
+robots:
+  pode1: {start: P-3}
+  pode2: {start: P-2}
+  pode3: {start: P-1}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect:
+  all_orders_finished: true
+  orders_shipped: 12
+  orders_partial: 0
+  orders_held: 0
+  events_include: [ORDER_BOUND, ORDER_SHIPPED]

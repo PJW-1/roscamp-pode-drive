@@ -11,9 +11,10 @@ from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "agent_gz"))
+sys.path[:0] = [str(HERE), str(HERE.parent / "agent_gz")]
 import fault_judge as fj  # noqa: E402
 import faultlib as fl  # noqa: E402
+from holdwatch import DONE, TAKEN  # noqa: E402
 
 RTF_MIN = 0.9
 NEAR_M = 0.30  # pick.py와 같다
@@ -27,9 +28,9 @@ def holds(events, robot, t0, t1):
         if e["source"] != robot:
             continue
         t = float(e["t"])
-        if e["code"] == "AGENT_TRIGGER":
+        if e["code"] == TAKEN:
             start = t
-        elif e["code"] in ("AGENT_SOLVED", "AGENT_HANDOFF", "AGENT_RELEASED") and start is not None:
+        elif e["code"] in DONE and start is not None:
             out.append((start, t))
             start = None
     if start is not None:

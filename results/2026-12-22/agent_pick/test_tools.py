@@ -12,6 +12,7 @@ import caselib  # noqa: E402
 import compare  # noqa: E402
 import fault_judge as fj  # noqa: E402
 import faultlib as fl  # noqa: E402
+import holdwatch  # noqa: E402
 import layout as boxes_of  # noqa: E402
 import pick_judge  # noqa: E402
 
@@ -109,11 +110,19 @@ def test_the_agent_must_solve_more_than_the_same_band(rule, agent, better):
     assert got["solved"]["better"] is better and got["pass"] is better
 
 
-def test_a_contact_fails_a_better_agent():
-    rule = six("rule", 0, contacts=["pode1:walls"])
-    assert compare.verdict(rule, six("agent", 12, contacts=["pode2:walls"]))["pass"]  # 판 전체는 룰과 같은 수까지
-    assert not compare.verdict(rule, six("agent", 12, contacts=["pode1:walls", "pode2:walls"]))["pass"]
-    assert not compare.verdict(rule, six("agent", 12, held=[("pode1", "walls", 9.0)]))["pass"]
+@pytest.mark.parametrize("rule, agent, ok", [(0, 4, True), (0, 5, False), (12, 24, True), (12, 25, False), (12, 0, True)])
+def test_whole_run_contacts_may_differ_within_the_same_band(rule, agent, ok):
+    # 0과 4: 차이 4 = 2·√4, 0과 5: 5 > 2·√5 = 4.47. 12와 24: 12 = 2·√36, 12와 25: 13 > 2·√37 = 12.2
+    got = compare.verdict(six("rule", 0, contacts=["c"] * rule), six("agent", 12, contacts=["c"] * agent))
+    assert got["contacts"]["ok"] is ok and got["pass"] is ok
+
+
+def test_one_new_contact_while_held_fails_a_better_agent():
+    assert not compare.verdict(six("rule", 0), six("agent", 12, held=[("pode1", "walls", 9.0)]))["pass"]
+
+
+def test_each_kind_of_fault_is_counted_on_its_own():
+    assert compare.by_kind(six("agent", 3)) == {"P0": "2/6", "P1": "1/6"}
 
 
 @pytest.mark.parametrize("change, said", [({}, None), ({"bad": ["rtf 0.8"]}, "rtf"), ({"arm": "fake"}, "is arm fake"), ({"cell": ("B", "3")}, "one valid run for each"),
@@ -137,7 +146,7 @@ def test_a_touch_while_the_agent_holds_the_robot_counts_outside_the_fault_too():
 
 @pytest.mark.parametrize("gap, notes, faults, said", [(0.036, [], [], []), (0.5, [], [], ["truth gap 0.5 s"]),
                                                  (0.036, [{"what": "teleport_failed"}, {"what": "put_aside_failed"}], [], []), (0.036, [{"what": "partial"}], [], ["partial"]),
-                                                 (0.036, [], [{"id": "P1-1", "outcome": "cut"}], []),
+                                                 (0.036, [], [{"id": "P1-1", "outcome": "cut"}], []), (0.036, [], [{"id": "P1-1", "outcome": "not_injected"}], []),
                                                  (0.036, [], [{"id": "P1-1", "outcome": "fail", "recheck": "solved 9.1", "recheck_differs": True}], ["P1-1 solved 9.1 on the record, not fail"]),
                                                  (0.036, [], [{"id": "P1-1", "outcome": "cut", "cut_after_injection": True}], ["P1-1 cut after it was put in"])])
 def test_a_run_whose_faults_went_wrong_is_void(tmp_path, gap, notes, faults, said):
@@ -147,6 +156,46 @@ def test_a_run_whose_faults_went_wrong_is_void(tmp_path, gap, notes, faults, sai
     (tmp_path / "meta.txt").write_text("RA1 kind A layout 1 arm rule gui false built b script s pick p cmp P1+P4 start x\n")
     got = compare.load(tmp_path)
     assert got["bad"] == said and got["plan"] == "P1+P4" and got["same"] == ("b", "s", "p")
+
+
+def record(*rows):
+    return "".join(json.dumps({"t": t, "out": "EventOut", "level": "INFO", "code": code, "detail": "", "robot": r}) + "\n" for t, r, code in rows)
+
+
+def test_who_the_agent_holds_is_read_from_the_growing_record(tmp_path):
+    path = tmp_path / "fleet_record.jsonl"
+    watch = holdwatch.HoldWatch(path)
+    assert watch.held() == set()  # 관제가 아직 기록을 만들지 않았다
+    path.write_text(json.dumps({"t": 1.0, "out": "MoveCmd"}) + "\n" + record((2.0, "pode1", "AGENT_TRIGGER"), (2.5, "pode1", "AGENT_RETRY")))
+    assert watch.held() == {"pode1"} and watch.held() == {"pode1"}
+    line = record((3.0, "pode1", "AGENT_SOLVED"))
+    with open(path, "a") as f:
+        f.write(line[:20])  # 줄을 쓰는 도중
+        f.flush()
+        assert watch.held() == {"pode1"}
+        f.write(line[20:] + record((4.0, "pode2", "AGENT_TRIGGER")))
+        f.flush()
+        assert watch.held() == {"pode2"}
+        for t, end in ((5.0, "AGENT_HANDOFF"), (6.0, "AGENT_RELEASED")):
+            f.write(record((t, "pode2", end), (t + 0.5, "pode1", "AGENT_TRIGGER")))
+            f.flush()
+            assert watch.held() == {"pode1"}
+            f.write(record((t + 0.6, "pode1", end), (t + 0.7, "pode2", "AGENT_TRIGGER")))
+            f.flush()
+            assert watch.held() == {"pode2"}
+
+
+def test_the_orders_are_twelve_of_the_same_kind():
+    import yaml
+    gz = HERE.parent / "agent_gz"
+    for kind in "ab":
+        six_, twelve = [yaml.safe_load((gz / f"gz_v7_{n}{kind}.yaml").read_text(encoding="utf-8")) for n in (6, 12)]
+        assert [o["at_s"] for o in twelve["orders"]] == [60 * k for k in range(12)]
+        assert twelve["orders"][:6] == six_["orders"] and [o["items"] for o in twelve["orders"][6:]] == [o["items"] for o in six_["orders"]]
+        assert len({o["id"] for o in twelve["orders"]}) == 12 and twelve["expect"] == {**six_["expect"], "orders_shipped": 12}
+        rest = ("map", "seed", "timeout_s", "stock", "robots", "arm", "dock", "faults")
+        assert [twelve[k] for k in rest] == [six_[k] for k in rest]
+    assert {line.split(" ", 1)[1] for line in (gz / "cmp_plan.txt").read_text().splitlines()} == {"P4 P1 P4 P1"}
 
 
 def test_events_come_from_the_fleet_record_not_the_lossy_subscription(tmp_path):

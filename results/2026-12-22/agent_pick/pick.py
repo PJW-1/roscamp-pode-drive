@@ -2,7 +2,7 @@
 """고르는 판의 고장 넣기(README.md 3절). agent_gz/inject.py의 받기 · 넣기 · 기록을 그대로 쓰고 차례와 치우기만 다르다.
   pick.py <판 폴더> --plan "P1 P2 P3 P1 ..."
 cases.yaml의 고장을 차례로 하나씩: Q2로 가는 운반 로봇이 후보 자리 REACH_M 안을 지나면 그 자세로 옮기고(바퀴 2 s 막음, AMCL에도 알림)
-그때의 물체를 놓는다. 풀리거나, LIMIT_S가 지나거나, 관제가 격리하면 끝낸다.
+그때의 물체를 놓는다. 에이전트가 어느 로봇이든 맡고 있으면 넣지 않고 기다린다. 풀리거나, LIMIT_S가 지나거나, 관제가 격리하면 끝낸다.
 못 풀었으면 사람 역할로 물체를 치우고 로봇을 빈 자리로 옮긴다. 격리됐으면 confirm_clear와 reinstate를 부른다(두 칸 같음).
 hand 칸이 읽을 행동 목록(hand.json)도 고장마다 여기서 쓴다. 다른 칸에서는 아무도 읽지 않는다. 시각은 모두 시뮬 시각이다."""
 from __future__ import annotations
@@ -23,9 +23,10 @@ sys.path.insert(0, str(HERE.parent / "agent_gz"))
 import faultlib as fl  # noqa: E402
 import inject as base  # noqa: E402
 from caselib import CASES, at_layout  # noqa: E402
+from holdwatch import HoldWatch  # noqa: E402
 
 Q2 = fl.NODES["Q2"][:2]
-REACH_M = 0.45  # 이만큼 안을 지나는 로봇만 옮긴다
+REACH_M = 0.52  # 이만큼 안을 지나는 로봇만 옮긴다. 0.45면 남쪽 통로로 가는 로봇(P1 자리에서 0.46 ~ 0.51 m)이 들지 않았다(agent_gz README 7.3)
 NEAR_M = 0.30  # 막힘은 넣은 자리 이만큼 안에서 선 것만 센다
 ARM_S = 300.0  # 기회를 기다리는 상한
 STOP_S = 0.5  # 옮기기 전에 바퀴를 막고 기다리는 시간: 구르던 채로 옮기면 놓은 뒤 3 ~ 9 mm 더 나가 진열대에 닿는다(t2)
@@ -51,6 +52,7 @@ class Picker(base.Injector):
         self.create_subscription(ZoneStateArray, "/fleet/zones", lambda m: setattr(self, "zones", [(z.zone_id, z.holder) for z in m.zones]), latched)
         self.cases = {k: at_layout(c, self.layout) for k, c in CASES.items()}
         self.queue = list(plan)
+        self.agent = HoldWatch(out / "fleet_record.jsonl")
         self.count = {}
         self.isolated = {}  # 로봇 -> 격리 시각
         self.op = None  # 사람 역할이 지금 하는 일
@@ -77,6 +79,15 @@ class Picker(base.Injector):
 
     def try_case(self, f):
         case = self.cases[f["kind"]]
+        held = self.agent.held()
+        if held:  # 맡은 동안에 넣으면 그 접촉과 막힘이 앞의 복구와 섞인다(GA1b 171 s). 멈춰 세운 로봇도 놓아준다
+            if f.get("hold"):
+                f["hold"] = None
+                self.freeze("")
+            if not f.get("waited"):
+                f["waited"] = True
+                self.log({"what": "waits_for_the_agent", "robots": sorted(held)})
+            return False
         if f.get("hold"):
             r, until = f["hold"]
             still = self.speed(r, 0.15) <= 0.01

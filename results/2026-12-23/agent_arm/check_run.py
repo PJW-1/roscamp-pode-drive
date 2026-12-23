@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""에이전트 칸 한 판을 세어도 되는지 본다(arm.sh). check_run.py <판 폴더>
-exit 0 = 셈, 4 = 넣지 못한 고장이 있어 세지 않음(다시 돈다), 7 = 다시 돌아도 같은 까닭이라 배치를 멈춤: API가 400 ~ 404로 거절했거나(크레딧 · 키 · 잘못된 요청) 가짜 응답이 섞임(키가 관제에 닿지 않음).
+"""비교 판 하나를 세어도 되는지 본다(arm.sh). check_run.py <판 폴더>
+exit 0 = 셈(고장이 덜 들어간 판도 센다. 빠진 것은 찍기만 한다), 4 = 셈이 끝나지 않음(pick.json 없음, 다시 돈다), 7 = 다시 돌아도 같은 까닭이라 배치를 멈춤: API가 400 ~ 404로 거절했거나(크레딧 · 키 · 잘못된 요청) 가짜 응답이 섞임(키가 관제에 닿지 않음).
 시한 넘김이나 다른 API 오류는 세지 않을 까닭이 아니다: 룰 복구가 이어받고 그대로 에이전트 칸의 결과다."""
 import json
 import re
@@ -30,9 +30,7 @@ def check(folder):
     pick = json.loads((folder / "pick.json").read_text(encoding="utf-8"))
     if pick["decisions"].get("fake") or pick["usage"].get("fake_calls", 0):
         return 7, f"fake answers {pick['decisions']}"
-    if pick["short"]:
-        return 4, f"not put in: {' '.join(pick['short'])}"
-    return 0, ""
+    return 0, f"not put in: {' '.join(pick['short'])}" if pick["short"] else ""
 
 
 def main():

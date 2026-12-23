@@ -1,19 +1,21 @@
-# 에이전트 칸 돌리기(LLM 판단 시험 + 비교 판 여섯)
+# 비교 판 돌리기(LLM 판단 시험 + 룰 · 에이전트 여섯 판씩)
 
-기준은 여기서 새로 정하지 않는다. 판단 시험은 `../../2026-12-22/agent_llm_judge/README.md`, 비교 판은 `../../2026-12-22/agent_gz/README.md` 7절 그대로다.
+기준은 여기서 새로 정하지 않는다. 판단 시험은 `../../2026-12-22/agent_llm_judge/README.md`, 비교 판은 `../../2026-12-22/agent_gz/README.md` 8절 그대로다(04:5x ~ 11:31의 기록은 옛 7절).
 
 | 파일 | 하는 일 |
 |---|---|
 | `key_check.py <.env 폴더>` | 키가 받아들여지는지만 비용 없이 묻는다. 값은 찍지 않는다. 아래 둘이 시작할 때 부른다 |
 | `with_key.py <.env 폴더> <프로그램>` | 그 폴더의 키를 환경 변수로 올린 채 프로그램을 돈다 |
 | `judge.sh <.env 폴더>` | 무거운 잠금 둘을 쥐고 `llm_judge.py --repeat 5 --workers 4`를 돈다(5 s 시한을 재므로 Gazebo와 겹치지 않게). 키는 환경 변수로 준다 |
-| `AGENT_ENV_DIR=<.env 폴더> arm.sh [판 ...]` | 에이전트 판 여섯(GA1 GB1 GA2 GB2 GA3 GB3). 세지 않는 판은 기억을 되돌리고 두 번까지 다시, 같은 까닭의 무효(`compare.py --why`가 대는 까닭)가 잇달아 두 번이면 멈춤(exit 5). 고장이 빠지기만 한 판은 이 멈춤에 들지 않고 7.2절대로 두 번까지 다시 돈다. API 거절(400 ~ 404)이나 가짜 응답이면 멈춤(exit 7). A1은 기억 파일이 없을 때만 시작한다 |
-| `check_run.py <판 폴더>` | 한 판을 세어도 되는지(빠진 고장 · 가짜 응답 · 크레딧 거절) |
-| `test_arm.py` | 위의 셈과, 고친 `run.sh`의 해시가 `compare.py`에 적힌 것과 같은지 |
+| `AGENT_ENV_DIR=<.env 폴더> arm.sh [판 ...]` | 비교 판 열둘을 번갈아(RA1 GA1 RB1 GB1 ...). R은 룰, G는 에이전트. 무효 판(`compare.py --why`가 대는 도구 문제)은 기억을 되돌리고 두 번까지 다시, 같은 까닭이 잇달아 두 번이면 멈춤(exit 5). 고장이 덜 들어간 판은 센다. API 거절(400 ~ 404)이나 가짜 응답이면 멈춤(exit 7). GA1은 기억 파일이 없을 때만 시작한다. 출력은 `GZ_OUT`(기본 `~/gz_runs/agentcmp2`) |
+| `check_run.py <판 폴더>` | 한 판을 세어도 되는지(가짜 응답 · 크레딧 거절)와 판의 요약 |
+| `test_arm.py` | 위의 셈과 `run.sh`의 고장 기다리기 |
+
+시험 판(README 8.2절, 세지 않음): `GZ_OUT=~/gz_runs/agenttrial AGENT_ENV_DIR=<.env 폴더> arm.sh RA3 GA3`
 
 ## 알아 둘 것
 
-- **도는 도중에 `arm.sh`가 끊기면**(창을 닫음, 신호로 죽임) 기억을 되돌리지 못한다. 다시 시작하기 전에 끊긴 판의 시작 전 기억을 손으로 되돌린다: `~/gz_runs/agentcmp/memory_before/<판>.jsonl`을 `~/gz_runs/agentcmp/agent_memory.jsonl`로 복사하고, `<판>.none`만 있으면 `agent_memory.jsonl`을 지운다. 끊긴 판의 폴더는 이름을 바꾸어 남긴다(같은 이름이 있으면 `arm.sh`가 시작하지 않는다).
+- **도는 도중에 `arm.sh`가 끊기면**(창을 닫음, 신호로 죽임) 기억을 되돌리지 못한다. 다시 시작하기 전에 끊긴 판의 시작 전 기억을 손으로 되돌린다: `$GZ_OUT/memory_before/<판>.jsonl`을 `$GZ_OUT/agent_memory.jsonl`로 복사하고, `<판>.none`만 있으면 `agent_memory.jsonl`을 지운다. 끊긴 판의 폴더는 이름을 바꾸어 남긴다(같은 이름이 있으면 `arm.sh`가 시작하지 않는다).
 - 판정 프로그램이 죽어 `pick.json`이 없는 판은 가짜 응답이 섞였어도 바로 멈추지 않고 다시 돈다. 그 판을 세지는 않는다.
 
 ## 차례(사용자 지시 12-23)
