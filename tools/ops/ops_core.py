@@ -47,7 +47,8 @@ _DEVICE_VALUES = ("mock", "real")
 # 실물 장치 이름(fleet_docker.sh의 확인 질문과 같은 글)
 REAL_NAMES = dict(zip(DEVICE_KEYS, ("Pode1", "Pode2", "Pode3", "작업셀 팔(Phody)", "출고 팔(Phony)"),
                       strict=True))
-_RUNNING_FLEET = (Status.ON.value, Status.STARTING.value)
+# 컨테이너가 살아 있는 상태(이상 · 끄는 중 포함). 꺼짐 · 확인 불가 · 외부 실행은 아님
+_RUNNING_FLEET = (Status.ON.value, Status.STARTING.value, Status.STOPPING.value, Status.FAULT.value)
 _NAMES = {"bridge": "브리지", "central": "주문 처리(central)", "fleet": "주행 관제"}
 
 BAD_HOST = "허용되지 않은 주소입니다"

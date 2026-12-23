@@ -429,7 +429,7 @@ def test_fleet_start_blocked_by_external_status():
         ["호스트에서 띄운 주행 관제가 돌고 있습니다(외부 실행). 그 세션을 먼저 끄세요"]
 
 
-@pytest.mark.parametrize("status", ["켜짐", "켜는 중"])
+@pytest.mark.parametrize("status", ["켜짐", "켜는 중", "끄는 중", "이상"])
 def test_fleet_start_blocked_when_running(status):
     assert blockers(fstart(), st(fleet_status=status), ENV, True)[0] == ["주행 관제가 이미 켜져 있습니다"]
 
@@ -621,3 +621,18 @@ def test_history_record_server_and_devices():
     assert rec["server"] == DS and rec["devices"]["phony"] == "real" and len(rec["devices"]) == 5
     assert history_record(Action("db", "stop"), True, "ok", "ane", 0.0)["devices"] is None
     json.dumps(rec)
+
+
+def test_fleet_start_blocked_when_fault():
+    assert blockers(fstart(), st(fleet_status="이상"), ENV, True)[0] == ["주행 관제가 이미 켜져 있습니다"]
+
+
+def test_fleet_stop_allowed_when_fault():
+    s = st(fleet_status="이상", work_state={"run_mode": "PAUSE"})
+    assert blockers(Action("fleet", "stop"), s, ENV, True) == ([], None)
+
+
+@pytest.mark.parametrize("status", ["이상", "끄는 중"])
+def test_same_net_counts_fault_and_stopping_fleet(status):
+    s = st(fleet_status=status, fleet_net="local")
+    assert len(same_net_reasons("bridge", "real", DS, s)) == 1
