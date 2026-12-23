@@ -3,7 +3,8 @@
 judge4.py --why <판 폴더>            무효인 까닭 한 줄(유효하면 빈 줄 없음)
 judge4.py --cap <판들의 뿌리> <yaml>  쓴 돈을 더해 다음 판의 요청 상한을 적는다. 다섯 번을 못 물으면 exit 8
 judge4.py --screen <판들의 뿌리>      자리 확인 판의 표
-judge4.py --four <판들의 뿌리>        네 칸의 표와 판정"""
+judge4.py --ready <확인 판들의 뿌리> <plan.txt>   비교에 넣을 자리가 모두 확인을 통과했는가(아니면 exit 1)
+judge4.py --four <판들의 뿌리> [<확인 판들의 뿌리>]   네 칸의 표와 판정. 빌드나 도구가 다르면 견주지 않고 exit 1"""
 import json
 import math
 import re
@@ -22,6 +23,10 @@ COUNTED = ("solved", "fail")
 SPOILED = ("partial", "remove_failed", "plan_stopped", "operator_gave_up")
 META = re.compile(r"^(\S+) kind \w layout (\d) arm (\w+) .*?built (\S+) script (\S+) pick (\S+) start")
 ARMS = {"R": "rule", "K": "back", "M": "moves", "G": "agent"}
+# 칸마다 관제가 실제로 읽은 값(판 폴더의 fleet_params.yaml). 다르면 그 칸이 아니다
+SWITCHES = {"rule": ("0", "false", "false"), "back": ("0.10", "false", "false"), "moves": ("0", "true", "true"), "agent": ("0", "true", "false"), "hand": ("0", "true", "false")}
+SWITCH_KEYS = ("plan_fail_backup_m", "agent_recovery", "agent_by_rule")
+AI_VALUES = {"agent_timeout_s": "7.0", "agent_pose_fit": "0.18", "agent_rl_policy": '""', "agent_model": "claude-opus-5-5", "agent_effort": "low", "agent_fake": "false"}
 NAME = {"R": "지금 규칙", "K": "10 cm 후진", "M": "정해 둔 움직임", "G": "AI"}
 
 
@@ -31,6 +36,10 @@ def load(folder):
     bad = list(pick["bad"])
     if not m:
         return {"name": folder.name, "bad": [*bad, "meta.txt has no pick run"]}
+    values = dict(re.findall(r"(?m)^(\w+): (\S+)", (folder / "fleet_params.yaml").read_text(encoding="utf-8")))
+    got = tuple(values.get(k) for k in SWITCH_KEYS)
+    bad += [f"arm {m[3]} ran with {dict(zip(SWITCH_KEYS, got, strict=True))}"] if got != SWITCHES.get(m[3]) else []
+    bad += [f"{k} is {values.get(k)}, not {v}" for k, v in AI_VALUES.items() if m[3] == "agent" and values.get(k) != v]
     if pick["truth_gap_s"] > 0.2:
         bad.append(f"truth gap {pick['truth_gap_s']} s")
     bad += [f"{r} was left where it failed" for r in pick["left_in_place"]]
@@ -46,9 +55,11 @@ def load(folder):
 
 
 def valid(root, letters):
-    """칸 글자로 시작하는 유효한 판들. 번호마다 하나뿐이어야 한다."""
-    out = [load(p.parent) for p in sorted(root.glob("*/pick.json")) if re.fullmatch(rf"[{letters}][1-6][bc]?", p.parent.name)]
-    return [r for r in out if not r["bad"]], [r for r in out if r["bad"]]
+    """칸 글자로 시작하는 (유효한 판, 무효인 판). 같은 번호에서는 처음 유효한 것 하나만 센다."""
+    good, bad = {}, []
+    for r in (load(p.parent) for p in sorted(root.glob("*/pick.json")) if re.fullmatch(rf"[{letters}][1-6][bc]?", p.parent.name)):
+        bad.append(r) if r["bad"] else good.setdefault(r["name"][:2], r)
+    return list(good.values()), bad
 
 
 def cap(root, yaml):
@@ -76,15 +87,22 @@ def rate(faults):
 
 
 def screen(root):
+    """확인 판의 표를 찍고, 쓸 수 있는 자리들을 돌려준다."""
     back, hand = [valid(root, x)[0] for x in "SH"]
-    a, b = spots(back), spots(hand)
+    a, b, fine = spots(back), spots(hand), set()
+    tools = {r["same"] for r in back + hand}
+    if len(tools) > 1:
+        print("빌드나 도구가 다르다", sorted(tools))
+        return fine
     for spot in sorted(set(a) | set(b)):
         r, h = a.get(spot, []), b.get(spot, [])
         stuck, out = sum(f["outcome"] == "fail" for f in r), sum(f["outcome"] == "solved" for f in h)
         touched = [f["id"] for f in h if f.get("held_contacts")]
         use = len(r) >= 2 and stuck >= 2 and out >= 2 and not touched
+        fine |= {spot} if use else set()
         print(f"{spot:3} 10 cm 후진이 못 풂 {stuck}/{len(r)}, 손으로 짠 움직임이 풂 {out}/{len(h)}, 그동안 새 접촉 {touched} -> {'쓴다' if use else '못 쓴다'}"
               f" | {[f.get('why') or f['took_s'] for f in r]} {[f.get('why') or f['took_s'] for f in h]}")
+    return fine
 
 
 def totals(runs):
@@ -114,7 +132,13 @@ def against(a, b):
     return out
 
 
-def four(root):
+def passed(t, rule):
+    """README 4절의 합격: 푼 수가 지금 규칙보다 나음, 로봇을 움직인 동안 새 접촉 0, 판 전체 접촉이 지금 규칙보다 많지 않음."""
+    a = against(t, rule)
+    return {"푼 수가 나음": a["solved"][3] == "나음", "움직인 동안 새 접촉 0": not t["new_while_moving"], "판 전체 접촉이 많지 않음": a["contacts"][3] != "나쁨"}
+
+
+def four(root, screen_root=None):
     got, tools, short = {}, set(), []
     for x in ARMS:
         runs, bad = valid(root, x)
@@ -130,13 +154,21 @@ def four(root):
     for x, t in got.items():
         print("합", NAME[x], json.dumps(t, ensure_ascii=False))
     print(f"쓴 돈 {spent(root):.3f}달러")
-    if len(tools) != 1:
-        short.append(f"빌드나 도구가 다르다: {sorted(tools)}")
+    if screen_root:
+        tools |= {r["same"] for r in valid(screen_root, "SH")[0]}
     if short:
         print("모자람", json.dumps(short, ensure_ascii=False))
+    if len(tools) != 1:
+        print("견주지 않음: 빌드나 도구가 다르다", sorted(tools))
+        return 1
+    for x in "KMG":
+        if got[x]["counted"] and got["R"]["counted"]:
+            checks = passed(got[x], got["R"])
+            print("판정", NAME[x], "합격" if all(checks.values()) else "불합격", json.dumps(checks, ensure_ascii=False))
     for a, b in (("K", "R"), ("M", "R"), ("G", "R"), ("M", "K"), ("G", "K"), ("G", "M")):
         if got[a]["counted"] and got[b]["counted"]:
             print("견줌", NAME[a], "대", NAME[b], json.dumps(against(got[a], got[b]), ensure_ascii=False))
+    return 0
 
 
 def main():
@@ -146,8 +178,15 @@ def main():
         print("; ".join(why)) if why else None
     elif what == "--cap":
         sys.exit(cap(root, Path(sys.argv[3])))
+    elif what == "--screen":
+        screen(root)
+    elif what == "--ready":
+        want = {s for line in Path(sys.argv[3]).read_text(encoding="utf-8").splitlines() for s in line.split()[1:]}
+        missing = want - screen(root)
+        print("확인을 통과하지 못한 자리가 plan에 있다", sorted(missing)) if missing else None
+        sys.exit(bool(missing))
     else:
-        {"--screen": screen, "--four": four}[what](root)
+        sys.exit(four(root, Path(sys.argv[3]).expanduser() if len(sys.argv) > 3 else None))
 
 
 if __name__ == "__main__":

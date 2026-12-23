@@ -44,7 +44,7 @@ MOVES = moves()
 
 
 def solids(case, boxes):
-    own = [fl.rect_at(o["at"][0], o["at"][1], *(o.get("size") or fl.BOX[:2]), o["at"][2]) for o in case.get("objects") or []]
+    own = [fl.rect_at(o["at"][0], o["at"][1], *fl.BOX[:2], math.radians(o["at"][2])) for o in case.get("objects") or []]
     return [*fl.STATICS, *boxes.values(), *own], own
 
 

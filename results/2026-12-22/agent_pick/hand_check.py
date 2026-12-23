@@ -62,7 +62,7 @@ def main():
             x, y, deg = case["pose"]
             true = (x, y, math.radians(deg))
             dx, dy, dyaw = [*(case.get("believed") or (0.0, 0.0)), 0.0][:3]
-            own = [fl.circle_poly(*o["at"]) if o["kind"] == "person" else fl.rect_at(o["at"][0], o["at"][1], fl.BOX[0], fl.BOX[1], o["at"][2])
+            own = [fl.circle_poly(*o["at"]) if o["kind"] == "person" else fl.rect_at(o["at"][0], o["at"][1], fl.BOX[0], fl.BOX[1], math.radians(o["at"][2]))
                    for o in case.get("objects") or []]
             body = fl.body_at(*true)
             solid = list(boxes.values())

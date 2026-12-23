@@ -5,20 +5,20 @@ cases:
   L:
     name: 뒤 왼쪽이 막힘
     source: "find_spots.py left, 씨앗 3"
-    pose: [1.308, 0.689, 22]
-    objects: [{kind: box, name: pick_box, at: [1.091, 0.666, 42]}]
+    pose: [1.335, 0.689, 39]
+    objects: [{kind: box, name: pick_box, at: [1.114, 0.645, 39]}]
     hand: [[drive, {steps: "back 0.03 left 10; back 0.03 left 10"}], [relocalize, {}], [drive, {steps: "back 0.05"}]]
   R:
     name: 뒤 오른쪽이 막힘
-    source: "find_spots.py right, 씨앗 1"
-    pose: [1.298, 0.688, 36]
-    objects: [{kind: box, name: pick_box, at: [1.211, 0.485, 36]}]
-    hand: [[drive, {steps: "back 0.07 right 20"}], [relocalize, {}], [drive, {steps: "back 0.05"}]]
+    source: "find_spots.py right, 씨앗 3"
+    pose: [1.364, 0.469, -36]
+    objects: [{kind: box, name: pick_box, at: [1.142, 0.503, -36]}]
+    hand: [[drive, {steps: "back 0.03 right 10; back 0.03 right 10"}], [relocalize, {}], [drive, {steps: "back 0.05"}]]
   Z:
     name: 지그재그로만 나감(물러나 반대로 돌아 앞으로)
-    source: "find_spots.py zigzag, 씨앗 2"
-    pose: [1.429, 0.470, -26]
-    objects: [{kind: box, name: pick_box, at: [1.258, 0.619, -26]}, {kind: box, name: pick_box2, at: [1.093, 0.569, 44]}]
+    source: "find_spots.py zigzag, 씨앗 1"
+    pose: [1.360, 0.470, -28]
+    objects: [{kind: box, name: pick_box, at: [1.221, 0.613, 42]}, {kind: box, name: pick_box2, at: [1.135, 0.491, -8]}]
     hand: [[drive, {steps: "back 0.03 right 10"}], [drive, {steps: "turn left 60; forward 0.10"}], [relocalize, {}]]
   F:
     name: 뒤가 모두 막힘, 앞으로 빠져야 함
@@ -27,34 +27,16 @@ cases:
     believed: [0.0, -0.015]
     objects: [{kind: box, name: pick_box, at: [1.262, 0.476, 47]}]
     hand: [[drive, {steps: "forward 0.10"}], [relocalize, {}], [drive, {steps: "forward 0.15"}]]
-  L2:
-    name: 뒤 왼쪽이 막힘(예비)
-    source: "find_spots.py left, 씨앗 4"
-    pose: [1.371, 0.689, 39]
-    objects: [{kind: box, name: pick_box, at: [1.150, 0.657, -31]}]
-    hand: [[drive, {steps: "back 0.03 left 10; back 0.03 left 10"}], [relocalize, {}], [drive, {steps: "back 0.05"}]]
-  R2:
-    name: 뒤 오른쪽이 막힘(예비)
-    source: "find_spots.py right, 씨앗 2"
-    pose: [1.320, 0.469, -36]
-    objects: [{kind: box, name: pick_box, at: [1.102, 0.480, -16]}]
-    hand: [[drive, {steps: "back 0.03 right 10; back 0.03 right 10"}], [relocalize, {}], [drive, {steps: "back 0.05"}]]
   Z2:
     name: 지그재그로만 나감(예비)
-    source: "find_spots.py zigzag, 씨앗 3"
-    pose: [1.315, 0.468, -18]
-    objects: [{kind: box, name: pick_box, at: [1.073, 0.491, -18]}, {kind: box, name: pick_box2, at: [1.146, 0.662, 52]}]
-    hand: [[drive, {steps: "back 0.03 right 10"}], [drive, {steps: "turn left 40; forward 0.10"}], [relocalize, {}]]
+    source: "find_spots.py zigzag, 씨앗 2"
+    pose: [1.297, 0.689, 156]
+    objects: [{kind: box, name: pick_box, at: [1.434, 0.498, 66]}, {kind: box, name: pick_box2, at: [1.506, 0.657, 66]}]
+    hand: [[drive, {steps: "back 0.03 right 10"}], [drive, {steps: "turn left 60; forward 0.10"}], [relocalize, {}]]
   F2:
     name: 뒤가 모두 막힘, 앞으로 빠져야 함(예비)
     source: "find_spots.py front, 씨앗 2"
-    pose: [1.453, 0.682, -25]
-    believed: [0.0, 0.015]
-    objects: [{kind: box, name: pick_box, at: [1.229, 0.678, -25]}]
+    pose: [1.405, 0.476, 25]
+    believed: [0.0, -0.015]
+    objects: [{kind: box, name: pick_box, at: [1.270, 0.308, 5]}]
     hand: [[drive, {steps: "forward 0.10"}], [relocalize, {}], [drive, {steps: "forward 0.15"}]]
-  B:
-    name: 상자 둘 사이, 한쪽으로 휘어 물러나야 나감(지그재그가 둘 다 안 될 때만)
-    source: "find_spots.py between, 씨앗 3"
-    pose: [1.372, 0.468, -39]
-    objects: [{kind: box, name: pick_box, at: [1.253, 0.654, -19]}, {kind: box, name: pick_box2, at: [1.089, 0.621, -39]}]
-    hand: [[drive, {steps: "back 0.03 left 10; back 0.03 left 10; turn left 20; forward 0.10"}], [relocalize, {}], [drive, {steps: "forward 0.15"}]]

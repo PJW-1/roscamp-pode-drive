@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
 # 새 자리의 판(README.md 3 · 4절): AGENT_ENV_DIR=<.env 폴더> spots.sh screen|four [판 이름 ...]
 #   판 이름 = 칸 글자 + 번호 1 ~ 6: R 지금 규칙 · K 10 cm 후진 · M 정해 둔 움직임 · G AI · S 확인용 10 cm 후진 · H 손으로 짠 움직임. 배치는 번호 차례로 1 2 3 1 2 3
-#   고장 차례는 plan.txt(홀수 번호 · 짝수 번호), PLAN을 주면 그것(예비 자리를 확인할 때). 무효면 b · c를 붙여 두 번까지 다시 돈다. 같은 까닭의 무효가 잇달아 나와도 멈춘다
-#   AI 판 앞에서는 키를 확인하고, 쓴 돈을 더해 남은 돈으로 그 판의 요청 상한을 정한다. 다섯 번을 물을 돈이 안 남으면 AI 칸만 멈춘다
+#   고장 차례는 plan.txt(홀수 번호 · 짝수 번호), PLAN을 주면 그것(예비 자리를 확인할 때). 무효면 b · c를 붙여 두 번까지 다시 돈다. 세 번 다 무효인 번호가 둘 잇달아 나오면 도구 문제로 보고 멈춘다
+#   AI 판 앞에서는 키를 확인하고, 쓴 돈을 더해 남은 돈으로 그 판의 요청 상한을 정한다. 다섯 번을 물을 돈이 안 남거나, API가 거절하거나, 가짜 응답이 섞이면 AI 칸만 멈춘다
+#   four는 plan.txt의 자리가 모두 확인 판(SCREEN, 기본 ~/gz_runs/tightpick)을 통과했을 때만 돈다
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); GZ=$(readlink -f "$HERE/../../2026-12-22/agent_gz"); ARMS=$(readlink -f "$HERE/../agent_arm")
 MODE=$1; shift
 case $MODE in screen) ROOT=tightpick NAMES="S1 H1 H2 S2 S3 H3" ;; four) ROOT=tight4 NAMES="R1 K1 M1 G1 K2 M2 G2 R2 M3 G3 R3 K3 G4 R4 K4 M4 R5 K5 M5 G5 K6 M6 G6 R6" ;; *) echo "usage: spots.sh screen|four [runs]"; exit 2 ;; esac
 [ $# -gt 0 ] || set -- $NAMES
 export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/$ROOT} SRC=${SRC:-$HOME/gg_build/tight/src} PICK_CASES=$HERE/cases.yaml RUN_MAX_S=${RUN_MAX_S:-900} AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent}
 for run; do [[ $run =~ ^[RKMGSH][1-6]$ ]] || { echo "not a run name: $run"; exit 2; }; done
+[ "$MODE" != four ] || python3 "$HERE/judge4.py" --ready "${SCREEN:-$HOME/gz_runs/tightpick}" "$HERE/plan.txt" || exit 2
 mkdir -p "$GZ_OUT"; MEM=$GZ_OUT/agent_memory.jsonl; PARAMS=$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml
 setsid bash "$ARMS/guard.sh" $$ >> "$GZ_OUT/guard.log" 2>&1 < /dev/null &
 /mnt/c/Windows/System32/wsl.exe -u root -e sh "$ARMS/drop_cache.sh" $$ >> "$GZ_OUT/drop_cache.log" 2>&1 < /dev/null &
-last=; broke=
+[[ " $* " != *" G1 "* || ! -e $MEM ]] || { echo "G1 must start with an empty memory: $MEM is there"; exit 2; }
+# 무효이거나 끊긴 AI 판이 적은 기억은 되돌린다
+forget() { [ $arm = agent ] || return 0; rm -f "$MEM"; [ ! -e "$GZ_OUT/memory_before.jsonl" ] || cp "$GZ_OUT/memory_before.jsonl" "$MEM"; }
+dead=0; broke=
 for run; do
   n=${run:1:1}; plan=${PLAN:-$(sed -n "s/^$([ $((n % 2)) = 1 ] && echo odd || echo even)  *//p" "$HERE/plan.txt")}
   case ${run:0:1} in R) arm=rule ;; K | S) arm=back ;; M) arm=moves ;; G) arm=agent ;; H) arm=hand ;; esac
@@ -26,16 +31,15 @@ for run; do
       rm -f "$GZ_OUT/memory_before.jsonl"; [ ! -e "$MEM" ] || cp "$MEM" "$GZ_OUT/memory_before.jsonl"
     fi
     for try in $(seq 30); do PICK=$plan bash "$GZ/run.sh" "$name" A $(((n - 1) % 3 + 1)) $arm; rc=$?; [ $rc = 3 ] || break; sleep 20; done
-    [ $rc = 0 ] || { echo "$name: run.sh failed ($rc)"; exit 1; }
+    [ $rc = 0 ] || { forget; echo "$name: run.sh failed ($rc)"; exit 1; }
     said=$(python3 "$HERE/judge4.py" --why "$GZ_OUT/$name") || said="the judge failed"
-    echo "== $name ${said:-ok} $(date +%T)"; [ -n "$said" ] || { ok=1; last=; break; }
-    if [ $arm = agent ]; then rm -f "$MEM"; [ ! -e "$GZ_OUT/memory_before.jsonl" ] || cp "$GZ_OUT/memory_before.jsonl" "$MEM"; fi
-    [[ $said != *"API refused"* ]] || { broke="the API refused"; break; }
-    [ "$said" != "$last" ] || { echo "the same invalid reason twice: stopped"; exit 5; }
-    last=$said; sleep 20
+    echo "== $name ${said:-ok} $(date +%T)"; [ -n "$said" ] || { ok=1; dead=0; break; }
+    forget
+    [[ $arm != agent || ! $said =~ "API refused"|"fake answers" ]] || { broke=$said; break; }
+    sleep 20
   done
-  [ -n "$ok" ] || [ -n "$broke" ] || { echo "$run: no valid run"; exit 5; }
-  [ -z "$broke" ] || [ $arm != agent ] || echo "== the AI arm stops at $run: $broke"
+  if [ $arm = agent ] && [ -n "$broke" ]; then echo "== the AI arm stops at $run: $broke"
+  elif [ -z "$ok" ]; then echo "== $run: no valid run"; dead=$((dead + 1)); [ $dead -lt 2 ] || { echo "two in a row without a valid run: stopped"; exit 5; }; fi
   sleep 20  # 다른 창의 작업이 먼저 잠금을 잡을 틈
 done
 [ "$MODE" != screen ] || python3 "$HERE/judge4.py" --screen "$GZ_OUT"

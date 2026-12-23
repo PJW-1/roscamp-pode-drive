@@ -123,7 +123,7 @@ class Picker(base.Injector):
         boxes = list(self.layout.values())
         if not fl.clear_of(fl.body_at(*dest), others, boxes=boxes, robot_m=0.15, static_m=0.001, box_m=0.005, fixed_m=None):
             return None
-        shapes = [(o, fl.circle_poly(*o["at"]) if o["kind"] == "person" else fl.rect_at(o["at"][0], o["at"][1], fl.BOX[0], fl.BOX[1], o["at"][2]))
+        shapes = [(o, fl.circle_poly(*o["at"]) if o["kind"] == "person" else fl.rect_at(o["at"][0], o["at"][1], fl.BOX[0], fl.BOX[1], math.radians(o["at"][2])))
                   for o in case.get("objects") or []]
         return (dest, shapes) if all(fl.clear_of(poly, {**others, r: dest}, boxes=boxes, robot_m=0.05, static_m=0.0) for _, poly in shapes) else None
 
@@ -142,7 +142,7 @@ class Picker(base.Injector):
             self.initialpose(r, *f["dest"])
             time.sleep(0.05)
         done = [o["name"] for o, _ in shapes if (self.spawn_person(o["name"], *o["at"]) if o["kind"] == "person" else
-                                                 self.spawn_box(o["name"], *o["at"], fl.BOX[0], fl.BOX[1]))]
+                                                 self.spawn_box(o["name"], *o["at"][:2], math.radians(o["at"][2]), fl.BOX[0], fl.BOX[1]))]
         now = self.now()
         f.update(target=r, objects=done, thaw_at=now + base.THAW_S, reinit=[now + 0.5, now + 1.0], spot=dest[:2],
                  detail={"from": [round(v, 3) for v in p], "to": [round(v, 3) for v in dest], "believed": [round(v, 3) for v in f["dest"]]})
