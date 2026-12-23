@@ -3,6 +3,7 @@ import { readParams, openSource, makeUuid } from "../common/source.js";
 import { modeText, OUTBOUND_TEXT, OUTBOUND_REASONS, productName, SWITCH_PANEL_TEXT, SWITCH_CANCEL_BUTTON_LABEL,
   ABORT_BUTTON_LABEL, ABORT_STAGES, ABORT_CHECK_TEXT, ABORT_INTRO_TEXT, ABORT_DIALOG_TEXT, ABORT_ERROR_TEXT,
   TEST_SCREEN_TEXT, TEST_ERROR_TEXT, LEDGER_TEXT, forceValueText, forceKeyText, ESTOP_TEXT, REINSTATE_HOLD_NOTE } from "../common/words.js";
+import { drawMap, mapView } from "./map.js";
 import { syncKeyedChildren, syncActionButtons } from "./render_list.js";
 import { currentCardAction, resolveAdminPage, adminAlertBadge, resetLedgerRead } from "./state.js";
 import { initialState, applyMessage, columns, robotCards, centralBadge,
@@ -1307,6 +1308,7 @@ function renderStatus() {
     if (r.note) card.append(h("div", "r-sub", r.note));
     return card;
   }));
+  if (gotState) drawMap($("map-box"), mapView(s.robots), { conn: connTone === "ok", fresh });
   const groups = columns(s);
   $("order-summary").replaceChildren(...COLS.map(([key, title, cls]) => {
     const col = h("div", "col " + cls);
@@ -1357,7 +1359,7 @@ function onMessage(msg, meta) {
   const snapshot = msg.type === "snapshot" && meta.channel === "ws";
   const first = snapshot && !fresh;
   if (!fresh && !snapshot) return;
-  let next = applyMessage(s, msg);
+  let next = applyMessage(s, msg, { keepRobots: msg.type === "snapshot" && meta.channel !== "ws" });
   if (s.mode && next.mode !== s.mode) {
     expireMode();
     next = { ...next, commands: {}, role: null };

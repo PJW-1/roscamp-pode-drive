@@ -96,14 +96,14 @@ function switchChanged(s, nextSwitch, runModeError) {
 const byId = (list, key) => Object.fromEntries((list || []).map(x => [x[key], x]));
 
 // ---- 서버 메시지 반영 ----
-export function applyMessage(s, msg) {
+export function applyMessage(s, msg, opts = {}) {
   const d = msg.data || {};
   switch (msg.type) {
     case "snapshot": {
       const snap = {
         commands: s.commands,   // 다시 연결돼도 기다리던 명령 표시는 남김
         orders: byId(d.orders, "order_id"), trips: byId(d.trips, "trip_id"),
-        robots: d.robots || [], mode: d.work_state ? d.work_state.system_mode : null,
+        robots: opts.keepRobots ? s.robots : (d.robots || []), mode: d.work_state ? d.work_state.system_mode : null,
         central: (d.work_state && d.work_state.central) || null,
         products: (d.stock && d.stock.items) || [], alerts: d.alerts || [],
         ...runModeOf(s, d.work_state),

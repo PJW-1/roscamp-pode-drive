@@ -684,3 +684,12 @@ export function forceKeyText(key, value) {
   const t = FORCE_KEY_TEXT[key];
   return value ? t.replace("{n}", value) : t.replace(/\s*\{n\}회/, "");
 }
+
+// 관리자 지도 화면 글 (TT-123, 설계 4-5)
+export const MAP_TEXT = {
+  stale: "연결 끊김 · 마지막으로 받은 위치입니다",
+  imageError: "지도 그림을 불러오지 못했습니다. 새로 고쳐 주세요",
+  waiting: "Pode 위치 정보를 기다리는 중",
+  missing: (names) => `지도에 없는 Pode: ${names.join(", ")} (위치 모름)`,
+  last: "마지막으로 받은 위치",
+};
