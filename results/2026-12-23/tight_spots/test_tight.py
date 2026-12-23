@@ -87,7 +87,7 @@ def test_the_same_band_is_the_earlier_one():
     assert j.against({**a, "solved": 4}, b)["solved"][3] == "가를 수 없음" and j.against({**a, "solved": 5}, b)["solved"][3] == "나음"
 
 
-def test_arms_of_different_size_are_fitted_so_that_passing_does_not_get_easier():
+def test_arms_of_different_size_are_fitted_the_way_that_is_harder_to_pass():
     rule = {"solved": 0, "counted": 12, "contacts": 1, "runs": 3}
     big = {"solved": 8, "counted": 24, "contacts": 7, "runs": 6}
     got = j.against(big, rule)

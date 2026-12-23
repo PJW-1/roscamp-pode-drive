@@ -182,7 +182,7 @@ def story(runs):
 
 
 def against(a, b):
-    """a 칸과 b 칸: 푼 수와 판 전체 접촉의 (a, b, 폭, 말). 센 수가 다르면 비율로 맞추되 합격이 쉬워지지 않는 쪽으로 한다:
+    """a 칸과 b 칸: 푼 수와 판 전체 접촉의 (a, b, 폭, 말). 센 수가 다르면 비율로 맞추되, 줄이기와 늘리기 가운데 합격이 더 어려운 쪽으로 한다:
     푼 수는 적게 센 쪽에 맞춰 줄이고(폭 안에 들기 쉬움), 접촉은 많이 돈 쪽에 맞춰 늘린다(폭을 넘기 쉬움)."""
     out, few, many = {}, min(a["counted"], b["counted"]), max(a["runs"], b["runs"])
     for key, x, y, good in (("solved", *(t["solved"] * few / t["counted"] for t in (a, b)), 1), ("contacts", *(t["contacts"] * many / t["runs"] for t in (a, b)), -1)):
