@@ -2,6 +2,7 @@
 # 융합 입력으로 학습(문서 3절). 한 번마다 무거운 작업 잠금을 잡았다 놓는다.
 #   bash docs/rl_person_fusion_2026-12-23/train_queue.sh <커밋> smoke|learn|eval|base [imit|reward] [carry|clean|both]
 # smoke: 256 env x 20회로 배선만. learn: 본 학습 둘(seed 1 · 2). eval: 배운 정책을 네 장면에서. base: 견줄 시작 정책과 "시작 정책 + 표".
+# SEEDS=1: learn을 seed 하나만 돌린다(두 학습 사이에 다른 작업이 자리를 쓸 수 있게).
 # imit: 표를 선생으로 따라 배우기, reward: 보상으로 학습. both: 운반 · 청소 경로를 섞어 정책 하나, carry · clean: 그 로봇만.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -29,7 +30,7 @@ case $STAGE in
     echo "src=$SHA" > "$R/chk_${HOW}_$WHO/.checked" ;;
   learn)
     [ "$(cat "$R/chk_${HOW}_$WHO/.checked" 2>/dev/null)" = "src=$SHA" ] || { echo "run smoke on this commit first"; exit 2; }
-    for k in 1 2; do train "t_${HOW}_${WHO}_s$k" "$k" "$START/r0vpf_s$k.pt" 4096 300 || exit 1; done ;;
+    for k in ${SEEDS:-1 2}; do train "t_${HOW}_${WHO}_s$k" "$k" "$START/r0vpf_s$k.pt" 4096 300 || exit 1; done ;;
   eval)
     case $WHO in clean) cells=clean_xcross ;; carry) cells="carry_xcross carry_demo1 carry_aisle" ;; *) cells="carry_xcross clean_xcross carry_demo1 carry_aisle" ;; esac
     for k in 1 2; do for cell in $cells; do
