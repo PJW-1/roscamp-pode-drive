@@ -48,6 +48,38 @@ class Dodging(Facing):
         self.feed_local()
 
 
+def back_beside_o_in(takes, before=None):
+    """O 에서 나온 로봇이 O_IN 곁(7 cm)까지 물러나 선다. before 는 물러나기 전에 할 일."""
+    world = on_the_way(replace(on(), yield_takes_nodes=takes), True, 0.45)
+    if before:
+        before(world)
+    world.back_m, world.dodge = 0.45, True
+    world.run(20.0)
+    here = world.bots["pode1"]
+    assert math.dist((here.x, here.y), world.site.node_pose("O_IN")) < 0.10
+    return world
+
+
+def test_the_place_it_dodges_to_is_held_and_given_back():
+    held = lambda w: set(w.traffic.grants.nodes_of("pode1"))  # noqa: E731
+    assert "O_IN" not in held(back_beside_o_in(False))  # 끄면 지금과 같다
+    world = back_beside_o_in(True)
+    assert "O_IN" in held(world)
+    assert [e.detail for e in world.events if e.code == "LOCAL_YIELD" and "O_IN" in e.detail] == ["holds O_IN where it stands"]
+    world.dodge = False
+    assert world.run_until(lambda: world.phase("pode1") == "AT_STATION", 90.0)
+    assert "O_IN" not in held(world)
+
+
+def test_a_place_another_robot_holds_is_only_reported():
+    def taken(world):
+        assert world.traffic.grants.force("pode2", [], ["O_IN"])
+        world.traffic._release_behind = lambda m, keep_route=True: []  # pode2 가 쥔 채로 둔다
+    world = back_beside_o_in(True, taken)
+    assert "O_IN" not in world.traffic.grants.nodes_of("pode1") and "O_IN" in world.traffic.grants.nodes_of("pode2")
+    assert [e.detail for e in world.events if "O_IN" in e.detail and e.code == "LOCAL_YIELD"] == ["stands on O_IN, which pode2 holds"]
+
+
 def on_the_way(params, order, share):
     """v7 에서 pode1 이 O 도크에서 W 까지 가는 길의 share 만큼 갔을 때."""
     world = Dodging(layout="v7", starts={"pode1": "O", "pode2": "P-2"}, params=replace(params, use_order_model=order))

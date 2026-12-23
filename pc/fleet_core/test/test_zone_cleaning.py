@@ -265,6 +265,23 @@ def test_local_yield_is_not_counted():
     assert w.events("CLEAN_DETOUR")
 
 
+@pytest.mark.parametrize("takes", [False, True])
+def test_a_dodging_cleaner_holds_the_node_it_stands_by_until_it_leaves(takes):
+    w = World(params=replace(load_params(), yield_takes_nodes=takes))
+    k, a, b, line = w.to_line()
+    grants, me = w.t.grants, CLEANER_NAME
+    far = [n for n in w.site.nodes_in("HALL") if not grants.node_holder(n) and math.dist(w.site.node_pose(n)[:2], a) > 0.4]
+    for _ in range(3):
+        w.now += 0.1
+        w.t.on_robot_state(me, *w.site.node_pose(far[0])[:2], 0.0, "RECOVERING", local_yield="backup")
+        w.out += w.t.tick()
+    assert (far[0] in grants.nodes_of(me)) == takes
+    w.pos[me] = w.at(a, b, 0.1)
+    for _ in range(10):
+        w.step()
+    assert far[0] not in grants.nodes_of(me)
+
+
 # ---- 우회 ----
 def test_detour_goes_to_a_return_point_past_the_obstacle_and_leaves_a_gap():
     w = World()

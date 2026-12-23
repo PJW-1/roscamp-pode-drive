@@ -137,6 +137,7 @@ class Watches:
     outside: Episode = field(default_factory=Episode)
     wait: WaitEpisode = field(default_factory=WaitEpisode)
     local_episode: Episode = field(default_factory=Episode)
+    yielding: Episode = field(default_factory=Episode)
     redock: Episode = field(default_factory=Episode)
     blocked: BlockedEpisode = field(default_factory=BlockedEpisode)
 

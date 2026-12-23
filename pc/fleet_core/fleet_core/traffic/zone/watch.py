@@ -81,6 +81,25 @@ class Watch:
                 m.node = self.site.nearest_node(m.x, m.y, inside) or m.node
             self._event("WARN", "OUTSIDE_ZONE", f"takes {zone} where it stands", m.name)
 
+    # ---- 스스로 비키는 로봇이 물러나 선 곁의 지점 쥐기(yield_takes_nodes). 놓기는 지나온 지점과 같다 ----
+    def _hold_where_it_yields(self, m) -> None:
+        if not self.params.yield_takes_nodes:
+            return
+        ep = m.watch.yielding  # noted: 이번 비키기에서 알린, 다른 로봇이 쥔 지점들
+        zone = self.site.zone_at(m.x, m.y) if m.report.local_yield else None
+        if zone is None or self.site.zones[zone].kind != SHARED:
+            ep.clear()
+            return
+        for node in self.site.nodes_in(zone):
+            holder = self.grants.node_holder(node)
+            if holder == m.name or self._gap(m, node) >= self.params.node_clear_m:
+                continue
+            if self.grants.force(m.name, [], [node]):
+                self._event("INFO", "LOCAL_YIELD", f"holds {node} where it stands", m.name)
+            elif node not in (ep.noted or ()):
+                ep.noted = (*(ep.noted or ()), node)
+                self._event("WARN", "LOCAL_YIELD", f"stands on {node}, which {holder} holds", m.name)
+
     # ---- NAV_GOAL로 붙어서 멈춘 두 로봇 떼어 놓기 ----
     def _watch_near(self, now: float) -> None:
         p = self.params
