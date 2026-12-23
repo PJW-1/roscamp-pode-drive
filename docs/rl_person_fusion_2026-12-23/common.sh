@@ -1,9 +1,9 @@
 # queue.sh · train_queue.sh가 함께 쓰는 것(source 한다). SHA: 얼려 쓸 커밋, ROOT: 결과 폴더
 REPO=$(git rev-parse --show-toplevel) || exit 2
-SRC=$ROOT/src_${SHA:0:12}
+SRC=$ROOT/src_${SHA:0:12}  # 잠금 도구(gpu_run.sh)만은 저장소의 것을 쓴다: C 드라이브 경로만 다룬다
 if [ ! -f "$SRC/SOURCE_SHA" ]; then
   [ -e "$SRC" ] && { echo "$SRC exists without SOURCE_SHA"; exit 2; }
-  mkdir -p "$SRC" && git -C "$REPO" archive --format=tar "$SHA" learning pc sim | tar -x -C "$SRC" || exit 2
+  mkdir -p "$SRC" && git -C "$REPO" archive --format=tar "$SHA" learning pc sim pode config | tar -x -C "$SRC" || exit 2
   echo "$SHA" > "$SRC/SOURCE_SHA"
 fi
 PY=${PY:-/d/isaac/IsaacLab/.venv/Scripts/python.exe}
@@ -31,7 +31,7 @@ step() {  # 이름, 있어야 할 결과 파일, 명령...: 잠금을 잡고 한
   [ -e "$O" ] && { echo "$O exists without .done"; exit 2; }
   mkdir -p "$O"
   start=$(date +%s)
-  bash "$S/../gpu_run.sh" "person-fusion $tag" "$PY" "$@" --out "$(cygpath -m "$O")" --viz none < /dev/null > "$O/stdout.log" 2>&1
+  bash "$REPO/learning/gpu_run.sh" "person-fusion $tag" "$PY" "$@" --out "$(cygpath -m "$O")" --viz none < /dev/null > "$O/stdout.log" 2>&1
   rc=$?
   [ $rc = 0 ] && [ -s "$O/$out" ] && echo "src=$SHA" > "$O/.done"
   echo "$tag exit=$rc wall_s=$(($(date +%s) - start)) end=$(date -Iseconds) src=$SHA" | tee -a "$ROOT/queue_status.txt"
