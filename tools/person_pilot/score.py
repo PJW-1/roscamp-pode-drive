@@ -54,6 +54,25 @@ def table(legs):
     return out
 
 
+def sign_p(better, worse):
+    """부호 검정(한쪽): 차이가 없다면 better가 이만큼 이상 나올 확률."""
+    n = better + worse
+    return sum(math.comb(n, k) for k in range(better, n + 1)) / 2**n
+
+
+def verdicts(legs, base="stop3"):
+    """장면 · 방식마다 같은 번호의 stop3와 짝지어 사람 충돌을 견준다."""
+    hit = {(r["scene"], r["arm"], r["repeat"]): r["status"] == "person" for r in legs}
+    out = ["| 장면 | 방식 | 짝 | stop3만 닿음 | 이 방식만 닿음 | 판정 |", "|---|---|---|---|---|---|"]
+    for scene, arm in dict.fromkeys((r["scene"], r["arm"]) for r in legs if r["arm"] != base):
+        pairs = [(hit[scene, base, k], v) for (s, a, k), v in hit.items() if (s, a) == (scene, arm) and (scene, base, k) in hit]
+        less, more = sum(b and not v for b, v in pairs), sum(v and not b for b, v in pairs)
+        word = "낫다" if sign_p(less, more) < 0.05 else "나쁘다" if sign_p(more, less) < 0.05 else "차이를 가려내지 못함"
+        out.append(f"| {scene} | {arm} | {len(pairs)} | {less} | {more} | {word} (p {min(sign_p(less, more), sign_p(more, less)):.3f}) |")
+    return out
+
+
 if __name__ == "__main__":
     rows = [leg(json.loads(p.read_text(encoding="utf-8"))) for p in sorted(Path(sys.argv[1]).glob("*.json"))]
-    print("\n".join(table(sorted(rows, key=lambda r: (r["scene"], r["arm"], r["repeat"])))))
+    rows.sort(key=lambda r: (r["scene"], r["arm"], r["repeat"]))
+    print("\n".join([*table(rows), "", *verdicts(rows)]))

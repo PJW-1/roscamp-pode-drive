@@ -293,7 +293,7 @@ def main(argv=None):
             rclpy.spin_once(node, timeout_sec=0.1)
         node.spawn()
         first = int(os.environ.get("BENCH_FIRST", "0"))
-        for r in range(first, a.repeats or cfg["repeats"]):
+        for r in range(first, a.repeats or cfg["scenes"][a.scenario].get("repeats", cfg["repeats"])):
             for arm in mt.run_order(r, arms):
                 if (node.out / f"{a.scenario}_{arm}_{r}.json").exists():
                     continue  # 끊긴 묶음을 잇는다

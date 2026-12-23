@@ -133,6 +133,16 @@ def test_the_score_does_not_use_a_command_from_the_future():
     assert row["react_s"] == pytest.approx(0.6) and row["stood_s"] == pytest.approx(0.4)
 
 
+def test_the_verdict_is_a_paired_sign_test():
+    def legs(arm, hits, n=20):
+        return [{"scene": "carry_cross", "arm": arm, "repeat": k, "status": "person" if k in hits else "ok"} for k in range(n)]
+
+    base = legs("stop3", range(10))
+    lines = score.verdicts([*base, *legs("table", [0]), *legs("predict", [0, 1, 2, 3, 4, 5, 12]), *legs("policy", range(18))])
+    assert "| carry_cross | table | 20 | 9 | 0 | 낫다" in lines[2] and "| 4 | 1 | 차이를 가려내지 못함" in lines[3] and "| 0 | 8 | 나쁘다" in lines[4]
+    assert score.sign_p(5, 0) == pytest.approx(1 / 32) and score.sign_p(0, 0) == 1.0
+
+
 def test_the_score_counts_outcomes_and_reactions():
     rec = {"scenario": "carry_cross", "controller": "table", "repeat": 0, "status": "ok", "t_start": 0.0, "t_end": 1.0,
            "truth": [[0.05 * k, 0.0, 0.0, 0.0] for k in range(21)], "person": [[0.05 * k, 0.8, 0.0, -0.1, 0.0] for k in range(21)],
