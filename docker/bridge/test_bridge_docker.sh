@@ -1076,6 +1076,9 @@ sec_image_files() {
 !pode/pode_nav_config
 !bringup/iponic_bringup
 !docker/fleet
+!pode/pode_dock
+!pode/pode_vision
+!config/robots.yaml
 # 허용한 폴더 안에서도 다시 막음
 **/__pycache__
 **/.pytest_cache

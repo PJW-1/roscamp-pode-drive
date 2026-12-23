@@ -68,6 +68,7 @@ from ops_core import (  # noqa: E402
     Health,
     OpsState,
     choice_of,
+    dock_taken,
 )
 
 _CONTAINER_UP = (Status.ON.value, Status.STARTING.value, Status.STOPPING.value, Status.FAULT.value)
@@ -464,7 +465,8 @@ class OpsProbe:
         seen, seen_services = parse_names(nodes), parse_names(services)
         if a.target == "central":
             return [CENTRAL_SEEN] if "/central" in seen else []
-        return network_verdict(seen, seen_services, choice_of(a))[0]
+        choice = choice_of(a)
+        return network_verdict(seen, seen_services, choice)[0] + dock_taken(seen_services, choice)
 
     def run_action(self, a: Action, env: Mapping[str, str]) -> tuple[bool, str]:
         """(성공, 마지막 출력 20줄). env는 복사해 쓴다(real로 켤 때 FLEET_DS만 입력한 서버로 덮음)."""

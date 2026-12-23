@@ -1,6 +1,7 @@
 #!/bin/bash
 # 주행 관제 · central 컨테이너의 시작 스크립트 (이미지 ENTRYPOINT).
-#   fleet     망 검사 → source → ros2 launch iponic_bringup estop_it.launch.py (estop · 가짜 Pode · 가짜 팔 · fleet)
+#   fleet     망 검사 → source → ros2 launch iponic_bringup estop_it.launch.py (estop · 가짜 Pode · 가짜 팔 · fleet,
+#             실물 Pode마다 PC 도킹 노드 · 영상 받기)
 #   central   망 검사 → source → ros2 run central central
 #   check     망 검사 → source → 노드 목록 · 서비스 목록(운영 화면이 읽음, tools/run/fleet_launcher_sys.py Probe.network와 같은 글)
 # 검사에 걸리면 종료 코드 1, 알림은 표준 오류에 "entrypoint: " 머리를 붙인다.
@@ -11,6 +12,7 @@
 # 함수를 하나씩 부르므로 맨 끝에서만 ep_main을 부른다.
 
 EP_MODES="fleet central check"
+EP_PODES="pode1 pode2 pode3"   # estop_it.launch.py robots 기본값과 같음
 EP_SPLIT="---SERVICES---"   # tools/run/fleet_launcher_sys.py SPLIT과 같은 글
 EP_SPIN_TIME=4              # 같은 파일 SPIN_TIME_S
 
@@ -92,6 +94,27 @@ ep_banner() {
     "$1" "${ROS_DOMAIN_ID:-}" "${ROS_DISCOVERY_SERVER:-없음}" "${IPONIC_GIT_REV:-unknown}"
 }
 
+# 실물 Pode(IPONIC_FAKE_ROBOTS에 없는 Pode, 정해진 순서) → 띄어 쓴 한 줄. none이면 셋 다.
+# 이 로봇마다 PC 도킹 노드와 영상 받기를 띄운다(실물 도킹에 둘 다 필요, 로봇은 DOCK_STUB=1 · camera_tx.sh)
+ep_dock_robots() {
+  local fakes=" ${IPONIC_FAKE_ROBOTS:-$EP_PODES} " p out=()
+  for p in $EP_PODES; do
+    [[ $fakes == *" $p "* ]] || out+=("$p")
+  done
+  printf '%s\n' "${out[*]}"
+}
+
+# fleet launch 인자(한 줄에 하나). 실물 Pode가 없으면 dock_node_robots 줄을 내지 않는다:
+# ros2 launch는 "이름:="처럼 값이 빈 인자를 거절하고, estop_it.launch.py 기본값이 빈 값이다
+ep_fleet_args() {
+  local dock
+  dock=$(ep_dock_robots)
+  printf 'fake_robots:=%s\n' "${IPONIC_FAKE_ROBOTS:-$EP_PODES}"
+  printf 'fake_arms:=%s\n' "${IPONIC_FAKE_ARMS:-arm_left arm_right arm_ship}"
+  [ -n "$dock" ] && printf 'dock_node_robots:=%s\n' "$dock"
+  return 0
+}
+
 # 노드 목록 · 서비스 목록(숨은 서비스 포함: 액션 서버 …/_action/send_goal이 보이게). 두 목록을 함께 읽어 시간을 아낌
 ep_run_check() {
   local t n
@@ -124,10 +147,10 @@ ep_main() {
     check)
       ep_run_check ;;     # 알림 줄은 찍지 않음(출력은 운영 화면이 그대로 읽음)
     fleet)
+      local args
+      mapfile -t args < <(ep_fleet_args)
       ep_banner fleet
-      exec ros2 launch iponic_bringup estop_it.launch.py \
-        "fake_robots:=${IPONIC_FAKE_ROBOTS:-pode1 pode2 pode3}" \
-        "fake_arms:=${IPONIC_FAKE_ARMS:-arm_left arm_right arm_ship}" ;;
+      exec ros2 launch iponic_bringup estop_it.launch.py "${args[@]}" ;;
     central)
       ep_banner central
       exec ros2 run central central ;;

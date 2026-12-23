@@ -1,13 +1,15 @@
 # 주행 관제 · central 이미지 (설계 5-1). 복사는 경로를 하나씩만 한다(COPY . . 금지, .dockerignore가 한 번 더 막음).
 # 한 이미지로 fleet(estop_it.launch.py)과 central을 모두 띄운다(entrypoint 첫 인자로 가름).
-# pode_dock은 넣지 않는다: pc.launch.py는 dock_node_robots를 줄 때만 pode_dock을 찾고, 이 컨테이너는 그 인자를 넘기지 않는다.
+# 실물 Pode마다 PC 도킹 노드(pode_dock)와 영상 받기(pode_vision)를 띄우므로 둘과 config/robots.yaml(포트 표)을 넣는다.
 FROM ros:jazzy-ros-base
 SHELL ["/bin/bash", "-c"]
 WORKDIR /opt/iponic
 
-# 바탕 이미지에 없는 python3-venv
+# 바탕 이미지에 없는 python3-venv, 영상 받기 GStreamer 파이프라인(udpsrc → rtph264depay → h264parse →
+# avdec_h264 → videoconvert)의 플러그인. OpenCV(GStreamer 지원 apt 판)는 아래 rosdep이 python3-opencv로 설치
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3-venv \
+    gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav \
  && rm -rf /var/lib/apt/lists/*
 
 # 의존 설치: package.xml만 먼저 복사해 소스가 바뀌어도 이 층은 캐시를 씀
@@ -20,6 +22,8 @@ COPY pode/pode_fsm/package.xml pode/pode_fsm/package.xml
 COPY pode/pode_nav_config/package.xml pode/pode_nav_config/package.xml
 COPY sim/fake_robots/package.xml sim/fake_robots/package.xml
 COPY bringup/iponic_bringup/package.xml bringup/iponic_bringup/package.xml
+COPY pode/pode_dock/package.xml pode/pode_dock/package.xml
+COPY pode/pode_vision/package.xml pode/pode_vision/package.xml
 # skip-keys: 화면 도구(rviz2 · nav2_rviz_plugins)와 이 이미지에 넣지 않는 저장소 안 pode 패키지
 # (pode_nav_config가 exec 의존으로 적지만 가짜 Pode 실행에는 쓰지 않음)
 RUN apt-get update \
@@ -27,6 +31,7 @@ RUN apt-get update \
  && rosdep install -y --rosdistro jazzy --ignore-src \
     --from-paths interfaces/fleet_interfaces pc/fleet_core pc/fleet_manager pc/estop pc/central \
                  pode/pode_fsm pode/pode_nav_config sim/fake_robots bringup/iponic_bringup \
+                 pode/pode_dock pode/pode_vision \
     -t buildtool -t build -t exec \
     --skip-keys "rviz2 nav2_rviz_plugins pode_scan_filter pode_plan_keep pode_aisle_first pode_rpp_center pode_avoidance" \
  && rm -rf /var/lib/apt/lists/*
@@ -53,10 +58,14 @@ COPY pode/pode_fsm pode/pode_fsm
 COPY pode/pode_nav_config pode/pode_nav_config
 COPY sim/fake_robots sim/fake_robots
 COPY bringup/iponic_bringup bringup/iponic_bringup
+COPY pode/pode_dock pode/pode_dock
+COPY pode/pode_vision pode/pode_vision
 RUN source /opt/ros/jazzy/setup.bash && source install/setup.bash \
- && colcon build --packages-select fleet_manager estop central pode_fsm pode_nav_config fake_robots iponic_bringup
+ && colcon build --packages-select fleet_manager estop central pode_fsm pode_nav_config fake_robots iponic_bringup pode_dock pode_vision
 
 COPY tools/net/net_ds.sh tools/net/net_ds.sh
+# 영상 받기가 $IPONIC_REPO/config/robots.yaml에서 로봇마다 UDP 포트 · 캘리브레이션 파일 이름을 읽음
+COPY config/robots.yaml config/robots.yaml
 COPY docker/fleet/entrypoint.sh docker/fleet/entrypoint.sh
 
 ENV IPONIC_REPO=/opt/iponic PYTHONDONTWRITEBYTECODE=1

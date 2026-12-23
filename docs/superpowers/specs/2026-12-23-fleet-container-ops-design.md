@@ -1,6 +1,6 @@
 # 주행 관제 · central 컨테이너와 운영 화면 실행 · 정지 설계
 
-- 버전 v0.3 (2026-12-23, 사용자 승인)
+- 버전 v0.4 (2026-12-23, 사용자 승인)
 - 브랜치 `feat/sprint8-fleet-docker`. 운영 화면 브랜치 `feat/sprint8-bridge-docker`에서 따서 그 위에 쌓습니다. 운영 화면 PR이 `dev`에 병합되면 `dev`를 합친 뒤 이 브랜치를 별도 PR로 올립니다(사용자 12-23, PR 방식은 13장).
 - 바탕 문서
   - LAN 운영 설계 v0.3 `docs/superpowers/specs/2026-12-22-lan-container-operations-design.md`. 이 문서가 그 5장 1-c(fleet 컨테이너)와 2-a(운영 화면에서 주행 관제 켜기 · 끄기)를 앞당기고, 6장 3번(central 관리 범위, U8-10)을 닫습니다.
@@ -29,8 +29,8 @@
 **하지 않는 것**
 - RL 운영 선택(`stand_enabled`, 세우기 노드). 관제 설정 · launch 인자 전달이 아직 어느 브랜치에도 없고, 세우기 노드는 torch가 필요합니다. 그것들이 `dev`에 들어온 뒤 선택 칸을 더합니다(사용자 12-23).
 - 호스트 실행 창 · tmuxp 경로를 없애는 것. 그대로 두고, 운영 화면에서는 "외부 실행"으로 봅니다.
-- launch(`estop_it.launch.py` · `pc.launch.py`)와 fleet · 비상정지 · central 노드 코드를 고치는 것.
-- 실물 Pode 날 PC 도킹(`DOCK_STUB=1`, `dock_*` 인자). 실행 창 설계 5.6과 같이 범위 밖.
+- `pc.launch.py`와 fleet · 비상정지 · central 노드 코드를 고치는 것. `estop_it.launch.py`에는 실물 Pode 도킹 인자 하나만 더합니다(5-2, v0.4).
+- 실행 창(호스트)의 실물 Pode 도킹. 실행 창 설계 5.6과 같이 범위 밖으로 두고, 컨테이너만 실물 도킹을 띄웁니다(v0.4).
 - 컨테이너 자동 재시작(`restart`). 브리지와 같이 비목표.
 - 디스커버리 서버 켜기. 운영 화면은 주소의 TCP 응답만 봅니다(LAN 설계 R-9).
 
@@ -89,7 +89,7 @@ flowchart LR
 ### 5-1. 이미지 (`docker/fleet/`)
 
 - `Dockerfile`: 브리지와 같은 바탕(`ros:jazzy-ros-base`), 같은 규칙(경로를 하나씩 복사, `package.xml` 먼저 복사해 의존 층 캐시, symlink 없이 빌드, `IPONIC_GIT_REV`는 빌드 뒤 층).
-- 빌드할 패키지: `estop_it.launch.py`가 실제로 끌어오는 것과 `central`. 지금 확인한 목록은 `fleet_interfaces`, `fleet_core`, `fleet_manager`, `estop`, `fake_robots`, `pode_fsm`, `pode_nav_config`, `iponic_bringup`, `central`, 그리고 `pc.launch.py`가 찾는 `pode_dock`(dock 인자를 비워도 `FindPackageShare`가 불리는지 구현 때 확인). 빠진 것이 있으면 이미지 시험(11장)이 launch를 끝까지 못 띄우는 것으로 드러납니다.
+- 빌드할 패키지: `estop_it.launch.py`가 실제로 끌어오는 것과 `central`. 지금 확인한 목록은 `fleet_interfaces`, `fleet_core`, `fleet_manager`, `estop`, `fake_robots`, `pode_fsm`, `pode_nav_config`, `iponic_bringup`, `central`, 그리고 실물 Pode 도킹에 쓰는 `pode_dock` · `pode_vision`(캘리브레이션 `calib/*.npz` 포함)과 포트 표 `config/robots.yaml`(v0.4). 영상 받기 GStreamer 플러그인(`gstreamer1.0-plugins-good` · `-bad` · `gstreamer1.0-libav`)은 apt로, OpenCV는 apt `python3-opencv`(GStreamer 지원 판)를 rosdep으로 받습니다. 빠진 것이 있으면 이미지 시험(11장)이 launch를 끝까지 못 띄우는 것으로 드러납니다.
 - 가상환경 · 파이썬 의존은 이 패키지들이 실제로 import하는 것만(브리지처럼 시험 의존은 뺌).
 - 이미지 이름 `iponic/fleet:dev`, compose 프로젝트 `iponic-fleet`, 서비스 `fleet` · `central`, 컨테이너 `iponic-fleet-fleet-1` · `iponic-fleet-central-1`.
 
@@ -104,7 +104,9 @@ flowchart LR
 - `entrypoint.sh`가 망 설정을 `tools/net/net_ds.sh`로 합니다(브리지 entrypoint와 같은 길).
   - `local`: `FLEET_DOMAIN_ID=$IPONIC_MY_DOMAIN FLEET_LOCAL=1`.
   - `real`: 도메인 `FLEET_DOMAIN_ID`(없으면 6), 서버 `FLEET_DS`(운영 화면이 입력한 주소).
-  - 그다음 서비스에 따라 `fleet`: `ros2 launch iponic_bringup estop_it.launch.py fake_robots:=… fake_arms:=…`(인자는 `fleet_launcher_core.launch_args`가 만든 두 개뿐), `central`: `ros2 run central central`.
+  - 그다음 서비스에 따라 `fleet`: `ros2 launch iponic_bringup estop_it.launch.py fake_robots:=… fake_arms:=… dock_node_robots:=…`, `central`: `ros2 run central central`.
+  - `dock_node_robots`는 실물로 고른 Pode(가짜 목록에 없는 Pode)입니다. `estop_it.launch.py`는 이 로봇마다 PC 도킹 노드(`pc.launch.py`가 `pode_dock`으로 띄움)와 영상 받기(`pode_vision vision.launch.py robot:=podeN`, `with_dock` 꺼짐)를 함께 띄웁니다. 실물 도킹에는 둘이 다 있어야 합니다(영상이 없으면 `CAMERA_LOST`, 도킹 대역 `dock_wait_robots`는 실제로 도킹하지 않고 주차 자리를 거절). 목업 Pode는 둘 다 띄우지 않습니다(v0.4, 사용자 12-23). 12-23 실물 시험 명령(`pc.launch.py` 직접)과 달리 `estop_it.launch.py`를 그대로 씁니다. 실물 시험 명령과 같은 값(`use_sim_clock:=false` · 가짜 central · 브리지 대역 · 감시 노드 끔, 지도 v7은 시나리오 `real_three_orders`가 가리킴)이 이미 고정돼 있고, 비상정지 노드도 함께 띄웁니다. `real`에서 디스커버리 주소가 비면 `fleet_docker.sh`가 시작하지 않습니다(5-3).
+  - 로봇 쪽 준비는 컨테이너 밖입니다: 로봇을 `DOCK_STUB=1`로 시작(`tools/real_pode/start.sh`), 로봇에서 `camera_tx.sh <이 PC 주소>`로 영상을 보냄(포트는 `config/robots.yaml`의 `udp_port`). `docker/fleet/README.md`에 적습니다.
 - 컨테이너 환경에 망 · 서버 · 고른 값(`fake_robots` · `fake_arms`)을 남겨, 운영 화면이 "지금 도는 값"을 읽게 합니다(칸 이름은 빌더 몫).
 
 ### 5-3. 스크립트 (`tools/run/fleet_docker.sh`)
@@ -173,6 +175,7 @@ fleet_docker.sh down <fleet|central> | logs <fleet|central> [-f]
 - `local`인데 실물 장치를 고름. `local`인데 운영 화면을 띄운 셸에 `IPONIC_MY_DOMAIN`이 없음.
 - `real`인데 주소가 없거나 모양이 틀림, 또는 그 주소의 TCP가 응답하지 않음.
 - `real`인데 망 검사(실행 창 `prechecks`의 망 부분): 다른 주행 관제(`/fleet_manager`) · 비상정지(`/estop`)가 보임, 목업으로 고른 장치 이름이 이미 보임.
+- `real`인데 망 검사에서 실물로 고른 Pode의 도킹(`/podeN/dock` 액션 서버)이 이미 보임: 로봇이 PC 도킹 모드(`DOCK_STUB=1`)로 시작되지 않아, 켜면 도킹 서버가 둘이 되고 둘 다 로봇에 움직임 명령을 낼 수 있음. "Pode1의 도킹이 이미 망에 보입니다. 로봇이 PC 도킹 모드로 시작되지 않았습니다. 로봇을 PC 도킹 모드(DOCK_STUB=1)로 다시 시작한 뒤 켜세요". PC 도킹 모드 로봇은 도킹 서버가 `/podeN/dock_fsm`으로 비켜 있어 걸리지 않음. 실행 창의 망 검사에는 넣지 않음(실행 창은 로봇 쪽 도킹을 씀)(v0.4, 사용자 12-23).
 - 6-3 같은 망 · 같은 주소.
 - 상태를 확인하지 못함(docker · tmux · /proc 실패).
 - 확인 질문: 실물 장치를 하나라도 고르면 "실물 장치를 움직입니다: Pode1, 출고 팔(Phony). 계속할까요?" [확인]이면 `confirmed: true`로 다시 보내고 `--confirmed-real-devices`를 붙임.
@@ -277,6 +280,7 @@ fleet_docker.sh down <fleet|central> | logs <fleet|central> [-f]
 
 | 버전 | 날짜 | 내용 |
 |---|---|---|
+| v0.4 | 2026-12-23 | 실물 도킹(사용자 12-23, 12-23 실물 시험 확인 안내의 "상황 \| 제안" 표대로): 실물 Pode마다 PC 도킹 노드 · 영상 받기를 컨테이너에서 띄움. `estop_it.launch.py`에 `dock_node_robots` 인자, 이미지에 `pode_dock` · `pode_vision` · `config/robots.yaml` · GStreamer. 실물 Pode의 도킹이 이미 망에 보이면 켜기를 막음(6-4, 검토 I-1, 사용자 12-23). 디스커버리 기본값(`net_ds.sh`)은 그대로(사용자 12-23). 실행 창은 그대로 |
 | v0.3 | 2026-12-23 | 커밋 전 검토 반영(사용자 12-23): Q-30 덧붙임에 "협의 대신 PR 리뷰"를 적음, 브리지 응답 없을 때 확인 질문 뒤 끄기를 확정, `RUN`이 아니면 끄기 허용 한 줄, LAN v0.4에서 고칠 곳(6장 2번 · 3-2 · R-3) 더함. |
 | v0.2 | 2026-12-23 | central 추가(사용자 12-23): 같은 이미지 · 따로 컨테이너, 운영 화면 실행 · 정지, 끄기는 `PAUSE`일 때, 실물 망에 다른 central이 보이면 막음. U8-10 닫음. 검토 반영: 같은 망 · 같은 주소가 아니면 막음(6-3), 켜진 `real`이 있으면 주소 칸 잠금, PR 방식(13장), tmuxp 함께 쓸 때(9장) |
 | v0.1 | 2026-12-23 | 처음 작성. 사용자 결정: 컨테이너 안 A(이미지 안 빌드), 운영 화면 실행 · 정지, `local` · `real` 둘 다, Pode 대수별 선택, 실물 망 주소 입력, RL 제외, 별도 PR |

@@ -706,6 +706,20 @@ def test_network_blockers_fleet_clear(tmp_path):
     assert p.network_blockers(REAL_FLEET, ENV) == []
 
 
+def test_network_blockers_real_pode_dock_seen(tmp_path):
+    # DEVS: pode1 실물. 로봇이 PC 도킹 모드가 아니면 /pode1/dock이 이미 보임 → 막음
+    out = "/pode1/x\n---SERVICES---\n/pode1/dock/_action/send_goal\n/pode1/move_to/_action/send_goal\n"
+    p, _, _ = make(tmp_path, exec_answers={CHECK: (0, out, "")})
+    r = p.network_blockers(REAL_FLEET, ENV)
+    assert len(r) == 1 and "Pode1" in r[0] and "PC 도킹 모드" in r[0]
+
+
+def test_network_blockers_real_pode_dock_stub_ok(tmp_path):
+    out = "/pode1/x\n---SERVICES---\n/pode1/dock_fsm/_action/send_goal\n/pode1/move_to/_action/send_goal\n"
+    p, _, _ = make(tmp_path, exec_answers={CHECK: (0, out, "")})
+    assert p.network_blockers(REAL_FLEET, ENV) == []
+
+
 def test_network_blockers_central_seen(tmp_path):
     out = "/central\n---SERVICES---\n"
     p, _, _ = make(tmp_path, exec_answers={CHECK: (0, out, "")})

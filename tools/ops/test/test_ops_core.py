@@ -20,6 +20,7 @@ from ops_core import (
     OpsState,
     blockers,
     choice_of,
+    dock_taken,
     history_record,
     parse_action,
     request_refusal,
@@ -658,3 +659,29 @@ def test_fleet_stop_allowed_when_fault():
 def test_same_net_counts_fault_and_stopping_fleet(status):
     s = st(fleet_status=status, fleet_net="local")
     assert len(same_net_reasons("bridge", "real", DS, s)) == 1
+
+
+# ---- 실물 Pode의 도킹이 이미 망에 보임(로봇이 PC 도킹 모드가 아님) ----
+
+def _goals(*names):
+    return {f"{n}/_action/send_goal" for n in names}
+
+
+def test_dock_taken_real_pode_with_dock_seen():
+    r = dock_taken(_goals("/pode1/dock", "/pode1/move_to"), Choice(pode1_mock=False))
+    assert len(r) == 1
+    assert "Pode1" in r[0] and "PC 도킹 모드" in r[0] and "DOCK_STUB=1" in r[0]
+
+
+def test_dock_taken_ignores_dock_fsm_and_mock_pode():
+    # PC 도킹 모드 로봇은 도킹 서버가 /podeN/dock_fsm으로 비켜 있음
+    assert dock_taken(_goals("/pode1/dock_fsm", "/pode1/move_to"), Choice(pode1_mock=False)) == []
+    # 목업 Pode의 겹침은 network_verdict가 따로 막음
+    assert dock_taken(_goals("/pode2/dock"), Choice(pode1_mock=False)) == []
+    assert dock_taken(set(), Choice(pode1_mock=False, pode2_mock=False, pode3_mock=False)) == []
+
+
+def test_dock_taken_lists_each_real_pode_in_order():
+    c = Choice(pode1_mock=False, pode2_mock=False, pode3_mock=False)
+    r = dock_taken(_goals("/pode3/dock", "/pode1/dock"), c)
+    assert [x.split("의 ")[0] for x in r] == ["Pode1", "Pode3"]

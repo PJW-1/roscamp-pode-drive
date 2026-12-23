@@ -20,9 +20,12 @@ if _RUN_DIR not in sys.path:
 
 from fleet_launcher_core import (  # noqa: E402
     DEVICE_KEYS,
+    DEVICE_LABELS,
     ESTOP_PORT,
+    PODES,
     Choice,
     Status,
+    action_names,
     check_server,
 )
 
@@ -385,6 +388,23 @@ def blockers(a: Action, s: OpsState, env: Mapping[str, str],
     if reasons or s.bridge.work_state is not None or a.confirmed:
         return reasons, None
     return [], NO_ANSWER_STOP if a.target == "bridge" else FLEET_STOP_NO_ANSWER
+
+
+DOCK_TAKEN = ("{label}의 도킹이 이미 망에 보입니다. 로봇이 PC 도킹 모드로 시작되지 않았습니다. "
+              "로봇을 PC 도킹 모드(DOCK_STUB=1)로 다시 시작한 뒤 켜세요")
+
+
+def dock_taken(services: set[str], c: Choice) -> list[str]:
+    """실물로 고른 Pode의 도킹(/podeN/dock 액션 서버)이 켜기 전에 이미 보이면 막는 까닭(설계 6-4, v0.4).
+
+    컨테이너는 실물 Pode마다 PC 도킹 노드를 띄워 /podeN/dock을 맡는다. 로봇이 PC 도킹 모드(DOCK_STUB=1)면
+    로봇 쪽 도킹 서버는 /podeN/dock_fsm으로 비켜 있으므로, /podeN/dock이 보이면 도킹 서버가 둘이 된다.
+    실행 창(로봇 쪽 도킹을 씀)의 망 검사 network_verdict에는 넣지 않는다.
+    """
+    actions = action_names(services)
+    mocks = c.mocks()
+    return [DOCK_TAKEN.format(label=DEVICE_LABELS[p]) for p in PODES
+            if not mocks[p] and f"/{p}/dock" in actions]
 
 
 def start_notes(a: Action, s: OpsState) -> list[str]:

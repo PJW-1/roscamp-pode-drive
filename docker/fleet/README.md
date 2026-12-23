@@ -1,6 +1,6 @@
 # 주행 관제 · central을 컨테이너로 띄우기
 
-주행 관제(fleet + 비상정지)와 주문 처리(central)를 docker 컨테이너로 띄웁니다. 이미지 하나(`iponic/fleet:dev`)에 둘을 담고 컨테이너는 따로 둡니다. 이미지 안에서 빌드하므로 호스트 `colcon build`가 필요 없고, 누가 켜도 같은 코드가 돕니다.
+주행 관제(fleet + 비상정지, 실물 Pode마다 도킹 노드 · 영상 받기)와 주문 처리(central)를 docker 컨테이너로 띄웁니다. 이미지 하나(`iponic/fleet:dev`)에 둘을 담고 컨테이너는 따로 둡니다. 이미지 안에서 빌드하므로 호스트 `colcon build`가 필요 없고, 누가 켜도 같은 코드가 돕니다.
 
 아래 명령은 모두 **저장소 뿌리**에서 칩니다(경로가 상대 경로입니다).
 
@@ -20,7 +20,7 @@
 
 - `docker --version` · `docker compose version`이 나오고 `groups`에 docker가 있어야 합니다(`docker/bridge/README.md` 준비물과 같음). 지원 범위도 같습니다(Linux Docker Engine, Docker Desktop · rootless 아님).
 - `local`은 `~/.bashrc`에 개인 도메인 `export IPONIC_MY_DOMAIN=<번호>`(0 ~ 101, 6 아님)가 필요합니다. `real`은 디스커버리 서버 주소 `FLEET_DS=<IP:포트>`가 필요하고, 도메인은 `FLEET_DOMAIN_ID`(없으면 6)입니다. 운영 화면은 화면의 주소 칸 값을 넘깁니다.
-- 처음 빌드는 약 3분이고, 이미지 크기는 디스크 약 2.3GB입니다(바탕 이미지 `ros:jazzy-ros-base` 받기 포함, 망 속도에 따라 다름). 그 뒤 소스만 바뀌면 소스 층만 다시 빌드합니다. `git pull` 뒤에는 `up`만 치면 됩니다(`up`이 빌드를 먼저 합니다).
+- 처음 빌드는 수 분 걸리고, 이미지 크기는 디스크 약 3.8GB입니다(바탕 이미지 `ros:jazzy-ros-base` 받기 포함, 망 속도에 따라 다름). 그 뒤 소스만 바뀌면 소스 층만 다시 빌드합니다. `git pull` 뒤에는 `up`만 치면 됩니다(`up`이 빌드를 먼저 합니다).
 - `tools/net/net_ds.sh`의 실물 서버 주소가 바뀌면 이미지에 든 사본이 낡으므로 `up`을 다시 쳐서 빌드합니다.
 
 ## 쓰는 법
@@ -54,6 +54,33 @@ tools/run/fleet_docker.sh logs <fleet|central> [-f]
 - 터미널에서 직접 치면 `[y/N]`으로 묻습니다. 터미널이 아니면 켜지 않습니다.
 - `--confirmed-real-devices`를 붙이면 질문을 건너뜁니다. 실물이 있을 때만 의미가 있고, **이 인자는 운영 화면이 확인 창에서 [확인]을 받은 호출에만 붙입니다.** 터미널에서 직접 쓰면 실물 장치가 움직이는 것을 알고 쓰세요. 환경 변수로는 건너뛸 수 없습니다.
 - `real` 망에 붙는 것 자체는 묻지 않습니다(망 검사가 다른 주행 관제 · central을 막기 때문).
+
+## 실물 Pode를 쓸 때 (도킹 · 영상)
+
+실물로 고른 Pode마다 컨테이너가 PC 도킹 노드(`/podeN/dock` 액션 서버)와 영상 받기(`camera_rx`, UDP → `/podeN/camera/image_raw`)를 함께 띄웁니다. 둘 중 하나라도 없으면 실제 도킹이 되지 않습니다(영상이 없으면 `CAMERA_LOST`). 목업 Pode에는 둘 다 띄우지 않습니다.
+
+**컨테이너를 켜기 전에 로봇에서 할 일**
+
+| 할 일 | 방법 |
+|---|---|
+| 로봇의 도킹 서버를 비킴 | 로봇을 `DOCK_STUB=1`로 시작합니다(`tools/real_pode/start.sh`). 로봇의 도킹 서버가 `/<ns>/dock_fsm`으로 비켜, PC 도킹 노드가 `/<ns>/dock`을 맡습니다 |
+| 영상 보내기 | 로봇에서 `pode/pode_vision/scripts/camera_tx.sh <이 PC 주소>`. 주소는 이 컨테이너를 띄운 PC이고, 포트는 `config/robots.yaml`의 그 로봇 `udp_port`(pode1 4000 · pode2 4001 · pode3 4002)입니다 |
+
+운영 화면은 켜기 전 망 검사에서 실물로 고른 Pode의 `/podeN/dock`이 이미 보이면 막습니다. 로봇이 `DOCK_STUB=1` 없이 떠 있어 도킹 서버가 둘이 되는 것을 막기 위해서입니다. 스크립트를 직접 칠 때는 이 검사가 없으니 로봇 쪽을 먼저 확인하세요.
+
+**같이 두지 않는 것**: 호스트에서 `ros2 launch pode_vision vision.launch.py`(영상 받기)나 도킹 노드를 따로 띄우지 않습니다. 같은 UDP 포트 · 같은 `/podeN/dock` 서버가 둘이 됩니다. 비상정지 노드도 컨테이너가 띄우므로 따로 띄우지 않습니다.
+
+**켠 뒤 확인** (같은 도메인 · 디스커버리 설정의 셸)
+
+| 확인 | 명령 | 기대 |
+|---|---|---|
+| 도킹 노드 | `ros2 action list --no-daemon \| grep dock` | 실물 Pode마다 `/podeN/dock` 하나 |
+| 영상 받기 | `ros2 node list --no-daemon \| grep camera_rx` | 실물 Pode마다 하나 |
+| 영상 속도 | `ros2 topic hz /pode1/camera/image_raw` | 약 13 fps |
+| 실제 도킹 | 주문 한 건을 넣고 `tools/run/fleet_docker.sh logs fleet -f` | `DOCK_OK ... dry_run=False` 다음 `DOCKED at WORK` |
+
+- `DOCK_FAIL ... reason=CAMERA_LOST`: 영상이 안 들어옵니다. 로봇의 `camera_tx.sh`가 이 PC 주소 · 포트로 보내는지 보세요.
+- 브리지 · central이 주행 관제를 못 봄: 디스커버리 주소가 서로 다릅니다. 운영 화면의 주소 칸(기본값은 `tools/net/net_ds.sh`의 값)이 지금 망의 서버인지 보세요.
 
 ## 붙이는 폴더
 
