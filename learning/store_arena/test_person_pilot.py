@@ -35,6 +35,33 @@ def test_clean_routes_follow_the_lap_without_its_reverse_leg():
     assert np.linalg.norm(back[-1] - end) > 0.8 * np.linalg.norm(back[-1] - back[0])
 
 
+def test_carrying_and_cleaning_routes_share_one_table():
+    site = arena.load_site()
+    clean = cr.build(arena.ARENA, site)
+    k = len(clean.obstacle_sizes)
+    p = np.stack([np.linspace((0.1, 0.1), (0.1, 0.1 + 0.2 * j), 150) for j in range(1, 7)])  # 쌍 2 x 배치 3
+    cum = np.concatenate((np.zeros((6, 1)), np.linalg.norm(np.diff(p, axis=1), axis=-1).cumsum(1)), 1)
+    carry = cr.rs.Routes(["O", "M", "Q"], [(0, 1), (1, 2)], np.array([[0.1, 0.1], [0.1, 0.5], [0.3, 0.3]]), 3, clean.obstacle_sizes,
+                         np.zeros((6, k, 2)), p, np.full(6, 150), cum, cum[:, -1], ["hall"], np.zeros((6, k)), np.ones((6, k)))
+    r = cr.join(carry, clean)
+    on = cr.is_clean(r)
+    assert r.count == 6 + 3 * clean.count == len(r.pairs) * r.layouts == len(on) and on.sum() == 3 * clean.count and not on[:6].any()
+    for i in (5, 6, 6 + 3 * 7 + 2):
+        a, b = r.start_goal(i)
+        if on[i]:
+            assert np.allclose(a, r.path[i, 0]) and np.allclose(b, r.path[i, r.npts[i] - 1])
+            assert np.allclose(r.path[i, r.npts[i] - 1 :], b) and np.allclose(r.cum[i, r.npts[i] - 1 :], r.total[i]) and np.isnan(r.obstacle_xy[i]).all()
+        else:
+            assert (a, b)[0].tolist() == [0.1, 0.5] and r.path[i, -1].tolist() == p[5, -1].tolist()
+    meets = torch.zeros(r.count, dtype=torch.bool)
+    meets[[2, 30, 40]] = True  # 2 번은 운반 경로
+    lane, pick = cr.draw(4000, torch.as_tensor(on), meets, torch.rand(4000, 3, generator=torch.Generator().manual_seed(1)))
+    assert abs(lane.float().mean() - 0.5) < 0.03 and torch.as_tensor(on)[pick].all()
+    assert abs(((pick == 30) | (pick == 40)).float().mean() - 0.5) < 0.04
+    with pytest.raises(ValueError):
+        cr.draw(4, torch.as_tensor(on), torch.zeros(r.count, dtype=torch.bool), torch.rand(4, 3))
+
+
 def fake_env(n=2, person=(0.6, 0.0)):
     """길은 x 축, 로봇은 원점. 참 위치를 묻는 mover_state 는 부르면 실패한다."""
     path = torch.stack((torch.arange(80) * 0.025, torch.zeros(80)), -1).expand(n, -1, -1)

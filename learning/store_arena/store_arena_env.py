@@ -169,7 +169,13 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         add_arena(cfg.scene, self.boxes)
         static = np.array([(b.x0, b.y0, b.x1, b.y1) for b in self.boxes])
         site = arena.load_site(a)
-        self.routes = r = clean_routes.build(a, site) if a.ego_cleaner else rs.build_routes(a, site, static)
+        if a.ego_cleaner not in (0, 1, 2):
+            raise ValueError("ego_cleaner is 0, 1 or 2")
+        r = clean_routes.build(a, site) if a.ego_cleaner else None
+        if a.ego_cleaner != 1:
+            carry = rs.build_routes(a, site, static)
+            r = clean_routes.join(carry, r) if r is not None else carry
+        self.routes = r
         self.routes_bounds = site.bounds()
         for k, side in enumerate(r.obstacle_sizes):
             setattr(cfg.scene, f"obstacle_{k}", obstacle_cfg(k, side, a.obstacle_height_m))
@@ -213,6 +219,7 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         box_xy = torch.as_tensor(r.obstacle_xy, **f32)
         self.r_obstacle = torch.where(box_xy.isnan(), park.expand_as(box_xy), box_xy)
         self.obstacles = [self.scene[f"obstacle_{k}"] for k in range(len(r.obstacle_sizes))]
+        self.r_clean = torch.as_tensor(clean_routes.is_clean(r), device=dev)  # (R,) 청소 토막
         self.route = torch.zeros(n, dtype=torch.long, device=dev)
         self.prog = torch.zeros(n, dtype=torch.long, device=dev)
         self.la_dist = torch.zeros(n, device=dev)
@@ -458,6 +465,18 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             yaw = torch.where(ho, ho_yaw, yaw)
             self._new_handover = ho
             self._new_w0 = torch.where(ho, w0, 0.0)
+        if self.arena.ego_cleaner == 2 and not self.arena.mover_splus_only:
+            meets = self.splus["ok"] & (self.splus["s_gap"] >= ms.SPLUS_TRIGGER_M[0])
+            on, pick = clean_routes.draw(n, self.r_clean, meets, torch.rand(n, 3, device=self.device))
+            carry = torch.nonzero(~self.r_clean)[:, 0]
+            again = carry[torch.randint(0, len(carry), (n,), device=self.device)]
+            stay = ~self.r_clean[self._new_route]  # 위에서 고른 것이 운반 경로면 그대로 (구석 · 인계 시작 포함)
+            self._new_route = torch.where(on, pick, torch.where(stay, self._new_route, again))
+            plain = on | ~stay
+            self._new_corner, self._new_handover = self._new_corner & ~plain, self._new_handover & ~plain
+            self._new_w0 = torch.where(plain, 0.0, self._new_w0)
+            jit = (2 * torch.rand(n, device=self.device) - 1) * clean_routes.YAW_JITTER
+            yaw = torch.where(on, arena.path_heading(self.r_path[self._new_route]) + jit, yaw)
         self._new_splus_d = None
         if self.arena.mover_splus_only:  # x_cross: d 를 먼저 뽑고 틈 앞 경로가 d 이상인 경로를 고름
             lo, hi = ms.SPLUS_TRIGGER_M
@@ -967,10 +986,9 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
 
     def splus_remaining(self) -> torch.Tensor:
         """(n,) 로봇의 경로상 진행점에서 S+ 틈 점까지 남은 호장 (S+ 아니면 의미 없음)."""
-        if self.arena.ego_cleaner:
-            return (self.mover_legs[0]["a"] - self.robot_pose()[0]).norm(dim=-1)
         rows = torch.arange(self.num_envs, device=self.device)
-        return self.splus["s_gap"][self.route] - self.r_cum[self.route, self.prog[rows]]
+        left = self.splus["s_gap"][self.route] - self.r_cum[self.route, self.prog[rows]]
+        return torch.where(self.r_clean[self.route], (self.mover_legs[0]["a"] - self.robot_pose()[0]).norm(dim=-1), left)
 
     def mover_state(self, ids=None):
         """mover 별 위치, yaw, 속도, 활성 (env 프레임)."""

@@ -8,7 +8,8 @@
 - 손실: 세우는 스텝과 나머지 스텝을 따로 평균해 같은 무게로 더함. 세우는 스텝은 드물다.
 - 크리틱은 학생이 모는 동안의 보상으로 값을 맞춘다. 뒤에 PPO 로 이을 때만 쓴다.
 선생이 대응표 (person_table.py) 면 (table=True, docs/rl_person_fusion_2026-12-23.md 3절): 표가 시작 체크포인트의 행동을
-원래 주행으로 보고 낸 (v, w) 가 답이고, 원래 주행과 다른 스텝이 "세우는 스텝" 이다. 추적은 정책의 관측과 같은 값이다.
+원래 주행으로 보고 낸 (v, w) 가 답이고, 원래 주행과 다른 스텝이 "세우는 스텝" 이다. 청소 토막에서는 시작 체크포인트 대신 줄만 따라가는
+주행 (person_pilot.track_target) 이 원래 주행이다: 시작 체크포인트는 청소 줄을 배운 적이 없다. 추적은 정책의 관측과 같은 값이다.
 PPO 의 하위 클래스라 모델 파일 형식, play.py, ONNX 내보내기, --init 이 그대로 쓰인다. 행동 std 와 관측 정규화는 바꾸지 않는다.
 """
 
@@ -25,6 +26,7 @@ from rsl_rl.algorithms import PPO
 from torch import nn
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "goal_reach"))
+import person_pilot  # noqa: E402
 import task_spec as ts  # noqa: E402
 
 LR_END = 0.1  # 마지막 학습률 / 처음 학습률 (곧게 줄임)
@@ -89,6 +91,9 @@ class BandImitation(PPO):
         self.answer[t] = self.teacher(obs)
         cap = self.cap = self.env.v_cap.clone() if self.env.cap_active else None  # env.step 이 끝난 env 의 상한을 새로 뽑기 전
         if self.table:
+            lane = self.env.r_clean[self.env.route]
+            if lane.any():
+                self.answer[t] = torch.where(lane[:, None], ts.target_to_action(person_pilot.track_target(self.env), v_cap=cap), self.answer[t])
             self.env.person_table.base = ts.action_to_target(self.answer[t], v_cap=cap)
         n = self.answer.shape[1]
         self.stop = ts.still_action(n, self.device, v_cap=cap)

@@ -178,7 +178,7 @@ def test_it_needs_a_start_and_a_plain_policy():
         make(symmetry_cfg={"use_data_augmentation": True})
 
 
-def test_with_the_table_the_answer_is_its_command_on_top_of_the_start_policy():
+def test_with_the_table_the_answer_is_its_command_on_top_of_the_start_policy(monkeypatch):
     alg, env = make(iterations=60)
 
     class Table:  # 관측 첫 칸 > 0.8 이면 뒤로 물러나고 왼쪽으로 돈다
@@ -188,7 +188,9 @@ def test_with_the_table_the_answer_is_its_command_on_top_of_the_start_policy():
             out = torch.where(hit[:, None], torch.tensor([[-0.05, 0.5]]), self.base)
             self.did, self.base = (self.base, out, hit.long()), None
 
-    env.person_table = Table()
+    env.person_table, env.r_clean, env.route = Table(), torch.tensor([False, True]), torch.arange(N) % 2
+    lane, slow = env.route == 1, torch.tensor([[0.06, 0.2]]).expand(N, -1)
+    monkeypatch.setattr(bi.person_pilot, "track_target", lambda e: slow)  # 청소 토막은 시작 정책이 아니라 줄만 따라가는 주행
     alg.start(env, 60, table=True)
     obs = observe()
     with torch.inference_mode():
@@ -199,7 +201,9 @@ def test_with_the_table_the_answer_is_its_command_on_top_of_the_start_policy():
             env.person_table.step(hit)
             env.v_cap = torch.full((N,), 0.05)  # 끝난 env 는 상한을 새로 뽑음
             alg.process_env_step(obs, torch.zeros(N), torch.zeros(N, dtype=torch.long), {})
-            assert torch.equal(alg.hold[t], hit) and torch.allclose(alg.answer[t][~hit], want[~hit])
+            carry, go = ~hit & ~lane, ~hit & lane
+            assert torch.equal(alg.hold[t], hit) and torch.allclose(alg.answer[t][carry], want[carry])
+            assert torch.allclose(ts.action_to_target(alg.answer[t][go], v_cap=torch.full((int(go.sum()),), CAP)), slow[go], atol=1e-6)
             v_w = ts.action_to_target(alg.answer[t][hit], v_cap=torch.full((int(hit.sum()),), CAP))
             assert torch.allclose(v_w, torch.tensor([[-0.05, 0.5]]).expand_as(v_w), atol=1e-6)
             obs = observe()

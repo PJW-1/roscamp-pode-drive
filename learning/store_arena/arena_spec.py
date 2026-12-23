@@ -188,6 +188,7 @@ class ArenaSpec:
     robot_cleaner_wait_s: float = 10.0  # 실제 clean_yield_wait_s, 이만큼 기다리면 줄을 따라 물러남
     # 1: 우리가 청소 로봇. 경로표가 청소 바퀴의 2.5 m 토막 (clean_routes) 이고, S+ 사람은 로봇이 틈에서 곧은 거리로
     # d 안에 처음 올 때 걷기 시작한다 (청소 줄은 같은 틈을 여러 번 지난다)
+    # 2: 학습 섞음. 에피소드의 반은 운반 경로, 반은 청소 토막 (그 반은 S+ 사람을 만날 수 있는 토막, clean_routes.draw)
     ego_cleaner: int = 0
     # ---- 자기 대국 (ghost_spec): 1 = env 2k, 2k+1 짝, 로봇 칸 0 이 짝 env 의 학습 로봇 ----
     # 짝 에피소드는 박스 없는 배치 0, 같은 속도 상한, 같이 리셋. 짝 종류: 정면, tee/entry 짝 시나리오, 나머지 무작위

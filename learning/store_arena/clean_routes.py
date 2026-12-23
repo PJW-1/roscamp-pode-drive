@@ -9,10 +9,13 @@ from __future__ import annotations
 import cleaner_spec as cln
 import numpy as np
 import route_spec as rs
+import torch
 
 STEP_M = 0.025  # 경로점 간격
 LEG_M = 2.5  # 토막 길이
 EVERY_M = 0.1  # 토막 시작점 간격
+SHARE, MEET_SHARE = 0.5, 0.5  # 학습 섞음: 청소 토막의 몫, 그 가운데 S+ 사람을 만날 수 있는 토막의 몫
+YAW_JITTER = 0.35  # 학습에서 청소 토막의 출발 방향 흔들림 (줄 위에서 줄을 보고 출발한다)
 
 
 def resample(p, step=STEP_M) -> np.ndarray:
@@ -43,3 +46,40 @@ def build(spec, site) -> rs.Routes:
         path=p, npts=np.full(r, p.shape[1]), cum=cum, total=cum[:, -1],
         obstacle_region=np.full((r, k), -1), obstacle_gap=np.full((r, k), np.nan),
     )
+
+
+def join(carry: rs.Routes, clean: rs.Routes) -> rs.Routes:
+    """운반 경로표 뒤에 청소 토막을 붙인 표 하나. 토막은 운반의 배치 수만큼 되풀이한다 (경로 번호 = 쌍 x 배치)."""
+    m, base = carry.layouts, len(carry.node_names)
+    long = max(carry.path.shape[1], clean.path.shape[1])
+
+    def pad(a):
+        more = long - a.shape[1]
+        return np.concatenate([a] + [a[:, -1:]] * more, 1) if more else a
+
+    def both(name, fit=lambda a: a):
+        return np.concatenate((fit(getattr(carry, name)), np.repeat(fit(getattr(clean, name)), m, 0)))
+
+    return rs.Routes(
+        node_names=carry.node_names + clean.node_names, pairs=carry.pairs + [(a + base, b + base) for a, b in clean.pairs],
+        node_xy=np.concatenate((carry.node_xy, clean.node_xy)), layouts=m, obstacle_sizes=carry.obstacle_sizes,
+        obstacle_xy=both("obstacle_xy"), path=both("path", pad), npts=both("npts"), cum=both("cum", pad), total=both("total"),
+        regions=carry.regions, obstacle_region=both("obstacle_region"), obstacle_gap=both("obstacle_gap"),
+    )
+
+
+def is_clean(r: rs.Routes) -> np.ndarray:
+    """경로마다 청소 토막인지 (R,)."""
+    return np.repeat([r.node_names[a].startswith("clean") for a, _ in r.pairs], r.layouts)
+
+
+def draw(n: int, clean, meets, u):
+    """학습 섞음의 (청소 토막인지, 그 경로 번호) (n,). clean, meets (R,): 토막인지, 그 토막에서 S+ 사람을 만날 수 있는지. u (n, 3) 균등 난수."""
+    every, some = torch.nonzero(clean)[:, 0], torch.nonzero(clean & meets)[:, 0]
+    if not len(some):
+        raise ValueError("no cleaning leg meets the S+ person (mover_splus_prob > 0 is needed)")
+
+    def pick(ids):
+        return ids[(u[:, 2] * len(ids)).long().clamp(max=len(ids) - 1)]
+
+    return u[:, 0] < SHARE, torch.where(u[:, 1] < MEET_SHARE, pick(some), pick(every))
