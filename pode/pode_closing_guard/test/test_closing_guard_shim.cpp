@@ -449,3 +449,29 @@ TEST_F(ShimTest, ProgressCheckerExcusesOnlyWhileTheGuardActsAndUpToTheCap)
   EXPECT_EQ(c.cappedCount(), 1);
   board.clear(key);
 }
+
+// 막는 중으로 적힌 뒤 shim이 더 불리지 않으면(감싸지 않은 후진 controller로 바뀜 등) 끝없이 봐주지 않는다
+TEST_F(ShimTest, ProgressCheckerDoesNotExcuseAStaleActiveMark)
+{
+  node_->declare_parameter(
+    "progress_checker.closing_guard_inner_progress_checker", std::string("fake::Checker"));
+  TestChecker c;
+  c.initialize(node_, "progress_checker");
+  auto & board = pode_closing_guard::GuardBoard::instance();
+  const std::string key = node_->get_fully_qualified_name();
+  geometry_msgs::msg::PoseStamped pose;
+  const auto at = [&](double t) {
+      t_ = t;
+      setTime();
+      return static_cast<int64_t>(t * 1e9);
+    };
+  board.mark(key, true, at(300.0));
+  at(300.2);
+  EXPECT_TRUE(c.check(pose));
+  at(302.0);
+  EXPECT_FALSE(c.check(pose));
+  at(330.0);
+  EXPECT_FALSE(c.check(pose));
+  EXPECT_EQ(c.fake->checks, 2);
+  board.clear(key);
+}

@@ -1,7 +1,14 @@
 #include "pode_closing_guard/guard_board.hpp"
 
+#include <algorithm>
+
 namespace pode_closing_guard
 {
+
+namespace
+{
+constexpr double kActiveFreshS = 0.5;
+}  // namespace
 
 GuardBoard & GuardBoard::instance()
 {
@@ -40,7 +47,10 @@ bool GuardBoard::excused(
   if (since_last < 0.0) {
     return false;
   }
-  if (!e.active && since_last > grace_s) {
+  // shim은 막는 동안 주기마다 적는다. 막는 중으로 적힌 채 더 적히지 않으면(감싸지 않은 controller로 바뀜,
+  // controller가 멈춤) 낡은 표시로 보고 grace와 kActiveFreshS 중 긴 쪽이 지나면 봐주지 않는다
+  const double limit = e.active ? std::max(grace_s, kActiveFreshS) : grace_s;
+  if (since_last > limit) {
     return false;
   }
   const double stretch = (e.last_ns - e.since_ns) * 1e-9;
