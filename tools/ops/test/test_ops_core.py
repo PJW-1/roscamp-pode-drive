@@ -585,6 +585,28 @@ def test_fleet_stop_external_refused():
         ["호스트에서 띄운 주행 관제는 운영 화면에서 끄지 않습니다"]
 
 
+def test_fleet_stop_container_with_external_allowed():
+    s = st(fleet_status="켜짐", fleet_external=("iponic-fleet",), work_state={"run_mode": "PAUSE"})
+    assert blockers(Action("fleet", "stop"), s, ENV, True) == ([], None)
+    s = st(fleet_status="켜짐", fleet_external=("tmux",))
+    assert blockers(Action("fleet", "stop"), s, ENV, True) == ([], FLEET_STOP_NO_ANSWER)
+
+
+@pytest.mark.parametrize("target", ["bridge", "fleet", "central"])
+@pytest.mark.parametrize("value", ["6", "abc", "102", "-1", "0006"])
+def test_local_start_bad_domain(target, value):
+    a = {"bridge": Action("bridge", "start", "local"), "fleet": fstart(), "central": cstart()}[target]
+    r = blockers(a, st(), {**ENV, "IPONIC_MY_DOMAIN": value}, True)[0]
+    assert "운영 화면을 띄운 셸의 IPONIC_MY_DOMAIN은 0 ~ 101의 정수이고 6이 아니어야 합니다" in r
+
+
+@pytest.mark.parametrize("value", ["047", "0", "000", "101"])
+def test_local_start_domain_ok(value):
+    env = {**ENV, "IPONIC_MY_DOMAIN": value}
+    assert blockers(fstart(), st(), env, True) == ([], None)
+    assert blockers(cstart(), st(), env, True) == ([], None)
+
+
 def test_central_stop_external_refused():
     s = st(central=Health.EXTERNAL)
     assert blockers(Action("central", "stop"), s, ENV, True)[0] == \

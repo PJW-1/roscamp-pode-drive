@@ -232,6 +232,22 @@ def test_fleet_start_network_blocked(hist):
     assert p.actions == []
 
 
+def test_fleet_start_rechecks_state_after_network_check(hist):
+    p = FakeProbe()
+    ext = OpsState(p.s.db, p.s.bridge, FleetState("외부 실행", ("tmux",), None), DS, True, 1.0,
+                   central=p.s.central, estop_port_busy=False)
+    reads = []
+
+    def read_state(env):
+        reads.append(1)
+        return p.s if len(reads) == 1 else ext
+
+    p.read_state = read_state
+    r = post(client(p, hist), REAL_FLEET)
+    assert r.json() == {"blocked": ["호스트에서 띄운 주행 관제가 돌고 있습니다(tmux). 그 세션을 먼저 끄세요"]}
+    assert len(p.net_calls) == 1 and p.actions == [] and len(reads) == 2
+
+
 def test_real_server_unreachable_blocked(hist):
     p = FakeProbe()
     p.server_up = False

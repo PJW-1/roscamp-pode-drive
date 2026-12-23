@@ -243,6 +243,21 @@ def _db_stop(s: OpsState) -> list[str]:
     return []
 
 
+DOMAIN_MISSING = "운영 화면을 띄운 셸에 IPONIC_MY_DOMAIN이 없습니다"
+DOMAIN_BAD = "운영 화면을 띄운 셸의 IPONIC_MY_DOMAIN은 0 ~ 101의 정수이고 6이 아니어야 합니다"
+
+
+def _domain_reasons(env: Mapping[str, str]) -> list[str]:
+    """local 시작: 진입 스크립트와 같은 규칙(앞의 0을 뗀 정수 0 ~ 101, 6 아님)."""
+    raw = env.get("IPONIC_MY_DOMAIN")
+    if not raw:
+        return [DOMAIN_MISSING]
+    if not (raw.isascii() and raw.isdigit()):
+        return [DOMAIN_BAD]
+    d = int(raw.lstrip("0") or "0")
+    return [DOMAIN_BAD] if d > 101 or d == 6 else []
+
+
 def _bridge_start(a: Action, s: OpsState, env: Mapping[str, str]) -> list[str]:
     b = s.bridge
     if b.health is Health.RUNNING:
@@ -261,8 +276,8 @@ def _bridge_start(a: Action, s: OpsState, env: Mapping[str, str]) -> list[str]:
         reasons.append("DB가 응답하지 않습니다. DB를 먼저 켜세요")
     if not env.get("IPONIC_DB_DSN"):
         reasons.append("운영 화면을 띄운 셸에 IPONIC_DB_DSN이 없습니다")
-    if a.net == "local" and not env.get("IPONIC_MY_DOMAIN"):
-        reasons.append("운영 화면을 띄운 셸에 IPONIC_MY_DOMAIN이 없습니다")
+    if a.net == "local":
+        reasons += _domain_reasons(env)
     reasons += same_net_reasons("bridge", a.net, a.server, s)
     return reasons
 
@@ -288,8 +303,7 @@ def _fleet_start(a: Action, s: OpsState, env: Mapping[str, str]) -> list[str]:
     elif s.estop_port_busy:
         reasons.append(f"비상정지 포트 {ESTOP_PORT}을 다른 프로그램이 쓰고 있습니다")
     if a.net == "local":
-        if not env.get("IPONIC_MY_DOMAIN"):
-            reasons.append("운영 화면을 띄운 셸에 IPONIC_MY_DOMAIN이 없습니다")
+        reasons += _domain_reasons(env)
         real = choice_of(a).real_devices()
         if real:
             names = ", ".join(REAL_NAMES[k] for k in real)
@@ -308,15 +322,15 @@ def _central_start(a: Action, s: OpsState, env: Mapping[str, str]) -> list[str]:
         where = ", ".join(c.external) or "외부 실행"
         return [f"호스트에서 띄운 주문 처리(central)가 돌고 있습니다({where}). 그 세션을 먼저 끄세요"]
     reasons = []
-    if a.net == "local" and not env.get("IPONIC_MY_DOMAIN"):
-        reasons.append("운영 화면을 띄운 셸에 IPONIC_MY_DOMAIN이 없습니다")
+    if a.net == "local":
+        reasons += _domain_reasons(env)
     reasons += same_net_reasons("central", a.net, a.server, s)
     return reasons
 
 
 def _fleet_stop(s: OpsState) -> list[str]:
     f = s.fleet
-    if f.external or f.status == Health.EXTERNAL.value:
+    if f.status == Health.EXTERNAL.value:
         return ["호스트에서 띄운 주행 관제는 운영 화면에서 끄지 않습니다"]
     if f.status == Health.UNKNOWN.value:
         return ["주행 관제 상태를 확인하지 못했습니다"]

@@ -150,6 +150,10 @@ def create_app(probe: OpsProbe, history: Path, env: Mapping[str, str],
                 reasons = [SERVER_DOWN.format(addr=a.server)]
             if not reasons and a.target in ("fleet", "central") and a.verb == "start":
                 reasons = probe.network_blockers(a, env)
+                if not reasons:
+                    # 망 검사가 오래 걸린 사이 바뀌었을 수 있어 상태를 다시 읽어 확인(설계 7장)
+                    s = probe.read_state(env)
+                    reasons, question = blockers(a, s, env, probe.secrets_present())
             notes = start_notes(a, s)
             if reasons:
                 return 200, {"blocked": reasons}
