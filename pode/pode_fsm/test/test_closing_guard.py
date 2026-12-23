@@ -201,3 +201,38 @@ def test_a_fixed_path_guard_longer_than_the_cap_yields():
     assert first == pytest.approx(4.0)
     assert "GUARD_EXCUSE limit" in fsm.take_guard_logs()
 
+
+
+# ---- 리뷰 반영: 양보 대기 시계 · 옆으로 간 진행 · 회전 창 ----
+def test_a_guard_stop_pauses_a_running_nav_goal_yield_wait():
+    from pode_fsm.local_yield import WAIT
+    from pode_fsm.nav_goal import CancelNavGoal
+    fsm = ready()
+    drive(fsm)
+    _, first = stand(fsm, 5.1, 6.1)
+    assert first == pytest.approx(6.0) and fsm.local_yield_step() == WAIT
+    cmds, _ = stand(fsm, 6.2, 12.0, guard=between(6.2, 12.0))
+    assert fsm.state() == RECOVERING and fsm.local_yield_step() == WAIT
+    assert not [c for c in cmds if isinstance(c, (BackUp, CancelNavGoal))]
+
+
+def test_moving_sideways_5_cm_is_real_progress_for_a_nav_goal():
+    fsm = ready(closing_guard_excuse_s=2.0)
+    drive(fsm)
+    stand(fsm, 5.1, 6.6, guard=between(5.1, 6.6))  # 1.5 s 씀
+    for k in range(10):  # 목표와 직각으로 0.10 m
+        t = 6.7 + 0.1 * k
+        fsm.see_guard(t, "idle")
+        fsm.heartbeat(t)
+        fsm.tick(t, (STOP[0], 0.30 + 0.01 * (k + 1), 0.0), DRIVING, no_obstacle)
+    _, first = stand(fsm, 7.7, 9.6, guard=between(7.7, 9.6), pose=(STOP[0], 0.40, 0.0))
+    assert first is None
+
+
+def test_the_guard_does_not_stretch_the_turn_window():
+    fsm = ready()
+    drive(fsm)
+    g = fsm._active
+    g.turn_from = 5.0
+    stand(fsm, 5.1, 7.0, guard=between(5.1, 7.0))
+    assert g.turn_from == 5.0

@@ -17,7 +17,7 @@ class GuardExcuse:
         self._guard_at = -math.inf
         self._guard_prev: float | None = None  # 지난 tick 시각
         self._guard_goal = None  # 지금 정체 구간의 goal
-        self._guard_mark = 0.0  # 그 구간을 연 때의 진행(Move는 s, Nav2 목표는 -남은 곧은 거리)
+        self._guard_mark = None  # 그 구간을 연 때의 진행(Move는 s, Nav2 목표는 NavGoals의 기준 자리)
         self._guard_used = 0.0  # 그 구간에서 봐준 시간
         self._guard_limited = False
         self._guard_since: float | None = None  # 지금 봐주기를 시작한 때
@@ -41,8 +41,15 @@ class GuardExcuse:
             self._guard_end(now)
             self._guard_goal = None
             return
-        mark = g.s if isinstance(g, Move) else -math.dist(pose[:2], g.target[:2])
-        if self._guard_goal is not g or mark >= self._guard_mark + self.p.nav_progress_m:
+        # 진짜 진행: 고정 경로는 길을 따라 nav_progress_m 더 감, Nav2 목표는 NavGoals가 기준 자리를 옮김(5 cm 이동)
+        same = self._guard_goal is g
+        if isinstance(g, Move):
+            mark = g.s
+            moved = same and mark >= self._guard_mark + self.p.nav_progress_m
+        else:
+            mark = g.anchor
+            moved = same and mark != self._guard_mark
+        if not same or moved:
             self._guard_goal, self._guard_mark = g, mark
             self._guard_used, self._guard_limited = 0.0, False
         cap = self.p.closing_guard_excuse_s
@@ -70,6 +77,7 @@ class GuardExcuse:
             self._guard_since = None
 
     # ---- 진전 없음 시계: 서 있음(고정 경로), 마지막 진행(Nav2 목표), 막힘 시간 초과, 양보 · 복구 ----
+    # 회전 창(turn_from)은 늦추지 않는다: 가드 뒤의 늦은 회전을 진행으로 치지 않게
     def _guard_shift(self, g, now: float, dt: float) -> None:
         def later(t):
             return t if t is None else min(t + dt, now)
@@ -77,9 +85,11 @@ class GuardExcuse:
         self._stopped_since = later(self._stopped_since)
         if isinstance(g, NavGoal):
             g.anchor_at, g.turned_at = later(g.anchor_at), later(g.turned_at)
-            g.turn_from = later(g.turn_from)
         else:
             g.blocked_since = later(g.blocked_since)
         r = self._recovery
         if r is not None:
             r.stood_since, r.follow_since = later(r.stood_since), later(r.follow_since)
+            # 양보 대기의 끝도 미룬다(막는 동안 대기가 끝나 물러나거나 막힘을 알리지 않게). 상한 안에서만
+            if r.wait_until is not None:
+                r.wait_until += dt
