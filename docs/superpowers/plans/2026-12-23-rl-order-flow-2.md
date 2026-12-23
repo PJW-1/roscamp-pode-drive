@@ -1,4 +1,4 @@
-# RL 상품(`box_blue`) 주문 처리 — 계획 2: 주문 코어 RL 처리기 · 노드 연결 · [RL 바구니 준비] Implementation Plan (v0.4)
+# RL 상품(`box_blue`) 주문 처리 — 계획 2: 주문 코어 RL 처리기 · 노드 연결 · [RL 바구니 준비] Implementation Plan (v0.5)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -10,7 +10,7 @@
 
 **Spec:** `reports/스프린트_7회차/설계_RL상품_StandBox_적재_2026-12-19.md`(6판, 3 · 4 · 8-3 · 8-4장) + `reports/스프린트_7회차/개발요청_fleet_RL상품_7회차_2026-12-19_AI용.md`(RL-F1 ~ F8) + `reports/스프린트_7회차/개발요청_백엔드_RL상품_7회차_2026-12-19_AI용.md`(RL-B3 · B4). 인터페이스는 PR #103(contract 1.11, 명세 v0.28).
 
-**계획 판:** v0.4 (2026-12-23, 브랜치 전체 검토 반영: 판단 12 · 13 더함. 판단 12는 사용자 확정). v0.3 (2026-12-23, codex 검토 반영 · 사용자가 제안안 승인: 보낼 때 `FILLING` 보고, `request_id`에 `boot_id` 유지, S-7 넓힘 유지. v0.3은 decision-scout 지적 반영). 열린 것 1 · 2 · 3 · 4 · 6과 판단 3 · 7 · 11은 정함(12-23 사용자 답). 회신 문서는 미리 보내지 않고 PR 담당자 검토로 받는다.
+**계획 판:** v0.5 (2026-12-23, PR #106 채희주 님 검토 반영: 판단 4 좁힘 — 움직인 뒤의 `NOT_READY`는 보류, 사용자 확정). v0.4 (2026-12-23, 브랜치 전체 검토 반영: 판단 12 · 13 더함. 판단 12는 사용자 확정). v0.3 (2026-12-23, codex 검토 반영 · 사용자가 제안안 승인: 보낼 때 `FILLING` 보고, `request_id`에 `boot_id` 유지, S-7 넓힘 유지. v0.3은 decision-scout 지적 반영). 열린 것 1 · 2 · 3 · 4 · 6과 판단 3 · 7 · 11은 정함(12-23 사용자 답). 회신 문서는 미리 보내지 않고 PR 담당자 검토로 받는다.
 
 ## Global Constraints
 
@@ -144,6 +144,7 @@
 | `cancel_why == "ABORT"` | `ABORTED` |
 | `timed_out` | `HOLD ARM_FAULT` |
 | `reason == NO_RESULT` | `HOLD ARM_FAULT`(`detail` 앞에 `"no result"`) |
+| `reason == NOT_READY` 이고 (`box_at != PLATE` 또는 `home_pending`) (v0.5) | `HOLD ARM_FAULT` |
 | `reason in {NOT_READY, REJECTED}` | `NOT_STARTED` |
 | `reason in {MODE_MISMATCH, LOCK_RELEASED}` and `box_at == PLATE` | `NOT_STARTED` |
 | `box_at == GRIPPER` | `HOLD ARM_FAULT` |
@@ -340,7 +341,7 @@
 | 1. 판단은 ROS 없는 `orders/stand.py` 한 곳, 노드는 이름 · 신선도 · 전달만 | 기존 팔 작업(`arm/jobs.py`)은 Pode마다 짜여 있어 Pode 없는 RL 건에 맞지 않는다. 주문 코어 시험이 ROS 없이 CI에서 돈다 |
 | 2. `stand_state` 신선도는 노드가 판정하고, 코어에는 "준비됨"이 바뀔 때만 보낸다 | 코어는 기록 · 재생 때문에 바뀔 때만 입력을 받는다. 5 Hz 상태를 그대로 넣으면 기록이 부푼다. 1.5 s는 노드의 `RECONNECT_GAP_S` |
 | 3. (사용자 확정 12-23) S-7 "진행 중인 RL 작업 없음"에 멈춘 RL 건(`FILLING_PAUSE`)과 RL 보류(`HELD`)도 넣는다 | 작업대 위 상자는 그 건의 것이라 다른 건이 집으면 기록이 어긋난다. 설계의 S-6(HOME 밖 팔)도 그 건의 버튼으로 풀리므로 같은 원칙이다. 새 장치 없이 "열린 RL 건이 있으면 기다림" 하나로 정한다 |
-| 4. (사용자 확정 12-23, v0.1의 "첫 feedback 때 보고"를 바꿈) `StandCmd` 바로 앞에 `FILLING`을 보고하고, 시작 여부는 결과 코드로만 가린다. 시작하지 못함이면 DB를 `FILLING`으로 둔 채 같은 건을 다시 보낸다 | 실물 노드는 feedback 뒤에도 `NOT_READY`를 낼 수 있어 feedback이 시작의 증거가 아니다. 또 첫 보고 전에 관제가 꺼지면 DB가 `RECEIVED`라 다시 실행될 수 있다. 보낼 때 보고하면 재시작 때 Hello가 보류하므로 두 번 싣지 않는다. 확실하지 않을 때는 멈춰 두는 쪽이고, 실제로 시작하지 않은 건을 관리자가 한 번 되돌려야 할 수 있다. 브리지는 같은 상태 · `FILLING → FILLING_PAUSE · HELD · SHIPPED` · `FILLING_PAUSE → FILLING`을 받는다(`transitions.py:19-45`) |
+| 4. (사용자 확정 12-23, v0.1의 "첫 feedback 때 보고"를 바꿈) `StandCmd` 바로 앞에 `FILLING`을 보고하고, 시작 여부는 결과 코드로만 가린다. 시작하지 못함이면 DB를 `FILLING`으로 둔 채 같은 건을 다시 보낸다 | 실물 노드는 feedback 뒤에도 `NOT_READY`를 낼 수 있어 feedback이 시작의 증거가 아니다. 또 첫 보고 전에 관제가 꺼지면 DB가 `RECEIVED`라 다시 실행될 수 있다. 보낼 때 보고하면 재시작 때 Hello가 보류하므로 두 번 싣지 않는다. 확실하지 않을 때는 멈춰 두는 쪽이고, 실제로 시작하지 않은 건을 관리자가 한 번 되돌려야 할 수 있다. 브리지는 같은 상태 · `FILLING → FILLING_PAUSE · HELD · SHIPPED` · `FILLING_PAUSE → FILLING`을 받는다(`transitions.py:19-45`). v0.5: 단 `NOT_READY`는 `box_at == PLATE`이고 `home_pending` 거짓일 때만 시작 안 함(움직인 뒤의 `NOT_READY`는 `HOLD ARM_FAULT`, PR #106 채희주 님 · 사용자 확정) |
 | 5. RL `HELD`의 [접수됨으로 되돌림] 버튼은 `tripButtons`에 RL 갈래로 넣고 `holdButtons` · 사례 파일은 건드리지 않는다 | 사례 파일은 파이썬 시험과 함께 쓰는 원본이다. RL 갈래는 화면만의 일이다 |
 | 6. B-4 확인 중 마감 · 스냅샷 · SHIP 원장은 코드를 바꾸지 않는다 | 조사 결과 로봇 종류로 거르지 않고(`snapshot.py:131-137`, `order_db_extra.sql:170-182`), SHIP 원장은 `qty_placed > 0`만 본다(`reports.py:159-160`). 그래서 `SHIPPED` 보고에 `{"box_blue": 1}`을 꼭 싣는다(Task 3). 확인은 Task 6 |
 | 7. (사용자 확정 12-23) `request_id`에 노드 `boot_id`를 넣는다. IR-20 UUID 표기 · #103 주석과 다른 예외로 적는다 | 관제를 다시 켜면 attempt가 1부터 다시 시작한다. 세우기 노드는 끝난 번호에 처음 결과를 돌려주므로 옛 실패가 되돌아올 수 있다 |
@@ -374,6 +375,7 @@
 
 | 판 | 날짜 | 내용 |
 |---|---|---|
+| v0.5 | 2026-12-23 | PR #106 채희주 님 검토(세우기 노드가 시작 자세로 움직인 뒤 온도 검사로 `NOT_READY` · `box_at UNKNOWN` · `home_pending true`를 낼 수 있음) 반영, 사용자 확정: `NOT_READY`는 `box_at == PLATE`이고 `home_pending` 거짓일 때만 다시 보냄, 그 밖은 `HOLD ARM_FAULT`(판단 4). `judge_stand`에 `home_pending` 인자. 노드 쪽 `moved` 기준 수정은 채희주 님. 같은 회신에서 정함: `feat/fleet-rl-lock`을 #106에 합침(브랜치가 원격에 올라온 뒤), G-2 지금대로 · G-6 뒤로 · G-7 계획 2 병합 전까지 `box_blue` 재고 0 |
 | v0.4 | 2026-12-23 | 브랜치 전체 검토 반영: 판단 12(멈춘 RL 건 · `retry_trip`은 주문판 정리에서 남김, 사용자 확정) · 판단 13(강제 종료 뒤 결과 모름은 `HOLD ARM_FAULT`), Task 3 "주문판에서 사라진 건" 문장 바꿈. 코드 `fb100110` |
 | v0.3 | 2026-12-23 | 사용자 답 반영(판단 11 보류, 열린 것 2 사용자 구현 · 박정욱 님 리뷰, 회신은 PR 검토로, 노드 빌드는 `~/rl2_ws`). decision-scout 지적 반영: 비상정지 때 `retry_trip`도 `HELD(ESTOP)`(판단 11, `take_retry`, 시험 둘), 노드 수락 전 취소 시험, 인터페이스 명세 78 · 701 · 804행을 Task 5에서 고침, 열린 것 2를 제안안으로 정하고 박정욱 님 영역 파일 목록을 넓힘, 열린 것 6에 명세 · 설계 114행 |
 | v0.2 | 2026-12-23 | codex 검토(높음 4 · 중간 6 · 낮음 2) 반영, 사용자가 제안안 승인. 보낼 때 `FILLING`(판단 4 바꿈) · 결과 코드로만 시작 판정 · `NOT_READY`만 재시도 수 · `REJECTED`와 `NO_RESULT` 구분 · 알림은 `FILL_FAILED` · RL 보류는 `_like_revived`로 승인까지 유지 · `switch_waits` · `reset` · 후보는 주문판에서만 · 모든 `home_pending`에 S-6 · 버튼 뒤 풂과 같은 건 우선 · 비상정지가 강제 종료보다 앞섬 · RL 확인 창 글 셋 · Task 6 명령과 경우 · 시험 보완(`OPTIONAL` 목록, 등록 단언, `FakeAction` feedback, 재생 출력 일치) · 줄 번호 고침. 판단 8 ~ 10 더함 |
