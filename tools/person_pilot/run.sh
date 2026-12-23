@@ -23,12 +23,13 @@ CHILD=; trap '[ -n "$CHILD" ] && { kill -TERM $CHILD; wait $CHILD; }; exit 130' 
 RC=0
 for scene in "$@"; do
   while :; do
+    rm -f "$OUT/$scene/bench.out"  # 지난 실행의 "done"을 이번 것으로 읽지 않게
     before=$(find "$OUT/legs" -name "${scene}_*.json" | wc -l)
     BENCH_LOCK= BENCH_DOMAIN=${PP_DOMAIN:-74} BENCH_REPEATS=${PP_REPEATS:-} BENCH_CONTROLLERS=${PP_ARMS:-} BENCH_NODE="$HERE/bench.py" BENCH_CONFIG="$CONFIG" \
       BENCH_LAUNCH_ARGS="cmd_from:=cmd_vel_gated vision_obstacles:=true goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g" \
       "$REPO/tools/nav_bench/run_bench.sh" "$OUT" "$scene" &
     CHILD=$!; wait $CHILD; rc=$?; CHILD=
-    grep -q "bench $scene: done" "$OUT/$scene/bench.out" && break
+    [ "$rc" = 0 ] && grep -q "bench $scene: done" "$OUT/$scene/bench.out" && break
     after=$(find "$OUT/legs" -name "${scene}_*.json" | wc -l)
     [ "$rc" = 0 ] && [ "$after" -gt "$before" ] || { echo "$scene stopped without progress, rc $rc"; RC=1; break; }
     sleep 10

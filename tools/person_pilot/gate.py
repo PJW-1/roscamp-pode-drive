@@ -5,12 +5,14 @@
   predict  Nav2의 명령 그대로 + 추적한 사람의 앞으로 자리를 costmap에 넣는다
   table    대응표 규칙(learning/store_arena/pilot_live.py)의 명령. Nav2의 명령은 쓰지 않는다
   policy   학습한 정책의 명령 (pilot_live.py가 낸다)
+  hold     서 있음: 판과 판 사이. 어느 방식이든 이 상태에서 같은 순간에 출발한다
 """
 from __future__ import annotations
 
 import math
 
 ARMS = ("nav", "stop3", "predict", "table", "policy")
+HOLD = "hold"
 OWN = ("table", "policy")  # 우리 쪽이 모는 방식
 ACC = 2.0  # m/s^2, rad/s^2 (learning/goal_reach/task_spec.ActionLimits)
 PREDICT_S, PREDICT_STEP_S = 2.0, 0.25
@@ -34,6 +36,11 @@ def predicted_points(person, r=0.04, seconds=PREDICT_S, step=PREDICT_STEP_S):
         out.append((cx, cy))
         out += [(cx + r * math.cos(2 * math.pi * i / CIRCLE), cy + r * math.sin(2 * math.pi * i / CIRCLE)) for i in range(CIRCLE)]
     return out
+
+
+def inverse(a):
+    c, s = math.cos(a[2]), math.sin(a[2])
+    return (-c * a[0] - s * a[1], s * a[0] - c * a[1], -a[2])
 
 
 def compose(a, b):
@@ -75,7 +82,7 @@ class PoseLog:
 
 
 class _Goals:
-    """PersonMoves가 부르는 Nav2 목표 다루기: 여기서는 관문이 막으므로 아무것도 보내지 않는다."""
+    """PersonMoves가 부르는 Nav2 목표 다루기. 실제로 거두고 다시 보내는 것은 bench.py가 standing을 보고 한다."""
 
     def pause(self, g):
         return []
@@ -117,7 +124,8 @@ class Stand:
         self.goal = self.goal_type("bench", "bench", target, now, seq=1)
 
     def see(self, now, items):
-        self.host.see(now, [self.seen(k, x, y) for k, x, y in items])
+        """items: (종류, x, y) 또는 pode_fsm.vision_msg.to_map의 Seen (map 틀)."""
+        self.host.see(now, [self.seen(*d) if isinstance(d, tuple) else d for d in items])
 
     def plan(self, points):
         self.host.nav_path(points)
@@ -127,8 +135,3 @@ class Stand:
             return False
         self.host._watch_person(now, self.goal, pose, speed, obstacle)
         return self.host._hold is not None
-
-
-def near_scan(points, scan_xy, within_m=0.10) -> bool:
-    """points 가운데 하나라도 가까이(within_m)에 스캔 점이 있는지: 서 있는 동안 "그 자리에 아직 무언가 있다"를 본다."""
-    return any(math.dist(p, q) <= within_m for p in points for q in scan_xy)

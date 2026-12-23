@@ -124,11 +124,20 @@ def test_the_pose_log_interpolates_and_restarts_with_the_clock():
     assert g.at(0.0) == (5.0, 0.0, 0.0)
 
 
+def test_the_score_does_not_use_a_command_from_the_future():
+    """기록이 0.3 s 비었을 때: 0.6 s의 명령(멈춤)을 0.4 s의 사람에게 붙이지 않고, 빈 동안도 앞 명령이 이어진 것으로 센다."""
+    log = [{"t": t, "sent": [v, 0.0], "help": False, "person": None} for t, v in ((0.0, 0.12), (0.3, 0.12), (0.6, 0.0), (0.8, 0.0))]
+    rec = {"scenario": "carry_cross", "controller": "table", "repeat": 0, "status": "person", "t_start": 0.0, "t_end": 1.0,
+           "truth": [[0.1 * k, 0.0, 0.0, 0.0] for k in range(11)], "person": [[0.1 * k, 0.8, 0.0, -0.1, 0.0] for k in range(11)], "log": log, "gap": [[0.0, 0.3, 0.2]]}
+    row = score.leg(rec)
+    assert row["react_s"] == pytest.approx(0.6) and row["stood_s"] == pytest.approx(0.4)
+
+
 def test_the_score_counts_outcomes_and_reactions():
     rec = {"scenario": "carry_cross", "controller": "table", "repeat": 0, "status": "ok", "t_start": 0.0, "t_end": 1.0,
            "truth": [[0.05 * k, 0.0, 0.0, 0.0] for k in range(21)], "person": [[0.05 * k, 0.8, 0.0, -0.1, 0.0] for k in range(21)],
            "log": [{"t": 0.05 * k, "sent": [0.12 if k < 8 else 0.0, 0.0], "help": False, "person": None} for k in range(21)],
            "gap": [[0.0, 0.3, 0.2]]}
     row = score.leg(rec)
-    assert row["react_s"] == pytest.approx(0.4) and row["near_m"] == 0.3 and row["stood_s"] == pytest.approx(0.65)
+    assert row["react_s"] == pytest.approx(0.4) and row["near_m"] == 0.3 and row["stood_s"] == pytest.approx(0.60)
     assert "| carry_cross | table | 1 | 100 ± 0 | 0 ± 0 |" in score.table([row])[2]

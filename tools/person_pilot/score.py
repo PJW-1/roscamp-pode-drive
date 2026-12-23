@@ -6,7 +6,7 @@ import json
 import math
 import statistics
 import sys
-from bisect import bisect_left
+from bisect import bisect_right
 from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
@@ -24,12 +24,12 @@ def leg(rec):
     for t, x, y, vx, vy in rec["person"]:
         if not (truth and log):
             break
-        k, j = min(bisect_left(times, t), len(truth) - 1), min(bisect_left(ltimes, t), len(log) - 1)
+        k, j = max(bisect_right(times, t) - 1, 0), max(bisect_right(ltimes, t) - 1, 0)  # 그 시각까지 온 마지막 값
         rows.append((t, truth[k][1:3], (x, y, vx, vy), log[j]["sent"][0]))
-    dt = 0.05
+    lasts = [b - a for a, b in zip(ltimes, [*ltimes[1:], t1], strict=True)]  # 기록마다 이어진 시간
     return {"scene": rec["scenario"], "arm": rec["controller"], "repeat": rec["repeat"], "status": rec["status"], "time_s": t1 - t0,
             "react_s": sc.reaction(rows), "near_m": min((g[1] for g in rec["gap"]), default=math.inf),
-            "stood_s": dt * sum(abs(r["sent"][0]) < 0.005 and abs(r["sent"][1]) < 0.05 for r in log),
+            "stood_s": sum(d for d, r in zip(lasts, log, strict=True) if abs(r["sent"][0]) < 0.005 and abs(r["sent"][1]) < 0.05),
             "help": any(r["help"] for r in log), "tracked": sum(r["person"] is not None for r in log) / max(len(log), 1)}
 
 
