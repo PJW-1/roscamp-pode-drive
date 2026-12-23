@@ -4,6 +4,7 @@
 > - 이 문서는 설계 공유용입니다. 인터페이스(contract 1.11)와 코드는 다음 PR에서 바꿉니다.
 > - 기준: `origin/dev` `ed0a406`(2026-12-18, contract 1.10, 명세 v0.26).
 > - 작성: 출고 팔(Phony · 상자 세우기) 담당.
+> - **12-22 구현 반영(인터페이스 브랜치):** 명세 판 번호는 **v0.28**(v0.27은 #98이 먼저 씀). `stand_state.lock`은 **관제 락 값**이고 Pi 잠금 충돌은 `detail = ARM_IN_USE`(5-4). `IDLE` 기준에 `/system/mode` 받음 · 락 잠김을 더함. 세우기 노드가 RL 운영의 `/arm_ship/set_lock`을 받음. 설계와 달라진 점 전체는 12-1.
 >
 > **관련 문서(같은 폴더):**
 > - R-6 회신(결정 과정): [회신_상자세우기_R6_2026-12-19_AI용.md](회신_상자세우기_R6_2026-12-19_AI용.md)
@@ -51,7 +52,7 @@
 
 | 영역 | 바뀜 | 그대로 |
 |---|---|---|
-| 인터페이스(우리) | `StandBox.action` 다시 씀, contract 1.11: 관리 명령 `/fleet/rl_basket_ready` 하나 · 상태 토픽 `/arm_ship/stand_state`(`ArmState`) · `stand_box` `not_in_fake` 해제, 명세 v0.27 | 다른 액션 · 메시지 형, 사유 코드 표(`fill_pause` · `hold` · `event`), 주문판 · `SubmitTrip` · `ReportTrip` |
+| 인터페이스(우리) | `StandBox.action` 다시 씀, contract 1.11: 관리 명령 `/fleet/rl_basket_ready` 하나 · 상태 토픽 `/arm_ship/stand_state`(`ArmState`) · `stand_box` `not_in_fake` 해제, 명세 v0.28 | 다른 액션 · 메시지 형, 사유 코드 표(`fill_pause` · `hold` · `event`), 주문판 · `SubmitTrip` · `ReportTrip` |
 | 세우기 노드 | `kind` 받기, 집기 · 적재 · 복귀 단계, 결과 칸, `stand_state` 내기 | RL 정책 · 보상 · 비전, 중계, Phony와의 잠금 방식 |
 | 가짜 서버 | 가짜 `arm_ship`이 `stand_box` · `stand_state`를 엶(끄는 인자 있음) | 기존 시나리오 동작 |
 | 관제 | 일반 / RL 운영, RL 운반 건 거르기, `StandBox` 호출 · 결과 처리, 버튼 하나 받기, [담기 재개]의 RL 갈래 | 교통 층 · 맵 · 도킹 · Phody · 교환 흐름, 운반 건 사유 · 알림 코드 |
@@ -242,7 +243,7 @@ string PHASE_RETURNING="RETURNING"
 | 토픽(로봇 → fleet) | `- {key: stand_state, name: "/{arm}/stand_state", type: fleet_interfaces/msg/ArmState, qos: STATE, instances: {arm: [arm_ship]}}`. 형은 기존 `ArmState`(5-4) |
 | 사유 코드 표 | **바꾸지 않음** |
 
-### 5-3. 명세 v0.27
+### 5-3. 명세 v0.28 (12-22: v0.27은 #98이 먼저 써서 v0.28로)
 
 - **4.6 `StandBox`:** 서버 = `arm_stand_box` 노드, 5-1 정의, 단계 · 성공 조건, 비상정지는 관제의 취소, 시간 한도. `stand_state`(5-4).
 - **2.1:** RL 운반 건(robot `arm_ship`, 보낼 때까지 `RECEIVED`, `TRANSPORTING` 없음)과 3장 사유 대응.
@@ -258,13 +259,13 @@ string PHASE_RETURNING="RETURNING"
 | `arm_id` | `arm_ship` |
 | `boot_id` | 노드가 켜질 때마다 새 값 |
 | `state` | `IDLE` = 준비됨(아래 기준을 모두 만족). `PICKING` = 세우기 액션이 도는 중. `ERROR` = 사람이 손봐야 함(HOME 밖 · `.hold` 남음 · 중계 · 카메라 연결 실패) |
-| `detail` | `ERROR` · 준비 안 됨의 까닭(예: `HOME_PENDING`, `HOLD_FILE`, `RELAY_DOWN`, `CAMERA_DOWN`). 사유 코드 표에 없는 자유 글 |
-| `lock` | Pi 잠금(다른 프로그램이 팔을 쓰지 않음)을 확인했으면 `true` |
+| `detail` | `ERROR` · 준비 안 됨의 까닭. 사유 코드 표에 없는 자유 글. 12-22 구현 값 12개: `NOT_CHECKED` · `CHECK_STALE` · `REAL_NOT_ALLOWED` · `CAMERA_DOWN` · `RELAY_DOWN` · `ARM_IN_USE` · `HOLD_FILE` · `ARM_MOVING` · `HOME_PENDING` · `MODE_UNKNOWN` · `LOCK_RELEASED` · `PICK_LOAD_NOT_IMPLEMENTED` |
+| `lock` | **관제 락 값**(다른 `ArmState`와 같은 뜻, 켜질 때 `true`, `/arm_ship/set_lock`으로 바뀜). 12-22 변경: 6판 처음 글은 "Pi 잠금을 확인했으면 `true`"였으나, 관제가 RL 운영의 락을 이 값으로 판단하므로(A-12) 원래 뜻으로 둠. Pi 잠금을 다른 프로그램이 쥐고 있으면 `ERROR` · `detail = ARM_IN_USE` |
 | `mode` | 노드가 받은 운영 모드(`set_mode`가 없으므로 `/system/mode`를 따름) |
 | `order_id` | 도는 중인 운반 건, 없으면 빈 값 |
 | 나머지 | `gripper` · `holding`은 아는 만큼, `placed_total` = 0, `forced` = 빈 목록, `stamp` |
 
-- **준비됨(`IDLE`) 기준:** 팔이 HOME으로 확인됨 · Pi의 `.hold` 없음 · Pi 잠금 확인 · 중계와 스테레오 카메라 연결됨 · 도는 액션 없음.
+- **준비됨(`IDLE`) 기준:** 팔이 HOME으로 확인됨 · Pi의 `.hold` 없음 · Pi 잠금 확인 · 중계와 스테레오 카메라 연결됨 · 도는 액션 없음. 12-22 구현에서 **`/system/mode`를 받음 · 락 잠김**을 더함. 집기 · 적재가 구현되기 전에는 `ERROR`(`PICK_LOAD_NOT_IMPLEMENTED`).
 - **온도는 기준에 넣지 않습니다.** 실측 기준이 없으므로 지금처럼 시작 때 검사해 `NOT_READY`로 끝냅니다.
 - **주기와 "오래됨":** 기존 상태 토픽처럼 0.2 s(약 5 Hz)마다 다시 보내고, 관제는 1.5 s 넘게 끊기면 오래된 것으로 봅니다(IR-34). QoS는 `STATE`.
 - `PICKING`은 담기용 값을 빌려 씁니다. 관제는 S-3에서 `IDLE`만 보므로 새 상수를 두지 않습니다.
@@ -319,7 +320,7 @@ string PHASE_RETURNING="RETURNING"
 |---|---|
 | I-1 | `StandBox.action`(5-1), `stand_state` 토픽(5-4) |
 | I-2 | `contract.yaml` 1.11(5-2) |
-| I-3 | 명세 v0.27(5-3), `design/CHANGELOG.md` |
+| I-3 | 명세 v0.28(5-3), `design/CHANGELOG.md` |
 | I-4 | 가짜 서버(9장), `check_interfaces.py --mode fake` 확인 |
 | I-5 | 판 번호는 병합 직전 최신 dev로 확인 |
 
@@ -386,7 +387,7 @@ string PHASE_RETURNING="RETURNING"
 ## 11. 진행 순서 (지시가 있을 때)
 
 1. **인터페이스 PR(우리):**
-   1. action · contract 1.11 · 명세 v0.27 · CHANGELOG(같은 커밋)
+   1. action · contract 1.11 · 명세 v0.28 · CHANGELOG(같은 커밋)
    2. 세우기 노드 인터페이스 맞춤(집기 · 적재는 아직 `NOT_READY`)
    3. 가짜 서버
 2. 백엔드 B-1 ~ B-3, 관제 K-1 ~ K-7(가짜 서버로 시험).
@@ -415,6 +416,22 @@ string PHASE_RETURNING="RETURNING"
 | — | 관제 재시작 때 RL 바구니 상태는 모름 → [RL 바구니 준비] 다시 | 원칙 |
 | — | 백엔드에 "기능 꺼짐" 거절을 따로 두지 않음. 끄는 것은 관제 `stand_enabled`, 주문을 막으려면 `box_blue` 재고 0(기존 `OUT_OF_STOCK`) | 원칙 |
 
+### 12-1. 12-22 구현에서 설계와 달라진 점
+
+인터페이스 브랜치(`feat/rl-standbox-interface`) 구현 기준입니다. 합의가 필요한 것은 합의 문서 A · B 번호로 함께 적습니다.
+
+| 번호 | 설계(6판) | 구현 | 까닭 |
+|---|---|---|---|
+| D-1 | 명세 v0.27 | **v0.28** | v0.27은 12-21 #98이 먼저 씀 (A-9) |
+| D-2 | `stand_state.lock` = Pi 잠금 확인 | **관제 락 값**, Pi 잠금 충돌은 `detail = ARM_IN_USE` | 관제가 RL 운영의 락을 `stand_state`로 판단(A-2 · A-12) |
+| D-3 | `IDLE` 기준 5개 | `/system/mode` 받음 · 락 잠김을 더함 | 세우기 노드가 Phony 상태를 보지 않고 직접 확인(A-3) |
+| D-4 | `/arm_ship/set_lock` 서버 언급 없음 | RL 운영에서 **세우기 노드가 받음**(`serve_set_lock`, 켜질 때 잠김) | 락 해제로 세우기를 멈추는 안전 기능 유지(A-1) |
+| D-5 | `detail` 예시 4개 | 12개(5-4 표) | 점검 항목마다 까닭을 따로 냄(A-4) |
+| D-6 | 집기 · 적재 전에는 `NOT_READY` | 그대로. 더해 `stand_state`는 `ERROR`(`PICK_LOAD_NOT_IMPLEMENTED`) | `IDLE`로 보이지 않게(A-5) |
+| D-7 | 비상정지 뒷받침: Phony 상태 `ESTOP`이면 세우기 노드가 막음(4-3 기존 안전장치) | 세우기 노드는 Phony 상태를 보지 않아 **관제 K-6에만 기댐** | Phony 상태에 의존하지 않기로 함(A-8, 안전 정리 문서) |
+| D-8 | `.hold`는 HOME 복귀를 켰을 때만 막음 | `--refuse-hold`로 **세우기도 늘 막음** | 5-1 `home_pending` → `NOT_READY`(B-2) |
+| D-9 | 가짜 `arm_ship`의 `stand_box`를 끄는 인자(노드) | 노드 인자 `stand_box_enabled` + launch 인자 `fake_stand_box` | RL 운영에서 실물 세우기 노드와 같은 액션 이름이 겹치지 않게 |
+
 ## 13. 최종 정리
 
 ### 13-1. 인터페이스 변경 전체
@@ -424,7 +441,7 @@ string PHASE_RETURNING="RETURNING"
 | `StandBox.action` | goal: `kind` 추가(`request_id` · `order_id` 유지). result: 사유 상수 10개(`CANCELED` · `NOT_READY` · `UNKNOWN_TARGET` · `MODE_MISMATCH` · `LOCK_RELEASED` · `RECOGNITION_ERROR` · `STAND_FAILED` · `PICK_FAILED` · `ARM_FAULT` · `ESTOP`), `box_at`(값 4개 상수), `home_pending`. feedback: `phase` 값 6개 상수 | `success` · `reason` · `phase` 칸 |
 | `contract.yaml` 1.11 | `version`, 변경 이력, 서비스 `/fleet/rl_basket_ready`(`RobotCommand`, `not_in_fake: true`), 토픽 `/arm_ship/stand_state`(`ArmState`), `stand_box`의 `not_in_fake` 지움 | 사유 코드 표 전부, 다른 토픽 · 액션 · 서비스 |
 | 다른 ROS 형 | 없음 | `OrderItem` · `SubmitTrip` · `ReportTrip` · `FillBasket` · `SwapBasket` · `ArmState` · `RobotCommand` |
-| 인터페이스 명세 v0.27 | 4.6 `StandBox` · `stand_state`, 2.1 RL 운반 건(robot `arm_ship`, 보낼 때까지 `RECEIVED`, `TRANSPORTING` 없음, 사유 대응), 3.1 [RL 바구니 준비] · 접수 · 넘기기 규칙 · 고객 상태 말, 5장 흐름 · 시작 조건 · 운영 분리, 적재 판정의 한계 | 나머지 |
+| 인터페이스 명세 v0.28 | 4.6 `StandBox` · `stand_state`, 2.1 RL 운반 건(robot `arm_ship`, 보낼 때까지 `RECEIVED`, `TRANSPORTING` 없음, 사유 대응), 3.1 [RL 바구니 준비] · 접수 · 넘기기 규칙 · 고객 상태 말, 5장 흐름 · 시작 조건 · 운영 분리, 적재 판정의 한계 | 나머지 |
 | HTTP(명세 3.1, 구현은 백엔드) | 관리 명령 하나(RL 바구니 준비). 고객 상태 말 · `rl_pickup` · 재고 줄 `handling`(PR #97) | 나머지 API |
 | DB(백엔드) | `product` RL 구분 칸, `admin_action` 동작 `RL_BASKET_READY`, 시드 `box_blue` | 상태 · 이력 사유 CHECK, 원장 · 마감 |
 
@@ -432,7 +449,7 @@ string PHASE_RETURNING="RETURNING"
 
 | 담당 | 구현 범위 | 하지 않는 것 |
 |---|---|---|
-| **인터페이스(우리)** | `StandBox.action`, `contract.yaml` 1.11(`stand_state` 포함), 명세 v0.27, `design/CHANGELOG.md`, 가짜 서버(`fake_arm_node.py` · `scenario_cfg.py` · 시험, `stand_box_enabled`) | 관제 · 백엔드 코드 |
+| **인터페이스(우리)** | `StandBox.action`, `contract.yaml` 1.11(`stand_state` 포함), 명세 v0.28, `design/CHANGELOG.md`, 가짜 서버(`fake_arm_node.py` · `scenario_cfg.py` · 시험, `stand_box_enabled` · launch 인자 `fake_stand_box`) | 관제 · 백엔드 코드 |
 | **세우기 노드(우리)** | `node.py`(`kind` · 결과 칸 · 사유 상수 · `timeout_s` 280 s · `stand_state`), 노드 설정 `stand_kinds = [box_blue]` · 바구니 위 자세, 새 `motion/pick_load.py` · 복귀 길, `worker.py` 단계 잇기, 적재 판정(그리퍼 열림 + 작업대 상자 사라짐), README · 시험 | RL 정책 · 보상 · 비전, 비상정지 코드, 실물 구동(지시 전) |
 | **관제** | `StandBox` 클라이언트, 일반 / RL 운영(`stand_enabled`), 주문판에서 `box_blue` 운반 건 거르기(배차 호출 안 냄, `RECEIVED`로 기다림), RL 작업 처리기(시작 조건 · 결과 처리 3장 · `STAND_FAILED` → `PICK_FAILED` · 보고 `robot_id = arm_ship`), 기존 버튼(담기 재개 RL 갈래 · 보충 불가 · 접수됨으로 되돌림 · 강제 종료)을 RL 운반 건에서도 받기, `rl_basket_ready`, 비상정지 때 취소 → `HELD(ESTOP)`, `stand_timeout_s` 360 s | 교통 층 · 맵 · 도킹 · 교환 흐름, 새 사유 · 알림 코드 |
 | **백엔드** | `product` 구분 칸 · 시드 `box_blue`, 접수(1개씩 운반 건), 일반 운반 건 뒤에 넘기기 · 고객 상태 말(여기까지 PR #97), [RL 바구니 준비] HTTP · 버튼 · `admin_action`, 확인(`robot_id = arm_ship` 운반 건의 화면 · 스냅샷 · 마감, `FILLING → SHIPPED`의 SHIP 원장) | 상태 전이 · 이력 사유 · 알림 코드 · 화면 사유 글 · 재고 계산 |
