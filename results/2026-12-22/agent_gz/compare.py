@@ -10,6 +10,9 @@ import statistics
 import sys
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parents[2] / "2026-12-23/agent_arm"))
+from check_run import check  # noqa: E402
+
 COUNTED = ("solved", "fail")
 SPOILED = ("partial", "remove_failed", "plan_stopped", "operator_gave_up")  # 고장을 다 넣지 못했거나 치우지 못한 판: 뒤 고장의 조건이 달라진다
 GAP_S = 0.2  # fault_judge.truth_check와 같다
@@ -29,6 +32,9 @@ def load(folder):
     bad += [f"{r} was left where it failed" for r in pick["left_in_place"]]
     bad += [f"{f['id']} {f['recheck']} on the record, not {f['outcome']}" for f in pick["faults"] if f.get("recheck_differs")]
     bad += sorted({n["what"] for n in pick["notes"] if n["what"] in SPOILED}) + [f"{f['id']} cut after it was put in" for f in pick["faults"] if f.get("cut_after_injection")]
+    if m[4] == "agent":  # 키 · 크레딧 때문에 거절된 판은 무효다(다시 돌아도 같아 arm.sh는 거기서 멈춘다)
+        rc, why = check(folder) if (folder / "fleet_record.jsonl").exists() else (7, "no fleet_record.jsonl")
+        bad += [why] if rc == 7 else []
     return {"name": folder.name, "cell": (m[2], m[3]), "arm": m[4], "same": (m[5], m[6], m[7]), "plan": m[8], "bad": bad,
             "faults": [f for f in pick["faults"] if f["outcome"] in COUNTED], "others": [f"{f['id']} {f['outcome']}" for f in pick["faults"] if f["outcome"] not in COUNTED] + pick["short"],
             "contacts": pick["run_contacts"], "held": sorted((r, *c) for r, got in pick["run_held"].items() for c in got),

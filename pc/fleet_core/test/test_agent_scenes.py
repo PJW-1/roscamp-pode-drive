@@ -6,6 +6,7 @@ import importlib.util
 import math
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import agent_scenes as S
 import pytest
@@ -466,6 +467,20 @@ def test_without_room_to_turn_the_route_is_not_sent_and_another_way_is_asked():
     why = [e.detail for e in world.events if e.code in ("AGENT_RETRY", "AGENT_HANDOFF")]
     assert len(why) == 2 and all("room to turn" in w for w in why)
     assert "room to turn" in advisor.asked[1]["tried"][0]["result"]  # 다음 판단이 까닭을 안다
+
+
+def test_at_the_edge_of_a_keepout_a_free_leg_still_needs_room_to_turn(monkeypatch):
+    # 몸이 금지 구역에 걸쳐도 넓은 구역의 노드 밖에서는 자유 주행 다리가 나가고, 그 다리는 제자리에서 돌고 떠난다
+    monkeypatch.setattr("fleet_core.traffic.zone.agent_watch.in_keepout", lambda *a: True)
+    world, _ = beside_the_shelf([(C.RELOCALIZE, {}), (C.BACK_UP, {"distance_m": 0.05})])
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 60.0)
+    assert orders_while_held(world) == 0
+    m = world.traffic._robots["pode1"]  # 정해진 길의 다리면 곧게 가므로 막지 않는다
+    lane = next(e for e in world.site.edges() if e.mode == "follow_path")
+    m.route = SimpleNamespace(stale=False, finished=False, done=0, edges=[lane])
+    assert world.traffic._agent_cannot_turn(m, world.now) == ""
+    m.route.stale = True  # 버릴 길이다: 다시 짜면 자유 주행일 수 있다
+    assert world.traffic._agent_cannot_turn(m, world.now)
 
 
 def test_with_room_to_turn_the_route_is_sent_again():

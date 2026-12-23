@@ -104,7 +104,8 @@ while kill -0 $lau 2>/dev/null; do
   if [ -n "$mon" ] && ! kill -0 "$mon" 2>/dev/null; then
     [ -n "$done_at" ] || { done_at=$now; echo "monitor ended at $((now - t0)) s: $(grep -oE 'scenario (PASS|FAIL).*' monitor.log | cut -c1-120)"; }
     more=$([ $GUI = true ] && echo 40 || echo 3)
-    [ -z "${CMP:-}" ] || ! fault_open || more=200  # 막힘을 보는 30 s + 푸는 상한 120 s + 치우기, 실시간 비 0.9까지
+    # 넣은 고장이 남아 있으면 그것을 처음 본 때부터 200 s: 막힘을 보는 30 s + 푸는 상한 120 s + 치우기, 실시간 비 0.9까지
+    if [ -n "${CMP:-}" ] && fault_open; then open_at=${open_at:-$now}; more=$((open_at - done_at + 200)); else open_at=; fi
     [ $((now - done_at)) -ge "$more" ] && { end="finished"; break; }
   fi
   sleep 1

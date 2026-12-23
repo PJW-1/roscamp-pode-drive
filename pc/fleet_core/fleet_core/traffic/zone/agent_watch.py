@@ -546,15 +546,18 @@ class AgentWatch:
     # ---- 풀렸나 ----
     def _agent_cannot_turn(self, m, now: float) -> str:
         """원래 길을 다시 보내면 안 되는 까닭(보내도 되면 빈 글). 넓은 구역에서는 Nav2가 제자리에서 돌고 떠나므로
-        돌 자리가 있어야 한다. 정해진 길(급행 · 도크 · 금지 구역 안)과 물러나기는 돌지 않고 곧게 간다."""
-        zone = self.site.zone_at(m.x, m.y)
-        if (zone is None or self.site.zones[zone].kind != SHARED or in_keepout(self.site, m.x, m.y)
-                or m.avoid.retreat_to):
+        돌 자리가 있어야 한다. 물러나기와, 급행 · 도크 · 금지 구역 안의 정해진 길은 돌지 않고 곧게 간다."""
+        zone, route = self.site.zone_at(m.x, m.y), m.route
+        if zone is None or self.site.zones[zone].kind != SHARED or m.avoid.retreat_to:
+            return ""
+        lane = (route is not None and not route.stale and not route.finished
+                and route.edges[route.done].mode != NAV_GOAL)
+        if lane and in_keepout(self.site, m.x, m.y):
             return ""
         near = self._agent_near(m, now)
-        if near is None:
+        room = None if near is None else near.turn_room()
+        if room is None:
             return "the route was not sent: the surroundings are unknown (the robot's local costmap is missing or old)"
-        room = near.turn_room()
         return "" if room >= TURN_ROOM_M else (
             f"the route was not sent: no room to turn on the spot ({max(0.0, TURN_ROOM_M - room) * 100:.1f} cm short)")
 

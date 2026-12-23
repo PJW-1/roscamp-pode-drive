@@ -167,6 +167,13 @@ def test_the_room_to_turn_is_what_is_left_around_the_farthest_corner():
     assert near_of((1.0, 0.0, 0.0)).turn_room() > 0.5
 
 
+def test_the_turning_circle_must_lie_inside_the_map_window():
+    seen = LocalMap(local_costmap((1.0, 0.0, 0.0), np.zeros((0, 2))), (0.0, 0.0, 0.0))  # 창은 로봇 둘레 1 m
+    assert NearView(seen, (1.85, 0.0, 0.0)).turn_room() is not None
+    for x in (1.92, 1.99, 2.5):  # 도는 원의 일부나 로봇이 창 밖이다: 빈 자리가 아니라 모름이다
+        assert NearView(seen, (x, 0.0, 0.0)).turn_room() is None
+
+
 def test_a_move_across_a_shelf_is_rejected_even_where_nav2_drives():
     pose = (0.86, 0.26, math.pi / 2)
     f = frame(pose, ("HALL",), layout="v7", with_site=True)

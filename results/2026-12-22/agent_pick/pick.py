@@ -148,6 +148,8 @@ class Picker(base.Injector):
                  detail={"from": [round(v, 3) for v in p], "to": [round(v, 3) for v in dest], "believed": [round(v, 3) for v in f["dest"]]})
         if len(done) < len(shapes):
             self.log({"what": "partial", "placed": done})
+        if self.agent.held():  # 놓는 1초 남짓 사이에 에이전트가 다른 로봇을 맡았다: 막을 수 없어 적어 둔다
+            self.log({"what": "agent_took_over_while_placing", "robots": sorted(self.agent.held())})
         self.hand({r: case["hand"]})
         return True
 

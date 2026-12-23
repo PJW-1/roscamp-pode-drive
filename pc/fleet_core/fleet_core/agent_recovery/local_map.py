@@ -40,6 +40,7 @@ def _hull(points) -> np.ndarray:
 
 BODY = _hull(FOOTPRINT)
 BODY_REACH_M = float(np.hypot(BODY[:, 0], BODY[:, 1]).max())  # 회전 중심에서 가장 먼 모서리(뒤쪽)
+TURN_RING = BODY_REACH_M * np.array([(math.cos(k * math.tau / 32), math.sin(k * math.tau / 32)) for k in range(32)])
 
 
 def _turned(shape: np.ndarray, angle: float) -> np.ndarray:
@@ -139,8 +140,10 @@ class NearView:
                        for k in (-1.0, 0.0, 1.0)], axis=0)
         return min(LOOK_M, float((on_way[:, 0] - self._cell_m - edge).min()))
 
-    # ---- 제자리에서 한 바퀴 돌 때 가장 먼 모서리와 둘레 사이에 남는 거리(음수면 닿는다) ----
-    def turn_room(self) -> float:
+    # ---- 제자리에서 한 바퀴 돌 때 가장 먼 모서리와 둘레 사이에 남는 거리(음수면 닿는다). 도는 원이 지도 창 밖이면 None(모름) ----
+    def turn_room(self) -> float | None:
+        if not self._covers(TURN_RING):
+            return None
         if not len(self._cells):
             return LOOK_M
         return min(LOOK_M, float(np.hypot(self._cells[:, 0], self._cells[:, 1]).min()) - self._cell_m - BODY_REACH_M)
