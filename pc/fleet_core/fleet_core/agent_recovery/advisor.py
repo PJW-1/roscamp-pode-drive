@@ -167,11 +167,9 @@ def fake_choice(snapshot: dict, used: set[str]) -> tuple[str, dict, str] | None:
         options.append((c.MOVE_TO, {"x": exit_["x"], "y": exit_["y"]}, "inside a keepout zone"))
     if snapshot.get("pose_doubt"):
         options.append((c.RELOCALIZE, {}, "pose looks wrong"))
-    turn = snapshot.get("turn_in_place") or {}
-    if turn.get("back_up_m") and turn.get("free_points"):
-        p = turn["free_points"][0]
-        options.append((c.BACK_AND_GO, {"distance_m": turn["back_up_m"], "x": p["x"], "y": p["y"]},
-                        "no room to turn here, but there is after backing up"))
+    for m in snapshot.get("moves") or []:
+        if m.get("can_turn_after") and not (snapshot.get("turn_in_place") or {}).get("now"):
+            options.append((c.DRIVE, {"steps": m["steps"]}, "this gives room to turn"))
     back = (snapshot.get("clearance_m") or {}).get("back")
     if back is not None and back >= 0.10:
         options.append((c.BACK_UP, {"distance_m": 0.06}, "free space behind"))
@@ -309,10 +307,9 @@ class _GuardedGateway:
         gw = self._adv.gateway
         return self._act(robot, c.MOVE_TO, {"x": x, "y": y}, lambda: gw.move_to(robot, x, y))
 
-    def back_and_go(self, robot: str, distance_m: float, x: float, y: float) -> c.ActionResult:
+    def drive(self, robot: str, steps: str) -> c.ActionResult:
         gw = self._adv.gateway
-        return self._act(robot, c.BACK_AND_GO, {"distance_m": distance_m, "x": x, "y": y},
-                         lambda: gw.back_and_go(robot, distance_m, x, y))
+        return self._act(robot, c.DRIVE, {"steps": steps}, lambda: gw.drive(robot, steps))
 
     def wait(self, robot: str, seconds: float) -> c.ActionResult:
         gw = self._adv.gateway

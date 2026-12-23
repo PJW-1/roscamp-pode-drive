@@ -58,17 +58,18 @@ class Scene:
 
     # ---- a에서 b까지 곧게 갈 때 몸 전체가 지나는 자리 ----
     def sweep_ok(self, a, b, margin: float = MARGIN_M, step: float = 0.01, tol: float = 0.005) -> bool:
+        n = max(1, int(math.ceil(math.dist(a, b) / step)))
+        return self.path_ok([(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1)],
+                            margin, tol)
+
+    # ---- 휘는 길까지: 점들을 차례로 지날 때 ----
+    def path_ok(self, points, margin: float = MARGIN_M, tol: float = 0.005) -> bool:
         """지나는 자리마다 몸 둘레 여유가 margin 이상이어야 한다. 이미 그보다 가까이 선 채 시작하면
         시작 여유보다 tol 넘게 가까워지지만 않으면 된다(진열대와 나란히 물러나기). 겹침(음수)은 허용하지 않고,
         이미 겹친 채 시작하면 더 깊어지지 않아야 한다."""
-        start = self.gap(a)
+        start = self.gap(points[0])
         need = max(min(start, margin) - tol, min(start, 0.0))
-        n = max(1, int(math.ceil(math.dist(a, b) / step)))
-        for k in range(1, n + 1):
-            q = (a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)
-            if self.gap(q) < need:
-                return False
-        return True
+        return all(self.gap(q) >= need for q in points[1:])
 
     # ---- 자세에서 한 방향으로 몸 가장자리부터 처음 막힌 곳까지 ----
     def ray(self, x: float, y: float, angle: float) -> float:

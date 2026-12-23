@@ -88,6 +88,26 @@ class NearView:
     def at(self, pose) -> NearView:
         return NearView(self.local, pose)
 
+    # ---- 휘거나 도는 움직임: 지금 몸 기준 자세 (앞, 왼쪽, 돈 각)을 차례로 지날 때. 되면 빈 글 ----
+    def sweep(self, poses, keep_m: float = TOUCH_M) -> str:
+        """둘레와 keep_m을 남겨야 한다. 이미 그보다 가까이 선 것에는 더 다가가지만 않으면 된다."""
+        p = np.asarray(poses, dtype=float)
+        c, s = np.cos(p[:, 2])[:, None], np.sin(p[:, 2])[:, None]
+        x, y = p[:, 0][:, None], p[:, 1][:, None]
+        corners = np.stack((x + BODY[:, 0] * c - BODY[:, 1] * s, y + BODY[:, 0] * s + BODY[:, 1] * c), axis=2)
+        if not self._covers(corners.reshape(-1, 2)):
+            return UNKNOWN_NEAR
+        look = BODY_REACH_M + TOUCH_M + self._cell_m
+        low, high = p[:, :2].min(axis=0) - look, p[:, :2].max(axis=0) + look
+        cells = self._cells[((self._cells > low) & (self._cells < high)).all(axis=1)]
+        if not len(cells):
+            return ""
+        floor = np.minimum(_signed_gap(cells, BODY) - NEARER_M, keep_m + self._cell_m)
+        dx, dy = cells[:, 0] - x, cells[:, 1] - y
+        seen = np.stack((dx * c + dy * s, -dx * s + dy * c), axis=2)  # 자세마다 그 몸에서 본 칸
+        gaps = _signed_gap(seen.reshape(-1, 2), BODY).reshape(len(p), -1)
+        return TOUCHES if (gaps < floor).any() else ""
+
     # ---- 지도 창 안인가 ----
     def _covers(self, points: np.ndarray) -> bool:
         p = _turned(points, self._yaw) + self._at

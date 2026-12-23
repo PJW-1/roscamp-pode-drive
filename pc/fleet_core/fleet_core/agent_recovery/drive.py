@@ -1,0 +1,198 @@
+# ---- 에이전트가 직접 짜는 짧은 움직임(drive 도구): 글로 받은 단계 풀기 · 관제 검사 · 될 만한 보기 만들기 ----
+# 로봇은 바퀴 둘이 따로 돌아 곧게 앞뒤로, 휘면서 앞뒤로, 제자리에서 도는 것이 모두 된다. 옆으로만 못 간다.
+# 단계는 지금 몸 기준이라 지도 좌표가 필요 없고, 다른 자리 같은 상황에서 그대로 다시 쓸 수 있다(memory.py).
+# 로봇 프로그램이 할 수 있는 것만 받는다: 곧은 후진은 Nav2 BackUp, 휘는 후진은 FollowPathReverse, 앞으로는 FollowPath.
+# FollowPath는 0.70 rad 넘게 어긋난 길에서만 제자리에서 돌고 떠나므로, 도는 단계는 45도부터이고 앞으로 가는 단계가 따른다.
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass, replace
+
+from fleet_core.fleet_map.keepout import in_keepout
+
+from .contract import BACK_UP_MAX_M, BACK_UP_MIN_M, UNKNOWN_NEAR
+
+FORWARD_MIN_M, FORWARD_MAX_M = 0.05, 0.45
+TOTAL_MAX_M = 0.8
+STEPS_MAX = 4
+TURN_MIN_DEG, TURN_MAX_DEG = 45, 180
+BEND_R_M = 0.15  # 휘는 반지름의 하한(follower의 앞보기 0.10 m보다 크게)
+BEND_MIN_DEG = 5
+SAMPLE_M, SAMPLE_RAD = 0.01, math.radians(6)
+SUGGEST_FORWARD_M = 0.25
+
+_SIDE = {"left": 1.0, "right": -1.0}  # 앞(코)이 도는 쪽. 후진하면서 left면 꼬리는 오른쪽으로 간다
+_GO = re.compile(r"(back|forward) (\d*\.?\d+) ?m?(?: (left|right) (\d+(?:\.\d+)?) ?(?:deg|degrees)?)?")
+_TURN = re.compile(r"turn (left|right) (\d+(?:\.\d+)?) ?(?:deg|degrees)?")
+HOW = ("write steps like 'back 0.08', 'back 0.10 left 30', 'forward 0.25 right 40' or 'turn left 90; forward 0.25', "
+       "separated by ';'")
+
+
+@dataclass(frozen=True)
+class Leg:
+    """로봇에 보내는 goal 하나: 제자리에서 turn만큼 돈 뒤 m만큼 가며 bend만큼 휜다(라디안, + = 코가 왼쪽)."""
+    way: int  # 1 앞, -1 뒤
+    m: float
+    bend: float = 0.0
+    turn: float = 0.0
+
+    def __str__(self) -> str:
+        go = f"{'forward' if self.way > 0 else 'back'} {self.m:.2f}{_side(self.bend)}"
+        return f"turn{_side(self.turn)}; {go}" if self.turn else go
+
+
+def _side(angle: float) -> str:
+    return f" {'left' if angle > 0 else 'right'} {round(abs(math.degrees(angle)))}" if angle else ""
+
+
+# ---- 글 <-> 단계 ----
+def parse(text: str) -> tuple:
+    """글을 Leg들로. 로봇이 못 하는 것이면 까닭을 담은 ValueError(모델이 읽는다)."""
+    parts = [" ".join(p.split()) for p in str(text).lower().split(";") if p.strip()]
+    if not 1 <= len(parts) <= STEPS_MAX:
+        raise ValueError(f"give 1 to {STEPS_MAX} steps; {HOW}")
+    legs, turn = [], 0.0
+    for part in parts:
+        if got := _TURN.fullmatch(part):
+            if turn:
+                raise ValueError("two turns in a row; give one")
+            if not TURN_MIN_DEG <= float(got[2]) <= TURN_MAX_DEG:
+                raise ValueError(f"a turn on the spot is {TURN_MIN_DEG} to {TURN_MAX_DEG} degrees; for less, bend while "
+                                 "driving, like 'forward 0.25 left 20'")
+            turn = _SIDE[got[1]] * math.radians(float(got[2]))
+            continue
+        got = _GO.fullmatch(part)
+        if got is None:
+            raise ValueError(f"cannot read '{part[:40]}'; {HOW}")
+        way, m = (1 if got[1] == "forward" else -1), round(float(got[2]), 2)
+        low, high = (FORWARD_MIN_M, FORWARD_MAX_M) if way > 0 else (BACK_UP_MIN_M, BACK_UP_MAX_M)
+        if not low <= m <= high:
+            raise ValueError(f"one {got[1]} step is {low:g} to {high:g} m")
+        bend = _SIDE[got[3]] * math.radians(float(got[4])) if got[3] else 0.0
+        if abs(bend) < math.radians(BEND_MIN_DEG):
+            bend = 0.0
+        if abs(bend) > m / BEND_R_M + 1e-9:
+            raise ValueError(f"{m:g} m can bend at most {math.floor(math.degrees(m / BEND_R_M))} degrees")
+        if turn and (way < 0 or bend):
+            raise ValueError("after a turn on the spot the robot drives straight forward; to back up at an angle, bend "
+                             "while backing, like 'back 0.10 left 30'")
+        legs.append(Leg(way, m, bend, turn))
+        turn = 0.0
+    if turn:
+        raise ValueError("a turn needs a forward step after it, like 'turn left 90; forward 0.25'")
+    if sum(leg.m for leg in legs) > TOTAL_MAX_M + 1e-9:
+        raise ValueError(f"all steps together go at most {TOTAL_MAX_M:g} m")
+    return tuple(legs)
+
+
+def write(legs) -> str:
+    return "; ".join(str(leg) for leg in legs)
+
+
+# ---- 단계가 지나는 자세 ----
+def shape(leg: Leg) -> list:
+    """떠나는 몸 기준 자세 (앞 m, 왼쪽 m, 돈 rad)의 차례. 제자리에서 도는 동안도 든다."""
+    n = math.ceil(abs(leg.turn) / SAMPLE_RAD)
+    out = [(0.0, 0.0, leg.turn * k / n) for k in range(n + 1)] if n else [(0.0, 0.0, 0.0)]
+    return out + road(leg)[1:]
+
+
+def road(leg: Leg) -> list:
+    """돌고 난 뒤 가는 길만(떠나는 몸 기준)."""
+    n = max(1, math.ceil(leg.m / SAMPLE_M))
+    c, s, out = math.cos(leg.turn), math.sin(leg.turn), []
+    for k in range(n + 1):
+        d, a = leg.way * leg.m * k / n, leg.bend * k / n
+        if leg.bend:
+            r = leg.way * leg.m / leg.bend
+            x, y = r * math.sin(a), r * (1.0 - math.cos(a))
+        else:
+            x, y = d, 0.0
+        out.append((x * c - y * s, x * s + y * c, leg.turn + a))
+    return out
+
+
+def place(pose, rel) -> tuple:
+    x, y, yaw = pose
+    c, s = math.cos(yaw), math.sin(yaw)
+    return (x + rel[0] * c - rel[1] * s, y + rel[0] * s + rel[1] * c, math.remainder(yaw + rel[2], math.tau))
+
+
+def body_frame(pose, at) -> tuple:
+    """지도 자세 at을 pose에 선 몸 기준으로."""
+    dx, dy = at[0] - pose[0], at[1] - pose[1]
+    c, s = math.cos(pose[2]), math.sin(pose[2])
+    return (dx * c + dy * s, -dx * s + dy * c, math.remainder(at[2] - pose[2], math.tau))
+
+
+def standing(f, pose):
+    """같은 둘레에서 로봇만 pose로 옮긴 Frame."""
+    return replace(f, pose=tuple(pose), near=None if f.near is None else f.near.at(pose))
+
+
+# ---- 관제 검사: 단계마다 떠나는 자리에서 다시 재서, 몸이 지나는 모든 자리를 본다 ----
+def check(f, legs, inside_held) -> str:
+    """되면 빈 글, 안 되면 어느 단계가 왜 안 되는지."""
+    for leg in legs:
+        rel = shape(leg)
+        path = [place(f.pose, q) for q in rel]
+        why = _leg_trouble(f, path, inside_held) or (UNKNOWN_NEAR if f.near is None else f.near.sweep(rel))
+        if why:
+            return f"'{leg}': {why}"
+        f = standing(f, path[-1])
+    return ""
+
+
+def _leg_trouble(f, path, inside_held) -> str:
+    if not in_keepout(f.site, *f.xy) and any(in_keepout(f.site, *q[:2]) for q in path):
+        return "it enters a keepout zone"
+    if not all(inside_held(f.site, f.held, a[:2], b[:2]) for a, b in zip(path, path[1:], strict=False)):
+        return f"it leaves the zones it holds {list(f.held)}"
+    if not f.scene.path_ok([q[:2] for q in path]):
+        return "the body would touch a shelf, a wall, a robot or a person"
+    return ""
+
+
+# ---- 보기: 지금 자리에서 관제 검사를 통과한 움직임 몇 가지(모델은 이 밖의 것도 짤 수 있다) ----
+def suggest(f, inside_held, can_turn) -> list:
+    """곧은 후진 · 휘는 후진(양쪽) · 옆으로 비켜 서기 · 돌아서 가기. 끝 자세와 거기서 한 바퀴 돌 수 있는지를 함께 준다."""
+    if f.near is None:
+        return []
+
+    def tried(text):
+        legs = parse(text)
+        if check(f, legs, inside_held):
+            return None
+        end = f.pose
+        for leg in legs:
+            end = place(end, road(leg)[-1])
+        return {"steps": text, "end": {"x": round(end[0], 3), "y": round(end[1], 3),
+                                       "yaw_deg": round(math.degrees(end[2]))},
+                "can_turn_after": bool(can_turn(standing(f, end)))}
+
+    def first(texts):
+        """돌 자리가 나는 첫 보기, 없으면 되는 것 가운데 마지막."""
+        best = None
+        for text in texts:
+            got = tried(text)
+            if got is None:
+                continue
+            best = got
+            if got["can_turn_after"]:
+                break
+        return best
+    back = first(f"back {m:.2f}" for m in (0.04, 0.06, 0.08, 0.11, 0.15))
+    out = [back]
+    for side, other in (("left", "right"), ("right", "left")):
+        out.append(first(f"back {m:.2f} {side} {deg}" for m, deg in ((0.08, 25), (0.12, 40))))
+        out.append(first(f"back {m:.2f} {side} {deg}; back {m:.2f} {other} {deg}" for m, deg in ((0.08, 25), (0.12, 40))))
+    start = "" if can_turn(f) else f"{back['steps']}; " if back and back["can_turn_after"] else None
+    if start is not None:
+        turns = [tried(f"{start}turn {side} {deg}; forward {SUGGEST_FORWARD_M:.2f}")
+                 for deg in (45, 90, 135) for side in _SIDE]
+        goal = f.goal or {}
+        to_goal = (lambda t: math.dist((t["end"]["x"], t["end"]["y"]), (goal["x"], goal["y"]))) if "x" in goal else None
+        turns = [t for t in turns if t]
+        out += sorted(turns, key=to_goal)[:3] if to_goal else turns[:3]
+    return [t for t in out if t]

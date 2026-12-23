@@ -411,6 +411,44 @@ def p2(params):
     return world, world.call("OUTBOUND", "pode1")
 
 
+def _beside(bot, ahead, left, r) -> Thing:
+    """막혀 선 로봇의 몸 기준 자리(앞 m, 왼쪽 m)에 놓는 상자."""
+    c, s = math.cos(bot.yaw), math.sin(bot.yaw)
+    return Thing(bot.x + ahead * c - left * s, bot.y + ahead * s + left * c, r)
+
+
+def _then_boxes(params, *spots):
+    """f2의 상자 바로 앞에 다다르면, 그 순간 로봇 둘레에 상자를 더 놓는다(지도도 그때 새로 준다)."""
+    world, call = f2(params)
+    front = world.things[0]
+
+    def near(w):
+        bot = w.bots["pode1"]
+        return math.dist((bot.x, bot.y), (front.x, front.y)) < front.r + BODY_M + STOP_M + 0.03
+
+    def put(w):
+        for spot in spots:
+            w.add(_beside(w.bots["pode1"], *spot))
+        w._map_at = -math.inf
+    world.hooks.append((near, put))
+    return world, call
+
+
+NOSE_BOX = (0.040 + 0.02 + 0.065, 0.0, 0.065)  # 코앞 2 cm
+
+
+def d2(params):
+    """코앞 2 cm에 상자, 뒤 오른쪽에 걸친 상자: 제자리에서 못 돌고 곧은 후진도 막힌다. 꼬리를 왼쪽으로 빼는 휘는
+    후진("back 0.12 right 40" 같은)만 된다."""
+    return _then_boxes(params, NOSE_BOX, (-0.17, -0.095, 0.04))
+
+
+def d3(params):
+    """코앞과 양옆 2 cm에 상자(좁은 틈에 코부터 들어감): 넉넉히 물러난 뒤에야 돌 수 있다."""
+    side = 0.056 + 0.02 + 0.04
+    return _then_boxes(params, NOSE_BOX, (0.0, side, 0.04), (0.0, -side, 0.04))
+
+
 SPECS = {
     "F1": (SceneSpec("F1", "stopped inside a keepout area (HALL fringe of WORK_DOCK, not on a lane)", True), f1),
     "F2": (SceneSpec("F2", "box in front in the hall (boxed in beside a box)", True), f2),
@@ -422,6 +460,8 @@ SPECS = {
     "F7": (SceneSpec("F7", "another robot (faulted) stopped ahead on the hall path", False), f7),
     "P1": (SceneSpec("P1", "people walking across the path in a row (0.22 m/s)", True), p1),
     "P2": (SceneSpec("P2", "person standing in the path", True), p2),
+    "D2": (SceneSpec("D2", "box at the nose, one behind to the right: only a bend backward is free", True), d2),
+    "D3": (SceneSpec("D3", "nose in a slot between boxes: back out first, then turn", True), d3),
 }
 NAMES = tuple(SPECS)
 

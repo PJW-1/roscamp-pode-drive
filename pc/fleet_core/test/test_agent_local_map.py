@@ -9,15 +9,14 @@ from agent_local import disc, fixed_points, line, local_costmap
 from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery.geometry import Scene
 from fleet_core.agent_recovery.local_map import TOUCH_M, LocalMap, NearView
-from fleet_core.agent_recovery.memory import action_of, method_of
 from fleet_core.agent_recovery.view import Frame, FrozenGateway, move_mode, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
 from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.manager import FleetManager
-from fleet_core.traffic.zone.agent_watch import GO_ON_S, GO_ON_WAIT_S, Episode
-from test_agent_watch import EXPRESS_BOX, ROBOT_R, Facing, codes, give, on, start
+from fleet_core.traffic.zone.agent_watch import Episode
+from test_agent_watch import EXPRESS_BOX, Facing, codes, give, on, start
 
 REAR_M, FRONT_M, HALF_M = 0.076, 0.040, 0.056  # Nav2 발자국 다각형의 뒤 · 앞 · 옆
 BOX_R = 0.065
@@ -313,123 +312,3 @@ def test_the_marked_straight_move_out_of_a_keepout():
     move = [c for c in traffic._out if isinstance(c, MoveCmd)][-1]
     assert move.target_id == "AGENT" and move.mode == "follow_path" and len(move.path) == 2
     assert not [c for c in traffic._out if isinstance(c, CancelCmd) and c.goal_id == move.goal_id]
-
-
-# ---- 조금 물러나 제자리에서 돌아 빠져나가기(사용자 지시 12-23) ----
-WIDE = (1.0, 0.24, 0.0)  # 넓은 구역(HALL)에서 +x를 봄
-
-
-def box_ahead(pose, gap, r=BOX_R):
-    d = FRONT_M + gap + r
-    return disc(pose[0] + d * math.cos(pose[2]), pose[1] + d * math.sin(pose[2]), r)
-
-
-def test_right_before_a_box_the_agent_hears_how_far_to_back_up_to_turn():
-    f = frame(WIDE, ("HALL",), [box_ahead(WIDE, 0.005)])
-    turn = snapshot(f)["turn_in_place"]
-    assert turn["now"] is False and 0.04 <= turn["back_up_m"] <= 0.08 and turn["free_points"]
-    gate = FrozenGateway(f)
-    p = turn["free_points"][0]
-    assert gate.back_and_go("pode1", turn["back_up_m"], p["x"], p["y"]).ok
-    assert gate.chosen == C.Action(C.BACK_AND_GO, {"distance_m": turn["back_up_m"], "x": p["x"], "y": p["y"]})
-
-
-def test_with_room_around_no_backing_is_suggested():
-    assert snapshot(frame(WIDE, ("HALL",)))["turn_in_place"] == {"now": True, "back_up_m": None, "free_points": []}
-
-
-def test_boxes_before_and_behind_leave_no_distance_to_turn():
-    f = frame(WIDE, ("HALL",), [box_ahead(WIDE, 0.005), box_behind(WIDE, 0.05)])
-    assert snapshot(f)["turn_in_place"] == {"now": False, "back_up_m": None, "free_points": []}
-    assert snapshot(frame(WIDE, ("HALL",), known=False))["turn_in_place"]["now"] is None
-
-
-@pytest.mark.parametrize("d, x, y, why", [
-    (0.30, 1.0, 0.45, "distance_m"), (0.07, 2.4, 0.24, "within"), (0.07, 1.25, 0.24, "touch"),
-    (0.03, 0.97, 0.45, "touch"),  # 3 cm로는 아직 돌 수 없다
-])
-def test_every_leg_is_checked_before_the_first_one_starts(d, x, y, why):
-    f = frame(WIDE, ("HALL",), [box_ahead(WIDE, 0.005)])
-    result = FrozenGateway(f).back_and_go("pode1", d, x, y)
-    assert result.status == C.REJECTED and why in result.detail
-
-
-def test_the_method_is_remembered_from_the_robot_body():
-    action = C.Action(C.BACK_AND_GO, {"distance_m": 0.07, "x": 1.0, "y": 0.45})
-    method = method_of(action, (1.0, 0.25, 0.0))
-    turned = action_of(method, (1.0, 0.25, math.pi / 2), {})
-    assert turned.tool == C.BACK_AND_GO and turned.args["distance_m"] == 0.07
-    assert (turned.args["x"], turned.args["y"]) == pytest.approx((0.8, 0.25))
-
-
-def before_a_box(side_box=None):
-    """pode1을 넓은 구역의 상자 바로 앞에 세우고 물러나 돌아가기를 시작한다."""
-    world, _ = start(on())
-    advisor = give(world, [(C.WAIT, {"seconds": 2.0})] * 3)
-    traffic, bot = world.traffic, world.bots["pode1"]
-    world.obstacles.append((WIDE[0] + FRONT_M + 0.005 + BOX_R, WIDE[1], BOX_R + ROBOT_R))
-    bot.x, bot.y, bot.yaw = WIDE
-    bot.cmd = bot.run = None
-    world.report()
-    world.feed_local()
-    traffic.grants.held_by = lambda name: ("HALL",)
-    m = traffic._robots["pode1"]
-    ep = Episode("pode1", C.STILL, "", world.now, (m.x, m.y, m.yaw), 0)
-    traffic._agent_book().eps["pode1"] = ep
-    ep.gate = FrozenGateway(traffic._agent_frame(m, ep, world.now))
-    turn = snapshot(ep.gate.frame)["turn_in_place"]
-    x, y, d = turn["free_points"][0]["x"], turn["free_points"][0]["y"], turn["back_up_m"]
-    traffic._agent_apply(m, ep, C.Action(C.BACK_AND_GO, {"distance_m": d, "x": x, "y": y}), C.FROM_FAKE, world.now)
-    back = [c for c in traffic._out if isinstance(c, RetreatCmd)][-1]
-    assert (back.path, back.distance_m) == ((), d) and not [c for c in traffic._out if isinstance(c, MoveCmd)
-                                                           and c.target_id == "AGENT"]
-    bot.x -= d
-    if side_box:
-        world.obstacles.append((x, y, BOX_R + ROBOT_R))
-    world.report()
-    world.feed_local()
-    assert traffic._agent_result("pode1", back.goal_id, True, "")
-    return world, traffic, m, ep, (x, y), advisor
-
-
-def agent_moves(traffic):
-    return [c for c in traffic._out if isinstance(c, MoveCmd) and c.target_id == "AGENT"]
-
-
-def test_backing_turning_and_going_on_are_two_goals_of_one_try():
-    world, traffic, m, ep, point, _ = before_a_box()
-    traffic._agent_acting(m, ep, world.now + GO_ON_S / 2)
-    assert not agent_moves(traffic) and ep.phase == "acting"  # 물러난 자세와 새 지도를 기다린다
-    traffic._agent_acting(m, ep, world.now + GO_ON_S)
-    move, = agent_moves(traffic)
-    assert (move.x, move.y) == pytest.approx(point) and ep.goal_id == move.goal_id
-    assert traffic._agent_result("pode1", move.goal_id, True, "")
-    assert ep.phase == "verifying" and ep.tries == 0
-
-
-def test_the_second_leg_waits_for_a_map_made_after_backing():
-    world, traffic, m, ep, _, _ = before_a_box()
-    book, done = traffic._agent_book(), world.now
-    fresh = book.local["pode1"]
-    book.local["pode1"] = replace(fresh, lmap=replace(fresh.lmap, at=done - 0.1))  # 물러나기가 끝나기 전에 만든 지도
-    traffic._agent_acting(m, ep, done + GO_ON_S)
-    assert not agent_moves(traffic) and ep.phase == "acting"
-    book.local["pode1"] = replace(fresh, lmap=replace(fresh.lmap, at=done + GO_ON_S))
-    traffic._agent_acting(m, ep, done + GO_ON_S + 0.1)
-    assert len(agent_moves(traffic)) == 1
-
-
-def test_no_new_map_after_backing_ends_the_try():
-    world, traffic, m, ep, _, _ = before_a_box()
-    book, done = traffic._agent_book(), world.now
-    old = book.local["pode1"]
-    book.local["pode1"] = replace(old, lmap=replace(old.lmap, at=done - 0.1))
-    traffic._agent_acting(m, ep, done + GO_ON_WAIT_S)
-    assert not agent_moves(traffic) and ep.tries == 1 and "no new map" in ep.tried[0]["result"]
-
-
-def test_a_box_that_came_while_backing_stops_the_second_leg():
-    world, traffic, m, ep, _, _ = before_a_box(side_box=True)
-    traffic._agent_acting(m, ep, world.now + GO_ON_S)
-    assert not agent_moves(traffic) and ep.tries == 1
-    assert "no longer fits" in ep.tried[0]["result"] and ep.tried[0]["solved"] is False

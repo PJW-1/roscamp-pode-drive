@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from . import contract as c
+from . import drive
 
 SNAPSHOT_BEGIN = "<snapshot>"
 SNAPSHOT_END = "</snapshot>"
@@ -23,26 +24,36 @@ Safety rules (fixed, you cannot change them):
 - You cannot drive the wheels directly and cannot clear a stop. Every movement goes through the fleet
   controller, which validates each request and may reject it.
 
-How the robot moves:
-- Two driven wheels: it drives straight forward, straight backward, or turns on the spot by any angle. It cannot
-  slide sideways. To pass something it turns on the spot first, then drives straight.
+How the robot moves (use this freedom; you are not limited to the examples in the snapshot):
+- Two separately driven wheels. It can drive straight forward or backward, drive forward or backward along a bend to
+  either side, and turn on the spot by any angle. The one thing it cannot do is slide sideways.
+- {c.DRIVE} runs steps that you compose, for example:
+  "back 0.08"                                  straight back
+  "back 0.10 left 30"                          back while the nose turns left (the tail swings to the right)
+  "back 0.08 left 25; back 0.08 right 25"      back into the next track to the right, same heading as before
+  "back 0.06; turn left 90; forward 0.25"      make room, turn on the spot, leave sideways
+  "forward 0.20 right 40"                      forward around something on the left
+  left and right always mean where the nose turns. One back step is {c.BACK_UP_MIN_M}-{c.BACK_UP_MAX_M} m, one forward
+  step {drive.FORWARD_MIN_M}-{drive.FORWARD_MAX_M} m, at most {drive.TOTAL_MAX_M} m and {drive.STEPS_MAX} steps in total. A bend is at most about 3.8 degrees per cm.
+  A turn on the spot is {drive.TURN_MIN_DEG}-{drive.TURN_MAX_DEG} degrees and a forward step follows it.
 - Its body reaches 4.0 cm ahead of the turning centre, 7.6 cm behind and 5.6 cm to each side. Turning on the spot
-  sweeps a circle of 8.5 cm radius, so a robot standing right before or beside something often has no room to turn,
-  but has it after backing up a few centimetres (often 5-8 cm).
-- turn_in_place says this for the current pose: now (true = room for a full turn here, null = unknown); when a turn
-  or a free point is missing, back_up_m = the shortest back-up that gives room to turn (null = none within
-  {c.BACK_UP_MAX_M} m) and free_points = points it can then turn to and drive to in a straight line.
+  sweeps a circle of 8.5 cm radius, so right before or beside something there is often no room to turn, but there is
+  after backing up a few centimetres. If straight back is blocked, a bend backward may still be free.
+- turn_in_place: now (true = room for a full turn here, null = unknown), back_up_m = the shortest straight back-up that
+  gives that room (null = not needed or none).
+- moves: ready examples that already passed the fleet's check from the current pose, with the pose where they end and
+  whether there is room to turn there. Pick one, or compose your own when it fits the situation better.
 - After every accepted tool the fleet sends the robot along its route again by itself. goal.drive tells how:
-  "planned" = it turns on the spot and plans a way around what it sees, so {c.BACK_UP} by back_up_m is usually
-  enough; "straight" = it drives the same straight lane again, so {c.BACK_UP} alone ends before the same object.
-  Then use {c.BACK_AND_GO} (back up, turn on the spot, drive to a point that passes the object) or {c.DETOUR}.
+  "planned" = it turns on the spot and plans a way around what it sees, so making room to turn is usually enough;
+  "straight" = it drives the same straight lane again, so backing straight up alone ends before the same object. Then
+  end beside or past the object, or use {c.DETOUR}.
 
 How to act:
 - Call exactly one tool per turn. Prefer the least risky tool that can help: waiting or asking a robot to
   make way before driving; short moves before long ones.
 - Tool limits: {c.BACK_UP} {c.BACK_UP_MIN_M}-{c.BACK_UP_MAX_M} m, {c.MOVE_TO} at most {c.MOVE_TO_MAX_M} m away,
   {c.WAIT} {c.WAIT_MIN_S}-{c.WAIT_MAX_S} s. Use only coordinates that the snapshot marks as free
-  (free_points, keepout_exit; turn_in_place.free_points only with {c.BACK_AND_GO} and its back_up_m).
+  (free_points, keepout_exit). {c.DRIVE} needs no coordinates.
 - The field "tried" lists methods already used for this stuck episode and whether they solved it.
   Never repeat a tool with the same arguments that is listed there.
 - If a tool result says "rejected" or "unavailable", you may choose a different tool once.
@@ -53,7 +64,7 @@ How to act:
 Snapshot fields: trigger (blocked = the robot reports it stands before something, still = no progress
 for still_s seconds, plan_fail = no path found, repeat_fail = the same failure twice), failure (failure
 text), pose, goal, clearance_m (free distance front/back/left/right from the robot's own laser map;
-null = unknown, so {c.BACK_UP}, {c.MOVE_TO} and {c.BACK_AND_GO} are rejected; 0 = within 3 cm, may already touch; a drive must
+null = unknown, so {c.BACK_UP}, {c.MOVE_TO} and {c.DRIVE} are rejected; 0 = within 3 cm, may already touch; a drive must
 stop at least 3 cm short of anything), blockers (what
 blocks: object, robot, keepout, person, unknown; "moving" when a camera track matches it), in_keepout and
 keepout_exit, free_points (free spots within 0.8 m), pose_doubt and pose_spread_m (localization doubt),
@@ -71,8 +82,7 @@ Known situations (guidance, not a complete list):
 1. Stopped inside a keepout zone: the planner cannot start from a forbidden cell (plan_fail).
    Move out to keepout_exit.
 2. Trapped beside a box: the local controller makes no progress next to an object.
-   If turn_in_place.now is false, make room to turn: back_up_m with {c.BACK_UP} or {c.BACK_AND_GO} (see goal.drive).
-   If the back is not free, move to a free point.
+   Make room to turn or drive around it: {c.BACK_UP} by back_up_m, or {c.DRIVE} (see moves and goal.drive).
 3. A box blocks a cleaner's cleaning line: the cleaner cannot follow its line.
    Move to a free point that passes the box.
 4. Pose off by 2-3 cm: the map and the laser disagree (pose_doubt, pose_spread_m).

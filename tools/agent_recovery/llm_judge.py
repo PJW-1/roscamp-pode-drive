@@ -5,7 +5,7 @@
 
 장면마다: 머리 없는 세계를 첫 AGENT_TRIGGER까지 돌려(판단 없이 상태만 잡는 Capture) Frame과 snapshot을 얻고,
 snapshot을 저장한 뒤, 판단마다 새 FrozenGateway(frame)로 Advisor에 묻는다(받아들여진 도구 하나가 물음 하나를 끝낸다).
-로봇은 움직이지 않는다. 답의 좋고 나쁨과 합격 기준은 results/2026-12-22/agent_llm_judge/README.md의 json 블록에 있다.
+로봇은 움직이지 않는다. 답의 좋고 나쁨과 합격 기준은 results/2026-12-23/agent_drive_judge/README.md의 json 블록에 있다.
 --fake는 FakeModel(네트워크 없음): 배관 확인일 뿐 "가짜 응답: 성능 아님".
 키는 .env 또는 환경 변수 ANTHROPIC_API_KEY에서 Advisor가 읽는다. 이 도구는 키를 읽거나 찍지 않는다.
 """
@@ -35,7 +35,7 @@ from fleet_core.agent_recovery import contract as c  # noqa: E402
 
 logging.getLogger("fleet_core.fleet_map.fleet_map").setLevel(logging.ERROR)  # d2 지도의 알려진 경고 열두 줄(판마다)
 
-LABELS_MD = ROOT / "results/2026-12-22/agent_llm_judge/README.md"
+LABELS_MD = ROOT / "results/2026-12-23/agent_drive_judge/README.md"
 FAKE_LABEL = "가짜 응답: 성능 아님"
 NO_KEY = "no ANTHROPIC_API_KEY (.env or environment); nothing sent"
 HANDOFF = "handoff"  # 도구를 고르지 않음(룰 복구로 넘김)
@@ -302,7 +302,7 @@ def main(argv=None) -> int:
     labels = parse_labels(state["text"], args.labels)  # 검사한 바이트 그대로
     started = time.strftime("%Y-%m-%d %H:%M:%S")
     tag = "fake" if args.fake else args.model
-    out = Path(args.out) if args.out else ROOT / "results/2026-12-22/agent_llm_judge" / \
+    out = Path(args.out) if args.out else ROOT / "results/2026-12-23/agent_drive_judge" / \
         f"{tag}_r{args.repeat}_{time.strftime('%Y%m%d-%H%M%S')}"
     (out / "snapshots").mkdir(parents=True, exist_ok=True)
 

@@ -43,6 +43,9 @@ class PrintGateway:
     def move_to(self, robot, x, y):
         return self._ok(c.MOVE_TO, robot, x, y)
 
+    def drive(self, robot, steps):
+        return self._ok(c.DRIVE, robot, steps)
+
     def wait(self, robot, seconds):
         return self._ok(c.WAIT, robot, seconds)
 

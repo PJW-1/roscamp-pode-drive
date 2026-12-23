@@ -53,16 +53,16 @@ def build_server(gateway: c.Gateway, current_robot: Callable[[], str]) -> MCPSer
         return _call(f"move_to ({x}, {y})", lambda: gateway.move_to(current_robot(), x, y))
 
     @server.tool(
-        name=c.BACK_AND_GO,
+        name=c.DRIVE,
         description=(
-            f"One manoeuvre for a robot too close to something to turn: back up distance_m metres "
-            f"({c.BACK_UP_MIN_M}-{c.BACK_UP_MAX_M} m), turn on the spot, then drive straight to the free point (x, y) "
-            "in map metres. Take distance_m and the point from turn_in_place in the snapshot. " + _VALIDATED
+            "Compose a short manoeuvre for the stuck robot yourself. steps is text, 1 to 4 steps separated by ';', run in "
+            "order and measured from the robot's own body: 'back 0.08', 'forward 0.20', 'back 0.10 left 30' (backs up "
+            "while the nose turns 30 degrees left, so the tail swings right), 'forward 0.25 right 40', "
+            "'turn left 90; forward 0.25' (turns on the spot, then drives). " + _VALIDATED
         ),
     )
-    def back_and_go(distance_m: float, x: float, y: float) -> str:
-        return _call(f"back_and_go {distance_m} m, ({x}, {y})",
-                     lambda: gateway.back_and_go(current_robot(), distance_m, x, y))
+    def drive(steps: str) -> str:
+        return _call(f"drive {steps}", lambda: gateway.drive(current_robot(), steps))
 
     @server.tool(
         name=c.WAIT,

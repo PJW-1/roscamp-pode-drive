@@ -1,0 +1,233 @@
+"""에이전트가 직접 짜는 움직임(drive): 글 풀기 · 지나는 자리 · 관제 검사 · 단계별 실행(사용자 지시 12-23)."""
+import json
+import math
+from dataclasses import replace
+
+import pytest
+from fleet_core.agent_recovery import contract as C
+from fleet_core.agent_recovery import drive
+from fleet_core.agent_recovery.memory import action_of, method_of
+from fleet_core.agent_recovery.prompts import SYSTEM_PROMPT
+from fleet_core.agent_recovery.view import FrozenGateway, can_turn, inside_held, snapshot
+from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
+from fleet_core.traffic.zone.agent_watch import GO_ON_S, GO_ON_WAIT_S, Episode
+from test_agent_local_map import BOX_R, FRONT_M, box_behind, disc, frame
+from test_agent_watch import ROBOT_R, give, on, start
+
+WIDE = (1.0, 0.24, 0.0)  # 넓은 구역(HALL)에서 +x를 봄
+
+
+def box_ahead(pose, gap, r=BOX_R):
+    d = FRONT_M + gap + r
+    return disc(pose[0] + d * math.cos(pose[2]), pose[1] + d * math.sin(pose[2]), r)
+
+
+def hall(*boxes, pose=WIDE, **kw):
+    return frame(pose, ("HALL",), boxes, **kw)
+
+
+# ---- 글 ----
+@pytest.mark.parametrize("text, clean", [
+    ("back 0.08", "back 0.08"), ("Back 0.10 m LEFT 30 deg", "back 0.10 left 30"),
+    ("back .08 left 25;back 0.08 right 25;", "back 0.08 left 25; back 0.08 right 25"),
+    ("back 0.06; turn left 90; forward 0.25", "back 0.06; turn left 90; forward 0.25"),
+    ("forward 0.2 right 2", "forward 0.20"),  # 5도보다 작은 휨은 곧게
+])
+def test_steps_are_read_and_written_back(text, clean):
+    legs = drive.parse(text)
+    assert drive.write(legs) == clean and drive.write(drive.parse(clean)) == clean
+
+
+@pytest.mark.parametrize("text, why", [
+    ("", "steps"), ("slide left 0.1", "cannot read"), ("back 0.30", "0.15"), ("back 0.01", "0.03"),
+    ("forward 0.60", "0.45"), ("back 0.08 left 60", "at most 30"), ("turn left 20; forward 0.2", "bend"),
+    ("turn left 90", "forward step"), ("turn left 90; back 0.08", "bend while backing"),
+    ("forward 0.45; forward 0.45", "0.8"), ("back 0.03; back 0.03; back 0.03; back 0.03; back 0.03", "1 to 4"),
+    ("turn left 90; turn left 90; forward 0.2", "two turns"), ("back nan", "cannot read"),
+])
+def test_what_the_robot_cannot_do_comes_back_with_the_reason(text, why):
+    result = FrozenGateway(hall()).drive("pode1", text)
+    assert result.status == C.REJECTED and why in result.detail
+
+
+# ---- 지나는 자리 ----
+def test_left_means_the_nose_so_the_tail_goes_right_when_backing():
+    leg, = drive.parse("back 0.10 left 30")
+    x, y, yaw = drive.road(leg)[-1]
+    assert x < -0.09 and y < -0.02 and yaw == pytest.approx(math.radians(30))
+    leg, = drive.parse("forward 0.10 left 30")
+    assert drive.road(leg)[-1][1] > 0.02
+
+
+def test_two_opposite_bends_shift_the_track_and_keep_the_heading():
+    at = WIDE
+    for leg in drive.parse("back 0.08 left 25; back 0.08 right 25"):
+        at = drive.place(at, drive.road(leg)[-1])
+    assert at[2] == pytest.approx(0.0, abs=1e-9) and at[1] < WIDE[1] - 0.03 and at[0] < WIDE[0] - 0.14
+
+
+# ---- 관제 검사 ----
+def test_a_bend_backward_passes_where_straight_back_does_not():
+    """뒤 오른쪽에 상자가 걸친 자리: 곧은 후진은 닿고, 꼬리를 왼쪽으로 빼는 휘는 후진은 된다."""
+    corner = disc(WIDE[0] - 0.076 - 0.06 - 0.03, WIDE[1] - 0.09, 0.03)
+    f = hall(box_ahead(WIDE, 0.005), corner)
+    assert FrozenGateway(f).drive("pode1", "back 0.12").status == C.REJECTED
+    assert FrozenGateway(f).drive("pode1", "back 0.12 right 40").ok
+    assert FrozenGateway(f).drive("pode1", "back 0.12 left 40").status == C.REJECTED
+
+
+def test_the_answer_names_the_step_that_does_not_fit():
+    f = hall(box_ahead(WIDE, 0.005))
+    result = FrozenGateway(f).drive("pode1", "back 0.03; turn left 90; forward 0.25")
+    assert result.status == C.REJECTED and "'turn left 90; forward 0.25'" in result.detail
+    assert FrozenGateway(f).drive("pode1", "back 0.07; turn left 90; forward 0.25").ok
+
+
+def test_without_a_map_nothing_is_driven():
+    f = hall(known=False)
+    assert FrozenGateway(f).drive("pode1", "back 0.05").status == C.REJECTED and snapshot(f)["moves"] == []
+
+
+def test_the_held_zone_and_the_walls_bound_every_step():
+    low = hall(pose=(1.0, 0.12, 0.0), with_site=True)
+    assert FrozenGateway(low).drive("pode1", "back 0.15 left 50; back 0.15 left 50").status == C.REJECTED
+    aisle = frame((1.0, 0.89, 0.0), ("EXPRESS",), with_site=True)
+    out = FrozenGateway(aisle).drive("pode1", "turn right 90; forward 0.45")
+    assert out.status == C.REJECTED
+
+
+def test_every_suggested_move_is_accepted_and_ends_where_it_says():
+    f = hall(box_ahead(WIDE, 0.005), with_site=True)
+    snap = snapshot(f)
+    assert snap["turn_in_place"]["now"] is False and 0.04 <= snap["turn_in_place"]["back_up_m"] <= 0.08
+    kinds = [m["steps"] for m in snap["moves"]]
+    assert any(" left" in k and k.startswith("back") for k in kinds) and any("turn" in k for k in kinds)
+    for move in snap["moves"]:
+        gate = FrozenGateway(f)
+        assert gate.drive("pode1", move["steps"]).ok, move
+        assert drive.check(f, drive.parse(gate.chosen.args["steps"]), inside_held) == ""
+    json.dumps(snap["moves"])
+    turned = next(m for m in snap["moves"] if "turn" in m["steps"])
+    assert can_turn(drive.standing(f, (turned["end"]["x"], turned["end"]["y"], 0.0))) == turned["can_turn_after"]
+
+
+def test_the_prompt_says_what_the_code_allows():
+    for part in ('"back 0.10 left 30"', '"back 0.08 left 25; back 0.08 right 25"', '"back 0.06; turn left 90; forward 0.25"',
+                 '"forward 0.20 right 40"'):
+        assert part in SYSTEM_PROMPT and drive.parse(part.strip('"'))
+    assert math.degrees(0.01 / drive.BEND_R_M) == pytest.approx(3.8, abs=0.05)
+
+
+def test_a_driven_method_is_remembered_as_it_is():
+    action = C.Action(C.DRIVE, {"steps": "back 0.08 left 25; back 0.08 right 25"})
+    assert action_of(method_of(action, WIDE), (0.3, 0.9, 2.0), {}) == action
+
+
+# ---- 관제 안에서: 단계마다 goal 하나 ----
+def driving(steps):
+    """pode1을 넓은 구역의 상자 바로 앞에 세우고 drive를 시작한다."""
+    world, _ = start(on())
+    give(world, [(C.WAIT, {"seconds": 2.0})] * 3)
+    traffic = world.traffic
+    world.obstacles.append((WIDE[0] + FRONT_M + 0.005 + BOX_R, WIDE[1], BOX_R + ROBOT_R))
+    traffic.grants.held_by = lambda name: ("HALL",)
+    stand(world, WIDE)
+    m = traffic._robots["pode1"]
+    ep = Episode("pode1", C.STILL, "", world.now, (m.x, m.y, m.yaw), 0)
+    traffic._agent_book().eps["pode1"] = ep
+    ep.gate = FrozenGateway(traffic._agent_frame(m, ep, world.now))
+    assert ep.gate.drive("pode1", steps).ok
+    traffic._agent_apply(m, ep, ep.gate.chosen, C.FROM_FAKE, world.now)
+    return world, traffic, m, ep
+
+
+def stand(world, pose):
+    bot = world.bots["pode1"]
+    bot.x, bot.y, bot.yaw = pose
+    bot.cmd = bot.run = None
+    world.report()
+    world.feed_local()
+
+
+def sent(traffic, kind):
+    return [c for c in traffic._out if isinstance(c, kind) and getattr(c, "target_id", "AGENT") == "AGENT"]
+
+
+def finish_leg(world, traffic, ep):
+    end = ep.road[-1]
+    stand(world, end)
+    assert traffic._agent_result("pode1", ep.goal_id, True, "")
+    return end
+
+
+def test_back_turn_and_go_are_two_goals_of_one_try():
+    world, traffic, m, ep = driving("back 0.07; turn left 90; forward 0.25")
+    back, = sent(traffic, RetreatCmd)
+    assert (back.path, back.distance_m) == ((), 0.07) and not sent(traffic, MoveCmd)
+    at = finish_leg(world, traffic, ep)
+    traffic._agent_acting(m, ep, world.now + GO_ON_S / 2)
+    assert not sent(traffic, MoveCmd) and ep.phase == "acting"  # 새 자세를 기다린다
+    traffic._agent_acting(m, ep, world.now + GO_ON_S)
+    move, = sent(traffic, MoveCmd)
+    assert (move.x, move.y) == pytest.approx((at[0], at[1] + 0.25)) and move.mode == "follow_path"
+    assert [p[2] for p in move.path] == pytest.approx([math.pi / 2] * 2)
+    finish_leg(world, traffic, ep)
+    assert ep.phase == "verifying" and ep.tries == 0
+
+
+def test_a_bend_backward_is_a_retreat_along_a_path():
+    world, traffic, m, ep = driving("back 0.12 left 40")
+    back, = sent(traffic, RetreatCmd)
+    assert back.distance_m == 0.12 and len(back.path) > 4 and back.path[0][:2] == pytest.approx(WIDE[:2])
+    x, y, yaw = back.path[-1]
+    assert x < WIDE[0] - 0.1 and y < WIDE[1] - 0.03 and yaw == pytest.approx(math.radians(40))
+    finish_leg(world, traffic, ep)
+    assert ep.phase == "verifying"
+
+
+def old_map(traffic, at):
+    book = traffic._agent_book()
+    was = book.local["pode1"]
+    book.local["pode1"] = replace(was, lmap=replace(was.lmap, at=at))
+    return was
+
+
+def test_the_next_step_waits_for_a_map_made_after_the_last_one():
+    world, traffic, m, ep = driving("back 0.07; turn left 90; forward 0.25")
+    finish_leg(world, traffic, ep)
+    old_map(traffic, world.now - 0.1)  # 앞 단계가 끝나기 전에 만든 지도
+    traffic._agent_acting(m, ep, world.now + GO_ON_S)
+    assert not sent(traffic, MoveCmd) and ep.phase == "acting"
+    old_map(traffic, world.now + GO_ON_S)
+    traffic._agent_acting(m, ep, world.now + GO_ON_S + 0.1)
+    assert len(sent(traffic, MoveCmd)) == 1
+
+
+def test_no_new_map_ends_the_try():
+    world, traffic, m, ep = driving("back 0.07; turn left 90; forward 0.25")
+    finish_leg(world, traffic, ep)
+    old_map(traffic, world.now - 0.1)
+    traffic._agent_acting(m, ep, world.now + GO_ON_WAIT_S)
+    assert not sent(traffic, MoveCmd) and ep.tries == 1 and "no new map" in ep.tried[0]["result"]
+
+
+def test_a_box_that_came_meanwhile_stops_the_next_step():
+    world, traffic, m, ep = driving("back 0.07; turn left 90; forward 0.25")
+    world.obstacles.append((WIDE[0] - 0.07, WIDE[1] + 0.25, BOX_R + ROBOT_R))
+    finish_leg(world, traffic, ep)
+    traffic._agent_acting(m, ep, world.now + GO_ON_S)
+    assert not sent(traffic, MoveCmd) and ep.tries == 1 and "stopped before" in ep.tried[0]["result"]
+
+
+def test_a_box_put_behind_on_the_way_stops_a_bend_backward():
+    world, traffic, m, ep = driving("back 0.15 left 40")
+    half = ep.road[len(ep.road) // 2]
+    stand(world, half)
+    traffic._agent_acting(m, ep, world.now)
+    assert ep.tries == 0 and not [c for c in traffic._out if isinstance(c, CancelCmd)]  # 비어 있으면 그대로 간다
+    box = box_behind(half, 0.02)
+    world.obstacles.append((float(box[:, 0].mean()), float(box[:, 1].mean()), BOX_R + ROBOT_R))
+    stand(world, half)
+    traffic._agent_acting(m, ep, world.now)
+    assert ep.tries == 1 and "stopped on the way" in ep.tried[0]["result"]
+    assert [c for c in traffic._out if isinstance(c, CancelCmd)]

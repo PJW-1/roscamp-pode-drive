@@ -5,18 +5,19 @@ from __future__ import annotations
 
 import math
 import threading
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.fleet_map.model import SHARED
 
+from . import drive
 from .contract import (
     ACCEPTED,
-    BACK_AND_GO,
     BACK_UP,
     BACK_UP_MAX_M,
     BACK_UP_MIN_M,
     DETOUR,
+    DRIVE,
     MAKE_WAY,
     MOVE_TO,
     MOVE_TO_MAX_M,
@@ -104,6 +105,7 @@ def snapshot(f: Frame) -> dict:
         "zone": f.zone, "goal": f.goal, "clearance_m": clear, "blockers": blockers(f),
         "in_keepout": inside, "keepout_exit": keepout_exit(f.site, f.pose, can_go) if inside else None,
         "free_points": free_points(f.pose, can_go), "turn_in_place": turn_in_place(f),
+        "moves": drive.suggest(f, inside_held, can_turn),
         "pose_doubt": pose_doubt(f), "pose_spread_m": f.pose_spread_m,
         "others": [{"robot": o.name, "x": round(o.x, 3), "y": round(o.y, 3), "state": o.state,
                     "phase": o.phase, "fault": o.fault, "path_ahead": [list(p) for p in o.path]}
@@ -123,37 +125,24 @@ def room_around(f: Frame) -> dict:
     return {name: min(room, known[name]) for name, room in f.near.clearance().items()}
 
 
-# ---- 제자리 회전: 지금 되는가, 안 되면 얼마나 물러나야 하고 거기서 어디로 갈 수 있는가 ----
+# ---- 제자리 회전: 지금 되는가, 안 되면 얼마나 곧게 물러나야 하는가 ----
 def turn_in_place(f: Frame) -> dict:
-    """now는 지금 한 바퀴 돌 자리가 있는가(지도를 모르면 None). 자리가 없거나 갈 점이 없을 때만 물러날 거리를 찾는다.
-    free_points는 그만큼 물러난 뒤 제자리에서 돌아 곧게 갈 수 있는 점이고, 도구 검사를 그대로 거친 것이다."""
-    out = {"now": can_turn(f), "back_up_m": None, "free_points": []}
-    if out["now"] is None or (out["now"] and free_points(f.pose, lambda x, y: _check_move(f, x, y) is None, keep=1)):
-        return out
-    for k in range(round(BACK_UP_MIN_M / TURN_STEP_M), round(BACK_UP_MAX_M / TURN_STEP_M) + 1):
-        d = round(k * TURN_STEP_M, 2)
-        if _check_back(f, d) is not None:
-            break  # 여기까지 못 물러나면 더 멀리도 못 간다
-        g = backed(f, d)
-        if not can_turn(g):
-            continue
-        points = free_points(g.pose, lambda x, y, g=g: _check_move(g, x, y) is None)
-        if out["back_up_m"] is None or points:
-            out.update(back_up_m=d, free_points=points)
-        if points:
-            break
-    return out
+    """now는 지금 한 바퀴 돌 자리가 있는가(지도를 모르면 None)."""
+    now, back = can_turn(f), None
+    if now is False:
+        for k in range(round(BACK_UP_MIN_M / TURN_STEP_M), round(BACK_UP_MAX_M / TURN_STEP_M) + 1):
+            d = round(k * TURN_STEP_M, 2)
+            if _check_back(f, d) is not None:
+                break  # 여기까지 못 물러나면 더 멀리도 못 간다
+            if can_turn(drive.standing(f, (*back_point(f.pose, d), f.pose[2]))):
+                back = d
+                break
+    return {"now": now, "back_up_m": back}
 
 
 def can_turn(f: Frame) -> bool | None:
     room = None if f.near is None else f.near.turn_room()
     return None if room is None else room >= TURN_ROOM_M
-
-
-def backed(f: Frame, distance_m: float) -> Frame:
-    """곧게 distance_m만큼 물러난 뒤의 모습(둘레는 지금 그대로)."""
-    pose = (*back_point(f.pose, distance_m), f.pose[2])
-    return replace(f, pose=pose, near=None if f.near is None else f.near.at(pose))
 
 
 def blockers(f: Frame) -> list:
@@ -283,12 +272,18 @@ class FrozenGateway:
         bad = self._mine(robot) or _check_move(self.frame, x, y)
         return self._answer(MOVE_TO, args, bad or ActionResult(ACCEPTED, f"goes to ({x:.2f}, {y:.2f})"))
 
-    # ---- 물러나 제자리에서 돈 뒤 곧게: 세 구간을 모두 지금 검사한다 ----
-    def back_and_go(self, robot: str, distance_m: float, x: float, y: float) -> ActionResult:
-        args = {"distance_m": distance_m, "x": x, "y": y}
-        bad = self._mine(robot) or _check_back_and_go(self.frame, distance_m, x, y)
-        return self._answer(BACK_AND_GO, args, bad or ActionResult(
-            ACCEPTED, f"backs {distance_m:.2f} m, turns on the spot and goes to ({x:.2f}, {y:.2f})"))
+    # ---- 직접 짠 짧은 움직임: 모든 단계를 지금 검사한다 ----
+    def drive(self, robot: str, steps: str) -> ActionResult:
+        bad = self._mine(robot)
+        if bad is None:
+            try:
+                legs = drive.parse(steps)
+            except ValueError as exc:
+                return self._answer(DRIVE, {"steps": str(steps)}, ActionResult(REJECTED, str(exc)))
+            steps = drive.write(legs)
+            why = drive.check(self.frame, legs, inside_held)
+            bad = ActionResult(REJECTED, why) if why else None
+        return self._answer(DRIVE, {"steps": steps}, bad or ActionResult(ACCEPTED, f"drives '{steps}'"))
 
     def wait(self, robot: str, seconds: float) -> ActionResult:
         args = {"seconds": seconds}
@@ -392,19 +387,14 @@ def _check_move(f: Frame, x: float, y: float) -> ActionResult | None:
     return None
 
 
-def _check_back_and_go(f: Frame, d: float, x: float, y: float) -> ActionResult | None:
-    return _check_back(f, d) or _check_move(backed(f, d), x, y)
-
-
 def refusal(f: Frame, action: Action) -> str:
     """이미 고른 움직임을 이 모습에서 다시 검사한다(고르는 사이 둘레가 바뀌었을 수 있다). 되면 빈 글."""
     if action.tool == BACK_UP:
         bad = _check_back(f, float(action.args["distance_m"]))
     elif action.tool == MOVE_TO:
         bad = _check_move(f, float(action.args["x"]), float(action.args["y"]))
-    elif action.tool == BACK_AND_GO:
-        a = action.args
-        bad = _check_back_and_go(f, float(a["distance_m"]), float(a["x"]), float(a["y"]))
+    elif action.tool == DRIVE:
+        return drive.check(f, drive.parse(action.args["steps"]), inside_held)
     else:
         bad = None
     return bad.detail if bad is not None else ""

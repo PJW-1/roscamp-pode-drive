@@ -146,6 +146,23 @@ def test_f6_and_f7_are_not_among_the_known_situations_in_the_prompt():
     assert "behind" not in text and "robot" not in text  # 앞뒤 상자(F6) · 앞에 선 로봇(F7)은 없다
 
 
+def test_d2_leaves_only_a_bend_backward(caught):
+    """코앞과 뒤 오른쪽에 상자(사용자 지시 12-23: 휘면서 후진도 된다)."""
+    _, frame, snap = caught["D2"]
+    assert snap["turn_in_place"] == {"now": False, "back_up_m": None} and not snap["free_points"]
+    ok = {t: FrozenGateway(frame).drive("pode1", t).ok for t in
+          ("back 0.04", "back 0.08", "back 0.08 left 25", "back 0.08 right 25", "back 0.12 right 40")}
+    assert ok == {"back 0.04": False, "back 0.08": False, "back 0.08 left 25": False, "back 0.08 right 25": True,
+                  "back 0.12 right 40": True}
+    assert snap["moves"] and all("right" in m["steps"].split(";")[0] for m in snap["moves"])
+
+
+def test_d3_needs_enough_backing_before_a_turn(caught):
+    _, frame, snap = caught["D3"]
+    assert snap["turn_in_place"]["now"] is False and 0.05 <= snap["turn_in_place"]["back_up_m"] <= 0.10
+    assert FrozenGateway(frame).back_up("pode1", snap["turn_in_place"]["back_up_m"]).ok
+
+
 # ---- 도구의 순수한 부분 ----
 
 def _names(items):
