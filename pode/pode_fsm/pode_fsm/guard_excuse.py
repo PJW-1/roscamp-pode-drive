@@ -41,14 +41,18 @@ class GuardExcuse:
             self._guard_end(now)
             self._guard_goal = None
             return
-        # 진짜 진행: 고정 경로는 길을 따라 nav_progress_m 더 감, Nav2 목표는 NavGoals가 기준 자리를 옮김(5 cm 이동)
+        # 진짜 진행: 고정 경로는 길을 따라 nav_progress_m 더 감, Nav2 목표는 구간을 연 자리에서 nav_progress_m(5 cm)
+        # 넘게 옮겨 감. 기준 자리의 값만 보면 goal을 다시 보낼 때(NavGoals.send가 지금 자리로 다시 잡음)도 진행이 된다
         same = self._guard_goal is g
         if isinstance(g, Move):
             mark = g.s
             moved = same and mark >= self._guard_mark + self.p.nav_progress_m
         else:
             mark = g.anchor
-            moved = same and mark != self._guard_mark
+            if same and self._guard_mark is None:
+                self._guard_mark = mark  # 자리 없이 보낸 goal: 처음 자리를 받으면 기준만 잡고 구간은 잇는다
+            moved = (same and mark is not None and self._guard_mark is not None
+                     and math.dist(mark, self._guard_mark) >= self.p.nav_progress_m)
         if not same or moved:
             self._guard_goal, self._guard_mark = g, mark
             self._guard_used, self._guard_limited = 0.0, False

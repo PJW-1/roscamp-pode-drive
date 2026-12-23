@@ -229,6 +229,18 @@ def test_moving_sideways_5_cm_is_real_progress_for_a_nav_goal():
     assert first is None
 
 
+def test_resending_the_nav_goal_without_moving_5_cm_keeps_the_episode():
+    fsm = ready(closing_guard_excuse_s=2.0)
+    drive(fsm)
+    stand(fsm, 5.1, 6.6, guard=between(5.1, 6.6))  # 1.5 s 씀
+    here = (STOP[0] + 0.01, 0.30, 0.0)  # 1 cm만 움직인 자리에서 같은 goal을 다시 보낸다
+    fsm._goals.send(fsm._active, 6.7, here)
+    _, first = stand(fsm, 6.7, 12.0, guard=between(6.7, 12.0), pose=here)
+    # 다시 보냄이 정체 시계를 6.7 s로 되돌린다. 남은 0.5 s 가운데 그 tick의 0.1 s는 시계를 now 너머로 밀지 못해
+    # 0.4 s만 늦춘 뒤 원래 1 s 규칙. 새 구간으로 잘못 보면 2 s를 다시 봐줘 9.6 s
+    assert first == pytest.approx(8.1)
+
+
 def test_the_guard_does_not_stretch_the_turn_window():
     fsm = ready()
     drive(fsm)
