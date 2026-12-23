@@ -62,7 +62,8 @@ if(BUILD_TESTING)
   ament_add_gtest(test_closing_guard test/test_closing_guard.cpp)
   target_link_libraries(test_closing_guard pode_closing_core yaml-cpp::yaml-cpp)
   target_compile_definitions(test_closing_guard PRIVATE
-    CLOSING_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/closing/closing_cases.json")
+    CLOSING_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/closing/closing_cases.json"
+    CLOSING_VARIANTS_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/closing/closing_cases_variants.json")
   ament_add_gtest(test_dodge test/test_dodge.cpp)
   target_link_libraries(test_dodge pode_closing_core)
   ament_add_gtest(test_closing_guard_shim test/test_closing_guard_shim.cpp TIMEOUT 180)

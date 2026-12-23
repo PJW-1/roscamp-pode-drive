@@ -879,7 +879,8 @@ TEST_F(ShimTest, ProgressCheckerStartsANewCapAfterTheRobotReallyMoved)
   }
   EXPECT_FALSE(last);
   board.clear(key);
-  // 다시 막힌 첫 표시에 자리를 모르면, 자리를 처음 안 주기에 견준다(0.5 m 나아갔으니 새 막기)
+  // 다시 막힌 첫 표시에 자리를 모르면 나아갔다고 보지 않고 이어 센다(뒤에 자리를 알아도 그 막기는 이어진 것).
+  // 늦게 견주면 막힌 채 움직인 거리를 진행으로 세고 시작 시각도 늦어진다
   for (double t = 1300.0; t <= 1308.0 + 1e-9; t += 0.05) {
     board.mark(key, true, at(t), 0.0, 0.0);
   }
@@ -890,7 +891,7 @@ TEST_F(ShimTest, ProgressCheckerStartsANewCapAfterTheRobotReallyMoved)
   for (double t = 1316.1; t <= 1320.0 + 1e-9; t += 0.05) {
     board.mark(key, true, at(t), 0.5, 0.0);
   }
-  EXPECT_TRUE(c.check(pose));
+  EXPECT_FALSE(c.check(pose));
   board.clear(key);
 }
 
@@ -934,6 +935,32 @@ TEST(DeadlineMath, SeesADropBetweenTinyScales)
   EXPECT_FALSE(scale_dropped(0.6, 0.5));
   // 셈 오차만큼의 차이는 하락으로 보지 않는다
   EXPECT_FALSE(scale_dropped(0.5 * (1.0 - 1e-12), 0.5));
+}
+
+// 기본은 빔 미반환을 모름으로 본다: 반환이 없던 앞에 갑자기 보인 것은 다가온 것으로 치지 않는다.
+// closing_unknown_no_return:=false면 지금까지처럼 반환 없음을 2 m 점으로 보아 막는다
+std::function<std::vector<Circle>(double, const Pose &)> appearsAhead()
+{
+  // 벽이 없는 바닥(모든 빔이 반환 없음)에서 t >= 101.5에 앞 0.20 m에 사람이 나타나 그대로 선다
+  return [](double t, const Pose & robot) {
+           return t >= 101.5 ? std::vector<Circle>{{robot.x + 0.20, 0.0, 0.04}} : std::vector<Circle>{};
+         };
+}
+
+TEST_F(ShimTest, NoReturnIsUnknownByDefault)
+{
+  auto shim = make("stop");
+  shim->fake->v = 0.0;  // 로봇은 서 있다
+  drive(*shim, Scene{{}, appearsAhead()}, 60);
+  EXPECT_EQ(shim->stops(), 0);
+}
+
+TEST_F(ShimTest, NoReturnIsFarWhenSwitchedOff)
+{
+  auto shim = make("stop", 1.0, false, {rclcpp::Parameter("closing_unknown_no_return", false)});
+  shim->fake->v = 0.0;
+  drive(*shim, Scene{{}, appearsAhead()}, 60);
+  EXPECT_GE(shim->stops(), 1);
 }
 
 // 아주 낮은 속도 제한도 비키는 속도에 그대로 걸린다

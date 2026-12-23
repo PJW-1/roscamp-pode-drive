@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <limits>
@@ -317,6 +318,104 @@ TEST(ClosingGuard, TreatsRaysWithoutAReturnAsFar)
   }
 }
 
+// 빔 미반환을 "모름"으로(closing_unknown_no_return): 스캔 한 장에서 돌아오지 않은 빔과 덮지 않은 각은 nan
+TEST(ClosingScan, UnknownNoReturnLeavesBadBeamsAsNan)
+{
+  std::vector<float> ranges(360, 1.0f);
+  ranges[10] = std::nanf("");
+  ranges[20] = kInf;
+  ranges[30] = 0.01f;  // range_min 아래
+  ranges[40] = 13.0f;  // range_max 위
+  ranges[50] = 0.5f;
+  const pode_closing_guard::ScanView full{-kPi, 2.0 * kPi / 360.0, 0.02, 12.0, &ranges};
+  const auto far = pode_closing_guard::scan_to_rays(full, 0.0);
+  const auto unknown = pode_closing_guard::scan_to_rays(full, 0.0, true);
+  for (int k : {10, 20, 30, 40}) {
+    EXPECT_FLOAT_EQ(far[k], static_cast<float>(pode_closing_guard::kRayFar)) << k;
+    EXPECT_TRUE(std::isnan(unknown[k])) << k;
+  }
+  for (int k : {0, 50, 359}) {
+    EXPECT_FLOAT_EQ(far[k], unknown[k]) << k;
+  }
+  // 앞 반쪽만 덮는 스캔: 덮지 않은 뒤쪽 레이도 모름
+  std::vector<float> half(180, 1.0f);
+  const pode_closing_guard::ScanView front{-0.5 * kPi, kPi / 180.0, 0.02, 12.0, &half};
+  const auto u = pode_closing_guard::scan_to_rays(front, 0.0, true);
+  EXPECT_TRUE(std::isnan(u[0]));
+  EXPECT_FLOAT_EQ(u[180], 1.0f);
+}
+
+// 1 s 전 스캔에서 모름이던 레이는 지금 자세로 옮길 때 점을 만들지 않는다. 그래서 모름이던 곳에 처음 보인 것은
+// 다가온 것이 아니고(빔 미반환 2 m를 먼 점으로 본 괜히 멈춤), 보인 뒤에 다가오면 그대로 막는다
+TEST(ClosingGuard, UnknownNoReturnMakesNoOldPoint)
+{
+  const Twist2 fwd{0.12, 0.3};
+  auto rays_at = [](int i) {
+      std::vector<float> rays(360, 1.0f);
+      std::fill(rays.begin() + 150, rays.begin() + 211, std::nanf(""));
+      if (i >= 6) {
+        const float r = static_cast<float>(i < 12 ? 0.20 : 0.20 - 0.01 * (i - 11));
+        std::fill(rays.begin() + 172, rays.begin() + 189, r);
+      }
+      return rays;
+    };
+  for (const bool unknown : {false, true}) {
+    ClosingParams p;
+    p.stop_range = 0.26;
+    p.half_width_deg = 60.0;
+    p.lookback_s = 0.2;
+    p.spread_deg = 8.0;
+    p.closing_mps = 0.04;
+    p.min_rays = 1;
+    p.unknown_no_return = unknown;
+    ClosingGuard g(p);
+    std::vector<bool> blocked;
+    for (int i = 0; i < 18; ++i) {
+      blocked.push_back(step_at(g, rays_at(i), i * kDt, fwd));
+    }
+    if (unknown) {
+      // 처음 보인 0.20 m(스텝 6 ~ 11)는 막지 않고, 다가오기 시작하면(스텝 12부터, 4 스텝 전과 견줌) 막는다
+      EXPECT_EQ(blocked, bools({{12, false}, {6, true}})) << "unknown";
+    } else {
+      // 지금 규칙: 모름을 먼 점(100 m)으로 옮겨 처음 보인 스텝부터 막는다
+      EXPECT_EQ(blocked, bools({{6, false}, {12, true}})) << "far";
+    }
+  }
+}
+
+// 지도 벽 · 진열대 곁 레이 빼기(mask): 뺀 레이는 그 스캔의 판정에서만 빠지고 이력은 그대로 남는다
+TEST(ClosingGuard, AMaskedRayNeverTriggersAndTheMaskLeavesTheHistoryAlone)
+{
+  const Twist2 fwd{0.12, 0.3};
+  std::vector<uint8_t> front(360, 0);
+  std::fill(front.begin() + 172, front.begin() + 189, 1);
+  auto run = [&](const std::function<bool(int)> & masked) {
+      auto g = guard(0.26, 60.0);
+      std::vector<bool> blocked;
+      for (int i = 0; i < 24; ++i) {
+        const double t = i * kDt;
+        g.add_scan(ramp_scan(0.40 - 0.01 * i), 0.0, 0.0, 0.0, t, t, masked(i) ? &front : nullptr);
+        blocked.push_back(g.apply(fwd, t).v != fwd.v);
+      }
+      return blocked;
+    };
+  const auto plain = run([](int) {return false;});
+  EXPECT_EQ(plain, bools({{15, false}, {9, true}}));
+  // 다가오는 레이를 모두 빼면 막지 않는다
+  EXPECT_EQ(run([](int) {return true;}), bools({{24, false}}));
+  // 스텝 15 ~ 18만 빼면 그동안만 걸리지 않고, 스텝 19부터는 빼지 않은 판과 같다(이력은 빼지 않은 스캔 그대로)
+  const auto some = run([](int i) {return i >= 15 && i <= 18;});
+  EXPECT_EQ(some, bools({{19, false}, {5, true}}));
+  // 크기가 다른 mask는 앞쪽 레이만 뺀다(넘는 레이는 빼지 않는다)
+  std::vector<uint8_t> short_mask(100, 1);
+  auto g = guard(0.26, 60.0);
+  bool hit = false;
+  for (int i = 0; i < 24; ++i) {
+    hit = g.add_scan(ramp_scan(0.40 - 0.01 * i), 0.0, 0.0, 0.0, i * kDt, i * kDt, &short_mask) || hit;
+  }
+  EXPECT_TRUE(hit);
+}
+
 TEST(ClosingGuard, LongLookbackCatchesAPersonCrossingDeadAheadAndTheShortOneMisses)
 {
   const double speed = 0.08;
@@ -566,6 +665,59 @@ TEST(ClosingParity, MatchesThePythonGuardOnRecordedScenes)
 }
 
 // caught()는 판정을 만든 이어진 레이 무리(min_rays 이상)만 담는다. 따로 떨어진 레이 하나는 넣지 않는다
+// ---- 빔 미반환 모름(A) · 지도 곁 레이 빼기(B)를 넣은 Python 재생과 같은 판정(실물 기록 c1b · c2c의 구간,
+// results/2026-12-23/closing_guard/replay/make_variant_fixture.py로 만든 기대값) ----
+TEST(ClosingParity, MatchesThePythonReplayWithUnknownNoReturnAndMask)
+{
+  const YAML::Node f = YAML::LoadFile(std::string(CLOSING_VARIANTS_FIXTURE));
+  ASSERT_GE(f["scenes"].size(), 5u);
+  int hits = 0, with_unknown = 0, with_mask = 0, masked_differs = 0;
+  for (const auto & sc : f["scenes"]) {
+    const std::string name = sc["name"].as<std::string>();
+    const YAML::Node p = sc["params"];
+    ClosingParams cp;
+    cp.stop_range = p["stop_range"].as<double>();
+    cp.half_width_deg = p["half_width_deg"].as<double>();
+    cp.lookback_s = p["lookback_s"].as<double>();
+    cp.spread_deg = p["spread_deg"].as<double>();
+    cp.closing_mps = p["closing_mps"].as<double>();
+    cp.hold_s = p["hold_s"].as<double>();
+    cp.min_rays = p["min_rays"].as<int>();
+    cp.unknown_no_return = p["unknown_no_return"].as<bool>();
+    with_unknown += cp.unknown_no_return ? 1 : 0;
+    ClosingGuard g(cp), bare(cp);
+    bool any_mask = false;
+    for (size_t k = 0; k < sc["steps"].size(); ++k) {
+      const YAML::Node st = sc["steps"][k];
+      auto rays = st["rays"].as<std::vector<float>>();
+      ASSERT_EQ(rays.size(), 360u) << name;
+      for (const int i : st["nan_rays"].as<std::vector<int>>()) {
+        rays[i] = std::nanf("");
+      }
+      std::vector<uint8_t> mask(360, 0);
+      const auto masked = st["mask"].as<std::vector<int>>();
+      for (const int i : masked) {
+        mask[i] = 1;
+      }
+      any_mask = any_mask || !masked.empty();
+      const double t = st["stamp"].as<double>();
+      const auto o = st["origin"].as<std::vector<double>>();
+      const double yaw = st["yaw"].as<double>();
+      const bool hit = g.add_scan(rays, o[0], o[1], yaw, t, t, masked.empty() ? nullptr : &mask);
+      const bool hit_bare = bare.add_scan(rays, o[0], o[1], yaw, t, t);
+      EXPECT_EQ(hit, st["hit"].as<bool>()) << name << " step " << k;
+      hits += hit ? 1 : 0;
+      masked_differs += hit != hit_bare ? 1 : 0;
+    }
+    with_mask += any_mask ? 1 : 0;
+  }
+  // 자료가 걸림 · 모름 · 빼기를 모두 담고, 빼기가 실제로 판정을 바꾼 스텝이 있다
+  EXPECT_GT(hits, 0);
+  EXPECT_GE(with_unknown, 1);
+  EXPECT_GE(with_mask, 1);
+  EXPECT_GT(masked_differs, 0);
+}
+
 TEST(ClosingGuard, CaughtHoldsOnlyTheRunsThatMadeTheHit)
 {
   ClosingGuard g = guard(0.26, 60.0, 1.0, 4.0, 0.08, 0.3, 2);

@@ -116,6 +116,9 @@ void ClosingGuardShim::configure(
   cp.closing_mps = num("closing_mps", cp.closing_mps);
   cp.hold_s = num("closing_hold_s", cp.hold_s);
   cp.min_rays = integer("closing_min_rays", cp.min_rays);
+  // 빔 미반환은 모름(기본 켬): 실물 기록 재생에서 괜히 멈춤을 가장 줄이면서 정당한 멈춤을 가장 많이 남긴 후보
+  // (results/2026-12-23/closing_guard README 3.3절의 고르는 규칙으로 고른 A)
+  cp.unknown_no_return = flag("closing_unknown_no_return", true);
   if (!(std::isfinite(cp.stop_range) && cp.stop_range > 0.0 && cp.stop_range <= 1.0)) {
     throw std::runtime_error(
       "ClosingGuardShim " + name + ": closing_stop_range must be in (0, 1] (turn the guard off by "
@@ -171,8 +174,9 @@ void ClosingGuardShim::configure(
     str("closing_state_topic", "closing_guard/state"), rclcpp::QoS(5));
   RCLCPP_INFO(
     logger_, "closing guard: %s %s, stop %.3f m within %.1f deg (lookback %.2f s, closing %.3f m/s, "
-    "hold %.2f s, min rays %d)%s, inner %s", name.c_str(), mode.c_str(), cp.stop_range,
+    "hold %.2f s, min rays %d, no return %s)%s, inner %s", name.c_str(), mode.c_str(), cp.stop_range,
     cp.half_width_deg, cp.lookback_s, cp.closing_mps, cp.hold_s, cp.min_rays,
+    cp.unknown_no_return ? "unknown" : "far",
     mode_ == Mode::kDodge ? ", dodge after a stand of the given seconds" : "", type.c_str());
 }
 
@@ -300,7 +304,7 @@ void ClosingGuardShim::feedGuard(const rclcpp::Time & now)
     pending_ = true;
     const ScanView view{scan->angle_min, scan->angle_increment, scan->range_min, scan->range_max,
       &scan->ranges};
-    rays_ = scan_to_rays(view, lidar_yaw_);
+    rays_ = scan_to_rays(view, lidar_yaw_, guard_.params().unknown_no_return);
   }
   if (!pending_) {
     return;

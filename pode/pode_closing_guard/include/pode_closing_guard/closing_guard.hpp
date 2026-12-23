@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <vector>
 
@@ -27,8 +28,9 @@ struct ScanView
   const std::vector<float> * ranges;
 };
 
-// lidar_yaw: base 기준 라이다의 yaw(rad)
-std::vector<float> scan_to_rays(const ScanView & scan, double lidar_yaw);
+// lidar_yaw: base 기준 라이다의 yaw(rad). unknown_no_return이면 반환이 없거나 범위 밖이거나 스캔이 덮지 않은
+// 레이는 kRayFar 대신 nan(모름)
+std::vector<float> scan_to_rays(const ScanView & scan, double lidar_yaw, bool unknown_no_return = false);
 
 // ---- 다가옴 막기(task_spec.ClosingGuard와 같은 판정, 기준 스캔과 유지는 시각으로) ----
 // pode_rl_controller/src/closing_guard.cpp를 옮긴 것이다. 판정은 같은 시험 자료(closing_cases.json)로 같게 둔다.
@@ -42,6 +44,9 @@ struct ClosingParams
   double closing_mps{0.08};
   double hold_s{0.3};
   int min_rays{2};
+  // 참이면 nan 레이(모름)를 먼 점으로 바꾸지 않는다: 지금 스캔의 nan 레이는 걸리지 않고, 옛 스캔의 nan 레이는
+  // 지금 자세로 옮길 때 점을 만들지 않는다. 거짓이면 RL 판과 같이 nan · +-inf를 100 m로 바꾼다
+  bool unknown_no_return{false};
 };
 
 void check_closing_params(const ClosingParams & p);
@@ -58,8 +63,10 @@ public:
   bool enabled() const;
   const ClosingParams & params() const;
   // 스캔 하나를 넣고 이번에 걸렸는지를 돌려준다. x, y는 라이다 원점, yaw는 base의 yaw
+  // mask: 0이 아닌 칸의 레이는 이 스캔의 판정에서 뺀다(이력에는 그대로 남는다). mask보다 뒤의 레이는 빼지 않는다
   bool add_scan(
-    const std::vector<float> & rays, double x, double y, double yaw, double stamp, double now);
+    const std::vector<float> & rays, double x, double y, double yaw, double stamp, double now,
+    const std::vector<uint8_t> * mask = nullptr);
   bool holding(double now) const;
   Twist2 apply(const Twist2 & target, double now) const;
   void reset();
@@ -76,7 +83,9 @@ private:
     double yaw;
     double stamp;
   };
-  bool judge(const Frame & ref, const Frame & cur, std::vector<int> & caught) const;
+  bool judge(
+    const Frame & ref, const Frame & cur, std::vector<int> & caught,
+    const std::vector<uint8_t> * mask) const;
 
   ClosingParams p_;
   std::deque<Frame> history_;

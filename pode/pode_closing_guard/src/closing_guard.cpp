@@ -24,11 +24,15 @@ void require(bool ok, const std::string & what, double value)
   }
 }
 
-// 돌아오지 않은 레이(nan, +-inf)는 먼 것으로 바꾸고 100 m로 자른다
-std::vector<float> capped(const std::vector<float> & rays)
+// 돌아오지 않은 레이(nan, +-inf)는 먼 것으로 바꾸고 100 m로 자른다. keep_nan이면 nan(모름)은 그대로 둔다
+std::vector<float> capped(const std::vector<float> & rays, bool keep_nan)
 {
   std::vector<float> out(rays.size());
   for (size_t i = 0; i < rays.size(); ++i) {
+    if (keep_nan && std::isnan(rays[i])) {
+      out[i] = rays[i];
+      continue;
+    }
     out[i] = std::isfinite(rays[i]) ? std::min(rays[i], kRayCap) : kRayCap;
   }
   return out;
@@ -36,11 +40,13 @@ std::vector<float> capped(const std::vector<float> & rays)
 }  // namespace
 
 // ---- 라이다 한 장 -> 레이 360개 ----
-std::vector<float> scan_to_rays(const ScanView & scan, double lidar_yaw)
+std::vector<float> scan_to_rays(const ScanView & scan, double lidar_yaw, bool unknown_no_return)
 {
   const auto & ranges = *scan.ranges;
   const long n = static_cast<long>(ranges.size());
-  std::vector<float> rays(kRays, static_cast<float>(kRayFar));
+  const float bad = unknown_no_return ? std::numeric_limits<float>::quiet_NaN() :
+    static_cast<float>(kRayFar);
+  std::vector<float> rays(kRays, bad);
   if (n == 0 || !(scan.angle_increment > 0.0)) {
     return rays;
   }
@@ -57,7 +63,8 @@ std::vector<float> scan_to_rays(const ScanView & scan, double lidar_yaw)
     }
     double r = i >= 0 ? ranges[i] : std::numeric_limits<double>::infinity();
     if (!std::isfinite(r) || r < scan.range_min || r > scan.range_max) {
-      r = kRayFar;
+      rays[k] = bad;
+      continue;
     }
     rays[k] = static_cast<float>(std::min(r, kRayFar));
   }
@@ -92,6 +99,10 @@ std::vector<double> static_ranges(
   const double inf = std::numeric_limits<double>::infinity();
   std::vector<double> nearest(rays.size(), inf);
   for (long i = 0; i < n; ++i) {
+    // 모름(nan) 레이는 점을 만들지 않는다(unknown_no_return. 꺼져 있으면 capped가 먼저 없애 여기 오지 않는다)
+    if (!std::isfinite(rays[i])) {
+      continue;
+    }
     const double world = yaw + (-180.0 + i * 360.0 / n) * (kPi / 180.0);
     const double px = x + rays[i] * std::cos(world) - x_now;
     const double py = y + rays[i] * std::sin(world) - y_now;
@@ -133,7 +144,8 @@ const ClosingParams & ClosingGuard::params() const
 }
 
 bool ClosingGuard::add_scan(
-  const std::vector<float> & rays, double x, double y, double yaw, double stamp, double now)
+  const std::vector<float> & rays, double x, double y, double yaw, double stamp, double now,
+  const std::vector<uint8_t> * mask)
 {
   if (!enabled()) {
     return false;
@@ -145,7 +157,7 @@ bool ClosingGuard::add_scan(
     }
     return false;
   }
-  Frame cur{capped(rays), x, y, yaw, stamp};
+  Frame cur{capped(rays, p_.unknown_no_return), x, y, yaw, stamp};
   // 기준은 lookback_s 이상 지난 스캔 가운데 가장 새 것이고, 그보다 오래된 스캔은 버린다
   size_t ref = history_.size();
   for (size_t k = history_.size(); k-- > 0; ) {
@@ -161,7 +173,7 @@ bool ClosingGuard::add_scan(
     // 기준이 너무 오래되었으면(스캔이 끊겼던 동안) 이번에는 판정하지 않는다
     const double max_age = p_.lookback_s + std::max(0.5 * p_.lookback_s, 0.15);
     std::vector<int> caught;
-    hit = age <= max_age && judge(history_.front(), cur, caught);
+    hit = age <= max_age && judge(history_.front(), cur, caught, mask);
     if (hit) {
       caught_ = std::move(caught);
     }
@@ -176,7 +188,9 @@ bool ClosingGuard::add_scan(
 
 // 정면 부채꼴 안에서 stop_range보다 가깝고 closing_mps보다 빨리 다가온 레이가 나란히 min_rays개.
 // 판정은 옮겨 온 그대로이고, 판정을 만든 이어진 레이 무리(min_rays 이상)는 판정이 난 뒤에도 끝까지 모아 caught에 담는다
-bool ClosingGuard::judge(const Frame & ref, const Frame & cur, std::vector<int> & caught) const
+bool ClosingGuard::judge(
+  const Frame & ref, const Frame & cur, std::vector<int> & caught,
+  const std::vector<uint8_t> * mask) const
 {
   caught.clear();
   const size_t n = cur.rays.size();
@@ -201,7 +215,8 @@ bool ClosingGuard::judge(const Frame & ref, const Frame & cur, std::vector<int> 
   for (size_t i = 0; i < n; ++i) {
     const double deg = -180.0 + i * 360.0 / n;
     const double closing = (still[i] - cur.rays[i]) / dt;
-    const bool near = std::abs(deg) <= p_.half_width_deg + 1e-4 && cur.rays[i] < stop &&
+    const bool masked = mask && i < mask->size() && (*mask)[i] != 0;
+    const bool near = !masked && std::abs(deg) <= p_.half_width_deg + 1e-4 && cur.rays[i] < stop &&
       std::isfinite(closing) && closing > p_.closing_mps;
     run = near ? run + 1 : 0;
     if (near) {
