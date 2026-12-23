@@ -55,6 +55,26 @@ def test_judge_table(success, reason, box_at, cancel_why, timed_out, kind, trip_
     assert got == (kind, trip_reason, detail)
 
 
+@pytest.mark.parametrize(("box_at", "home_pending"), [
+    ("UNKNOWN", True), ("UNKNOWN", False), ("PLATE", True), ("GRIPPER", False), ("", False)])
+def test_not_ready_after_moving_holds(box_at, home_pending):
+    # 노드가 시작 자세로 움직인 뒤 온도 검사로 NOT_READY를 내면 box_at UNKNOWN · home_pending true(PR #106)
+    got = judge_stand(False, "NOT_READY", box_at, "", False, "DETECTING", home_pending)
+    assert got == ("HOLD", "ARM_FAULT", f"NOT_READY phase=DETECTING box_at={box_at}")
+
+
+def test_not_ready_before_moving_is_sent_again():
+    assert judge_stand(False, "NOT_READY", "PLATE", "", False, "", False) == ("NOT_STARTED", "", "")
+
+
+def test_not_ready_after_moving_through_the_flow_holds_and_blocks():
+    flow = _flow()
+    cmd = flow.start("t1", KIND, 0.0)
+    out = _fail(flow, cmd, "NOT_READY", box_at="UNKNOWN", home_pending=True)
+    assert (out.kind, out.reason) == ("HOLD", "ARM_FAULT")
+    assert flow.retry_trip == "" and flow.blocked
+
+
 def test_judge_no_result():
     kind, reason, detail = judge_stand(False, "NO_RESULT", "", "", False, "LOADING")
     assert (kind, reason) == ("HOLD", "ARM_FAULT")

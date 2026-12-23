@@ -58,7 +58,7 @@ class _Job:
 
 # ---- 결과 대응표: 위에서 먼저 맞는 줄. (kind, reason, detail) ----
 def judge_stand(success: bool, reason: str, box_at: str, cancel_why: str, timed_out: bool,
-                phase: str) -> tuple[str, str, str]:
+                phase: str, home_pending: bool = False) -> tuple[str, str, str]:
     if success:
         return SHIPPED, "", ""
     detail = f"{reason} phase={phase} box_at={box_at}"
@@ -70,6 +70,10 @@ def judge_stand(success: bool, reason: str, box_at: str, cancel_why: str, timed_
     if cancel_why == CANCEL_ABORT and reason != NO_RESULT:
         return ABORTED, "", detail
     if timed_out or reason == NO_RESULT:
+        return HOLD, HOLD_ARM_FAULT, detail
+    # 계획 판단 4(v0.5): 노드가 팔을 움직인 뒤에도 NOT_READY를 낼 수 있다(PR #106 채희주 님). 상자가 받침 위이고
+    # 팔이 HOME으로 돌아갈 일이 없을 때만 시작 안 함으로 다시 보낸다. 그 밖은 상자 자리를 몰라 보류
+    if reason == NOT_READY and (box_at != PLATE or home_pending):
         return HOLD, HOLD_ARM_FAULT, detail
     if reason in (NOT_READY, REJECTED):
         return NOT_STARTED, "", ""
@@ -138,7 +142,7 @@ class StandFlow:
             return None
         job, self.job = self.job, None
         kind, trip_reason, detail = judge_stand(success, reason, box_at, job.cancel_why,
-                                                job.timed_out, job.phase)
+                                                job.timed_out, job.phase, home_pending)
         if home_pending:
             self.blocked = True
         if kind == SHIPPED:
