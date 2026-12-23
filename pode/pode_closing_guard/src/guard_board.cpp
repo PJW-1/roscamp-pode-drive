@@ -8,8 +8,10 @@ namespace pode_closing_guard
 namespace
 {
 constexpr double kActiveFreshS = 0.5;
-// 이보다 짧게 풀렸다 다시 걸리면 같은 막기로 보고 상한을 처음부터 재지 않는다(grace 상한과 같다)
-constexpr int64_t kJoinNs = 2000000000;
+// 마지막 막기 표시에서 이만큼 안에 다시 걸리면 같은 막기로 보고 상한을 이어서 잰다. 진행 검사의 시간
+// (Nav2 movement_time_allowance 10 s, PoseProgressChecker 3 s)보다 짧은 풀림을 모두 이어야 풀렸다 걸리기를
+// 되풀이해 정체를 끝없이 가리는 일이 없다
+constexpr int64_t kJoinNs = 10000000000;
 }  // namespace
 
 GuardBoard & GuardBoard::instance()
@@ -23,17 +25,12 @@ void GuardBoard::mark(const std::string & key, bool active, int64_t now_ns)
   std::lock_guard<std::mutex> lock(mutex_);
   Entry & e = entries_[key];
   if (active) {
-    // 새 막기: 처음이거나, 풀린 지 kJoinNs가 넘었거나, 막는 중 표시가 kJoinNs 넘게 끊겼다가(낡은 표시) 다시 왔을 때
-    const bool fresh_release = !e.active && now_ns - e.released_ns <= kJoinNs && now_ns >= e.released_ns;
-    const bool fresh_active = e.active && now_ns - e.last_ns <= kJoinNs && now_ns >= e.last_ns;
-    if (!e.seen || !(fresh_release || fresh_active)) {
+    // 새 막기: 처음이거나, 마지막 막기 표시에서 kJoinNs가 넘었을 때(풀림 표시가 언제 왔든, 낡은 표시였든)
+    if (!e.seen || now_ns - e.last_ns > kJoinNs || now_ns < e.last_ns) {
       e.since_ns = now_ns;
     }
     e.last_ns = now_ns;
     e.seen = true;
-  }
-  if (!active && e.active) {
-    e.released_ns = now_ns;
   }
   e.active = active;
 }

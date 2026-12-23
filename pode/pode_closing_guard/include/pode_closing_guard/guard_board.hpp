@@ -29,7 +29,6 @@ private:
     bool active{false};
     int64_t since_ns{0};
     int64_t last_ns{0};
-    int64_t released_ns{0};
     bool seen{false};
   };
   mutable std::mutex mutex_;

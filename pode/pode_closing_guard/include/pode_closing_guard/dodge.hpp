@@ -31,9 +31,11 @@ struct DodgeParams
   double turn_w{1.0};       // 옆 후보의 제자리 회전 속도(rad/s)
   double margin_m{0.03};    // 지나는 자리마다 몸과 다른 물체 사이에 남길 거리(m)
   double keep_m{0.10};      // 끝 자리에서 같은 쪽으로 더 비어 있어야 할 거리: 벽 · 로봇 쪽으로 비키지 않는다(m)
-  // 몸 다각형에서 이만큼 안의 점은 자기 몸(트레이 기둥 등)으로 보고 뺀다(m). 12-23 실물 기록에서 pode1 기둥 점이
-  // 몸 뒤 테두리에서 최대 2.1 cm였다(results/2026-12-23/closing_guard/replay/summary.md 9절)
-  double self_m{0.03};
+  // 몸 다각형에서 이만큼 안의 점은 자기 몸(트레이 기둥 등)으로 보고 뺀다(m). 넓히면 그 안의 진짜 물체도 계획에서
+  // 빠지므로 2 cm로 둔다. 12-23 실물 기록에서 pode1 기둥 점은 몸 뒤 테두리에서 최대 2.1 cm였다
+  // (results/2026-12-23/closing_guard/replay/summary.md 9절): 실물 pode1 · pode3에서는 그 점이 남아 뒤로 비키기가
+  // 막힐 수 있다(실물 전에 정할 것)
+  double self_m{0.02};
   double away_m{0.03};      // 끝 자리가 다가오는 것에서 적어도 이만큼은 더 멀어져야 한다(m)
 };
 

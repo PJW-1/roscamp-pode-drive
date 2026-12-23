@@ -227,10 +227,11 @@ double ClosingGuardShim::speedScale() const
   if (!(speed_limit_ > 0.0)) {
     return 1.0;
   }
+  // 제한이 양수면 비율도 양수다(아주 낮은 제한도 그대로 따른다)
   if (speed_percent_) {
-    return std::clamp(speed_limit_ / 100.0, 1e-3, 1.0);
+    return std::min(1.0, speed_limit_ / 100.0);
   }
-  return std::clamp(speed_limit_ / dodge_.speed, 1e-3, 1.0);
+  return std::min(1.0, speed_limit_ / dodge_.speed);
 }
 
 // 판정 이력은 남긴다(RL 판과 같다). 이번 일만 끝낸다

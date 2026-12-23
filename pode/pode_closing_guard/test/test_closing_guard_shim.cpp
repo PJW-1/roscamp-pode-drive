@@ -723,9 +723,9 @@ TEST_F(ShimTest, DodgeExtensionStaysInsideTheDistanceCap)
   EXPECT_LE(x0 - r.min_x, 0.18 + 0.005);
 }
 
-// 풀린 뒤 2 s 안에 다시 걸리면(마지막 막기에서 2 s가 넘어도) 같은 막기로 보고 상한을 이어서 잰다.
-// 오래 끊긴 낡은 표시 뒤에 다시 걸리면 새로 잰다
-TEST_F(ShimTest, ProgressCheckerJoinsFromTheReleaseAndRestartsAfterAStaleGap)
+// 마지막 막기에서 10 s 안에 다시 걸리면 같은 막기로 보고 상한을 이어서 잰다(풀림 표시가 언제 왔든).
+// 10 s 넘게 끊겼다 다시 걸리면 새로 잰다(그 사이 낡은 막는 중 표시 뒤에 풀림이 와도)
+TEST_F(ShimTest, ProgressCheckerJoinsWithinTenSecondsOfTheLastMark)
 {
   node_->declare_parameter(
     "progress_checker.closing_guard_inner_progress_checker", std::string("fake::Checker"));
@@ -751,5 +751,29 @@ TEST_F(ShimTest, ProgressCheckerJoinsFromTheReleaseAndRestartsAfterAStaleGap)
   // 20 s 끊겼다가 다시 걸림: 새 막기
   board.mark(key, true, at(626.0));
   EXPECT_TRUE(c.check(pose));
+  // 낡은 막는 중 표시(15 s 끊김) 뒤에 풀림이 오고 1 s 뒤 다시 걸림: 새 막기
+  board.mark(key, true, at(700.0));
+  board.mark(key, false, at(715.0));
+  board.mark(key, true, at(716.0));
+  EXPECT_TRUE(c.check(pose));
+  // 4 s씩 걸리고 3 s씩 풀리기를 되풀이해도(grace 2 s 밖으로 풀려도) 상한을 이어서 재 결국 봐주지 않는다
+  bool last = true;
+  for (double t = 800.0; t < 830.0; t += 0.1) {
+    board.mark(key, std::fmod(t - 800.0 + 1e-9, 7.0) < 4.0, at(t));
+    last = c.check(pose);
+  }
+  EXPECT_FALSE(last);
   board.clear(key);
+}
+
+// 아주 낮은 속도 제한도 비키는 속도에 그대로 걸린다
+TEST_F(ShimTest, DodgeHonoursATinySpeedLimit)
+{
+  auto shim = make("dodge");
+  shim->setSpeedLimit(1e-5, false);
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  drive(*shim, sc, 600, [&](const Trace & run) {return run.phase.back() == Phase::kDodge;});
+  ASSERT_EQ(shim->phase(), Phase::kDodge);
+  const auto r = drive(*shim, sc, 10);
+  EXPECT_LE(dodgeSpeedMax(r), 1e-5 + 1e-12);
 }

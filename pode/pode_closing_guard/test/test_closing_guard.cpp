@@ -564,3 +564,16 @@ TEST(ClosingParity, MatchesThePythonGuardOnRecordedScenes)
   }
   EXPECT_GT(hits_seen, 20);
 }
+
+// caught()는 판정을 만든 이어진 레이 무리(min_rays 이상)만 담는다. 따로 떨어진 레이 하나는 넣지 않는다
+TEST(ClosingGuard, CaughtHoldsOnlyTheRunsThatMadeTheHit)
+{
+  ClosingGuard g = guard(0.26, 60.0, 1.0, 4.0, 0.08, 0.3, 2);
+  std::vector<float> far(360, 2.0f);
+  ASSERT_FALSE(g.add_scan(far, 0.0, 0.0, 0.0, 10.0, 10.0));
+  auto near = far;
+  near[175] = near[176] = near[177] = 0.20f;  // 이어진 세 레이
+  near[200] = 0.20f;  // 떨어진 하나
+  ASSERT_TRUE(g.add_scan(near, 0.0, 0.0, 0.0, 11.0, 11.0));
+  EXPECT_EQ(g.caught(), (std::vector<int>{175, 176, 177}));
+}

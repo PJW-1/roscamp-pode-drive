@@ -175,7 +175,7 @@ bool ClosingGuard::add_scan(
 }
 
 // 정면 부채꼴 안에서 stop_range보다 가깝고 closing_mps보다 빨리 다가온 레이가 나란히 min_rays개.
-// 판정은 옮겨 온 그대로이고, 조건을 채운 레이는 판정이 난 뒤에도 끝까지 모아 caught에 담는다
+// 판정은 옮겨 온 그대로이고, 판정을 만든 이어진 레이 무리(min_rays 이상)는 판정이 난 뒤에도 끝까지 모아 caught에 담는다
 bool ClosingGuard::judge(const Frame & ref, const Frame & cur, std::vector<int> & caught) const
 {
   caught.clear();
@@ -191,6 +191,13 @@ bool ClosingGuard::judge(const Frame & ref, const Frame & cur, std::vector<int> 
   const float stop = static_cast<float>(p_.stop_range);
   int run = 0;
   bool hit = false;
+  std::vector<int> group;  // 지금 이어지는 레이 무리. min_rays 이상이면 caught에 넣는다
+  const auto close_group = [&]() {
+      if (static_cast<int>(group.size()) >= p_.min_rays) {
+        caught.insert(caught.end(), group.begin(), group.end());
+      }
+      group.clear();
+    };
   for (size_t i = 0; i < n; ++i) {
     const double deg = -180.0 + i * 360.0 / n;
     const double closing = (still[i] - cur.rays[i]) / dt;
@@ -198,12 +205,15 @@ bool ClosingGuard::judge(const Frame & ref, const Frame & cur, std::vector<int> 
       std::isfinite(closing) && closing > p_.closing_mps;
     run = near ? run + 1 : 0;
     if (near) {
-      caught.push_back(static_cast<int>(i));
+      group.push_back(static_cast<int>(i));
+    } else {
+      close_group();
     }
     if (run >= p_.min_rays) {
       hit = true;
     }
   }
+  close_group();
   if (!hit) {
     caught.clear();
   }
