@@ -1,0 +1,11 @@
+{
+ "robot": "pode1",
+ "pid": 239575,
+ "beats": 89,
+ "silent_s": 5.36,
+ "found_at": 1798016114.2001567,
+ "stopped_at": 1798016115.6964421,
+ "gdb": "exit 0",
+ "threads": 25,
+ "killed_at": 1798016118.196374
+}

@@ -1,0 +1,6 @@
+w1c_1 통과 | 멈추기 직전 속도 0.15 판정 5.36 s, 정지 확인 +1.5 s, 끔 +4.0 s, 관제에 다시 보임 +2.3 s, 다음 목표 완료 +2.6 s, 스레드 25, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
+w1c_2 통과 | 멈추기 직전 속도 0.15 판정 5.32 s, 정지 확인 +1.5 s, 끔 +3.5 s, 관제에 다시 보임 +2.4 s, 다음 목표 완료 +6.4 s, 스레드 25, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
+w1c_3 통과 | 멈추기 직전 속도 0.15 판정 5.24 s, 정지 확인 +1.5 s, 끔 +3.5 s, 관제에 다시 보임 +2.1 s, 다음 목표 완료 +5.9 s, 스레드 24, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
+w1c_4 통과 | 멈추기 직전 속도 0.15 판정 5.39 s, 정지 확인 +1.5 s, 끔 +3.5 s, 관제에 다시 보임 +2.9 s, 다음 목표 완료 +7.1 s, 스레드 24, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
+w1c_5 통과 | 멈추기 직전 속도 0.15 판정 5.0 s, 정지 확인 +1.5 s, 끔 +3.5 s, 관제에 다시 보임 +2.8 s, 다음 목표 완료 +11.2 s, 스레드 24, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
+통과 5/5

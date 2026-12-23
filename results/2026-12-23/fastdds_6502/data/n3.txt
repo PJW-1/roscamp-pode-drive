@@ -1,0 +1,2 @@
+n3_plain 지연 0 us, 600 s: param get 성공 575 실패 0, 끝까지 멈춘 pode_fsm 0/4, 꺼짐 0, /home/ane/ros2camp/it_1218/dds_hang/src/lib6_orig/libfastrtps.so.2.14.6
+n3_slow 지연 3000 us, 600 s: param get 성공 488 실패 104, 끝까지 멈춘 pode_fsm 1/4, 꺼짐 0, /home/ane/ros2camp/it_1218/dds_hang/src/lib6_orig/libfastrtps.so.2.14.6

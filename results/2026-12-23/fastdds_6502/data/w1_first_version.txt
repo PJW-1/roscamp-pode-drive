@@ -1,0 +1,3 @@
+w1_1 미달: 판정 52.19 s | 멈추기 직전 속도 0.15 판정 52.19 s, 정지 확인 +1.5 s, 끔 +4.0 s, 관제에 다시 보임 +2.7 s, 다음 목표 완료 +7.5 s, 스레드 24, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
+w1_2 미달: 판정 40.09 s | 멈추기 직전 속도 0.15 판정 40.09 s, 정지 확인 +1.5 s, 끔 +3.5 s, 관제에 다시 보임 +2.5 s, 다음 목표 완료 +2.8 s, 스레드 24, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
+통과 0/2
