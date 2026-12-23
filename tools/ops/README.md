@@ -2,8 +2,9 @@
 
 관제 PC에서 주문 DB, 서비스 브리지, 주문 처리(central), 주행 관제 컨테이너를 켜고 끄는 화면입니다. 같은 화면에서 디스커버리 서버의 상태와 각 칸의 최근 로그, 조작 이력도 봅니다.
 
-- 설계: `docs/superpowers/specs/2026-12-22-lan-container-operations-design.md` (v0.4), 주행 관제 · central 켜기 · 끄기는 `docs/superpowers/specs/2026-12-23-fleet-container-ops-design.md`
+- 설계: `docs/superpowers/specs/2026-12-22-lan-container-operations-design.md` (v0.5), 주행 관제 · central 켜기 · 끄기는 `docs/superpowers/specs/2026-12-23-fleet-container-ops-design.md`
 - 계획: `docs/superpowers/plans/2026-12-22-ops-screen.md`
+- 쓰는 법(순서 · 화면 캡처 · 막힐 때): `docs/운영_화면_사용_안내.md`
 
 ## 띄우기
 
