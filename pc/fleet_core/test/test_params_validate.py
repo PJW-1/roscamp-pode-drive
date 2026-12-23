@@ -92,6 +92,7 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   # ETA 프로필 이름(12-11): 없으면 rpp
                                   "eta_profile",
                                   # 에이전트 복구(12-21): 없으면 끔
+                                  "plan_fail_backup_m",
                                   "agent_recovery", "agent_still_s", "agent_still_m",
                                   "agent_timeout_s", "agent_call_cap", "agent_verify_s",
                                   "agent_solved_m", "agent_max_tries", "agent_rest_s",
@@ -302,7 +303,9 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         # 0이면 가장자리 다리 끝점 그대로(12-17)
                                         "clean_edge_end_in_m",
                                         # 0이면 다가옴 판단에 문턱 여유 없음(12-18)
-                                        "clean_close_margin_m"})
+                                        "clean_close_margin_m",
+                                        # 0이면 길 찾기 실패 뒤 물러나지 않는다(12-23)
+                                        "plan_fail_backup_m"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

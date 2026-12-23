@@ -42,13 +42,14 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        *CLEAN_AVOID_MORE, "clean_private_leave", "clean_private_goal_m",
                        "clean_share", "clean_share_width_m", "clean_share_band_m", "clean_share_ahead_m",
                        "clean_edge_gap_m", "clean_edge_end_in_m",
-                       "eta_profile", *AGENT_KEYS})
+                       "eta_profile", "plan_fail_backup_m", *AGENT_KEYS})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
                             "clean_wait_near_m", "clean_yield_eta_s", "clean_private_goal_m",
-                            "clean_edge_gap_m", "clean_edge_end_in_m", "clean_close_margin_m"})
+                            "clean_edge_gap_m", "clean_edge_end_in_m", "clean_close_margin_m",
+                            "plan_fail_backup_m"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -318,6 +319,9 @@ class FleetParams:
     clean_private_goal_m: float = 0.0
     # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
     eta_profile: str = BASE_ETA_PROFILE
+    # 운반 로봇의 길 찾기가 실패하면(NAV_ABORTED) 룰이 실패를 센 뒤, 같은 길을 다시 보내기 전에 이만큼(m) 곧게 물러난다
+    # (plan_backup.py). 못 물러나면 지금처럼 기다렸다 보낸다. 0이면 끔(기본), 아니면 0.03 ~ 0.15(로봇의 backup_max_m)
+    plan_fail_backup_m: float = 0.0
     # ---- 에이전트 복구(agent_watch.py, fleet_core/agent_recovery/). 기본 끔 ----
     # 켜면 막힌 운반 로봇(제자리 agent_still_s, 길 찾기 실패, 같은 실패 2번)을 LLM 에이전트가 맡아 도구 하나를 고르고,
     # 관제가 검사해 명령을 낸 뒤 풀렸는지 본다. 맡은 동안 룰 복구는 그 로봇에 손대지 않는다. 끄면 지금과 같다
@@ -389,6 +393,10 @@ class FleetParams:
         for name in CLEAN_AVOID_MORE:
             if getattr(self, name) is True and self.clean_avoid is not True:
                 raise ValueError(f"{name} needs clean_avoid: it widens what that one sees")
+        back = self.plan_fail_backup_m
+        if (isinstance(back, bool) or not isinstance(back, (int, float)) or not _finite(back)
+                or (back != 0 and not 0.03 <= back <= 0.15)):
+            raise ValueError(f"plan_fail_backup_m must be 0 (off) or in [0.03, 0.15], got {back!r}")
         late = self.clean_yield_eta_s
         if (isinstance(late, bool) or not isinstance(late, (int, float)) or not _finite(late)
                 or late < 0):

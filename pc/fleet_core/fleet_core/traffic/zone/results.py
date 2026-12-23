@@ -63,6 +63,8 @@ class Results:
     def on_retreat_result(self, robot, goal_id, success, reason="") -> None:
         if self._agent_result(robot, goal_id, success, reason):
             return  # agent_recovery 후진 goal의 결과(끄면 늘 False)
+        if self._plan_backup_ended(robot, goal_id, success, reason):
+            return  # 길 찾기 실패 뒤 물러나기(plan_fail_backup_m)
         if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_result(self._robots[robot], goal_id, success, reason or "RETREAT_FAILED")
             return
@@ -124,6 +126,8 @@ class Results:
         if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_rejected(self._robots[robot], goal_id, "REJECTED")
             return
+        if self._plan_backup_ended(robot, goal_id, False, "REJECTED"):
+            return
         m = self._active(robot, goal_id, MOVE, RETREAT, DOCK)
         if m is None or self._update_unclear(m, "the goal was rejected or lost its result"):
             return
@@ -136,6 +140,8 @@ class Results:
     def on_goal_not_sent(self, robot, goal_id) -> None:
         if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_not_sent(self._robots[robot], goal_id)
+            return
+        if self._plan_backup_ended(robot, goal_id, False, "NOT_SENT"):
             return
         m = self._active(robot, goal_id, MOVE, RETREAT, DOCK)
         if m is None or self._update_lost(m, "the goal was not sent"):
@@ -150,6 +156,8 @@ class Results:
     def on_goal_lost(self, robot, goal_id) -> None:
         if robot in self._cleaners and not self._clean_routed(robot):
             self._clean_lost(self._robots[robot], goal_id)
+            return
+        if self._plan_backup_ended(robot, goal_id, False, "LOST", lost=True):
             return
         mo = getattr(self._robots.get(robot), "move_order", None)
         if mo is not None and mo.before is not None and mo.before[0] == goal_id:
@@ -320,6 +328,7 @@ class Results:
         if end is not None:
             self._arrived_anyway(m, reason, end, m.goal)
             return
+        mode = self._mode(m)
         self._forget_goal(m)
         if behind and self._waits_behind(m):
             return
@@ -345,3 +354,4 @@ class Results:
         if reason == NAV_ABORTED:
             m.health.aborted_at = self._clock()
         self._goal_failed(m, reason, agent_may_take=True)
+        self._back_up_after_plan_fail(m, reason, mode)  # plan_fail_backup_m이 0(기본)이면 아무것도 안 한다

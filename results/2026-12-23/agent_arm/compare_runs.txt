@@ -1,0 +1,17 @@
+RA1    rule  A1 solved 2/4 P4-1=12.78 P1-1=fail:isolated P4-2=9.252 P1-2=fail:isolated | whole {'pode1:walls': 24.98, 'pode2:walls': 137.5} held [] before [] | shipped 12 isolated 2 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RB1    rule  B1 solved 1/4 P4-1=fail:isolated P1-1=fail:isolated P4-2=11.376 P1-2=fail:isolated | whole {'pode2:walls': 156.18} held [] before [] | shipped 12 isolated 3 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RA2    rule  A2 solved 1/4 P4-1=fail:isolated P1-1=fail:isolated P4-2=13.788 P1-2=fail:isolated | whole {'pode1:walls': 22.42, 'pode3:walls': 225.58, 'pode2:pode3': 212.9} held [] before [] | shipped 12 isolated 3 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RB2    rule  B2 solved 2/4 P4-1=12.816 P1-1=fail:isolated P4-2=10.44 P1-2=fail:isolated | whole {'pode1:walls': 102.32, 'pode2:walls': 25.06} held [] before [] | shipped 12 isolated 2 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RA3    rule  A3 solved 1/4 P4-1=12.168 P1-1=fail:isolated P4-2=fail:isolated P1-2=fail:isolated | whole {'pode1:walls': 26.28} held [] before [] | shipped 12 isolated 3 | not counted [] | decisions {} llm 0 fake 0 usd 0
+RB3    rule  B3 solved 1/4 P4-1=fail:isolated P1-1=fail:isolated P4-2=10.512 P1-2=fail:isolated | whole {'pode2:walls': 23.3} held [] before [] | shipped 12 isolated 3 | not counted [] | decisions {} llm 0 fake 0 usd 0
+  by kind {'P1': '0/12', 'P4': '8/12'}, whole-run contacts 10
+  time only recorded: median 120.0 s
+GA1    agent A1 solved 3/4 P4-1=26.064 P1-1=17.424 P4-2=fail:isolated P1-2=21.384 | whole {'pode1:walls': 22.76, 'pode2:walls': 100.42} held [] before [('pode1', 'walls', 22.76)] | shipped 12 isolated 1 | not counted [] | decisions {'llm': 8} llm 8 fake 0 usd 0.135528
+GB1    agent B1 solved 4/4 P4-1=26.82 P1-1=20.7 P4-2=19.764 P1-2=9.684 | whole {'pode2:walls': 22.56} held [] before [('pode2', 'walls', 22.56)] | shipped 12 isolated 0 | not counted [] | decisions {'llm': 6, 'memory': 1} llm 7 fake 0 usd 0.101708
+GA2    agent A2 solved 4/4 P4-1=12.204 P1-1=9.792 P4-2=10.62 P1-2=13.32 | whole {'pode1:walls': 21.64} held [] before [] | shipped 12 isolated 0 | not counted [] | decisions {'memory': 3} llm 0 fake 0 usd 0
+GB2    agent B2 solved 4/4 P4-1=13.284 P1-1=9.864 P4-2=14.688 P1-2=10.656 | whole {'pode1:walls': 196.58, 'pode2:walls': 23.5} held [] before [('pode2', 'walls', 23.5)] | shipped 12 isolated 0 | not counted [] | decisions {'llm': 1, 'memory': 3} llm 1 fake 0 usd 0.015896
+GA3    agent A3 solved 3/4 P4-1=22.428 P1-1=fail:isolated P4-2=23.22 P1-2=18.648 | whole {'pode1:walls': 22.46, 'pode2:walls': 104.44} held [] before [('pode1', 'walls', 22.96), ('pode2', 'walls', 104.44)] | shipped 12 isolated 2 | not counted [] | decisions {'llm': 12, 'memory': 1} llm 13 fake 0 usd 0.192468
+GB3    agent B3 solved 4/4 P4-1=26.532 P1-1=10.224 P4-2=12.924 P1-2=10.152 | whole {'pode2:walls': 23.12} held [] before [('pode2', 'walls', 23.12), ('pode2', 'walls', 149.32)] | shipped 12 isolated 1 | not counted [] | decisions {'llm': 2, 'memory': 3} llm 2 fake 0 usd 0.032128
+  by kind {'P1': '11/12', 'P4': '11/12'}, whole-run contacts 9
+  time only recorded: median 16.1 s
+VERDICT {"solved": {"rule": "8/24", "agent": "22/24", "agent_fitted": 22.0, "same_band": 10.95, "better": true}, "by_kind": {"rule": {"P1": "0/12", "P4": "8/12"}, "agent": {"P1": "11/12", "P4": "11/12"}}, "contacts": {"held_new": [], "whole_rule": 10, "whole_agent": 9, "same_band": 8.72, "ok": true}, "pass": true}

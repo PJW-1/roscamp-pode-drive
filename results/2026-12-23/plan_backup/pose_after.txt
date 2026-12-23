@@ -1,0 +1,26 @@
+RA1 P4-1 pode1 solved error   1.4 cm    4 deg, wrong for  0.0 s
+RA1 P1-1 pode2 solved error   2.6 cm    3 deg, wrong for  0.0 s, isolated 39.0 s later
+RA1 P4-2 pode2 fail   error  67.2 cm   96 deg, wrong for 24.5 s
+RA1 P1-2 pode1 solved error   1.6 cm    3 deg, wrong for  0.0 s
+RA1 pode2 dock failed at once at 111.2 s: really at (1.064, 0.347) 105 deg
+RB1 P4-1 pode1 solved error   1.2 cm    5 deg, wrong for  0.0 s
+RB1 P1-1 pode2 solved error   1.2 cm    0 deg, wrong for  0.0 s
+RB1 P4-2 pode2 solved error   1.4 cm    3 deg, wrong for  0.0 s
+RB1 P1-2 pode1 solved error   0.7 cm    1 deg, wrong for  0.0 s
+RA2 P4-1 pode1 solved error   2.5 cm    7 deg, wrong for 11.5 s
+RA2 P1-1 pode2 solved error   2.1 cm    2 deg, wrong for  0.0 s, isolated 21.5 s later
+RA2 P4-2 pode2 solved error   2.9 cm   37 deg, wrong for  4.0 s, isolated 3.0 s later
+RA2 P1-2 pode2 solved error   1.8 cm    4 deg, wrong for  0.0 s
+RA2 pode2 dock failed at once at 93.6 s: really at (1.741, 0.382) -33 deg
+RB2 P4-1 pode2 solved error  10.6 cm   25 deg, wrong for 11.0 s
+RB2 P1-1 pode1 solved error   1.6 cm    4 deg, wrong for  0.0 s
+RB2 P4-2 pode2 solved error   0.3 cm    3 deg, wrong for  0.0 s
+RB2 P1-2 pode1 solved error   1.1 cm    2 deg, wrong for  0.0 s
+RA3b P4-1 pode1 solved error   1.8 cm    5 deg, wrong for  0.0 s
+RA3b P1-1 pode2 solved error   1.2 cm    0 deg, wrong for  0.0 s
+RA3b P4-2 pode2 solved error   1.1 cm    4 deg, wrong for  0.0 s
+RA3b P1-2 pode1 solved error   2.1 cm    4 deg, wrong for  0.0 s
+RB3b P4-1 pode2 solved error   0.8 cm    1 deg, wrong for  0.0 s
+RB3b P1-1 pode1 solved error   1.2 cm    2 deg, wrong for  0.0 s
+RB3b P4-2 pode2 solved error   0.7 cm    2 deg, wrong for  0.0 s
+RB3b P1-2 pode1 solved error   2.4 cm    2 deg, wrong for  0.0 s

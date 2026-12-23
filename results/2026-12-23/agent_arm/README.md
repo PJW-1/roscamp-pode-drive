@@ -10,6 +10,7 @@
 | `AGENT_ENV_DIR=<.env 폴더> arm.sh [판 ...]` | 비교 판 열둘을 번갈아(RA1 GA1 RB1 GB1 ...). R은 룰, G는 에이전트. 무효 판(`compare.py --why`가 대는 도구 문제)은 기억을 되돌리고 두 번까지 다시, 같은 까닭이 잇달아 두 번이면 멈춤(exit 5). 고장이 덜 들어간 판은 센다. API 거절(400 ~ 404)이나 가짜 응답이면 멈춤(exit 7). GA1은 기억 파일이 없을 때만 시작한다. 출력은 `GZ_OUT`(기본 `~/gz_runs/agentcmp2`) |
 | `check_run.py <판 폴더>` | 한 판을 세어도 되는지(가짜 응답 · 크레딧 거절)와 판의 요약 |
 | `test_arm.py` | 위의 셈과 `run.sh`의 고장 기다리기 |
+| `pose_after.py <판들이 있는 폴더>` | 판이 끝난 뒤 위치 오차를 잰다(판정에는 쓰지 않음). 이번 결과는 `pose_after.txt` |
 
 시험 판(README 8.2절, 세지 않음): `GZ_OUT=~/gz_runs/agenttrial AGENT_ENV_DIR=<.env 폴더> arm.sh RA3 GA3`
 
@@ -69,3 +70,5 @@ GA1 · GA1b · GA1c 모두 고장이 빠져 세지 않는다. 기억은 빈 채�
 ## 다시 도는 비교 판(12-23 오후)
 
 `AGENT_ENV_DIR=~/.config/pode_agent turns.sh [판 이름 ...]`으로 돈다(`arm.sh`를 부르고, 메모리 부족에 대비한다). 기준과 경과는 `../../2026-12-22/agent_gz/README.md` 8절.
+
+**결과(17:57): 합격. 룰 8/24, 에이전트 22/24.** `compare.py`가 찍은 글은 `compare_runs.txt`, 표와 읽을 때 조심할 것은 위 README 8.8절.
