@@ -83,6 +83,7 @@ class ZoneTraffic(AgentWatch, AgentPlace, Calls, Goals, Turns, SpotWaits, Drive,
         self._mark_book.expire(now)
         self._out.extend(self._mark_book.ask(now))
         self._agent_tick(now)  # agent_recovery: 끄면 아무것도 안 한다
+        self._plan_backup_tick(now)  # plan_fail_backup_m: 끄면 아무것도 안 한다
         for m in self._robots.values():
             if m.result_lost_at is not None:
                 self._settle_lost(m, now)  # 결과 모름 동안 다른 감시는 goal을 건드리지 않는다

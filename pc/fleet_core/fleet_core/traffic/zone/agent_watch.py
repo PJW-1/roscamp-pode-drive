@@ -147,7 +147,8 @@ class AgentWatch:
             book = self.__dict__["_agent_bk"] = AgentBook()
             p = self.params
             book.run_id = p.agent_run_id or time.strftime("%Y%m%d-%H%M%S")
-            book.memory = Memory(p.agent_memory_path or None)
+            asks = self._agent_on() and not p.agent_by_rule  # 모델에 묻지 않으면 기억 파일을 읽지도 쓰지도 않는다
+            book.memory = Memory((p.agent_memory_path or None) if asks else None)
         return book
 
     def _agent_runner(self) -> Runner:
@@ -188,12 +189,16 @@ class AgentWatch:
         return route if self.agent_robots() else make
 
     def _agent_holds(self, m) -> bool:
+        if m.name in self._plan_holds():
+            return True  # 길 찾기 실패 뒤 물러나 위치를 보는 중(plan_backup.py)
         if not self._agent_on():
             return False
         return m.name in self._agent_book().eps
 
     def _agent_quiet(self, m) -> bool:
         """맡았고, 원래 길을 달리는 확인 단계가 아니다: 관제의 주행과 룰 복구가 손대지 않는다."""
+        if m.name in self._plan_holds():
+            return True
         if not self._agent_on():
             return False
         ep = self._agent_book().eps.get(m.name)
@@ -207,7 +212,7 @@ class AgentWatch:
 
     # ---- 로봇의 local costmap(치명 칸, odom 틀)과 그때의 map -> odom: 관제 노드가 넣는다. 끄면 받지 않는다 ----
     def agent_local_map(self, robot: str, lmap, tf) -> None:
-        if not self._agent_on() or robot in self._cleaners:
+        if not self.params.watches_pose or robot in self._cleaners:
             return
         from fleet_core.agent_recovery.local_map import LocalMap  # numpy를 쓴다: 켰을 때만 읽는다
         self._agent_book().local[robot] = LocalMap(lmap, tuple(tf))
@@ -259,7 +264,7 @@ class AgentWatch:
         return (m.available and m.placed and not m.health.fault and not m.health.comm
                 and m.result_lost_at is None and self.running and m.name not in self._cleaners
                 and m.name not in book.eps and now >= book.rest.get(m.name, -math.inf)
-                and not self._localizing(m))
+                and not self._localizing(m) and m.name not in self._plan_holds())
 
     def _agent_normal(self, m, now: float) -> bool:
         """정상으로 서 있는가(부르지 않는다)."""
@@ -435,6 +440,12 @@ class AgentWatch:
             ep.situation = situation_of(snap, frame.zone).key()
         gate = FrozenGateway(frame)
         ep.gate, ep.phase, ep.asked_at, ep.job = gate, ASKING, now, None
+        if self.params.agent_by_rule:  # 모델 · 기억 없이 정해 둔 움직임에서 고른다
+            from fleet_core.agent_recovery import fixed_moves
+            decision = fixed_moves.decide(m.name, gate, {t["args"].get("steps") for t in ep.tried})
+            gate.close()
+            self._agent_decided(m, ep, decision, now)
+            return
         memory_failed = any(t.get("source") == C.FROM_MEMORY and t.get("solved") is False for t in ep.tried)
         known = None if memory_failed else book.memory.trusted(ep.situation, skip=[t["method"] for t in ep.tried])
         action = action_of(known, frame.pose, snap) if known else None
@@ -823,11 +834,11 @@ class AgentWatch:
 
     def open_agent(self) -> None:
         """관제 노드가 뜰 때 부른다: 켰으면 에이전트를 미리 띄운다. 끄면 할 일 없음."""
-        if self._agent_on():
+        if self._agent_on() and not self.params.agent_by_rule:
             self._agent_runner().warm()
-            if self.params.agent_pose_fit > 0.0:
-                from fleet_core.agent_recovery import pose_fit
-                pose_fit.walls_of(self.site)  # 처음 맡을 때 틱이 0.3 s 멈추지 않게
+        if self.params.watches_pose and self.params.agent_pose_fit > 0.0:
+            from fleet_core.agent_recovery import pose_fit
+            pose_fit.walls_of(self.site)  # 처음 맡을 때 틱이 0.3 s 멈추지 않게
 
     def close_agent(self) -> None:
         book = self.__dict__.get("_agent_bk")

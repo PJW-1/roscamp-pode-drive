@@ -1,4 +1,6 @@
-"""길 찾기 실패 뒤 물러나기(plan_fail_backup_m, 기본 끔): 룰이 실패를 센 뒤, 다시 보내기 전에 곧게 물러난다."""
+"""길 찾기 실패 뒤 물러나기(plan_fail_backup_m, 기본 끔): 룰이 실패를 센 뒤, 다시 보내기 전에 곧게 물러난다.
+
+여기서는 위치 확인을 끄고(agent_pose_fit 0) 움직임과 셈만 본다. 확인은 test_zone_plan_backup_pose.py."""
 import math
 from dataclasses import replace
 
@@ -13,7 +15,7 @@ NAME = "pode1"
 def start(backup=0.10):
     """pode1이 넓은 구역(HALL)에서 길을 찾아 달리는 중."""
     world = Seeing(starts={NAME: "P-1", "pode2": "P-2", "pode3": "P-3"},
-                   params=replace(load_params(), plan_fail_backup_m=backup))
+                   params=replace(load_params(), plan_fail_backup_m=backup, agent_pose_fit=0.0))
     world.report()
     world.call("WORK", NAME)
     m = world.traffic._robots[NAME]

@@ -196,9 +196,9 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
         on_costmap(robot, lmap)
         self._pump()
 
-    # ---- agent_recovery(기본 끔): 운반 로봇의 local costmap 치명 칸(odom 틀)과 그때의 map -> odom (x, y, yaw) ----
+    # ---- agent_recovery · plan_fail_backup_m(기본 끔): 운반 로봇의 local costmap 치명 칸(odom 틀)과 그때의 map -> odom (x, y, yaw) ----
     def on_local_costmap(self, robot, res, ox, oy, width, height, runs, tf, age) -> None:
-        if not self.params.agent_recovery:
+        if not self.params.watches_pose:
             return
         self._input("on_local_costmap", robot, res, ox, oy, width, height, runs, tf, age)
         if self._robot_refused("local costmap", robot):

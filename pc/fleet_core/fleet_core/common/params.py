@@ -17,7 +17,7 @@ CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_h
 AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_call_cap",
               "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s", "agent_pose_fit",
               "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path",
-              "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot")
+              "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot", "agent_by_rule")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
@@ -321,6 +321,7 @@ class FleetParams:
     eta_profile: str = BASE_ETA_PROFILE
     # 운반 로봇의 길 찾기가 실패하면(NAV_ABORTED) 룰이 실패를 센 뒤, 같은 길을 다시 보내기 전에 이만큼(m) 곧게 물러난다
     # (plan_backup.py). 못 물러나면 지금처럼 기다렸다 보낸다. 0이면 끔(기본), 아니면 0.03 ~ 0.15(로봇의 backup_max_m)
+    # 보내기 전에 agent_pose_fit으로 위치를 본다(에이전트를 꺼도). 틀린 것을 못 고치면 POSE_LOST로 세고 격리까지 간다
     plan_fail_backup_m: float = 0.0
     # ---- 에이전트 복구(agent_watch.py, fleet_core/agent_recovery/). 기본 끔 ----
     # 켜면 막힌 운반 로봇(제자리 agent_still_s, 길 찾기 실패, 같은 실패 2번)을 LLM 에이전트가 맡아 도구 하나를 고르고,
@@ -352,6 +353,14 @@ class FleetParams:
     # 판단을 로봇에서 도는 에이전트(pode_agent)에 묻는 운반 로봇 이름들("pode1" · "pode1 pode2"). 빈 글이면 모두 관제 PC에서.
     # 로봇의 에이전트가 없거나 끊기면 PC 에이전트로 넘기지 않고 룰 복구가 이어받는다(agent_recovery/remote.py)
     agent_on_robot: str = ""
+    # 켜면(agent_recovery도 켜야 한다) 모델에 묻지 않고 정해 둔 움직임을 하나씩 검사해 되는 것을 고른다
+    # (agent_recovery/fixed_moves.py). 부르는 때 · 검사 · 확인 · 넘기기는 에이전트와 같다. API 키와 꾸러미가 필요 없다
+    agent_by_rule: bool = False
+
+    @property
+    def watches_pose(self) -> bool:
+        """운반 로봇의 local costmap을 받아 쓰는 기능이 켜졌는가: 에이전트 복구, 또는 위치를 보고 다시 보내는 물러나기."""
+        return self.agent_recovery or (self.plan_fail_backup_m > 0.0 and self.agent_pose_fit > 0.0)
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):
@@ -397,6 +406,8 @@ class FleetParams:
         if (isinstance(back, bool) or not isinstance(back, (int, float)) or not _finite(back)
                 or (back != 0 and not 0.03 <= back <= 0.15)):
             raise ValueError(f"plan_fail_backup_m must be 0 (off) or in [0.03, 0.15], got {back!r}")
+        if self.agent_by_rule is True and self.agent_recovery is not True:
+            raise ValueError("agent_by_rule needs agent_recovery: it only replaces who picks the move")
         late = self.clean_yield_eta_s
         if (isinstance(late, bool) or not isinstance(late, (int, float)) or not _finite(late)
                 or late < 0):

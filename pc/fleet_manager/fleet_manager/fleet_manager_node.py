@@ -360,11 +360,13 @@ class FleetManagerNode(Node):
                 self._relocalize[robot] = self.create_client(
                     Empty, name("request_nomotion_update", pode=robot), callback_group=inbox)
             # agent_recovery: 운반 로봇의 카메라 추적(사람 자리 · 속도, pode_vision track_node, 기본 꺼짐)
-            if params.agent_recovery and robot not in self._cleaners:
+            transport = robot not in self._cleaners
+            if params.agent_recovery and transport:
                 self.create_subscription(
                     String, name("vision_tracks", pode=robot),
                     partial(self._post, self._on_vision_tracks, robot), self._qos("vision_tracks"),
                     callback_group=inbox)
+            if params.watches_pose and transport:  # agent_recovery, 또는 위치를 보고 다시 보내는 물러나기(plan_fail_backup_m)
                 # 틀린 위치를 고칠 때 AMCL에 자세를 넣는다(contract 1.13, agent_pose_fit 0이면 열지 않는다)
                 if params.agent_pose_fit > 0.0:
                     self._initial_pose[robot] = self.create_publisher(

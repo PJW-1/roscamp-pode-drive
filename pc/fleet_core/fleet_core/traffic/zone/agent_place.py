@@ -27,8 +27,9 @@ from fleet_core.traffic.mission import POSE_LOST
 from .routes import _line
 
 PLACING = "placing"  # Episode.phase: 위치를 보는 중. 관제의 주행과 룰 복구는 손대지 않는다
-# 본 다음에 할 일: 묻기, 원래 길 보내기, 룰 복구로 넘기기, 맡기를 놓기(PAUSE 같은 때)
-ASK, GO, GIVE_UP, LET_GO = "ask", "go", "give_up", "let_go"
+# 본 다음에 할 일: 묻기, 원래 길 보내기, 룰 복구로 넘기기, 맡기를 놓기(PAUSE 같은 때), 물러난 로봇에 룰이 원래 길을
+# 다시 보내기(plan_backup.py. 에이전트를 꺼도 쓴다)
+ASK, GO, GIVE_UP, LET_GO, RESEND = "ask", "go", "give_up", "let_go", "resend"
 MAP_WAIT_S = 3.0  # 행동이 끝난 뒤에 만든 local costmap을 기다리는 상한
 SEARCH_S = 5.0  # 자세 찾기를 기다리는 상한(여러 로봇이 줄을 서도 넉넉하다)
 SETTLE_S = 5.0  # 보낸 자세를 로봇이 받아 보고하고 지도와 맞을 때까지
@@ -172,7 +173,9 @@ class AgentPlace:
     # ---- 본 다음 ----
     def _agent_placed(self, m, ep, now: float, trouble: str) -> None:
         c, ep.check = ep.check, None
-        if c.then == GIVE_UP:
+        if c.then == RESEND:
+            self._plan_backup_placed(m, ep, now, trouble)
+        elif c.then == GIVE_UP:
             self._agent_handoff(m, ep, now, C.TRIES, c.why)
         elif c.then == LET_GO or (m.goal is None and self._agent_barred(m)):
             self._agent_drop(m, ep, now, c.why or "the fleet sends no goals now")

@@ -188,7 +188,7 @@ clean_avoid_hold: false        # true면 다른 로봇 곁 near_m 경계 밖에�
 clean_avoid_sweep: false       # true면 비키기 다리의 앞 막힘 검사가 검사 자리 사이에 쓸린 몸까지 본다. clean_avoid가 켜져 있어야 한다. 기본 끔
 clean_private_leave: false     # true면 공유 구역이 아닌 지점(W · O 등)에서 멀어지는 청소 다리는 그 지점을 쥘 목록에서 뺀다
 clean_private_goal_m: 0        # 청소 로봇이 설 자리(줄 시작 · 끝, 비켜 설 자리)를 그런 지점에서 이 거리(m)보다 멀리 둔다. 0이면 끔, 아니면 clean_reach_m 이상
-plan_fail_backup_m: 0          # 길 찾기 실패(NAV_ABORTED) 뒤 같은 길을 다시 보내기 전에 이만큼(m) 곧게 물러난다. 0이면 끔(기본), 아니면 0.03 ~ 0.15
+plan_fail_backup_m: 0          # 길 찾기 실패(NAV_ABORTED) 뒤 같은 길을 다시 보내기 전에 이만큼(m) 곧게 물러나고 위치를 확인한다(agent_pose_fit). 0이면 끔(기본), 아니면 0.03 ~ 0.15
 # ---- 에이전트 복구(agent_recovery, 12-21). 기본 끔. 설명은 common/params.py와 traffic/zone/agent_watch.py ----
 agent_recovery: false          # true면 막힌 운반 로봇을 LLM 에이전트가 맡아 도구 하나(후진 · 이동 · 대기 · 비키기 · 위치 다시 잡기 · RL 탈출)를 고른다
 agent_still_s: 3.0             # 이만큼 제자리면 부른다(구역 대기 · 도킹 · 작업 · 양보 · 사람 앞은 뺀다)
@@ -211,3 +211,4 @@ agent_env_dir: ""              # .env를 찾을 폴더. 빈 글이면 관제를 
 agent_rl_policy: ""            # RL 탈출 정책. 빈 글이면 "쓸 수 없음"(기본). 로봇 escape_controller_id와 함께, 시뮬에서만 켠다
 agent_relocalize: true         # 위치 다시 잡기(AMCL nomotion update) 도구를 쓸 수 있다
 agent_on_robot: ""             # 판단을 자기 안의 에이전트(pode_agent)에 묻는 운반 로봇 이름들. 빈 글이면 모두 관제 PC에서
+agent_by_rule: false           # true면 모델에 묻지 않고 정해 둔 움직임을 하나씩 검사해 되는 것을 고른다(agent_recovery도 켜야 한다). 기본 끔

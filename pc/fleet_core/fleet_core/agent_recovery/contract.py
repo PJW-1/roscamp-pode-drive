@@ -49,6 +49,7 @@ BLOCKER_KINDS = ("object", "robot", "keepout", "person", "unknown", "none")
 FROM_LLM = "llm"  # 진짜 모델
 FROM_FAKE = "fake"  # 키가 없어 가짜 응답
 FROM_MEMORY = "memory"  # 두 판에서 성공한 방법을 LLM 없이 바로
+FROM_RULE = "rule"  # 정해 둔 움직임에서 고르는 규칙(fixed_moves.py, agent_by_rule)
 
 # ---- 넘김(룰 복구가 이어받는) 사유 ----
 TIMEOUT = "timeout"  # 시한(기본 7 s) 안에 답 없음
