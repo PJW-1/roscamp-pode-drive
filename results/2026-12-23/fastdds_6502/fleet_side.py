@@ -1,5 +1,6 @@
 """감시 시험의 관제 흉내: heartbeat를 내고, 로봇이 다시 뜨면 모드를 다시 알리고, 목표를 계속 준다.
-사건을 한 줄씩 적는다. CUT="시작 길이"면 그동안 heartbeat만 끊는다."""
+사건을 한 줄씩 적는다. CUT="시작 길이"면 그동안 heartbeat만 끊는다.
+GAP=<폴더>면 그 안에 cut이 생긴 때부터 link가 생길 때까지 끊는다."""
 import json, os, sys, threading, time
 sys.path[:0] = [os.environ["FSM_TEST"]]
 import rclpy
@@ -32,6 +33,8 @@ while True:
     time.sleep(0.05)
     now = time.monotonic() - t0
     p.beating = not (cut and cut[0] <= now < cut[0] + cut[1])
+    if "GAP" in os.environ and os.path.exists(os.environ["GAP"] + "/cut"):
+        p.beating = os.path.exists(os.environ["GAP"] + "/link")
     if p.beating != beating:
         beating = p.beating
         say(ev="heartbeat", on=beating)
