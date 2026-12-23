@@ -587,3 +587,34 @@ def test_an_unknown_or_repeated_goal_controller_stops(tmp_path):
         base.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
         with pytest.raises(ValueError, match="is already in"):
             _sim(base, tmp_path / f"y_{where}.yaml", goal_controller=A3G)
+
+
+# ---- after: 실물 NAV_PROGRESS_S · NAV_PLANNER를 운반 로봇에만 덮기(results/2026-12-23/closing_guard/gz/order) ----
+SMAC = {"plugin": "nav2_smac_planner::SmacPlanner2D", "tolerance": 0.05, "cost_travel_multiplier": 4.0}
+POSE = {"plugin": "nav2_controller::PoseProgressChecker", "movement_time_allowance": 3.0,
+        "required_movement_angle": 0.5}
+
+
+def test_after_replaces_the_planner_block_whole_and_lays_the_progress_checker_deep(tmp_path):
+    after = {"controller_server": {"ros__parameters": {"progress_checker": POSE}},
+             "planner_server": {"ros__parameters": {"GridBased": SMAC}}}
+    plain = yaml.safe_load(_sim(NAV, tmp_path / "a.yaml", goal_controller=A3G).read_text(encoding="utf-8"))
+    sim = yaml.safe_load(_sim(NAV, tmp_path / "b.yaml", goal_controller=A3G, after=after)
+                         .read_text(encoding="utf-8"))
+    # 계획기는 통째로(NavFn 키가 남지 않음), 진행 검사는 깊이(실물 with_progress처럼 반경 키는 남음)
+    assert sim["planner_server"]["ros__parameters"]["GridBased"] == SMAC
+    old = plain["controller_server"]["ros__parameters"]["progress_checker"]
+    assert sim["controller_server"]["ros__parameters"]["progress_checker"] == {**old, **POSE}
+    for data in (sim, plain):
+        del data["planner_server"]["ros__parameters"]["GridBased"]
+        del data["controller_server"]["ros__parameters"]["progress_checker"]
+    assert sim == plain
+
+
+def test_after_refuses_other_sections_and_blocks_that_are_not_there(tmp_path):
+    for bad, match in (({"amcl": {"ros__parameters": {"alpha1": 0.1}}}, "may only touch"),
+                       ({"planner_server": {"ros__parameters": {"Nope": SMAC}}}, "planner Nope"),
+                       ({"controller_server": {"ros__parameters": {"FollowPathNope": {"a": 1}}}},
+                        "FollowPathNope")):
+        with pytest.raises(ValueError, match=match):
+            _sim(NAV, tmp_path / "x.yaml", after=bad)
