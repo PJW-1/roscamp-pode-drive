@@ -10,19 +10,21 @@ import time
 from pathlib import Path
 
 import rclpy
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from nav2_msgs.action import FollowPath
 from nav2_msgs.srv import ClearEntireCostmap
 from nav_msgs.msg import Path as NavPath
 from rclpy.action import ActionClient
+from rclpy.qos import DurabilityPolicy, QoSProfile
 
 NB = Path(__file__).resolve().parents[3] / "tools" / "nav_bench"
 sys.path.insert(0, str(NB))
 import bench_node as bn  # noqa: E402
 import movers as mv  # noqa: E402
 
-LIMIT_S, SETTLE_S, TRIES = 10.0, 2.0, 3
+LIMIT_S, SETTLE_S, STOP_S, TRIES = 10.0, 2.0, 5.0, 3
 START_M, START_RAD = 0.01, math.radians(3.0)
+AMCL_M, AMCL_RAD = 0.03, math.radians(5.0)  # 위치 추정이 이보다 틀린 판은 세지 않는다
 
 
 # ---- 참 자세로 재는 것 ----
@@ -58,6 +60,19 @@ class Escape(bn.Bench):
         self.clear_map = self.create_client(ClearEntireCostmap, "/pode1/local_costmap/clear_entirely_local_costmap")
         from fleet_core.fleet_map import load_fleet_map
         self.judge = Judge(data["meta"], load_fleet_map("v7"))
+        self.amcl = None
+        self.create_subscription(PoseWithCovarianceStamped, "/pode1/amcl_pose", self.on_amcl,
+                                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+
+    def on_amcl(self, msg):
+        p = msg.pose.pose
+        self.amcl = [p.position.x, p.position.y, 2.0 * math.atan2(p.orientation.z, p.orientation.w)]
+
+    def amcl_off(self, at):
+        """(위치 m, 방향 rad) 차이. 추정이 안 왔으면 None."""
+        if self.amcl is None:
+            return None
+        return [math.dist(self.amcl[:2], at[:2]), abs(math.remainder(self.amcl[2] - at[2], math.tau))]
 
     def put_boxes(self, boxes):
         left = {s: [m.name for m in self.active if m.size[0] == s] for s in self.sizes}
@@ -65,7 +80,12 @@ class Escape(bn.Bench):
             self.poses[m.name] = self._park(i)
         for x, y, s in boxes:
             self.poses[left[s].pop()] = (x, y, 0.0)
-        self.push_poses()
+        for _ in range(TRIES):
+            before = self.pose_errors
+            self.push_poses()
+            if self.pose_errors == before:
+                return True
+        return False
 
     def put_robot(self, pose):
         self.cfg["start"] = {"x": pose[0], "y": pose[1], "yaw_deg": math.degrees(pose[2])}
@@ -90,18 +110,21 @@ class Escape(bn.Bench):
     def one(self, row, controller):
         self.put_boxes([])
         self.wait(0.3)
+        self.amcl = None
         placed = self.put_robot(row["pose"])
-        self.put_boxes(row["boxes"])
+        boxed = self.put_boxes(row["boxes"])
         self.wait(0.3)
         cleared = self.clear_map.call_async(ClearEntireCostmap.Request())  # 앞 자리에서 본 것이 남지 않게(MPPI 칸이 쓴다)
         self.wait(SETTLE_S)  # local costmap이 새 자리와 상자를 본다
         at = self.pose()
         clear0 = self.judge.clear(at, row["boxes"])
+        off = self.amcl_off(at)
         rec = {"row": row["row"], "kind": row["kind"], "controller": controller, "start": at, "clear0": clear0,
-               "wanted": row["pose"], "isaac": row["isaac"], "pose_errors": self.pose_errors, "status": "", "escape_s": None,
+               "wanted": row["pose"], "isaac": row["isaac"], "amcl_off": off, "status": "", "escape_s": None,
                "touch_s": None, "min_clear": clear0}
-        # 놓은 뒤 자리가 틀렸거나, 벌써 닿았거나, 벌써 빠져나온 자리는 세지 않는다
-        rec["void"] = ("costmap" if not cleared.done() else "" if placed and not self.start_off() and clear0 >= self.judge.graze
+        # 놓은 뒤 자리나 위치 추정이 틀렸거나, 상자를 못 놓았거나, 벌써 닿았거나, 벌써 빠져나온 자리는 세지 않는다
+        rec["void"] = ("boxes" if not boxed else "costmap" if not cleared.done()
+                       else "amcl" if off is None or off[0] > AMCL_M or off[1] > AMCL_RAD else "" if placed and not self.start_off() and clear0 >= self.judge.graze
                        and not self.judge.escaped(at, clear0) else "start")
         if not rec["void"]:
             self.drive(row, controller, rec)
@@ -114,7 +137,7 @@ class Escape(bn.Bench):
         if not self.follow.wait_for_server(timeout_sec=30.0):
             rec["void"] = "no server"
             return
-        t0 = self.now()
+        t0, wall0 = self.now(), time.monotonic()
         fut = self.follow.send_goal_async(goal)
         while rclpy.ok() and not fut.done():
             rclpy.spin_once(self, timeout_sec=0.02)
@@ -127,6 +150,8 @@ class Escape(bn.Bench):
             rclpy.spin_once(self, timeout_sec=0.02)
             truth = self.rec["truth"]
             for t, *pose in truth[seen:]:
+                if t - t0 > LIMIT_S:
+                    break
                 clear = self.judge.clear(pose, row["boxes"])
                 rec["min_clear"] = min(rec["min_clear"], clear)
                 if clear < self.judge.graze:
@@ -141,13 +166,16 @@ class Escape(bn.Bench):
         rec["status"] = bn.STATUS.get(done.result().status, "?") if done.done() else "RUNNING"
         if not done.done():
             stop = handle.cancel_goal_async()
-            while rclpy.ok() and not stop.done():
+            end = self.now() + STOP_S
+            while rclpy.ok() and not (stop.done() and done.done()) and self.now() < end:
                 rclpy.spin_once(self, timeout_sec=0.02)
+            if not done.done():  # 앞 목표가 아직 명령을 낼 수 있으면 다음 판을 믿을 수 없다
+                raise RuntimeError(f"{controller} did not stop in {STOP_S} s after the cancel")
         self.wait(0.5)  # 멈추는 동안 더 간 거리까지 본다
         log, self.rec = self.rec, None
         after = [self.judge.clear(p, row["boxes"]) for _, *p in log["truth"][seen:]]
         rec["min_clear_after"] = min(after, default=None)
-        rec["dt_s"], rec["t0"] = self.now() - t0, t0
+        rec["dt_s"], rec["wall_s"], rec["t0"] = self.now() - t0, time.monotonic() - wall0, t0
         rec["truth"], rec["cmd"] = [[round(v, 4) for v in p] for p in log["truth"]], [[round(v, 4) for v in p] for p in log["cmd"]]
 
 
@@ -174,10 +202,11 @@ def main():
             k = i % len(args.controllers)  # 자세마다 먼저 도는 쪽을 바꾼다
             for controller in args.controllers[k:] + args.controllers[:k]:
                 name = out / f"{row['kind']}_{row['row']}_{controller}.json"
-                if name.exists():
-                    continue
+                if name.exists() and not json.loads(name.read_text(encoding="utf-8"))["void"]:
+                    continue  # 무효 판은 이어 돌릴 때 다시 잰다
                 rec = node.one(row, controller)
-                name.write_text(json.dumps(rec), encoding="utf-8")
+                name.with_suffix(".tmp").write_text(json.dumps(rec), encoding="utf-8")
+                name.with_suffix(".tmp").replace(name)
                 node.get_logger().info(f"{name.stem}: void {rec['void'] or '-'} escape {rec['escape_s']} touch {rec['touch_s']} "
                                        f"{rec['status']}")
         print(f"{args.scenario}: {len(rows)} poses, rtf {(node.now() - first) / (time.monotonic() - wall):.3f}", flush=True)
