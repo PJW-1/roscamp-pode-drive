@@ -150,3 +150,5 @@ clean_nav2_avoid: false       # true면 clean_avoid의 돌아가는 다리를 �
 clean_trim_parked: false      # true면 clean_skip_parked가 줄을 통째로 넘기는 대신 주차한 운반 로봇의 겹침 거리 안에 드는 부분만 다음 바퀴의 빈틈으로 남기고 나머지를 닦는다. clean_skip_parked가 켜져 있어야 한다. 기본 끔
 clean_avoid_remember: false   # true면 clean_avoid가 건너뛴 구간을 바퀴 끝에 다시 보냈는데 물체(다른 로봇이 아닌 치명 칸)에 또 막혔을 때 그 구간을 기억하고, 다음 바퀴부터는 그 구간을 뺀 줄을 보낸다. 관제를 다시 띄우거나 reinstate하면 잊는다. clean_avoid가 켜져 있어야 한다. 기본 끔
 stand_kinds: [box_blue]  # RL 상품: Pode에 배차하지 않음(K-2)
+stand_enabled: false  # RL 운영(설계 4-1). 켜는 동안 바꾸지 않음
+stand_timeout_s: 360.0  # StandBox 결과 한도(RL-F7)
