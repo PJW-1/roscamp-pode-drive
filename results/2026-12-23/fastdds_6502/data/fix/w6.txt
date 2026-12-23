@@ -1,8 +1,8 @@
 w6_1 통과 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.5 s, 끔 +7.4 s
-w6_2 통과 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.5 s, 끔 +7.4 s
+w6_2 통과 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.4 s, 끔 +7.4 s
 w6_3 통과 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.5 s, 끔 +7.0 s
-w6_4 통과 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.5 s, 끔 +7.0 s
-w6_5 통과 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.5 s, 끔 +7.5 s
+w6_4 통과 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.5 s, 끔 +6.9 s
+w6_5 통과 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.5 s, 끔 +7.4 s
 통과 5/5
 w6_1 통과 | 멈추기 직전 속도 0.15 판정 5.14 s, 정지 확인 +1.5 s, 끔 +16.0 s, 관제에 다시 보임 +4.2 s, 다음 목표 완료 +12.7 s, 스레드 24, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
 w6_2 통과 | 멈추기 직전 속도 0.15 판정 5.09 s, 정지 확인 +1.5 s, 끔 +15.0 s, 관제에 다시 보임 +3.3 s, 다음 목표 완료 +5.7 s, 스레드 25, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
@@ -11,6 +11,6 @@ w6_4 통과 | 멈추기 직전 속도 0.15 판정 5.44 s, 정지 확인 +1.5 s, 
 w6_5 통과 | 멈추기 직전 속도 0.15 판정 5.42 s, 정지 확인 +1.5 s, 끔 +15.5 s, 관제에 다시 보임 +2.9 s, 다음 목표 완료 +4.5 s, 스레드 24, 자리 ['unregister_timer', 'removeWriterProxyData', 'announceParticipantState', 'assert_remote_participant_liveliness']
 통과 5/5
 고치기 전
-w6old_1 미달: 새 목표가 남은 채 끔, 이어진 뒤 목표가 없다는 새 답 0/3 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.5 s, 끔 +5.5 s
+w6old_1 미달: 새 목표가 남은 채 끔, 이어진 뒤 목표가 없다는 새 답 0/3 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.4 s, 끔 +5.4 s
 w6old_2 미달: 새 목표가 남은 채 끔, 이어진 뒤 목표가 없다는 새 답 0/3 | 끊은 시간 4.0 s, 이어진 뒤 새 목표가 끝난 때 +5.5 s, 끔 +5.5 s
 통과 0/2
