@@ -6,7 +6,8 @@ unset AMENT_PREFIX_PATH CMAKE_PREFIX_PATH COLCON_PREFIX_PATH PYTHONPATH LD_LIBRA
 export PATH=/usr/local/bin:/usr/bin:/bin PYTHONUNBUFFERED=1
 mkdir -p "$LOG" "$WS/src"; exec > >(tee "$LOG/all.txt") 2>&1
 bad() { echo "멈춤: $*"; exit 1; }
-on_robot() { ssh -n -o BatchMode=yes -o ConnectTimeout=5 "$ROBOT" "$@"; }
+# pode1 홈의 ~/nav2fleet_real은 다른 사람 것이다. 우리 묶음 폴더를 홈으로 삼는다(12-17 hosts.conf와 같은 폴더)
+on_robot() { ssh -n -o BatchMode=yes -o ConnectTimeout=5 "$ROBOT" "export HOME=\"\$HOME/ifp_1216\"; $*"; }
 sees() { [ "$(ROS_SUPER_CLIENT=TRUE ros2 topic info --no-daemon --spin-time 5 "/$R/$1" 2> /dev/null | sed -n 's/^Publisher count: //p')" -gt 0 ] 2> /dev/null; }
 ds= base= cam= vis=
 finish() {
@@ -35,6 +36,7 @@ echo "커밋 $(git -C "$SRC" log --oneline -1)"
 echo "== 2. 통신"
 ip -4 addr | grep -q " $PC/" || bad "이 PC의 주소가 $PC 가 아니다(관제 PC에서 한다)"
 on_robot true || bad "$ROBOT 에 ssh가 안 된다"
+on_robot '[ -f ~/nav2fleet_real/bringup_only.launch.py ]' || bad "$R 에 우리 묶음(~/ifp_1216/nav2fleet_real)이 없다"
 DS=$(ss -ulnH | grep -oE ':1181[12] ' | tr -d ': ' | sort -u)
 case $DS in
   11811|11812) ;;
