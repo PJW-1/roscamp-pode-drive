@@ -12,6 +12,9 @@
 
 이 숫자는 Codex 검토(973f1049a) 지적 다섯을 고친 뒤 다시 돌린 것이다(11절). 고치기 전은 139번 · 121.2 · 17.6 % · 6번이었다.
 
+고치기 후보(README 3.3절) A · B · A+B 비교와 고른 것(A, 규칙 1단계)은 12절, 1223_c3 확인(A도 (a) · (b) · (c) 불합격,
+정당한 멈춤 8 → 1)은 13절.
+
 ## 1. 한 것
 
 | 파일 | 내용 |
@@ -23,6 +26,9 @@
 | `summarize.py` | 판정과 표(`tables.md`, 아래 3절부터 그대로 옮김) |
 | `align_check.py` · `align_check.txt` | 스캔 stamp와 odom TF 시각이 맞는지 확인(기록만) |
 | `per_bag_drop_no_return/` · `tables_drop_no_return.md` · `replay_run_drop_no_return.log` | 반사실(기록만, 판정에 안 씀): 돌아오지 않은 레이를 점으로 넣지 않으면 |
+| `test_map_mask.py` · `compare_candidates.py` · `per_bag_A/` · `per_bag_B/` · `per_bag_AB/` · `tables_candidates.md` | README 3.3절 후보 A · B · A+B 비교와 고르기(12절) |
+| `per_bag_c3/` · `per_bag_c3_A/` · `tables_c3_confirm.md` | 1223_c3 확인(13절) |
+| `make_variant_fixture.py` · `fixtures/closing_cases_variants.json` · `test_variant_fixture.py` | C++ 이식용 같음 시험 자료(14절) |
 
 실행(WSL): bag은 저장소 밖 `~/cg_replay/`에 `git show origin/data/real-1217-3robot:<path>`로 꺼내고, 압축이 파일째(.mcap.zst)라
 metadata의 `compression_format: zstd` · `compression_mode: FILE` · 파일 이름 `.mcap.zst`로 고쳐 `SequentialCompressionReader`로
@@ -374,3 +380,169 @@ x > 0 이고 |y| ≤ 0.10 m(V2) · ≤ 0.08 m(V3)일 때만 센다(`CG_PATH_Y`, 
 
 바뀐 숫자(기준 판): 괜히 멈춤 139 → 137, 10분마다 121.2 → 119.5, 시간 17.6 % → 16.4 %, 괜히 비키기 후보 6 → 6, 정당한 멈춤 10 → 10.
 판정 (a) · (b) · (c) 불합격은 그대로다.
+
+## 12. 괜히 멈춤 고치기 후보 A · B · A+B 고르기 (README 3.3절, 1223_c3을 보기 전에 커밋)
+
+판 전 기준은 `../README.md` 3.3절(바꾸지 않음): A = 돌아오지 않은 빔을 "모름"으로, B = 지금 스캔의 레이 끝점이 지도 점유 칸
+0.05 m 안이면 그 스캔의 판정에서 뺌, A+B = 둘 다. 고르는 자료는 `1223_c1b` · `1223_c2c`만, 세는 법 · 정당함 · 까닭은 2절(11절
+고친 뒤) 그대로다. `1223_c3`은 이 절을 커밋한 뒤에 꺼낸다.
+
+### 12.1 구현
+
+- A: 이미 있던 반사실 `CG_DROP_NO_RETURN=1`(`ClosingGuard(keep_nan=True)` + 빔 표에서 돌아오지 않은 빔 = nan). 지금 스캔의 nan
+  레이는 `cur.rays < stop`이 거짓이라 걸리지 않고, 기준 스캔의 nan 레이는 `static_ranges`가 점을 만들지 않는다.
+- B: `closing_guard.ClosingGuard.add_scan(..., mask=None)`에 레이마다의 가림을 더했다. 가린 레이는 그 스캔의 `judge`에서
+  `near`가 거짓이 되고(나란히 min_rays 줄도 끊긴다), 쌓아 두는 레이(뒤 스캔의 기준)는 바꾸지 않는다. mask가 None이면 지금과
+  똑같다. 가림은 `replay_closing.map_mask`: 유한한 레이 k의 끝점(라이다 원점에서 base 기준 -180 + k 도, 걸린 점 · 까닭 계산과
+  같은 규칙)을 그 스캔 stamp의 map 자세(AMCL map → odom 직전 값 ∘ odom → base 보간)로 지도에 옮겨 `Grid.dist_at <= 0.05`면
+  가린다. 켜는 법 `CG_MAP_MASK_M=0.05`. map 자세가 없는 스캔(AMCL이 아직 없던 bag 시작)은 가리지 않는다(bag마다 10 ~ 50 스캔,
+  `per_bag_B/*.json`의 `mask_stat`). 기준 판(2.0 m로 채운 레이)도 유한하므로 가림 대상이지만 2.0 m는 0.26 m 안이 아니라 결과에
+  영향이 없다. 스캔마다 가려진 레이는 평균 약 300 / 360개다(작은 경기장이라 대부분 지도 벽 · 진열대에 닿음).
+- 시험 `test_map_mask.py`(5개): 가린 레이는 걸리지 않음(줄 절반만 가리면 남은 쪽으로 걸림), 가림은 쌓아 둔 레이를 바꾸지 않고
+  가린 스텝 말고는 걸림이 같음, mask None · 모두 거짓이면 `closing_cases.json` 네 장면의 기록된 판정과 같음, `map_mask`의 레이
+  방향 · 라이다 원점 · map 회전 · nan 레이, map 자세가 없으면 None. 같음 · 세기 시험과 함께 18 passed(14절 시험을 더한 지금 `pytest_parity.txt`는 20 passed).
+- 기준 판은 다시 돌려 `per_bag/`와 c1b · c2c 다섯 json이 한 글자도 다르지 않음을 확인했고(`variant` · `mask_stat` 새 칸 빼고),
+  A도 다시 돌려 `per_bag_drop_no_return/`와 같음을 확인했다. 결과: `per_bag_A/` · `per_bag_B/` · `per_bag_AB/`,
+  `tables_A.md` · `tables_B.md` · `tables_AB.md`(사건 목록), `replay_run_A.log` · `_B` · `_AB`, 비교 `compare_candidates.py` →
+  `tables_candidates.md`(아래에 그대로 옮김).
+
+```
+CG_DROP_NO_RETURN=1 python3 replay_closing.py <bags> <map> <out>/A 1223_c1b 1223_c2c
+CG_MAP_MASK_M=0.05 python3 replay_closing.py <bags> <map> <out>/B 1223_c1b 1223_c2c
+CG_DROP_NO_RETURN=1 CG_MAP_MASK_M=0.05 python3 replay_closing.py <bags> <map> <out>/AB 1223_c1b 1223_c2c
+python3 compare_candidates.py tables_candidates.md 1223_c1b,1223_c2c per_bag A=per_bag_A B=per_bag_B A+B=per_bag_AB
+```
+
+### 12.2 비교 (`tables_candidates.md`)
+
+자료: 1223_c1b, 1223_c2c. 기준 per_bag `per_bag`, 후보 A `per_bag_A`, B `per_bag_B`, A+B `per_bag_AB`
+
+| 판 | 전진 s | 괜히 멈춤 | (a) / 전진 10분 (바 1) | 괜히 멈춘 s | (b) 비율 (바 1 %) | (c) 괜히 비키기 후보 (바 0) | 정당한 멈춤 | 기준 정당한 멈춤 가운데 남음 |
+|---|---|---|---|---|---|---|---|---|
+| 기준(지금 규칙) | 688.1 | 137 | 119.5 **불합격** | 112.75 | 16.39 % **불합격** | 6 (후보 10) **불합격** | 10 | 10 / 10 |
+| A | 688.1 | 27 | 23.5 **불합격** | 18.99 | 2.76 % **불합격** | 6 (후보 10) **불합격** | 3 | 3 / 10 |
+| B | 688.1 | 21 | 18.3 **불합격** | 11.03 | 1.60 % **불합격** | 6 (후보 10) **불합격** | 2 | 2 / 10 |
+| A+B | 688.1 | 5 | 4.4 **불합격** | 1.98 | 0.29 % | 6 (후보 10) **불합격** | 2 | 2 / 10 |
+
+괜히 멈춤의 까닭(첫 걸림, 수 (멈춘 시간 s))
+
+| 판 | turn_in_place | wall_shelf | self_return | scan_gap | other |
+|---|---|---|---|---|---|
+| 기준(지금 규칙) | 36 (26.35) | 45 (47.11) | 0 (0.00) | 0 (0.00) | 56 (39.29) |
+| A | 15 (10.59) | 9 (6.31) | 0 (0.00) | 0 (0.00) | 3 (2.09) |
+| B | 5 (2.53) | 0 (0.00) | 0 (0.00) | 0 (0.00) | 16 (8.50) |
+| A+B | 3 (0.98) | 0 (0.00) | 0 (0.00) | 0 (0.00) | 2 (1.00) |
+
+기준 정당한 멈춤마다 남았나(O = 남음, x = 안 남음; 괄호는 겹친 후보 멈춤 수와 그 판정)
+
+| bag | 로봇 | t0 | 기준 이유 | A | B | A+B |
+|---|---|---|---|---|---|---|
+| 1223_c1b | pode1 | 207.01 | robot pode2 d=0.26 brg=16 closer=0.08 | O (1, t0 207.01 robot pode2 d=0.26 brg=16 closer=0.08) | O (1, t0 207.01 robot pode2 d=0.26 brg=16 closer=0.08) | O (1, t0 207.01 robot pode2 d=0.26 brg=16 closer=0.08) |
+| 1223_c1b | pode1 | 274.14 | robot pode2 d=0.40 brg=57 closer=0.14 | x (0) | x (0) | x (0) |
+| 1223_c1b | pode1 | 332.39 | robot pode2 d=0.19 brg=-39 closer=0.09 | O (1, t0 332.39 robot pode2 d=0.19 brg=-39 closer=0.09) | O (1, t0 332.39 robot pode2 d=0.19 brg=-39 closer=0.09) | O (1, t0 332.39 robot pode2 d=0.19 brg=-39 closer=0.09) |
+| 1223_c2c | pode1 | 467.14 | robot pode2 d=0.45 brg=36 closer=0.05 | x (1, t0 467.24 괜히) | x (0) | x (0) |
+| 1223_c2c | pode1 | 468.45 | robot pode2 d=0.41 brg=39 closer=0.07 | x (1, t0 467.24 괜히) | x (0) | x (0) |
+| 1223_c2c | pode1 | 469.23 | robot pode2 d=0.35 brg=50 closer=0.08 | x (0) | x (0) | x (0) |
+| 1223_c2c | pode2 | 287.58 | person d=0.26 | x (0) | x (1, t0 288.17 괜히) | x (0) |
+| 1223_c2c | pode2 | 474.7 | robot pode1 d=0.45 brg=-22 closer=0.11 | x (0) | x (1, t0 475.9 괜히) | x (0) |
+| 1223_c2c | pode2 | 559.83 | robot pode3 d=0.44 brg=43 closer=0.09 | O (1, t0 559.83 robot pode3 d=0.44 brg=43 closer=0.09) | x (0) | x (0) |
+| 1223_c2c | pode2 | 628.86 | robot pode3 d=0.36 brg=51 closer=0.10 | x (0) | x (0) | x (0) |
+
+고르는 규칙(3.3절 차례): 차례 A > A+B > B; 고른 것 **A**, 정한 단계 1(1단계 남은 수가 같은 후보: A)
+
+### 12.3 고른 것: **A** (3.3절 규칙 1단계에서 정함)
+
+- 1단계(기준 정당한 멈춤 10번 가운데 남은 수가 가장 많은 후보): A 3 · B 2 · A+B 2 → **A** 하나뿐이라 1단계에서 끝났다.
+  2 · 3단계(괜히 멈춤 수 · 시간)로 가면 A+B가 가장 좋지만(4.4번 / 10분, 0.29 %) 규칙 차례대로 A를 고른다.
+- 겹침은 JSON에 0.01 s로 반올림된 t0 · dur로 본다(Codex 지적). 기준 정당한 멈춤 구간 경계와 후보 멈춤 경계의 가장 가까운 차이가
+  c1b · c2c · c3 모든 비교에서 0.11 s라 반올림(최대 0.01 s)으로 판정이 바뀌는 경우는 없다. 세 단계가 모두 같으면 이제 "동률"로 적는다
+  (전에는 입력 순서로 골랐다. 이번 선택은 1단계 단독이라 영향 없음).
+- A의 판정: (a) 23.5번 / 10분(바 1) **불합격**, (b) 2.76 %(바 1 %) **불합격**, (c) 6번(바 0) **불합격**. 세 후보 모두 (a) · (c)
+  불합격이고, (b)는 A+B만 합격이다.
+- 정당한 멈춤 가운데 남은 것: A 3 / 10(c1b pode1 207.01 · 332.39, c2c pode2 559.83), B · A+B 2 / 10(207.01 · 332.39).
+  **사람 1번(c2c pode2 287.58)은 세 후보 모두 놓친다**(A · A+B는 겹치는 멈춤이 없고, B는 288.17에 멈추지만 정당으로 판정되지 않음).
+- 괜히 비키기 후보 6번은 세 후보 모두 그대로다: 기준 판과 같은 IDLE 장면들이다(2.5절).
+- 읽는 법(기록만, 고르는 데 쓰지 않음): 기준 정당한 멈춤 10번의 첫 걸림 map_dist(걸린 레이 점 가운데 지도에 가장 가까운 것)를
+  보면 8번(로봇 7 · 사람 1)이 0.05 m 이하(지도 벽 · 진열대 면에 닿은 레이가 있음)이고, 그 로봇 7번에서 덩이 동안 가장 가까운
+  다른 로봇 중심은 내 라이다에서 0.33 ~ 0.45 m였다(멈춤 거리 0.26 m보다 멂). 곧 이 7번은 2.2절 규칙으로는 정당이지만 걸린
+  레이 일부는 벽이었다. 다른 로봇이 0.26 m 안에
+  있던 두 번(207.01 0.227 m · 332.39 0.193 m, map_dist 0.35 · 0.17)은 세 후보 모두 남긴다. 사람 1번은 map_dist 0.05 m,
+  걸린 레이 0.155 ~ 0.199 m(진열대 옆에 선 사람으로 보이나 라이다만으로는 확인 못 함)라 B가 가리고, A에서는 1 s 전 빔이
+  돌아오지 않아(old_view no_return) 다가옴이 나오지 않는다.
+
+## 13. 확인: 1223_c3에서 기준과 고른 후보 A (README 3.3절, 12절 커밋 8f626be30 뒤에 꺼냄)
+
+- 자료: `origin/data/real-1217-3robot`(e67be398d)의 `robot/pode{1,2,3}/1223_c3/`(mcap.zst 두 조각 + metadata)와 `pc_bag_1223_c3/`.
+  Windows 쪽 `git cat-file blob`으로 꺼내 WSL `~/cg_rp2_bags/`에 놓고, c1b · c2c와 같이 metadata를 `compression_format: zstd` ·
+  `compression_mode: FILE` · 파일 이름 `.mcap.zst`로 고쳐 읽었다. `replay_closing.py` RUNS · PC와 `summarize.py` ORDER에
+  `1223_c3`을 더한 것 말고 코드는 12절 그대로다.
+- **세 로봇 모두 달렸다**: 전진 주행 pode1 118.4 s · pode2 224.1 s · pode3 137.0 s, 합 479.5 s(7.99분). bag 길이 1288 ~ 1374 s,
+  cmd_vel 5311 · 9774 · 7062개. 관제 bag의 사람 검출이 있다.
+- map fit(스캔 점 가운데 지도 점유 칸 0.05 m 안 비율)이 0.817 · 0.907 · 0.874로 c1b · c2c(0.939 ~ 0.992)보다 낮다. 지도에 없는
+  물체가 놓였거나 위치 추정이 덜 맞았을 수 있다(따로 확인하지 않음). B는 고르지 않았으므로 결과에 직접 쓰이지 않는다.
+- 결과: `per_bag_c3/` · `per_bag_c3_A/`, `tables_c3.md` · `tables_c3_A.md`, `replay_run_c3.log` · `replay_run_c3_A.log`,
+  비교 `tables_c3_confirm.md`(아래에 그대로 옮김).
+
+자료: 1223_c3. 기준 per_bag `per_bag_c3`, 후보 A `per_bag_c3_A`
+
+| 판 | 전진 s | 괜히 멈춤 | (a) / 전진 10분 (바 1) | 괜히 멈춘 s | (b) 비율 (바 1 %) | (c) 괜히 비키기 후보 (바 0) | 정당한 멈춤 | 기준 정당한 멈춤 가운데 남음 |
+|---|---|---|---|---|---|---|---|---|
+| 기준(지금 규칙) | 479.5 | 105 | 131.4 **불합격** | 75.65 | 15.78 % **불합격** | 30 (후보 44) **불합격** | 8 | 8 / 8 |
+| A | 479.5 | 32 | 40.0 **불합격** | 11.47 | 2.39 % **불합격** | 29 (후보 43) **불합격** | 1 | 1 / 8 |
+
+괜히 멈춤의 까닭(첫 걸림, 수 (멈춘 시간 s))
+
+| 판 | turn_in_place | wall_shelf | self_return | scan_gap | other |
+|---|---|---|---|---|---|
+| 기준(지금 규칙) | 25 (24.29) | 23 (17.24) | 0 (0.00) | 0 (0.00) | 57 (34.12) |
+| A | 8 (3.18) | 9 (3.42) | 0 (0.00) | 0 (0.00) | 15 (4.87) |
+
+기준 정당한 멈춤마다 남았나(O = 남음, x = 안 남음; 괄호는 겹친 후보 멈춤 수와 그 판정)
+
+| bag | 로봇 | t0 | 기준 이유 | A |
+|---|---|---|---|---|
+| 1223_c3 | pode2 | 656.48 | robot pode1 d=0.27 brg=42 closer=0.10 | x (0) |
+| 1223_c3 | pode2 | 657.17 | robot pode1 d=0.21 brg=53 closer=0.08 | O (1, t0 657.17 robot pode1 d=0.21 brg=53 closer=0.08) |
+| 1223_c3 | pode2 | 737.21 | robot pode1 d=0.42 brg=-17 closer=0.07 | x (1, t0 736.2 괜히) |
+| 1223_c3 | pode2 | 737.81 | robot pode1 d=0.37 brg=-32 closer=0.07 | x (0) |
+| 1223_c3 | pode2 | 739.6 | robot pode3 d=0.19 brg=-52 closer=0.08 | x (0) |
+| 1223_c3 | pode2 | 798.05 | robot pode3 d=0.45 brg=-10 closer=0.12 | x (0) |
+| 1223_c3 | pode2 | 799.05 | robot pode3 d=0.38 brg=-2 closer=0.11 | x (0) |
+| 1223_c3 | pode2 | 805.64 | robot pode1 d=0.40 brg=46 closer=0.08 | x (0) |
+
+고르는 규칙(3.3절 차례): 차례 A; 고른 것 **A**, 정한 단계 1(1단계 남은 수가 같은 후보: A)
+
+- 판정: 기준 (a) 131.4번 / 10분 · (b) 15.78 % · (c) 30번, A (a) 40.0번 / 10분 · (b) 2.39 % · (c) 29번. **둘 다 (a) · (b) · (c)
+  모두 불합격.** A는 괜히 멈춤을 105 → 32번으로 줄였으나 바(1번 / 10분)와 거리가 멀다.
+- 기준 정당한 멈춤 8번(모두 pode2, 다른 로봇 8, 사람 0) 가운데 **A에서 남은 것은 1번**(657.17, pode1이 53° 0.21 m에서 다가옴).
+  놓친 7번 가운데 739.6은 pode3 중심이 내 라이다에서 0.18 m(-62°)까지 들어온 때다. 737.21은 A가 736.2에 멈추지만 정당으로
+  판정되지 않는다. 기준 판의 이 8번은 첫 걸림 레이가 0.106 ~ 0.259 m, 1 s 전 빔이 그 자리 너머를 보았거나(saw_past 4) 가렸거나
+  (occluded 2) 보였고(seen 1) 돌아오지 않은 것은 1번(799.05)뿐이다.
+- 사람 검출로 정당이 된 것은 선 채 걸린 비키기 후보 8번(pode1 4 · pode2 2 · pode3 2)뿐이고 A에서도 8번 모두 남는다(A pode2
+  1332.2는 1332.29로 시작이 늦음). 사람 때문에 정당한 멈춤(전진 중)은 c3에 없다.
+- 결론: c1b · c2c에서 고른 A는 c3에서도 기준보다 괜히 멈춤이 적지만(10분마다 131.4 → 40.0) 바를 채우지 못하고, 정당한 멈춤을
+  거의 다 잃는다(8 → 1). README 3.3절대로 미달을 기록하고 A를 단계 3 · 4의 플러그인 기본값으로 쓴다(그 판정은 조정자 몫).
+
+## 14. C++ 이식용 같음 시험 자료 `fixtures/closing_cases_variants.json`
+
+- 만든 것: `make_variant_fixture.py`(c1b · c2c만, c3은 쓰지 않음). 장면마다 그 구간 첫 스캔부터 **새** `ClosingGuard`에 넣고,
+  스텝마다 `add_scan`이 받은 그대로(stamp, origin = 라이다 원점의 odom x · y, yaw = base yaw, 360 rays, mask)와 돌려준 hit를
+  쓴다(now = stamp). 레이는 돌아오지 않은 빔을 nan으로 만든 것(`CG_DROP_NO_RETURN=1`의 레이)이고, JSON에는 nan 대신 0.0 +
+  `nan_rays` 번호. `unknown_no_return: false` 장면은 guard가 그 nan을 지금 C++처럼 100 m로 바꾸고(capped), true 장면은 모름으로
+  둔다. 곧 false 장면은 재생 기준 판(nan 대신 2.0 m)과 같은 입력이 아니라 C++ 지금 판정의 nan 처리를 본다. mask는 후보 B 가림
+  (지도 점유 칸 0.05 m 안 끝점) 번호, 가림이 없는 장면은 빈 목록이고 guard에 None을 줬다. 파라미터는 모두 기본값.
+- 문턱 검사: stop_range ± 5e-5 m, closing_mps ± 2e-4 m/s, yaw ± 1e-6 rad로 바꿔 돌려도 hit가 바뀌는 스텝이 없다(`margin_flips: []`).
+- 장면(시각은 bag 첫 메시지부터 수신 시각)
+
+| 장면 | 구간 | unknown_no_return | 가림 | 스텝 | hit | 가림을 빼면 hit | 담은 것 |
+|---|---|---|---|---|---|---|---|
+| c1b_pode1_robot_wall_base | c1b pode1 205.5 ~ 211.6 s | false | 없음 | 61 | 17 | - | 기준 정당한 멈춤 207.01(pode2) + 벽 괜히 멈춤 210.4 |
+| c1b_pode1_robot_wall_A | 같음 | true | 없음 | 61 | 15 | - | 같은 구간, 후보 A |
+| c1b_pode1_robot_wall_AB | 같음 | true | 있음 | 61 | 8 | 15 | 로봇 멈춤(+1.5 ~ 2.5 s)은 남고 벽 멈춤(+4.9 ~ 5.5 s)은 가림이 없앰 |
+| c1b_pode2_wall_B | c1b pode2 478.0 ~ 481.0 s | false | 있음 | 30 | 0 | 12 | A의 벽 · 진열대 괜히 멈춤 479.4를 B가 없앰 |
+| c2c_pode2_person_B | c2c pode2 286.4 ~ 293.0 s | false | 있음 | 66 | 2 | 47 | 기준 사람 멈춤 287.58 구간, B는 대부분 가림 |
+
+- 시험 `test_variant_fixture.py`: 자료를 판정 사본에 다시 넣으면 모든 스텝 hit가 같음(nan 되돌림 · mask 바이트 포함), 모름 켬 ·
+  끔, 가림 있는 · 없는 장면, 모든 장면에 nan 레이, 가림 장면마다 가림을 빼면 hit가 늘어남. 모든 재생 시험 함께
+  `pytest_parity.txt` **20 passed**.
+- C++ 쪽: `add_scan(nan 되돌린 rays, origin[0], origin[1], yaw, stamp, stamp, &mask_bytes)`, 장면마다 새 guard, 스텝 0부터 견준다.

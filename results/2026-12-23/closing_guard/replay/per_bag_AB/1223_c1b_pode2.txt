@@ -1,0 +1,6 @@
+# 1223_c1b_pode2: scans 5565 (tf miss 35), hits 28, episodes 3, forward 124.8 s of 558.1 s (cmd_vel msgs 4922, odom moving 128.7 s)
+stops 0 (justified 0, unjustified 0, 0 s), dodge candidates 1 (unjustified 0), peers ['pode1'], persons True, map fit 0.992
+t0	dur	hits	stop	stop_s	dodge	stand	justified	dodge_justified	cause	bearings	ranges	v	w	cmd_v	state	peer	map_d	foot_d	max_gap	revealed	old_view	peer_in_cone	still
+246.92	0.99	7	0	0.0	0	0.0	-	-	other	[-59, -58]	[0.222, 0.221]	-0.054	-0.013	-0.05	MOVING	('pode1', 0.246, -52.7)	0.242	0.145	0.111	0.5	saw_past	1	[0.451, 0.581]
+248.01	0.3	1	0	0.0	0	0.0	-	-	other	[-43, -42, -41]	[0.251, 0.225, 0.23]	-0.049	0.013	-0.05	MOVING	('pode1', 0.35, -41.9)	0.255	0.145	0.111	1.0	saw_past	1	[0.708, 0.733, 0.743]
+369.6	2.4	20	0	0.0	1	2.4	-	robot pode1 d=0.27 brg=59 closer=0.09	turn_in_place	[59, 60]	[0.23, 0.231]	-0.001	1.044	0.0	MOVING	('pode1', 0.163, 33.9)	0.15	0.154	0.103	1.0	saw_past	1	[1.271, 1.266]
