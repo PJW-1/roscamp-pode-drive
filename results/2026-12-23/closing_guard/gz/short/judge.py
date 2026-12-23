@@ -99,8 +99,8 @@ def leg(rec, cfg, body, statics, log_lines):
     for t, x, y, yaw in truth:
         shape = mv.to_world(body, x, y, yaw)
         wall_s.append((t, min(mv.poly_dist(shape, r) for r in statics)))
-        if movers and track:
-            k = min(bisect_right(times, t), len(times) - 1)
+        k = bisect_right(times, t) - 1  # t 또는 그 앞의 마지막 사람 자세(뒤 자세를 미리 쓰지 않는다)
+        if movers and k >= 0:
             person_s.append((t, min(poly_circle(shape, tuple(pose[:2]), m.size[0])
                                     for m, pose in zip(movers, track[k][1:], strict=False))))
     hits = onsets(person_s, limit)
@@ -139,8 +139,9 @@ def verdicts(rows, cfg, repeats):
     out, sums = [], Counter()
     scenes = list(cfg["scenarios"])
     for sc in scenes:
-        by = {a: sorted((r for r in rows if r["scenario"] == sc and r["arm"] == a), key=lambda r: r["repeat"])
-              for a in ARM_NAMES}
+        by = {a: sorted((r for r in rows if r["scenario"] == sc and r["arm"] == a and not r.get("unmeasured")),
+                        key=lambda r: r["repeat"]) for a in ARM_NAMES}
+        skipped = [(r["arm"], r["repeat"], r["unmeasured"]) for r in rows if r["scenario"] == sc and r.get("unmeasured")]
         n = {a: len(by[a]) for a in ARM_NAMES}
         legs = {a: sum(r["person_hits"] > 0 for r in by[a]) for a in ARM_NAMES}
         fwd = {a: sum(r["person_fwd_hits"] > 0 for r in by[a]) for a in ARM_NAMES}
@@ -162,7 +163,7 @@ def verdicts(rows, cfg, repeats):
                 early[a] = first[0]
         times = {a: [r["time_s"] for r in by[a] if r["ok"]] for a in ARM_NAMES}
         med = {a: st.median(times[a]) if times[a] else None for a in ARM_NAMES}
-        out.append({"scenario": sc, "legs": n, "full": full, "person_contact_legs": legs,
+        out.append({"scenario": sc, "legs": n, "full": full, "unmeasured": skipped, "person_contact_legs": legs,
                     "person_fwd_contact_legs": fwd, "wall_contacts": wall, "arrive_fail": miss,
                     "dodge_touch_legs": touch, "verdict": v, "early_stop": early,
                     "median_time_s": med,
@@ -199,6 +200,9 @@ def main(argv=None):
             lines += log.read_text(encoding="utf-8", errors="replace").splitlines()
         row = leg(rec, cfg, body, statics, lines)
         row["arm"] = arm_of(cfg, rec["controller"])
+        # 잴 수 없는 판: 감싸개 칸인데 상태 글이 없음(빈 기록을 idle로 읽지 않게), 모형 자세 요청이 Gazebo에 안 들어감
+        row["unmeasured"] = ((["no closing_guard/state"] if row["arm"] in ("stop", "dodge") and not row["guard_msgs"] else [])
+                             + ([f"mover pose errors {rec.get('pose_errors')}"] if rec.get("pose_errors") else []))
         rows.append(row)
         print(" ".join(f"{k}={v}" for k, v in row.items()))
     scenes, total = verdicts(rows, cfg, cfg["repeats"])
@@ -206,6 +210,8 @@ def main(argv=None):
     for s in scenes:
         v = s["verdict"]
         print(f"== {s['scenario']} 판 수 {s['legs']}{'' if s['full'] else ' (판 부족: 판정 못 함)'}")
+        if s["unmeasured"]:
+            print(f"  잴 수 없어 뺀 판: {s['unmeasured']}")
         print(f"  (a) 진열대 · 벽 닿음 멈춤 {s['wall_contacts']['stop']} · 비키기 {s['wall_contacts']['dodge']}"
               f" (끔 {s['wall_contacts']['off']}): {yes(v['a'])}")
         f = s["person_fwd_contact_legs"]

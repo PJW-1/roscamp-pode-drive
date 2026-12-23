@@ -48,6 +48,7 @@ def read_bag(folder):
     types = {t.name: get_message(t.type) for t in reader.get_all_topics_and_types()}
     truth, plans = {r: [] for r in ROBOTS}, {r: [] for r in ROBOTS}
     guard, fsm = {r: [] for r in ROBOTS}, {r: [] for r in ROBOTS}  # 감싸개 상태 · pode_fsm RobotState(단계 4)
+    clock = []
     while reader.has_next():
         topic, raw, ns = reader.read_next()
         robot, _, kind = topic[1:].partition("/")
@@ -67,7 +68,9 @@ def read_bag(folder):
         else:
             p, q = msg.pose.pose.position, msg.pose.pose.orientation
             truth[robot].append((ns * 1e-9, p.x, p.y, 2.0 * math.atan2(q.z, q.w)))
-    read_bag.extra = guard, fsm  # 바탕 judge의 두 값 돌려주기를 그대로 두려고 함수에 붙인다
+            stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+            clock.append((ns * 1e-9, stamp))  # 수신 벽시계 -> Gazebo 시각(단계 4의 길이 기준은 sim 초)
+    read_bag.extra = guard, fsm, sorted(clock)  # 바탕 judge의 두 값 돌려주기를 그대로 두려고 함수에 붙인다
     return truth, plans
 
 
@@ -210,25 +213,53 @@ def arm_of(folder):
 
 
 def closing(folder, truth):
-    """README 2.4 (e) · (f)와 기록만 항목, 칸이 바라는 플러그인이 떴는지."""
-    guard, fsm = read_bag.extra
+    """README 2.4 (e) · (f)와 기록만 항목, 칸이 바라는 플러그인이 떴는지. 길이(15 s · 10 s · 20 s)는 sim 초로 잰다:
+    bag 수신 · 로그 벽시계를 참 자세 머리글 시각으로 옮긴다(gd.SimClock)."""
+    guard, fsm, pairs_ = read_bag.extra
+    sim = gd.SimClock(pairs_)
     progress, lines = gd.log_events(log_text(folder))
     arm, body = arm_of(folder), mt.footprint()
+    guard = {r: [(sim(t), s) for t, s in rows] for r, rows in guard.items()}
+    fsm = {r: [(sim(t), *rest) for t, *rest in rows] for r, rows in fsm.items()}
+    progress = {r: [sim(t) for t in ts] for r, ts in progress.items()}
+    track_sim = {r: [(sim(t), *rest) for t, *rest in rows] for r, rows in truth.items()}
     per = {r: {**gd.counts(guard[r]), "misjudged": gd.misjudged(guard[r], fsm[r], progress.get(r, [])),
                "log": lines.get(r, {}), "guard_msgs": len(guard[r]), "progress_failed": len(progress.get(r, []))}
            for r in ROBOTS}
-    block, meet = gd.pairs(truth, fsm)
+    block, meet = gd.pairs(track_sim, fsm)
     person = next((f for f in (folder / "person.csv", folder / "person.csv.gz") if f.exists()), None)  # 저장소 사본은 .gz
-    track = gd.person_track(person) if person else []
-    hits = {r: gd.person_hits(truth[r], track, body, mv.to_world, mv._inside, mv._seg_dist) for r in ROBOTS}
+    track, missed = gd.person_track(person) if person else ([], 0)
+    hits = {r: gd.person_hits(track_sim[r], track, body, mv.to_world, mv._inside, mv._seg_dist) for r in ROBOTS}
     live = folder / "live_params.txt"
     problems = gd.live_problems(live.read_text(encoding="utf-8") if live.exists() else "", arm)
+    if arm in ("stop", "dodge"):  # 감싸개 상태가 안 오면 (f) · 멈춤 셈을 잴 수 없다(빈 기록을 idle로 읽지 않게)
+        problems += [f"no closing_guard/state from {r}" for r in ROBOTS if not guard[r]]
+    if person and missed > 0.01 * max(1, len(track) + missed):
+        problems.append(f"person pose requests failed {missed} times")
     late = ("fsm_after_cap", "progress_after_cap")
     return {"arm": arm, "mutual_block": block, "face_meets": len(meet), "face_meet_list": meet,
             "stall_misjudged": sum(len(per[r]["misjudged"][k]) for r in ROBOTS for k in ("fsm", "progress")),
             "stall_after_cap": sum(len(per[r]["misjudged"][k]) for r in ROBOTS for k in late),
-            "person_track": bool(track), "person_contacts": {r: len(h) for r, h in hits.items()},
+            "person_track": bool(track), "person_pose_failed": missed,
+            "person_contacts": {r: len(h) for r, h in hits.items()},
             "person_contact_times": hits, "guard": per, "live_problems": problems}
+
+
+def contact_events(folder, truth, hits):
+    """접촉한 짝마다 닿기 시작한 횟수(판 전체 최솟값이 0 이하인 짝만 본다). 벽 · 상자는 20 ms, 로봇끼리는 5 ms 자세."""
+    body, statics, box = mt.footprint(), mt.arena_rects(), boxes(folder)
+    out = {}
+    for pair in hits:
+        a, b = pair.split(":")
+        if b in ROBOTS:
+            other = {p[0]: p for p in dense(truth[b], 0.005)}
+            series = [mv.poly_dist(mv.to_world(body, *p[1:]), mv.to_world(body, *other[p[0]][1:]))
+                      for p in dense(truth[a], 0.005) if p[0] in other and math.dist(p[1:3], other[p[0]][1:3]) <= 0.3]
+        else:
+            rects = statics if b == "walls" else [box[b]]
+            series = [min(mv.poly_dist(mv.to_world(body, *p[1:]), r) for r in rects) for p in dense(truth[a])]
+        out[pair] = sum(d <= 0.0 and (k == 0 or series[k - 1] > 0.0) for k, d in enumerate(series))
+    return out
 
 
 def closing_fails(cg):
@@ -250,6 +281,7 @@ def judge(folder):
         hits, alone = sorted(k for k, d in low.items() if d <= 0.0), isolated(folder)
         cg = closing(folder, truth)
         return {"valid": False, "why": why, "contacts": hits, "isolated": alone, **cg,
+                "contact_events": contact_events(folder, truth, hits),
                 "fails": ["접촉"] * bool(hits) + ["격리"] * bool(alone) + closing_fails(cg),
                 "min_cm": {k: round(d * 100, 1) for k, d in low.items() if math.isfinite(d)}}, []
     hole = unproven(folder, truth, [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", (folder / "place.txt").read_text(), re.M)],
@@ -296,6 +328,7 @@ def judge(folder):
     v["fails"] = [n for n, bad in (("접촉", v["contacts"]), ("출고", not v["all_shipped"]), ("격리", v["isolated"] != 0),
                                  ("위반", v["violations"] != []), ("모니터", not summary.get("pass")), ("청소 2바퀴", laps < LAPS)) if bad]
     v.update(cg)
+    v["contact_events"] = contact_events(folder, truth, v["contacts"])
     v["valid"] = not why  # cg를 본 뒤의 무효 까닭까지
     v["fails"] += closing_fails(cg)
     return v, rows

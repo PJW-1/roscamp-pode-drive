@@ -147,3 +147,15 @@ def test_the_judge_reads_a_batch_folder(tmp_path, capsys):
     out = json.loads((tmp_path / "v.json").read_text(encoding="utf-8"))
     assert out["legs"][0]["arm"] == "off" and out["pass"] is False
     assert "판 부족" in capsys.readouterr().out
+
+
+def test_a_wrapped_leg_without_guard_messages_is_left_out_as_unmeasured(tmp_path, capsys):
+    (tmp_path / "legs").mkdir()
+    (tmp_path / "cg_cross").mkdir()
+    rec = _rec(mo.ARMS["stop"], 0, *_drive())
+    (tmp_path / "legs" / "cg_cross_stop_0.json").write_text(json.dumps(rec), encoding="utf-8")
+    jd.main([str(tmp_path), "--json", str(tmp_path / "v.json")])
+    out = json.loads((tmp_path / "v.json").read_text(encoding="utf-8"))
+    assert out["legs"][0]["unmeasured"] == ["no closing_guard/state"]
+    scene = next(s for s in out["scenes"] if s["scenario"] == "cg_cross")
+    assert scene["legs"]["stop"] == 0 and scene["unmeasured"]

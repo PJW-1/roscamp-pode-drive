@@ -113,11 +113,53 @@ def test_arms_apply_readme_2_4_and_the_two_run_early_stop(tmp_path):
     s, v, bad = arms.table(arms.runs(tmp_path))
     assert v["stop"] == {"a": True, "b": True, "c": True, "d": False, "e": True, "f": False}
     assert v["dodge"]["a"] is False and v["dodge"]["e"] == "확인 못 함" and v["dodge"]["d"] is True
-    assert arms.early(arms.runs(tmp_path), "dodge") == ["접촉"] and arms.early(arms.runs(tmp_path), "off") == []
+    assert arms.early(arms.runs(tmp_path), "dodge") == ["접촉 pode1:walls"] and arms.early(arms.runs(tmp_path), "off") == []
     assert bad == []
+    other = tmp_path / "other"
+    other.mkdir()
+    for k in range(2):  # 바탕 판의 기준(모니터 · 청소 바퀴)만 같으면 조기 종료하지 않는다
+        _verdict(other, f"off{k}", "off", fails=["모니터", "청소 2바퀴", "격리"])
+    assert arms.early(arms.runs(other), "off") == ["격리"]
 
 
 def test_the_person_path_stays_clear_of_boxes_and_shelves():
     assert person.check() == 0
     assert (person.PERSON.size, person.PERSON.speed, person.PERSON.yield_m, person.PERSON.collide) == (
         (0.04, 0.25), 0.10, 0.0, False)
+
+
+def test_the_caps_count_from_the_start_of_a_chain_of_guard_spans_less_than_1_s_apart():
+    guard = [(t / 10, "stop") for t in range(0, 60)] + [(t / 10, "stop") for t in range(66, 200)]  # 6.0 ~ 6.6 s 끊김
+    fsm = [(0.0, "MOVING", "", "g"), (11.0, "RECOVERING", "", "g")]
+    out = gd.misjudged(guard, fsm, [])
+    assert out["fsm_after_cap"] == [11.0] and out["fsm"] == []  # 6.6 s에서 다시 세지 않는다
+
+
+def test_sim_clock_maps_the_wall_clock_onto_gazebo_time():
+    clock = gd.SimClock([(100.0, 10.0), (102.0, 11.8)])  # 실시간 비 0.9
+    assert clock(101.0) == pytest.approx(10.9) and clock(104.0) == pytest.approx(13.8)
+
+
+def test_person_rows_gazebo_did_not_take_are_left_out(tmp_path):
+    f = tmp_path / "person.csv"
+    f.write_text("sim_t,wall_t,x,y,ok\n1.0,5.0,1.139,0.6,1\n1.05,5.05,1.139,0.595,0\n", encoding="utf-8")
+    assert gd.person_track(f) == ([(1.0, 1.139, 0.6)], 1)
+    f.write_text("sim_t,wall_t,x,y\n1.0,5.0,1.139,0.6\n", encoding="utf-8")  # ok 칸 없는 옛 기록은 모두 받음
+    assert gd.person_track(f) == ([(1.0, 1.139, 0.6)], 0)
+
+
+def test_arms_keep_isolation_and_violations_apart_and_a_block_is_never_unconfirmed(tmp_path):
+    for k in range(3):
+        _verdict(tmp_path, f"off{k}", "off", isolated=int(k == 0))
+        _verdict(tmp_path, f"stop{k}", "stop", violations=["v"] * (k == 0), face_meets=0,
+                 mutual_block=[["pode1:pode2", 1.0, 16.0]] * (k == 1))
+        _verdict(tmp_path, f"dodge{k}", "dodge", contacts=["pode1:walls"], contact_events={"pode1:walls": 2})
+    s, v, _ = arms.table(arms.runs(tmp_path))
+    assert v["stop"]["b"] is False and v["stop"]["e"] is False
+    assert s["dodge"]["contacts"] == 6 and v["dodge"]["a"] is False
+
+
+def test_early_stop_needs_the_same_contact_pair(tmp_path):
+    _verdict(tmp_path, "s1", "stop", contacts=["pode1:walls"], fails=["접촉"])
+    _verdict(tmp_path, "s2", "stop", contacts=["pode1:pode2"], fails=["접촉"])
+    assert arms.early(arms.runs(tmp_path), "stop") == []

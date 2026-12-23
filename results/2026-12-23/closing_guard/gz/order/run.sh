@@ -55,7 +55,14 @@ mon=; per=; echo "launch $lau bag $bag" > pids.txt
 stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
                kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
 trap 'echo "signal: stopping"; stop_group "$per"; stop_group "$mon"; stop_group $lau; stop_group $bag; exit 130' INT TERM HUP
-python3 "$HERE/place.py" "$OUT" 90 > place.txt 2>&1 || { echo "no obstacles"; cat place.txt; stop_group $lau; stop_group $bag; exit 1; }
+# 상자를 놓는 동안(Gazebo가 뜨는 동안)에도 메모리 안전장치를 본다
+python3 "$HERE/place.py" "$OUT" 90 > place.txt 2>&1 7>&- 6>&- & pl=$!
+while kill -0 $pl 2>/dev/null; do
+  avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+  [ "$avail" -lt 1800 ] && { echo "end: MEMSTOP $avail MB while placing $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"; kill $pl; stop_group $lau; stop_group $bag; exit 4; }
+  sleep 1
+done
+wait $pl || { echo "no obstacles"; cat place.txt; stop_group $lau; stop_group $bag; exit 1; }
 setsid python3 "$HERE/person.py" "$OUT" 90 > person.log 2>&1 7>&- 6>&- & per=$!
 echo "person $per" >> pids.txt
 t0=$(date +%s); end=""; done_at=; limit=${CG_WALL_LIMIT_S:-2400}

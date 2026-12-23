@@ -2,7 +2,7 @@
 """주문 판의 사람 모형(README 2.4): 남쪽 진열대 틈을 쉬지 않고 오가는 반지름 0.04 m · 높이 0.25 m 원기둥, 0.10 m/s.
 로봇을 피하지 않고 충돌 모양이 없다(보이기만 해 로봇을 밀지 않는다, 라이다는 본다). 움직임은 Gazebo 시계(use_sim_time)를 따른다.
   person.py <판 폴더> [제한 초]   세계가 뜰 때까지 기다려 모형을 놓고, 끝날 때까지(SIGINT) 움직이며 <판 폴더>/person.csv에
-                                  sim 시각 · 벽시계 · x · y를 0.05 s마다 적는다(벽시계는 bag 수신 시각과 견줄 때 쓴다)
+                                  sim 시각 · 벽시계 · x · y · ok(Gazebo가 자세를 받았는지)를 0.05 s마다 적는다
   person.py --check               길이 경기장 안이고 진열대 · 판 자리 1 ~ 5의 상자와 겹치지 않는지, 가까운 구역 지점을 찍는다
 길과 위상은 tools/nav_bench(gz_demo.yaml person_n)과 같다: 북쪽 끝(통로 안)에서 출발해 남쪽 끝(아래 통로 위 가장자리)까지."""
 import math
@@ -76,7 +76,7 @@ def run(folder: Path, limit_s: float):
         time.sleep(1.0)
     print(f"spawned {PERSON.name} at {start[:2]} t {time.time():.3f}", flush=True)
     log = open(folder / "person.csv", "w", encoding="utf-8", newline="\n")
-    log.write("sim_t,wall_t,x,y\n")
+    log.write("sim_t,wall_t,x,y,ok\n")
     travelled, last, sent, misses = 0.0, None, None, 0
 
     def now():
@@ -100,7 +100,7 @@ def run(folder: Path, limit_s: float):
                 p.orientation.z, p.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
                 ok, rep = gz.request(f"/world/{WORLD}/set_pose_vector", msg, Pose_V, Boolean, 500)
                 misses += not (ok and rep.data)
-                log.write(f"{t:.3f},{time.time():.3f},{x:.4f},{y:.4f}\n")
+                log.write(f"{t:.3f},{time.time():.3f},{x:.4f},{y:.4f},{int(bool(ok and rep.data))}\n")
                 sent = t
     except KeyboardInterrupt:
         pass

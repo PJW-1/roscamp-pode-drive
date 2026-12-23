@@ -1,5 +1,5 @@
-"""단계 4(README 2.4) 판정에 더한 셈. judge.py가 부른다. 시각은 모두 bag 수신 시각(벽시계, 초)이고 controller_server 로그 ·
-person.csv의 벽시계와 같은 시계다(실시간 비 0.9 이상인 판만 유효하므로 15 s · 10 s · 20 s 같은 길이는 벽시계로 잰다).
+"""단계 4(README 2.4) 판정에 더한 셈. judge.py가 부른다. 시각은 모두 Gazebo 시각(sim 초)이다: bag 수신 · controller_server
+로그의 벽시계는 SimClock(참 자세 머리글 시각과 수신 시각의 짝)으로 옮기고, person.csv는 sim 시각 칸을 쓴다.
 - 감싸개 상태(closing_guard/state): 마지막 글이 STALE_S(0.5 s)보다 오래되면 idle(pode_fsm과 같은 규칙)
 - (e) 서로 막힘: 두 로봇이 1.0 m 안, 서로의 정면 ±60° 안, 둘 다 goal을 가진 채(RobotState.current_goal이 있고 state가
   MOVING · RECOVERING · BLOCKED · WAITING), 둘 다 서서(참 자세 속도 < 0.01 m/s) 15 s 넘게 함께
@@ -17,6 +17,26 @@ FRONT = math.radians(60.0)
 STEP = 0.1
 PROGRESS = re.compile(r"\[(\d+\.\d+)\] \[(pode\d)\.controller_server\]: .*Failed to make progress")
 CLOSING = re.compile(r"\[(\d+\.\d+)\] \[(pode\d)\.controller_server\]: (CLOSING_\w+)(.*)")
+
+
+# ---- 시계 ----
+class SimClock:
+    """(수신 벽시계, Gazebo 시각) 짝으로 벽시계를 sim 시각으로 옮긴다(앞뒤 짝 사이를 곧게 잇고, 끝 밖은 끝 짝에서 1:1)."""
+
+    def __init__(self, pairs):
+        self.pairs = sorted(pairs)
+        self.walls = [p[0] for p in self.pairs]
+
+    def __call__(self, wall):
+        if not self.pairs:
+            return wall
+        k = bisect_right(self.walls, wall)
+        if k == 0:
+            return self.pairs[0][1] - (self.pairs[0][0] - wall)
+        if k == len(self.pairs):
+            return self.pairs[-1][1] + (wall - self.pairs[-1][0])
+        (w0, s0), (w1, s1) = self.pairs[k - 1], self.pairs[k]
+        return s0 + (s1 - s0) * (wall - w0) / (w1 - w0) if w1 > w0 else s0
 
 
 # ---- 감싸개 상태 ----
@@ -75,11 +95,17 @@ def entries(fsm):
     return out
 
 
-def misjudged(guard, fsm, progress_times, fsm_cap=10.0, progress_cap=20.0):
+def misjudged(guard, fsm, progress_times, fsm_cap=10.0, progress_cap=20.0, join_s=1.0):
+    """상한은 감싸개 구간이 join_s(1 s, pode_fsm 정체 규칙 · 진행 검사 뒤 1 s 봐주기) 안으로 다시 이어진 사슬의 처음부터 잰다
+    (잠깐 idle이 끼어도 봐준 시간이 새로 시작되지 않게)."""
     spans = hold_spans(guard)
+    first, chain = [], None
+    for a, b, _ in spans:
+        chain = chain if chain is not None and a - first[-1][1] <= join_s else a
+        first.append((chain, b))
 
     def inside(t):
-        return next((a for a, b, _ in spans if a <= t <= b), None)
+        return next((first[k][0] for k, (a, b, _) in enumerate(spans) if a <= t <= b), None)
     out = {"fsm": [], "fsm_after_cap": [], "progress": [], "progress_after_cap": [], "progress_within_1s_after": []}
     for t, state, step in entries(fsm):
         a = inside(t)
@@ -174,19 +200,22 @@ def has_goal(fsm, t, stamps=None):
 
 # ---- 사람 ----
 def person_track(path):
-    """person.csv -> [(벽시계, x, y)]."""
+    """person.csv -> ([(sim 시각, x, y)], Gazebo가 받지 못한 자세 수). 받지 못한 줄(ok 0)은 빼서 그 자리에 있었다고 치지 않는다."""
     import gzip
-    out = []
+    out, missed = [], 0
     with (gzip.open(path, "rt", encoding="utf-8") if str(path).endswith(".gz") else open(path, encoding="utf-8")) as f:
-        next(f)
+        head = next(f).strip().split(",")
         for line in f:
-            _, wall, x, y = (float(v) for v in line.split(","))
-            out.append((wall, x, y))
-    return out
+            row = dict(zip(head, line.strip().split(","), strict=True))
+            if row.get("ok", "1") != "1":
+                missed += 1
+                continue
+            out.append((float(row["sim_t"]), float(row["x"]), float(row["y"])))
+    return out, missed
 
 
 def person_hits(track, person, body, to_world, inside, seg_dist, r=0.04, limit=0.005):
-    """몸 다각형과 사람 원 사이가 limit 이하로 들어간 시각들(벽시계)."""
+    """몸 다각형과 사람 원 사이가 limit 이하로 들어간 시각들(sim 시각, track · person이 같은 시계)."""
     times = [p[0] for p in person]
     out, below = [], False
     for t, x, y, yaw in track:
