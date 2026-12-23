@@ -241,6 +241,36 @@ def test_resending_the_nav_goal_without_moving_5_cm_keeps_the_episode():
     assert first == pytest.approx(8.1)
 
 
+def test_moving_5_cm_from_the_episode_start_after_a_resend_is_real_progress():
+    fsm = ready(closing_guard_excuse_s=2.0)
+    drive(fsm)
+    stand(fsm, 5.1, 6.6, guard=between(5.1, 6.6))  # 1.5 s 씀
+    fsm._goals.send(fsm._active, 6.7, (STOP[0] + 0.04, 0.30, 0.0))  # 4 cm 자리에서 다시 보냄
+    here = (STOP[0] + 0.06, 0.30, 0.0)  # 구간 시작에서 6 cm, 다시 보낸 기준 자리에서는 2 cm
+    fsm.see_guard(6.8, "idle")
+    fsm.heartbeat(6.8)
+    fsm.tick(6.8, here, DRIVING, no_obstacle)
+    _, first = stand(fsm, 6.9, 9.5, guard=between(6.9, 9.5), pose=here)
+    assert first is None  # 새 구간이라 다시 2 s까지 봐준다(이어 세면 8.2 s쯤 양보)
+
+
+def test_a_nav_goal_not_sent_yet_counts_the_move_from_where_its_episode_opened():
+    fsm = ready(closing_guard_excuse_s=2.0)
+    drive(fsm)
+    g = fsm._active
+    g.anchor = None  # 아직 보내지 않은 goal(앞 주행의 끝을 기다리는 동안)
+    fsm._guard_goal = None  # 이 goal의 구간을 지금 연다
+    a, b, t = (STOP[0], 0.30, 0.0), (STOP[0] + 0.06, 0.30, 0.0), 6.0
+    for _ in range(15):  # A에서 1.5 s 막힘
+        fsm.see_guard(t, "stop")
+        fsm._guard_excuse(t, g, a)
+        t = round(t + 0.1, 6)
+    fsm._goals.send(g, t, b)  # 6 cm 옮긴 B에서 처음 보낸다
+    fsm.see_guard(t, "stop")
+    fsm._guard_excuse(t, g, b)
+    assert fsm._guard_used < 0.2  # A에서 연 구간은 끝나고 B에서 새로 센다
+
+
 def test_the_guard_does_not_stretch_the_turn_window():
     fsm = ready()
     drive(fsm)

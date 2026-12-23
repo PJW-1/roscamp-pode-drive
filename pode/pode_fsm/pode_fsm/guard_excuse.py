@@ -17,7 +17,7 @@ class GuardExcuse:
         self._guard_at = -math.inf
         self._guard_prev: float | None = None  # 지난 tick 시각
         self._guard_goal = None  # 지금 정체 구간의 goal
-        self._guard_mark = None  # 그 구간을 연 때의 진행(Move는 s, Nav2 목표는 NavGoals의 기준 자리)
+        self._guard_mark = None  # 그 구간을 연 때의 진행(Move는 s, Nav2 목표는 로봇 자리)
         self._guard_used = 0.0  # 그 구간에서 봐준 시간
         self._guard_limited = False
         self._guard_since: float | None = None  # 지금 봐주기를 시작한 때
@@ -41,18 +41,16 @@ class GuardExcuse:
             self._guard_end(now)
             self._guard_goal = None
             return
-        # 진짜 진행: 고정 경로는 길을 따라 nav_progress_m 더 감, Nav2 목표는 구간을 연 자리에서 nav_progress_m(5 cm)
-        # 넘게 옮겨 감. 기준 자리의 값만 보면 goal을 다시 보낼 때(NavGoals.send가 지금 자리로 다시 잡음)도 진행이 된다
+        # 진짜 진행: 고정 경로는 길을 따라 nav_progress_m 더 감, Nav2 목표는 구간을 연 자리에서 로봇이 nav_progress_m
+        # (5 cm) 넘게 옮겨 감. NavGoals의 기준 자리(anchor)는 goal을 다시 보낼 때 지금 자리로 다시 잡히고 보내기 전에는
+        # 없어서 쓰지 않는다
         same = self._guard_goal is g
         if isinstance(g, Move):
             mark = g.s
             moved = same and mark >= self._guard_mark + self.p.nav_progress_m
         else:
-            mark = g.anchor
-            if same and self._guard_mark is None:
-                self._guard_mark = mark  # 자리 없이 보낸 goal: 처음 자리를 받으면 기준만 잡고 구간은 잇는다
-            moved = (same and mark is not None and self._guard_mark is not None
-                     and math.dist(mark, self._guard_mark) >= self.p.nav_progress_m)
+            mark = (float(pose[0]), float(pose[1]))
+            moved = same and math.dist(mark, self._guard_mark) >= self.p.nav_progress_m
         if not same or moved:
             self._guard_goal, self._guard_mark = g, mark
             self._guard_used, self._guard_limited = 0.0, False
