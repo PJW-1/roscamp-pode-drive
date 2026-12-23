@@ -2,6 +2,13 @@
 
 새 항목은 위에 추가합니다. 형식: `## 날짜` 아래에 `- 문서 버전: 바뀐 내용`.
 
+## 2026-12-22
+
+- 인터페이스 명세 v0.28 · contract 1.11: RL 상품(`box_blue`) StandBox 적재(설계 6판, PR #96). `StandBox.action` 다시 씀(goal `kind`, 사유 상수 10개, result `box_at` · `home_pending`, 단계 6개), 새 토픽 `/arm_ship/stand_state`(`ArmState` 재사용), 새 관리 명령 `/fleet/rl_basket_ready`(`RobotCommand`), `stand_box`를 가짜 시스템에도 엶(가짜 출고 팔 `stand_box_enabled`). 명세 3.1에 PR #97이 요청한 고객 상태 말 "RL 상품 준비 중" · `rl_pickup` · 재고 줄 `handling`(병합 때 적용). 그림(인터페이스 명세 그림 · IFP 다이어그램)은 아직 고치지 않음
+- (판 번호) 설계 6판과 PR #97은 이 판을 "명세 v0.27"로 불렀으나, v0.27은 2026-12-21 #98이 먼저 씀
+- 설계 6판(`reports/스프린트_7회차/설계_RL상품_StandBox_적재_2026-12-19.md`, #96 병합): 구현과 맞춤. 명세 판 번호 v0.27 → v0.28, 5-4 `stand_state.lock`을 "Pi 잠금 확인"에서 관제 락 값으로(Pi 잠금 충돌은 `detail = ARM_IN_USE`), `IDLE` 기준에 `/system/mode` 받음 · 락 잠김, `detail` 12개. 설계와 달라진 점 표 12-1(D-1 ~ D-9) 더함. 백엔드 요청서 두 개의 판 번호도 v0.28로
+- launch: `fakes.launch.py` · `pc.launch.py`에 `fake_stand_box`(기본 true). false면 가짜 출고 팔이 `stand_box` · `stand_state`를 열지 않음(RL 운영, 실물 세우기 노드와 함께)
+
 ## 2026-12-21
 
 12-08 개정(PR #40) 뒤 `dev`에 들어온 contract 1.7 ~ 1.10, 6회차 C-01, 7회차 구현을 그림에 반영 (TT-176). 기준은 `dev` `96ad366`, contract 1.10, 인터페이스 명세 v0.26. 열린 PR #97(RL 상품, contract 1.11)은 넣지 않음. 그림은 구현 · contract 기준이고, 명세 본문과 어긋나는 곳은 아래 "후속"에 적음.
