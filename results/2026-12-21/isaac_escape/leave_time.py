@@ -14,7 +14,7 @@ MIN_WAIT_S, GO_M, FIRST_S = 0.5, 0.16, 3.0
 def leave(d: str) -> dict:
     ep, ro = np.load(os.path.join(d, "episodes.npz")), np.load(os.path.join(d, "rollouts.npz"))
     keys, kinds = [str(x) for x in ep["keys"]], [str(x) for x in ep["hit_kinds"]]
-    row = {int(e): i for i, e in enumerate(ep["env"])}
+    row = {int(e): i for i, e in reversed(list(enumerate(ep["env"])))}  # env 마다 첫 판
     dt, hold, done, v, xy = float(ro["dt"]), ro["blocked"], ro["done"], ro["cmd"][..., 0], ro["pose"][..., :2]
     out = {k: {"n": 0, "never": 0, "go_s": [], "v": []} for k in ("success", "person")}
     for e in range(hold.shape[1]):
@@ -37,10 +37,15 @@ def leave(d: str) -> dict:
     return out
 
 
+def show(d: str) -> None:
+    for k, r in leave(d).items():
+        if r["n"]:
+            go = np.round(np.percentile(r["go_s"], [10, 50, 90]), 2) if r["go_s"] else "-"
+            v = f"{np.median(r['v']):.3f}" if r["v"] else "-"
+            print(f"{os.path.basename(os.path.normpath(d))} {k}: n {r['n']}, {GO_M} m after the last hold p10/50/90 {go} s, never "
+                  f"{r['never']}, mean commanded v in the first {FIRST_S:.0f} s (or until the end) median {v} m/s")
+
+
 if __name__ == "__main__":
     for d in sys.argv[1:]:
-        for k, r in leave(d).items():
-            if r["go_s"]:
-                print(f"{os.path.basename(os.path.normpath(d))} {k}: n {r['n']}, {GO_M} m after the last hold p10/50/90 "
-                      f"{np.round(np.percentile(r['go_s'], [10, 50, 90]), 2)} s, never {r['never']}, mean commanded v in "
-                      f"the first {FIRST_S:.0f} s (or until the end) median {np.median(r['v']):.3f} m/s")
+        show(d)
