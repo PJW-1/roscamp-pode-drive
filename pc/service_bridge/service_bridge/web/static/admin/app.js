@@ -14,7 +14,7 @@ import { initialState, applyMessage, columns, robotCards, centralBadge,
   applyRole, modeButtons, systemModeRequest, applySystemModeReply, cancelRequest, applyCancelReply, switchView, testBanner,
   abortRowsVisible, abortPayload, abortResultText, abortKey, abortPlaced,
   testMenuVisible, testRows, forceConfirm, forcePayload, chargeEndPayload, chargeEndConfirm, testResultText, testKey, testBusy,
-  estopPanel, startRelease, estopReleaseRequest, releaseResultText, startEstopPress, finishEstopPress, estopPressView, runModeNote, ESTOP_KEY } from "./state.js";
+  estopPanel, estopNoticeText, startRelease, estopReleaseRequest, releaseResultText, startEstopPress, finishEstopPress, estopPressView, runModeNote, ESTOP_KEY } from "./state.js";
 
 const $ = (id) => document.getElementById(id);
 function h(tag, cls, text) {
@@ -1203,15 +1203,19 @@ function renderEstopHeader() {
   const rel = releaseResultText(s);
   $("estop-release-msg").hidden = rel === null;
   $("estop-release-msg").textContent = rel || "";
-  $("estop-notice").hidden = !s.estopNotice;
-  $("estop-notice").textContent = s.estopNotice ? ESTOP_TEXT.released : "";
+  const notice = estopNoticeText(s);
+  $("estop-notice").hidden = !notice;
+  $("estop-notice").textContent = notice || "";
 }
 
 function renderEstop() {
   const p = estopPanel(s);
   $("estop-box").hidden = p === null;
   if (!p) return;
+  $("estop-box").className = "kind-" + p.kind;
   $("estop-head").textContent = p.head;
+  $("estop-device").hidden = !p.device;
+  $("estop-device").textContent = p.device || "";
   $("estop-robots").replaceChildren(...p.robots.map(r => {
     const li = h("li", r.tone, [r.robotId, r.text, r.lock].filter(Boolean).join(" · "));
     if (r.note) li.append(h("div", "r-sub", r.note));
@@ -1219,7 +1223,7 @@ function renderEstop() {
   }));
   $("estop-robots-note").textContent = p.robotsNote;
   syncTrips($("estop-trips"), p.trips);
-  $("estop-release").textContent = ESTOP_TEXT.releaseLabel;
+  $("estop-release").textContent = p.release.label || ESTOP_TEXT.releaseLabel;
   $("estop-release").disabled = !p.release.enabled || accountId === null;
   $("estop-release-note").textContent = p.release.note || "";
 }
