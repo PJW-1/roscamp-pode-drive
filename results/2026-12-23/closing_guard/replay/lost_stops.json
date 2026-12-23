@@ -4,6 +4,10 @@
   "robot": "pode1",
   "t0": 274.14,
   "why": "robot pode2 d=0.40 brg=57 closer=0.14",
+  "event_hits": 11,
+  "event_hits_all_stand_in": 11,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    26,
    27,
@@ -190,7 +194,7 @@
    "d_1s": 0.538,
    "brg": 56.6,
    "closing_mps": 0.141,
-   "peer_only_mps": 0.054,
+   "peer_speed_mps": 0.084,
    "body_nan": 0.04,
    "body_returned": 0.0
   },
@@ -201,6 +205,10 @@
   "robot": "pode1",
   "t0": 467.14,
   "why": "robot pode2 d=0.45 brg=36 closer=0.05",
+  "event_hits": 10,
+  "event_hits_all_stand_in": 2,
+  "event_hits_with_A_near": 8,
+  "persons": null,
   "caught": [
    35,
    36,
@@ -271,9 +279,9 @@
    "d_1s": 0.507,
    "brg": 40.3,
    "closing_mps": 0.009,
-   "peer_only_mps": -0.046,
+   "peer_speed_mps": 0.051,
    "body_nan": 0.12,
-   "body_returned": 0.04
+   "body_returned": 0.0
   },
   "check": "hits base 255 (json 255), A 137 (json 137)"
  },
@@ -282,6 +290,10 @@
   "robot": "pode1",
   "t0": 468.45,
   "why": "robot pode2 d=0.41 brg=39 closer=0.07",
+  "event_hits": 3,
+  "event_hits_all_stand_in": 3,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    24,
    25,
@@ -382,7 +394,7 @@
    "d_1s": 0.485,
    "brg": 39.1,
    "closing_mps": 0.073,
-   "peer_only_mps": -0.021,
+   "peer_speed_mps": 0.021,
    "body_nan": 0.05,
    "body_returned": 0.0
   },
@@ -393,6 +405,10 @@
   "robot": "pode1",
   "t0": 469.23,
   "why": "robot pode2 d=0.35 brg=50 closer=0.08",
+  "event_hits": 3,
+  "event_hits_all_stand_in": 3,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    -27,
    -26,
@@ -454,7 +470,7 @@
    "d_1s": 0.43,
    "brg": 49.8,
    "closing_mps": 0.084,
-   "peer_only_mps": -0.006,
+   "peer_speed_mps": 0.007,
    "body_nan": 0.03,
    "body_returned": 0.0
   },
@@ -465,6 +481,251 @@
   "robot": "pode2",
   "t0": 287.58,
   "why": "person d=0.26",
+  "event_hits": 45,
+  "event_hits_all_stand_in": 45,
+  "event_hits_with_A_near": 0,
+  "persons": [
+   {
+    "t": 288.37,
+    "base": [
+     0.308,
+     -0.134
+    ],
+    "brg": -22.4,
+    "d_lidar": 0.352,
+    "map": [
+     1.336,
+     0.504
+    ],
+    "nearest_hit_t": 288.47,
+    "nearest_hit_rays": [
+     23,
+     24,
+     25,
+     27,
+     28,
+     29,
+     30,
+     31,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
+    ],
+    "nearest_hit_r": [
+     0.188,
+     0.175,
+     0.164,
+     0.153,
+     0.149,
+     0.145,
+     0.147,
+     0.146,
+     0.087,
+     0.086,
+     0.086,
+     0.084,
+     0.084,
+     0.084
+    ]
+   },
+   {
+    "t": 288.37,
+    "base": [
+     0.308,
+     -0.134
+    ],
+    "brg": -22.4,
+    "d_lidar": 0.352,
+    "map": [
+     1.336,
+     0.504
+    ],
+    "nearest_hit_t": 288.47,
+    "nearest_hit_rays": [
+     23,
+     24,
+     25,
+     27,
+     28,
+     29,
+     30,
+     31,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
+    ],
+    "nearest_hit_r": [
+     0.188,
+     0.175,
+     0.164,
+     0.153,
+     0.149,
+     0.145,
+     0.147,
+     0.146,
+     0.087,
+     0.086,
+     0.086,
+     0.084,
+     0.084,
+     0.084
+    ]
+   },
+   {
+    "t": 288.37,
+    "base": [
+     0.798,
+     -0.199
+    ],
+    "brg": -13.7,
+    "d_lidar": 0.84,
+    "map": [
+     1.824,
+     0.42
+    ],
+    "nearest_hit_t": 288.47,
+    "nearest_hit_rays": [
+     23,
+     24,
+     25,
+     27,
+     28,
+     29,
+     30,
+     31,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
+    ],
+    "nearest_hit_r": [
+     0.188,
+     0.175,
+     0.164,
+     0.153,
+     0.149,
+     0.145,
+     0.147,
+     0.146,
+     0.087,
+     0.086,
+     0.086,
+     0.084,
+     0.084,
+     0.084
+    ]
+   },
+   {
+    "t": 288.37,
+    "base": [
+     0.798,
+     -0.199
+    ],
+    "brg": -13.7,
+    "d_lidar": 0.84,
+    "map": [
+     1.824,
+     0.42
+    ],
+    "nearest_hit_t": 288.47,
+    "nearest_hit_rays": [
+     23,
+     24,
+     25,
+     27,
+     28,
+     29,
+     30,
+     31,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
+    ],
+    "nearest_hit_r": [
+     0.188,
+     0.175,
+     0.164,
+     0.153,
+     0.149,
+     0.145,
+     0.147,
+     0.146,
+     0.087,
+     0.086,
+     0.086,
+     0.084,
+     0.084,
+     0.084
+    ]
+   },
+   {
+    "t": 288.57,
+    "base": [
+     0.287,
+     -0.125
+    ],
+    "brg": -22.3,
+    "d_lidar": 0.329,
+    "map": [
+     1.333,
+     0.502
+    ],
+    "nearest_hit_t": 288.67,
+    "nearest_hit_rays": [
+     30,
+     31,
+     32,
+     35,
+     36
+    ],
+    "nearest_hit_r": [
+     0.149,
+     0.143,
+     0.137,
+     0.131,
+     0.131
+    ]
+   },
+   {
+    "t": 288.57,
+    "base": [
+     0.941,
+     -0.279
+    ],
+    "brg": -16.2,
+    "d_lidar": 0.998,
+    "map": [
+     1.974,
+     0.298
+    ],
+    "nearest_hit_t": 288.67,
+    "nearest_hit_rays": [
+     30,
+     31,
+     32,
+     35,
+     36
+    ],
+    "nearest_hit_r": [
+     0.149,
+     0.143,
+     0.137,
+     0.131,
+     0.131
+    ]
+   }
+  ],
   "caught": [
    20,
    21,
@@ -543,6 +804,10 @@
   "robot": "pode2",
   "t0": 474.7,
   "why": "robot pode1 d=0.45 brg=-22 closer=0.11",
+  "event_hits": 32,
+  "event_hits_all_stand_in": 31,
+  "event_hits_with_A_near": 3,
+  "persons": null,
   "caught": [
    19,
    20,
@@ -630,9 +895,9 @@
    "d_1s": 0.919,
    "brg": -14.1,
    "closing_mps": 0.115,
-   "peer_only_mps": -0.002,
+   "peer_speed_mps": 0.002,
    "body_nan": 0.16,
-   "body_returned": 0.27
+   "body_returned": 0.18
   },
   "check": "hits base 308 (json 308), A 74 (json 74)"
  },
@@ -641,6 +906,10 @@
   "robot": "pode2",
   "t0": 628.86,
   "why": "robot pode3 d=0.36 brg=51 closer=0.10",
+  "event_hits": 1,
+  "event_hits_all_stand_in": 1,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    45,
    46
@@ -684,9 +953,9 @@
    "d_1s": 0.454,
    "brg": 51.1,
    "closing_mps": 0.096,
-   "peer_only_mps": 0.015,
+   "peer_speed_mps": 0.024,
    "body_nan": 0.1,
-   "body_returned": 0.03
+   "body_returned": 0.01
   },
   "check": "hits base 308 (json 308), A 74 (json 74)"
  },
@@ -695,6 +964,10 @@
   "robot": "pode2",
   "t0": 656.48,
   "why": "robot pode1 d=0.27 brg=42 closer=0.10",
+  "event_hits": 1,
+  "event_hits_all_stand_in": 1,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    59,
    60
@@ -747,9 +1020,9 @@
    "d_1s": 0.37,
    "brg": 41.7,
    "closing_mps": 0.1,
-   "peer_only_mps": 0.005,
+   "peer_speed_mps": 0.005,
    "body_nan": 0.2,
-   "body_returned": 0.06
+   "body_returned": 0.03
   },
   "check": "hits base 396 (json 396), A 218 (json 218)"
  },
@@ -758,6 +1031,10 @@
   "robot": "pode2",
   "t0": 737.21,
   "why": "robot pode1 d=0.42 brg=-17 closer=0.07",
+  "event_hits": 1,
+  "event_hits_all_stand_in": 1,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    50,
    51
@@ -812,9 +1089,9 @@
    "d_1s": 0.485,
    "brg": -16.8,
    "closing_mps": 0.068,
-   "peer_only_mps": -0.0,
+   "peer_speed_mps": 0.0,
    "body_nan": 0.21,
-   "body_returned": 0.27
+   "body_returned": 0.1
   },
   "check": "hits base 396 (json 396), A 218 (json 218)"
  },
@@ -823,6 +1100,10 @@
   "robot": "pode2",
   "t0": 737.81,
   "why": "robot pode1 d=0.37 brg=-32 closer=0.07",
+  "event_hits": 10,
+  "event_hits_all_stand_in": 9,
+  "event_hits_with_A_near": 1,
+  "persons": null,
   "caught": [
    52,
    53
@@ -873,9 +1154,9 @@
    "d_1s": 0.447,
    "brg": -31.7,
    "closing_mps": 0.074,
-   "peer_only_mps": -0.001,
+   "peer_speed_mps": 0.001,
    "body_nan": 0.22,
-   "body_returned": 0.27
+   "body_returned": 0.12
   },
   "check": "hits base 396 (json 396), A 218 (json 218)"
  },
@@ -884,6 +1165,10 @@
   "robot": "pode2",
   "t0": 739.6,
   "why": "robot pode3 d=0.19 brg=-52 closer=0.08",
+  "event_hits": 2,
+  "event_hits_all_stand_in": 2,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    -51,
    -50
@@ -927,9 +1212,9 @@
    "d_1s": 0.274,
    "brg": -52.0,
    "closing_mps": 0.081,
-   "peer_only_mps": -0.001,
+   "peer_speed_mps": 0.002,
    "body_nan": 0.21,
-   "body_returned": 0.16
+   "body_returned": 0.01
   },
   "check": "hits base 396 (json 396), A 218 (json 218)"
  },
@@ -938,6 +1223,10 @@
   "robot": "pode2",
   "t0": 798.05,
   "why": "robot pode3 d=0.45 brg=-10 closer=0.12",
+  "event_hits": 7,
+  "event_hits_all_stand_in": 7,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    -44,
    -43
@@ -981,9 +1270,9 @@
    "d_1s": 0.601,
    "brg": -13.7,
    "closing_mps": 0.108,
-   "peer_only_mps": -0.0,
+   "peer_speed_mps": 0.0,
    "body_nan": 0.57,
-   "body_returned": 0.09
+   "body_returned": 0.03
   },
   "check": "hits base 396 (json 396), A 218 (json 218)"
  },
@@ -992,6 +1281,10 @@
   "robot": "pode2",
   "t0": 799.05,
   "why": "robot pode3 d=0.38 brg=-2 closer=0.11",
+  "event_hits": 1,
+  "event_hits_all_stand_in": 1,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    20,
    21,
@@ -1134,9 +1427,9 @@
    "d_1s": 0.493,
    "brg": -2.0,
    "closing_mps": 0.114,
-   "peer_only_mps": 0.0,
+   "peer_speed_mps": 0.0,
    "body_nan": 0.47,
-   "body_returned": 0.12
+   "body_returned": 0.04
   },
   "check": "hits base 396 (json 396), A 218 (json 218)"
  },
@@ -1145,6 +1438,10 @@
   "robot": "pode2",
   "t0": 805.64,
   "why": "robot pode1 d=0.40 brg=46 closer=0.08",
+  "event_hits": 8,
+  "event_hits_all_stand_in": 8,
+  "event_hits_with_A_near": 0,
+  "persons": null,
   "caught": [
    54,
    55
@@ -1197,9 +1494,9 @@
    "d_1s": 0.481,
    "brg": 45.9,
    "closing_mps": 0.084,
-   "peer_only_mps": -0.0,
+   "peer_speed_mps": 0.0,
    "body_nan": 0.32,
-   "body_returned": 0.04
+   "body_returned": 0.0
   },
   "check": "hits base 396 (json 396), A 218 (json 218)"
  }

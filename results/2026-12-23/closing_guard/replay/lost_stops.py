@@ -10,8 +10,12 @@
   1 s 전 스캔에서 돌아오지 않은 빔(2.0 m 대신 점)이었는지.
 - 2: 같은 스캔에서 A 판정의 각 단계(걸린 레이마다 A still, 다가오는 속도, 0.26 m 안, ±60° 안, 나란히 2개)와 [t0 - 1 s, 끝 + 1 s]의
   A 걸림 · per_bag_A 멈춤(정당 판정).
-- 3: 상대 로봇(map 자세)이 그 1 s 동안 내 라이다 쪽으로 다가온 속도(내 라이다 원점 ~ 상대 중심 거리 변화, 내 움직임 포함 ·
-  상대만 움직인 몫)와, 상대 몸(중심 반지름 0.08 m 원)을 향한 레이 가운데 nan 비율(그 1 s 스캔 평균).
+- 3: 상대 로봇(map 자세)이 그 1 s 동안 내 라이다 쪽으로 다가온 속도(내 라이다 원점 ~ 상대 중심 거리 변화, 내 움직임 포함),
+  상대 자신의 속도(map에서 1 s 동안 움직인 거리, 방향 무관), 상대 몸(중심 반지름 0.08 m 원)을 향한 레이 가운데 nan 비율과
+  원 표면(레이와 원의 가까운 교점) ± 3 cm에서 돌아온 비율(그 1 s 스캔 평균).
+- 덩이 전체: 기준 덩이의 모든 걸림마다 걸린 레이가 모두 2.0 m 대역에서 나왔는지, 같은 스캔에서 A near 레이가 있었는지.
+- 사람 사건: 덩이 [t0 - 0.5, 끝 + 0.1]의 사람 검출(시각, base 좌표, 방향, 라이다에서 거리, map 좌표)과 그 시각에 가장 가까운
+  기준 걸림의 걸린 레이 방향.
 """
 import json
 import math
@@ -59,6 +63,34 @@ def still_src(ref, cur, spread_bins):
     return best, src
 
 
+def body_returned(rays, dd, brg):
+    """레이마다 원(중심 거리 dd, 방향 brg 도, 반지름 BODY_R)과의 가까운 교점 거리 ± 3 cm에 돌아온 비율(원을 지나는 레이만)."""
+    th = np.radians(((np.arange(360) - 180.0) - brg + 180) % 360 - 180)
+    disc = BODY_R ** 2 - (dd * np.sin(th)) ** 2
+    on = (disc >= 0) & (np.cos(th) > 0)
+    if not on.any():
+        return None, None
+    surf = dd * np.cos(th[on]) - np.sqrt(disc[on])
+    rr = rays[on]
+    return float(np.mean(np.isnan(rr))), float(np.mean(np.abs(rr - surf) < 0.03))
+
+
+def hit_breakdown(ref, cur, idx, ref_rays_nan, spread):
+    st, src = still_src(ref, cur, spread)
+    return all(src[i] >= 0 and ref_rays_nan[src[i]] for i in idx)
+
+
+def near_count(ref, cur, spread):
+    sta, _ = still_src(ref, cur, spread)
+    cr = cur.rays.astype(np.float64)
+    deg = -180.0 + np.arange(cr.size)
+    with np.errstate(invalid="ignore"):
+        clo = (sta - cr) / (cur.stamp - ref.stamp)
+        near = (np.abs(deg) <= P.half_width_deg + 1e-4) & (cur.rays < np.float32(P.stop_range)) & np.isfinite(clo) \
+            & (clo > P.closing_mps)
+    return int(near.sum())
+
+
 def collect(rb, pode):
     rc.DROP_NO_RETURN = True
     rows = []
@@ -90,8 +122,12 @@ def main():
                 snap_b = (gb.history[0], gb.history[-1], gb.last_judge) if hb else None
                 ha = ga.add_scan(rays, x, y, yaw, st, rt)
                 ref_a = ga.history[0] if len(ga.history) > 1 else None
+                a_near = 0
+                if ref_a is not None and ga.history[-1].stamp - ref_a.stamp >= P.lookback_s - 1e-6 \
+                        and ga.history[-1].stamp - ref_a.stamp <= P.lookback_s + max(0.5 * P.lookback_s, 0.15):
+                    a_near = near_count(ref_a, ga.history[-1], spread)
                 steps.append(dict(rt=rt, st=st, rays=rays, hb=hb, ha=ha, snap_b=snap_b, ref_a=ref_a,
-                                  cur_a=ga.history[-1]))
+                                  cur_a=ga.history[-1], a_near=a_near))
             nb, na = sum(s["hb"] for s in steps), sum(s["ha"] for s in steps)
             check = f"hits base {nb} (json {jb['hits']}), A {na} (json {ja['hits']})"
             print(run, pode, check, flush=True)
@@ -116,12 +152,15 @@ def main():
                     comp = [dict(ray=int(i - 180), r=round(float(cr[i]), 3),
                                  still_A=None if not np.isfinite(sta[i]) else round(float(sta[i]), 3),
                                  closing_A=None if not np.isfinite(clo[i]) else round(float(clo[i]), 3)) for i in idx]
-                    with np.errstate(invalid="ignore"):
-                        nearA = (np.abs(deg) <= P.half_width_deg + 1e-4) & (cr < P.stop_range) & np.isfinite(clo) \
-                            & (clo > P.closing_mps)
-                    n_nearA = int(nearA.sum())
+                    n_nearA = s0["a_near"]
                 else:
                     n_nearA = None
+                stamps = [s["st"] for s in steps]
+                ev_hits = [s for s in steps if s["hb"] and t0 - 0.006 <= s["rt"] <= end - P.hold_s + 0.006]
+                all_stand = sum(hit_breakdown(s["snap_b"][0], s["snap_b"][1], s["snap_b"][2],
+                                              np.isnan(steps[stamps.index(s["snap_b"][0].stamp)]["rays"]), spread)
+                                for s in ev_hits)
+                with_a = sum(1 for s in ev_hits if s["a_near"] > 0)
                 a_hits = [round(s["rt"], 2) for s in steps if s["ha"] and t0 - 1.0 <= s["rt"] <= end + 1.0]
                 a_ev = [dict(t0=e["t0"], stop=e["stop"], justified=e["justified"], cause=e["cause"])
                         for e in ja["events"] if e["t0"] <= end + 1.0 and e["t0"] + e["dur"] >= t0 - 1.0]
@@ -136,7 +175,7 @@ def main():
                     op1, op0 = rc.map_pose(ob, st0), rc.map_pose(ob, st0 - 1.0)
                     d1 = math.hypot(op1[0] - me1[0], op1[1] - me1[1])
                     d0 = math.hypot(op0[0] - me0[0], op0[1] - me0[1])
-                    d_peer_only = math.hypot(op1[0] - me1[0], op1[1] - me1[1]) - math.hypot(op0[0] - me1[0], op0[1] - me1[1])
+                    peer_speed = math.hypot(op1[0] - op0[0], op1[1] - op0[1]) / 1.0
                     nan_fr, ret_fr = [], []
                     for s in steps:
                         if not (st0 - 1.0 <= s["st"] <= st0):
@@ -146,19 +185,34 @@ def main():
                             continue
                         dd = math.hypot(op[0] - me[0], op[1] - me[1])
                         brg = math.degrees(rc.wrap(math.atan2(op[1] - me[1], op[0] - me[0]) - mb[2]))
-                        half = math.degrees(math.asin(min(1.0, BODY_R / max(dd, BODY_R))))
-                        cone = np.abs(((deg - brg) + 180) % 360 - 180) <= half
-                        if not cone.any():
+                        fn, fr = body_returned(s["rays"], dd, brg)
+                        if fn is None:
                             continue
-                        rr = s["rays"][cone]
-                        nan_fr.append(float(np.mean(np.isnan(rr))))
-                        ret_fr.append(float(np.mean(np.abs(rr - (dd - BODY_R / 2)) < 0.06)))
+                        nan_fr.append(fn)
+                        ret_fr.append(fr)
                     brg0 = math.degrees(rc.wrap(math.atan2(op1[1] - me1[1], op1[0] - me1[0]) - rc.map_pose(rb, st0)[2]))
                     pinfo = dict(peer=peer, d_now=round(d1, 3), d_1s=round(d0, 3), brg=round(brg0, 1),
-                                 closing_mps=round(d0 - d1, 3), peer_only_mps=round(-d_peer_only, 3),
+                                 closing_mps=round(d0 - d1, 3), peer_speed_mps=round(peer_speed, 3),
                                  body_nan=round(float(np.mean(nan_fr)), 2) if nan_fr else None,
                                  body_returned=round(float(np.mean(ret_fr)), 2) if ret_fr else None)
-                res = dict(run=run, robot=pode, t0=t0, why=why, caught=[int(i - 180) for i in idx],
+                dets = None
+                if why.startswith("person"):
+                    per = rc.read_persons(bags[run] / rc.PC[run]).get(pode, [])
+                    dets = []
+                    for dst, x, y in per:
+                        if t0 + rb["first"] - 0.5 <= dst <= end + rb["first"] + 0.1:
+                            mp, me = rc.map_pose(rb, dst), rc.map_pose(rb, dst, lidar=True)
+                            mx, my = rc.to_map(mp, x, y)
+                            hs = min(ev_hits, key=lambda s: abs(s["st"] - dst))
+                            dets.append(dict(t=round(dst - rb["first"], 2), base=[round(x, 3), round(y, 3)],
+                                             brg=round(math.degrees(math.atan2(y - rb["lidar"][1], x - rb["lidar"][0])), 1),
+                                             d_lidar=round(math.hypot(float(mx) - me[0], float(my) - me[1]), 3),
+                                             map=[round(float(mx), 3), round(float(my), 3)],
+                                             nearest_hit_t=round(hs["rt"], 2),
+                                             nearest_hit_rays=[int(i - 180) for i in hs["snap_b"][2]],
+                                             nearest_hit_r=[round(float(hs["snap_b"][1].rays[i]), 3) for i in hs["snap_b"][2]]))
+                res = dict(run=run, robot=pode, t0=t0, why=why, event_hits=len(ev_hits), event_hits_all_stand_in=all_stand,
+                           event_hits_with_A_near=with_a, persons=dets, caught=[int(i - 180) for i in idx],
                            r=[round(float(cur.rays[i]), 3) for i in idx],
                            still_base=[round(float(stb[i]), 3) for i in idx], stand_in=stand_in,
                            ref_ray_nan_same_index=[bool(ref_nan[i]) for i in idx],
