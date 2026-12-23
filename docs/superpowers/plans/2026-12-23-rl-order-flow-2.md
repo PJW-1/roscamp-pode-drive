@@ -20,7 +20,7 @@
 - **보고의 `robot`은 늘 `"arm_ship"`.** 빈 값은 재배정 대기 뜻이라 쓰지 않는다. 단, [접수됨으로 되돌림]의 `RECEIVED` 보고는 기존 `_detached_command` 그대로(robot `""`).
 - **운반 건 사유는 기존 넷만:** `PICK_FAILED` · `RECOGNITION_ERROR` · `ARM_FAULT` · `ESTOP`. `STAND_FAILED`는 `PICK_FAILED`로 바꾸고, 원래 사유 · 마지막 `phase` · `box_at`은 사건 `detail`에 남긴다(`"{reason} phase={phase} box_at={box_at}"`).
 - **알림은 기존 코드만:** `FILL_FAILED`(ERROR) · `ARM_ERROR`(ERROR)가 관리자 알림이다(브리지 `ALERT_CODES`, `fleet_events.py:25`). 일시 중지는 사건 `FILL_PAUSED`(WARN)로 남기되 브리지는 알림으로 받지 않고(`SKIPPED`), 화면은 운반 건 상태로 보인다. 결과 모름도 `FILL_FAILED`이고 `ARM_NO_RESULT`는 쓰지 않는다(`detail` 앞에 `"no result"`).
-- **시도 번호와 `request_id`(판단 7, 사용자 확정):** 코어는 `(trip_id, attempt)`로 구분한다. attempt는 `StandFlow` 안에서 운반 건과 상관없이 1부터 늘기만 한다(`reset()`에도 되돌리지 않음 → 리셋 전 늦은 콜백이 새 작업과 겹치지 않음). 노드가 `request_id = f"{trip_id}#{boot_id}.{attempt}"`로 만든다(`boot_id`는 Hello에 쓰는 `self._fleet_boot_id`, `fleet_manager_node.py:228`). IR-20의 UUID 표기 · #103 액션 주석("trip_id + 시도 번호")과 다른 예외이고, 세우기 노드가 이 값을 문자열 키로만 쓰는지 회신 문서로 채정민 님께 확인을 요청한다(열린 것 6).
+- **시도 번호와 `request_id`(판단 7, 사용자 확정):** 코어는 `(trip_id, attempt)`로 구분한다. attempt는 `StandFlow` 안에서 운반 건과 상관없이 1부터 늘기만 한다(`reset()`에도 되돌리지 않음 → 리셋 전 늦은 콜백이 새 작업과 겹치지 않음). 노드가 `request_id = f"{trip_id}#{boot_id}.{attempt}"`로 만든다(`boot_id`는 Hello에 쓰는 `self._fleet_boot_id`, `fleet_manager_node.py:228`). IR-20의 UUID 표기 · #103 액션 주석("trip_id + 시도 번호")과 다른 예외이고, 세우기 노드가 이 값을 문자열 키로만 쓰는지 회신 문서로 채희주 님께 확인을 요청한다(열린 것 6).
 - **보고 시점(판단 4, 사용자 확정):** `StandCmd`를 내기 바로 앞에 `FILLING`을 보고한다(같은 출력 묶음에서 보고가 먼저). 시작 여부는 feedback이 아니라 결과 코드로만 가린다. 관제가 다시 켜지면 DB가 `FILLING`이라 Hello가 `HELD(FLEET_RESTART)`로 보류하므로 같은 건을 두 번 싣지 않는다. 시작하지 못함(`NOT_READY` 등)이어도 DB는 `FILLING`으로 두고 같은 건을 다시 보낸다.
 - **비상정지 · 정지 중에는 새 `StandBox`가 없다.** 취소(`StandCancelCmd`)는 막지 않는다. 매니저의 비상정지 미발송 goal 제거(`manager.py:494`)는 `StandCmd` · `StandCancelCmd`를 지우지 않는다(노드의 `_goal_blocked`가 `StandCmd`를 막고 `REJECTED`를 돌려준다).
 - **비상정지가 강제 종료보다 앞선다.** 같은 작업에 둘이 겹치면 비상정지로 판정하고, 정지로 취소한 작업에 온 강제 종료는 기존 Pode 거절 글 꼴(`orchestrator.py:991`)로 거절한다. 취소와 엇갈려 온 성공은 `SHIPPED`(실제로 실린 것을 따름).
@@ -78,9 +78,9 @@
 
 ### Task 0 (컨트롤러): 정할 것 · 브랜치 · 계획 커밋
 
-- [x] 열린 것 2 · 6: 회신 문서 `reports/스프린트_8회차/회신_RL계획2_2026-12-23_사람용.md` · `_AI용.md`를 이 브랜치에 넣고, 미리 보내지 않고 PR 담당자 검토(박정욱 님 · 채정민 님)로 받는다(12-23 사용자 답).
+- [x] 열린 것 2 · 6: 회신 문서 `reports/스프린트_8회차/회신_RL계획2_2026-12-23_사람용.md` · `_AI용.md`를 이 브랜치에 넣고, 미리 보내지 않고 PR 담당자 검토(박정욱 님 · 채희주 님)로 받는다(12-23 사용자 답).
 - [ ] 브랜치 · worktree를 Global Constraints대로 만든다. `git merge origin/feat/rl-standbox-interface`(merge commit). `git log --oneline -3`과 `interfaces/fleet_interfaces/contract.yaml`의 `version: "1.11"`을 본다.
-- [ ] 세우기 노드(`arm/arm_stand_box`, 채정민 님, #103 `node.py:331-360`)가 `request_id`를 형식 해석 없이 문자열 키로만 쓰는지 본다(`grep -n request_id`). 해석하면 멈추고 보고한다(계획 판단 7).
+- [ ] 세우기 노드(`arm/arm_stand_box`, 채희주 님, #103 `node.py:331-360`)가 `request_id`를 형식 해석 없이 문자열 키로만 쓰는지 본다(`grep -n request_id`). 해석하면 멈추고 보고한다(계획 판단 7).
 - [ ] 노드의 결과 콜백(`_goal_result` `:1727`)이 예외 때 추적 핸들을 지우는 줄을 찾아 둔다(Task 4의 결과 모름 갈래가 그 꼴을 따르지 않음).
 - [ ] 위 "확인한 것" 표의 줄을 `grep -n`으로 다시 본다. 번호만 다르면 Task 0 아래에 적고, 뜻이 다르면 멈춘다.
 - [ ] 이 계획을 새 브랜치에 넣고 훅 절차로 커밋: `docs(RL): 계획 2 — 주문 코어 RL 처리기 · [RL 바구니 준비]`.
@@ -357,7 +357,7 @@
 | 2. ~~노드 담당~~ **정함(12-23, 제안안)**. 박정욱 님 영역을 고친다: `fleet_manager_node.py` · `adapters.py`(Task 4), `manager.py` · `manager_route.py`(Task 3), `common/commands.py` · `common/params.py` · `data/fleet_params*.yaml`(Task 1) | RQ-F1 · F7 때처럼 사용자가 구현하고 박정욱 님이 PR 리뷰. 회신 문서로 Task 1 전에 알린다 |
 | 3. ~~브랜치~~ **정함(12-23, 제안안)** | `feat/rl-order-flow`에서 새 브랜치, #103을 merge commit으로 합침, PR base는 #97 브랜치(Global Constraints) |
 | 4. ~~빌드 링크~~ **정함(12-23)**: `~/iponic_ws`는 `roscamp-work` 시험 세션이 쓴다 | 별도 작업 공간 `~/rl2_ws`에 빌드한다(Global Constraints 시험 명령) |
-| 6. 설계 6판과 fleet 요청서 문구가 이 계획과 다르다: `ASSIGNED` → `FILLING` 순서(설계 68행 · 347행, 요청서 58행), S-7 "진행 중인 RL 작업 없음"(설계 126행 · 164행), `request_id` = "trip_id + 시도 번호"(설계 191행, 요청서 67행, #103 `StandBox.action:7`, IR-20 `통신_규칙.md:56`, 인터페이스 명세 78 · 701 · 804행 — 명세는 Task 5에서 고침), `NOT_READY` 재시도 한도(설계 114행 "다시 보내기만" ↔ RL-F4 "재시도 횟수에 셈") | 결정은 끝남(판단 3 · 4 · 7). 회신 문서 한 장(사람용 · AI용)으로 박정욱 님 · 채정민 님에게 알리고 설계 문구는 7판에서 고쳐 달라고 요청한다. 채정민 님께는 `request_id`를 문자열 키로만 쓰는지 확인을 묻는다. S-7을 넓혀 멈춘 RL 건을 사람이 처리할 때까지 모든 RL 건이 기다린다는 점과, 보낼 때 `FILLING`이라 시작하지 못한 건도 재시작 뒤 보류로 온다는 점을 회신과 PR 본문에 적는다 |
+| 6. 설계 6판과 fleet 요청서 문구가 이 계획과 다르다: `ASSIGNED` → `FILLING` 순서(설계 68행 · 347행, 요청서 58행), S-7 "진행 중인 RL 작업 없음"(설계 126행 · 164행), `request_id` = "trip_id + 시도 번호"(설계 191행, 요청서 67행, #103 `StandBox.action:7`, IR-20 `통신_규칙.md:56`, 인터페이스 명세 78 · 701 · 804행 — 명세는 Task 5에서 고침), `NOT_READY` 재시도 한도(설계 114행 "다시 보내기만" ↔ RL-F4 "재시도 횟수에 셈") | 결정은 끝남(판단 3 · 4 · 7). 회신 문서 한 장(사람용 · AI용)으로 박정욱 님 · 채희주 님에게 알리고 설계 문구는 7판에서 고쳐 달라고 요청한다. 채희주 님께는 `request_id`를 문자열 키로만 쓰는지 확인을 묻는다. S-7을 넓혀 멈춘 RL 건을 사람이 처리할 때까지 모든 RL 건이 기다린다는 점과, 보낼 때 `FILLING`이라 시작하지 못한 건도 재시작 뒤 보류로 온다는 점을 회신과 PR 본문에 적는다 |
 | 5. 로드맵 8장(162행)이 아직 "#97은 계획 2와 함께 병합"이라고 적혀 있다. 12-22 fleet 거르기로 #97은 따로 병합할 수 있다 | 이 계획 밖. 로드맵을 고칠 때 함께 고친다 |
 
 ## Self-Review
