@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# 사람 속도 실물 1단계(pode1 한 대, 세워 둔 채). 주행 명령은 보내지 않는다. 끝나면 여기서 띄운 것만 끈다
-R=pode1 ROBOT=pinky@192.168.2.200 PC=192.168.2.252 PORT=4000
-WS=$HOME/person_check SRC=$HOME/person_check/src/roscamp-pode-drive LOG=$HOME/person_check/log_step1
+# 사람 속도 실물 1단계(로봇 한 대, 세워 둔 채). 주행 명령은 보내지 않는다. 끝나면 여기서 띄운 것만 끈다
+#   step1.sh [pode1|pode2]   기본 pode1
+# 주소 · 묶음 폴더는 12-17 hosts.conf와 같다. pode1 홈의 ~/nav2fleet_real은 다른 사람 것이라 ~/ifp_1216을 홈으로 삼는다. pode2는 홈이 우리 것이다
+R=${1:-pode1} PC=192.168.2.252
+case $R in
+  pode1) ROBOT=pinky@192.168.2.200 PORT=4000 DIR=/ifp_1216 ;;
+  pode2) ROBOT=pinky@192.168.2.201 PORT=4001 DIR= ;;
+  *) echo "로봇은 pode1 또는 pode2: $R"; exit 2 ;;
+esac
+WS=$HOME/person_check SRC=$HOME/person_check/src/roscamp-pode-drive LOG=$HOME/person_check/log_step1_$R
 unset AMENT_PREFIX_PATH CMAKE_PREFIX_PATH COLCON_PREFIX_PATH PYTHONPATH LD_LIBRARY_PATH VIRTUAL_ENV FASTRTPS_DEFAULT_PROFILES_FILE FASTDDS_DEFAULT_PROFILES_FILE
 export PATH=/usr/local/bin:/usr/bin:/bin PYTHONUNBUFFERED=1
 mkdir -p "$LOG" "$WS/src"; exec > >(tee "$LOG/all.txt") 2>&1
 bad() { echo "멈춤: $*"; exit 1; }
-# pode1 홈의 ~/nav2fleet_real은 다른 사람 것이다. 우리 묶음 폴더를 홈으로 삼는다(12-17 hosts.conf와 같은 폴더)
-on_robot() { ssh -n -o BatchMode=yes -o ConnectTimeout=5 "$ROBOT" "export HOME=\"\$HOME/ifp_1216\"; $*"; }
+on_robot() { ssh -n -o BatchMode=yes -o ConnectTimeout=5 "$ROBOT" "export HOME=\"\$HOME$DIR\"; $*"; }
 sees() { [ "$(ROS_SUPER_CLIENT=TRUE ros2 topic info --no-daemon --spin-time 5 "/$R/$1" 2> /dev/null | sed -n 's/^Publisher count: //p')" -gt 0 ] 2> /dev/null; }
 ds= base= cam= vis=
 finish() {
@@ -36,7 +42,7 @@ echo "커밋 $(git -C "$SRC" log --oneline -1)"
 echo "== 2. 통신"
 ip -4 addr | grep -q " $PC/" || bad "이 PC의 주소가 $PC 가 아니다(관제 PC에서 한다)"
 on_robot true || bad "$ROBOT 에 ssh가 안 된다"
-on_robot '[ -f ~/nav2fleet_real/bringup_only.launch.py ]' || bad "$R 에 우리 묶음(~/ifp_1216/nav2fleet_real)이 없다"
+on_robot '[ -f ~/nav2fleet_real/bringup_only.launch.py ]' || bad "$R 에 우리 묶음(~$DIR/nav2fleet_real)이 없다"
 DS=$(ss -ulnH | grep -oE ':1181[12] ' | tr -d ': ' | sort -u)
 case $DS in
   11811|11812) ;;
