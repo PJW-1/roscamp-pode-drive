@@ -22,6 +22,8 @@ from conftest import revived_hold  # noqa: E402
 from service_bridge.core.db import DbBundle, DbHolder  # noqa: E402
 from service_bridge.core.estop import EStopState, EStopView  # noqa: E402
 from service_bridge.core.events import Outgoing  # noqa: E402
+from service_bridge.core.reports import apply_report  # noqa: E402
+from service_bridge.core.types import ReportIn  # noqa: E402
 from service_bridge.core.run_mode import RunModeView  # noqa: E402
 from service_bridge.core.snapshot import SERVICE_PAUSED_NOTICE, customer_notice  # noqa: E402
 from service_bridge.tools.seed import seed  # noqa: E402
@@ -366,7 +368,7 @@ def test_stock_sent_after_order(client, conn, seeded):
             # N-05: WS stock도 스냅샷과 같은 모양 {product_id, kind, name, stock_qty, available_qty}
             assert [(i["product_id"], i["kind"], i["stock_qty"], i["available_qty"]) for i in a] == [
                 (seeded["products"]["mentos"], "mentos", 18, 16)]
-            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty", "available_qty"}
+            assert set(a[0]) == {"product_id", "kind", "name", "stock_qty", "available_qty", "handling"}
 
 
 def test_stock_sent_after_trip_changed(client, conn, seeded):
@@ -1512,7 +1514,9 @@ def test_close_full_flow(client, conn, seeded):
         c = _close_state(wa, _phase("COUNTING"))
         assert c["counting_started_at"] and c["blockers"] == ["NOT_COUNTED"]
 
-        items = [{"product_id": pid, "counted_qty": 20} for kind, pid in products.items()
+        # 장부 수량(book_qty)대로 센다: RL 상품 box_blue는 재고 0
+        books = dict(conn.execute("SELECT product_id, stock_qty FROM product").fetchall())
+        items = [{"product_id": pid, "counted_qty": books[pid]} for kind, pid in products.items()
                  if kind != "mentos"]
         items.append({"product_id": products["mentos"], "counted_qty": 18, "reason": "LOST"})
         r = _close(client, seeded, f"/{cid}/counts", "put", items=items)
@@ -2251,7 +2255,8 @@ def test_close_cancel_run_mode_follows_estop(client, seeded, active, want):
 @pytest.mark.parametrize("active,want", [(False, "RUN"), (True, "PAUSE")])
 def test_close_confirm_run_mode_follows_estop(client, conn, seeded, active, want):
     cid = _counting_close(client, conn, seeded)
-    items = [{"product_id": pid, "counted_qty": 20} for pid in seeded["products"].values()]
+    books = dict(conn.execute("SELECT product_id, stock_qty FROM product").fetchall())
+    items = [{"product_id": pid, "counted_qty": books[pid]} for pid in seeded["products"].values()]
     r = _close(client, seeded, f"/{cid}/counts", "put", items=items)
     assert r.status_code == 202, r.json()
     client.estop.put(EStopView(active, "ADMIN", (21, 0)))
@@ -2308,3 +2313,35 @@ def test_request_line_on_unhandled_error_is_500(client, monkeypatch, log_of):
     assert r.status_code == 500
     line, = _http_lines(cap)
     assert "GET /api/admin/commands/" in line and " 500 " in line
+
+
+# ---- RL 상품 준비 중: 마지막 일반 운반 건이 출고돼도 주문 상태 코드는 그대로라 사건이 안 나온다 ----
+def test_ws_rl_wait_on_last_general_ship(client, pool, conn, seeded):
+    p = seeded["products"]
+    conn.execute("INSERT INTO stock_ledger (product_id, entry_type, change_qty, reason) "
+                 "VALUES (%s, 'INBOUND', 2, 'REGULAR')", (p["box_blue"],))
+    conn.execute("INSERT INTO bridge_session (node, epoch, boot_id) VALUES ('fleet', 7, 'b-test')")
+    acc = seeded["accounts"]["tester"]
+    body = _body(seeded, items=(("mentos", 1), ("box_blue", 1)))
+    oid = _post(client, body).json()["order_id"]
+    general = f"{oid}-1"
+
+    def report(n, status, **kw):
+        out = apply_report(pool, ReportIn(trip_id=general, epoch=7, n=n, status=status, reason="",
+                                          robot_id="pode1", placed=kw.get("placed", {}), missing={}),
+                           time.monotonic() + 5)
+        assert out.accepted
+
+    for n, st in ((1, "ASSIGNED"), (2, "FILLING")):
+        report(n, st)
+    report(3, "TRANSPORTING", placed={"mentos": 1})
+    with client.websocket_connect(f"/ws/customer?account_id={acc}") as ws:
+        recv(ws)
+        drain(ws, 0.5)
+        report(4, "SHIPPED", placed={"mentos": 1})
+        got = [m for m in drain(ws, 1.0) if m["type"] == "order_changed"]
+        assert [(m["data"]["order_id"], m["data"]["status_text"], m["data"]["rl_pickup"])
+                for m in got] == [(oid, "RL 상품 준비 중", "WITH_GENERAL")]
+    with client.websocket_connect(f"/ws/customer?account_id={acc}") as ws:
+        o, = recv(ws)["data"]["orders"]
+        assert (o["status_text"], o["rl_pickup"]) == ("RL 상품 준비 중", "WITH_GENERAL")

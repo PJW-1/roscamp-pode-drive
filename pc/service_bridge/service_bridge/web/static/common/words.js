@@ -3,8 +3,17 @@
 // ---- 고객 진행 막대 ----
 export const PROGRESS_STEPS = ["접수됨", "준비 중", "출고 중", "출고 완료"];
 
+// RL 상품 준비 중인 주문 카드 아래 받는 곳 안내 (rl_pickup 값별)
+export const RL_PICKUP_HINT = {
+  WITH_GENERAL: "먼저 나온 상품은 출고대에서 받으세요. 남은 상품은 준비되면 RL 적재대에서 받습니다.",
+  RL_ONLY: "상품은 준비되면 RL 적재대에서 받습니다.",
+};
+// 관리자 운반 건 줄 끝 표시: RL 상품 운반 건
+export const RL_PLACE_LABEL = "RL 적재대";
+
 // 상태 말 → 진행 칸(1~4). 표에 없으면 null
 export function progressIndex(statusText) {
+  if (statusText === "RL 상품 준비 중") return 3;  // 일반 상품은 출고됨, RL 상품만 남음: "출고 중" 자리
   const i = PROGRESS_STEPS.indexOf(statusText);
   return i < 0 ? null : i + 1;
 }

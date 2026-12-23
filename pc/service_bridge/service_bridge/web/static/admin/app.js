@@ -1160,7 +1160,7 @@ function updateTrip(card, c) {
   number.textContent = c.tripId || c.orderId;
   // 담기 일시 중지는 로봇이 머리 글에 있으므로 빼고 "담음 n"을 붙임
   const paused = c.placedText !== null;
-  const sub = [paused ? null : c.robotId, c.itemsText, c.placedText].filter(Boolean).join(" · ");
+  const sub = [paused ? null : c.robotId, c.itemsText, c.placedText, c.label].filter(Boolean).join(" · ");
   detail.hidden = !sub;
   detail.textContent = sub;
   if (c.tripId) {
