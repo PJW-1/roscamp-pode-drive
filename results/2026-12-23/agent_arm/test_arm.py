@@ -127,14 +127,18 @@ def test_the_tools_now_are_the_ones_declared_the_same_as_the_rule_arm():
     assert compare.SAME_SCRIPT == {script_hash(): "ea58c3ec8d"}
 
 
-def test_only_the_declared_tool_change_is_let_through(tmp_path):
-    def load(script):
+def test_only_the_declared_tool_and_build_change_is_let_through(tmp_path):
+    def load(script, build="b"):
         (tmp_path / "pick.json").write_text(json.dumps({"bad": [], "notes": [], "faults": [], "short": [], "run_contacts": {}, "run_held": {}, "run_held_before": {}, "decisions": {}, "usage": {}, "truth_gap_s": 0.0, "left_in_place": []}))
         (tmp_path / "verdict.json").write_text(json.dumps({"valid": True, "why": []}))
-        (tmp_path / "meta.txt").write_text(f"GA1 kind A layout 1 arm agent gui false built b script {script} pick p cmp P1+P4 start x\n")
+        (tmp_path / "meta.txt").write_text(f"GA1 kind A layout 1 arm agent gui false built {build} script {script} pick p cmp P1+P4 start x\n")
         return compare.load(tmp_path)["same"]
     now = next(iter(compare.SAME_SCRIPT))
     assert load(now) == load("ea58c3ec8d") != load("0123456789")
+    patch = "+sim.patch(877e00a9af)"
+    assert compare.SAME_BUILD == {f"e7adae582{patch}": f"24c4a166b{patch}"}
+    assert load(now, f"e7adae582{patch}") == load(now, f"24c4a166b{patch}") != load(now, f"efbeb0346{patch}")
+    assert load(now, "e7adae582+sim.patch(0000000000)") != load(now, f"24c4a166b{patch}")
 
 
 def test_run_sh_takes_the_key_folder_from_the_environment():

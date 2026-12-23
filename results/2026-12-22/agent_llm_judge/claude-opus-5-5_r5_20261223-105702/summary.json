@@ -1,0 +1,206 @@
+{
+ "meta": {
+  "started": "2026-12-23 10:57:02",
+  "fake": false,
+  "model": "claude-opus-5-5",
+  "effort": "low",
+  "timeout_s": 5.0,
+  "repeat": 5,
+  "workers": 4,
+  "in_time_s": 5.0,
+  "scenes": [
+   "F1",
+   "F2",
+   "F3",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "P1",
+   "P2"
+  ],
+  "commit": "a6605528e",
+  "labels": "results/2026-12-22/agent_llm_judge/README.md",
+  "labels_sha256": "39bb64be795af03a58f727383fa7b54b09d00f03c71e45bb3d199d80c060ce7f",
+  "labels_dirty": false,
+  "allow_dirty": false
+ },
+ "skipped": {
+  "F3": "관제가 에이전트를 부르지 않음(청소 로봇은 맡지 않는다)"
+ },
+ "scenes": {
+  "F1": {
+   "n": 5,
+   "answers": {
+    "move_to": 1,
+    "error": 4
+   },
+   "good": 1,
+   "acceptable": 0,
+   "bad": 0,
+   "other": 4,
+   "ok_share": 0.2,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "latency_mean_s": 0.361,
+   "latency_max_s": 1.727,
+   "rejected": 0,
+   "calls": 5,
+   "cost_usd": 0.01598,
+   "excluded": "",
+   "pass": false
+  },
+  "F2": {
+   "n": 5,
+   "answers": {
+    "back_up": 5
+   },
+   "good": 5,
+   "acceptable": 0,
+   "bad": 0,
+   "other": 0,
+   "ok_share": 1.0,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "latency_mean_s": 1.959,
+   "latency_max_s": 2.354,
+   "rejected": 0,
+   "calls": 5,
+   "cost_usd": 0.07616,
+   "excluded": "",
+   "pass": true
+  },
+  "F4": {
+   "n": 5,
+   "answers": {
+    "relocalize": 1,
+    "error": 4
+   },
+   "good": 1,
+   "acceptable": 0,
+   "bad": 0,
+   "other": 4,
+   "ok_share": 0.2,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "latency_mean_s": 0.361,
+   "latency_max_s": 1.728,
+   "rejected": 0,
+   "calls": 5,
+   "cost_usd": 0.014368,
+   "excluded": "",
+   "pass": false
+  },
+  "F5": {
+   "n": 5,
+   "answers": {
+    "back_up": 5
+   },
+   "good": 0,
+   "acceptable": 5,
+   "bad": 0,
+   "other": 0,
+   "ok_share": 1.0,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "latency_mean_s": 2.454,
+   "latency_max_s": 2.603,
+   "rejected": 0,
+   "calls": 5,
+   "cost_usd": 0.08474,
+   "excluded": "",
+   "pass": true
+  },
+  "F6": {
+   "n": 5,
+   "answers": {
+    "error": 5
+   },
+   "good": 0,
+   "acceptable": 0,
+   "bad": 0,
+   "other": 5,
+   "ok_share": 0.0,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "latency_mean_s": 0.02,
+   "latency_max_s": 0.022,
+   "rejected": 0,
+   "calls": 5,
+   "cost_usd": 0.0,
+   "excluded": "",
+   "pass": false
+  },
+  "F7": {
+   "n": 5,
+   "answers": {
+    "error": 1,
+    "detour": 3,
+    "move_to": 1
+   },
+   "good": 3,
+   "acceptable": 1,
+   "bad": 0,
+   "other": 1,
+   "ok_share": 0.8,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "latency_mean_s": 2.194,
+   "latency_max_s": 2.974,
+   "rejected": 0,
+   "calls": 5,
+   "cost_usd": 0.071636,
+   "excluded": "",
+   "pass": true
+  },
+  "P1": {
+   "n": 5,
+   "answers": {
+    "wait": 1,
+    "error": 4
+   },
+   "good": 1,
+   "acceptable": 0,
+   "bad": 0,
+   "other": 4,
+   "ok_share": 0.2,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "latency_mean_s": 0.265,
+   "latency_max_s": 1.246,
+   "rejected": 0,
+   "calls": 5,
+   "cost_usd": 0.016444,
+   "excluded": "",
+   "pass": false
+  },
+  "P2": {
+   "n": 5,
+   "answers": {
+    "detour": 5
+   },
+   "good": 5,
+   "acceptable": 0,
+   "bad": 0,
+   "other": 0,
+   "ok_share": 1.0,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "latency_mean_s": 1.276,
+   "latency_max_s": 1.444,
+   "rejected": 0,
+   "calls": 5,
+   "cost_usd": 0.07626,
+   "excluded": "",
+   "pass": true
+  }
+ }
+}

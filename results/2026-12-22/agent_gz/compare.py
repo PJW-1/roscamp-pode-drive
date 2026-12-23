@@ -16,6 +16,8 @@ GAP_S = 0.2  # fault_judge.truth_check와 같다
 META = re.compile(r"^(\S+) kind (\w) layout (\d) arm (\w+) .*?built (\S+) script (\S+) pick (\S+) cmp (\S+) start")
 # 에이전트 칸을 돌기 전에 run.sh가 .env 폴더를 AGENT_ENV_DIR로 받게 고쳤다(README.md 7.6절). 룰 칸이 하는 일은 그대로다: 이 한 쌍만 같은 도구로 본다
 SAME_SCRIPT = {"3368913551": "ea58c3ec8d"}
+# 에이전트 칸의 빌드에는 LLM 연결 결함의 고침이 들었다(advisor.py 하나. README.md 7.7절). 룰 칸은 그 파일을 불러오지 않는다: 이 한 쌍만 같은 빌드로 본다
+SAME_BUILD = {"e7adae582+sim.patch(877e00a9af)": "24c4a166b+sim.patch(877e00a9af)"}
 CELLS = {(k, n) for k in "AB" for n in "123"}
 
 
@@ -31,7 +33,7 @@ def load(folder):
     bad += [f"{r} was left where it failed" for r in pick["left_in_place"]]
     bad += [f"{f['id']} {f['recheck']} on the record, not {f['outcome']}" for f in pick["faults"] if f.get("recheck_differs")]
     bad += sorted({n["what"] for n in pick["notes"] if n["what"] in SPOILED}) + [f"{f['id']} cut after it was put in" for f in pick["faults"] if f.get("cut_after_injection")]
-    return {"name": folder.name, "cell": (m[2], m[3]), "arm": m[4], "same": (m[5], SAME_SCRIPT.get(m[6], m[6]), m[7]), "plan": m[8], "bad": bad,
+    return {"name": folder.name, "cell": (m[2], m[3]), "arm": m[4], "same": (SAME_BUILD.get(m[5], m[5]), SAME_SCRIPT.get(m[6], m[6]), m[7]), "plan": m[8], "bad": bad,
             "faults": [f for f in pick["faults"] if f["outcome"] in COUNTED], "others": [f"{f['id']} {f['outcome']}" for f in pick["faults"] if f["outcome"] not in COUNTED] + pick["short"],
             "contacts": pick["run_contacts"], "held": sorted((r, *c) for r, got in pick["run_held"].items() for c in got),
             "before": sorted((r, *c) for r, got in pick["run_held_before"].items() for c in got), "decisions": pick["decisions"], "usage": pick["usage"], "shipped": verdict.get("shipped"), "isolated": verdict.get("isolated")}
