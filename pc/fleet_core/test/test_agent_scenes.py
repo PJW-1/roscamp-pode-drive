@@ -213,17 +213,28 @@ def test_the_third_judge_needs_room_to_turn_after_the_move(caught):
         recs = [{"scene": "D2", "answer": "drive", "args": {"steps": "x"}, "latency_s": 1.0, "rejected": [],
                  "calls": 1, "cost_usd": 0.0, "can_turn_after": r} for r in rooms]
         return judge.summarize(recs, labels, fake=False)["D2"]
-    assert row([True] * 4 + [False])["pass"] and not row([True] * 3 + [False] * 2)["pass"]
+    good = row([True] * 4 + [False])
+    assert good["pass"] and good["first_try"] == 5 and not row([True] * 3 + [False] * 2)["pass"]
+    assert not row([True] * 4)["pass"]  # 돈의 상한에 걸려 덜 물었다
+    assert judge.overall({"D2": good, "D4": good}, labels) is True
+    assert judge.overall({"D2": good}, labels) is False  # 못 물은 장면은 합격이 아니다
+    assert judge.overall({"D2": good}, judge.load_labels()) is None
 
 
 def test_the_judge_stops_asking_at_the_money_limit():
     import argparse
     judge = _tool("llm_judge")
     asker = judge.Asker(argparse.Namespace())
-    asker.ask = lambda *job: {"cost_usd": 0.25}
+    asker.ask = lambda *job: {"cost_usd": 0.25, "answer": C.DRIVE}
     got = [asker.ask_within(0.6, k) for k in range(5)]
     assert [g is not None for g in got] == [True, True, True, False, False]
     assert all(asker.ask_within(0.0, k) for k in range(3))  # 0은 상한 없음
+    late = judge.Asker(argparse.Namespace())
+    late.ask = lambda *job: {"cost_usd": 0.0, "answer": C.TIMEOUT}
+    late.ask_within(0.6, 0)
+    assert late.spent == judge.TIMEOUT_COST_USD  # 늦은 답의 요금은 알 수 없어 넉넉히 센다
+    with pytest.raises(SystemExit):
+        judge.main(["--max-cost", "0.6", "--workers", "4", "--scenes", "D2"])
 
 
 def test_judge_labels_can_ask_for_the_point_not_only_the_tool(caught):

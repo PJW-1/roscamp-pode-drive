@@ -42,6 +42,7 @@ NO_KEY = "no ANTHROPIC_API_KEY (.env or environment); nothing sent"
 HANDOFF = "handoff"  # 도구를 고르지 않음(룰 복구로 넘김)
 CLASSES = ("good", "acceptable", "bad")
 IN_TIME_S = 5.0  # "시한 안" 기준(README). --timeout은 물음의 마감일 뿐 이 기준을 바꾸지 않는다
+TIMEOUT_COST_USD = 0.05  # 시한을 넘긴 물음 하나에 잡는 요금(지난 시험의 물음 하나는 0.02 ~ 0.03달러)
 
 
 # ---- 기준(README의 json 블록) ----
@@ -200,7 +201,8 @@ class Asker:
                 return None
         rec = self.ask(*job)
         with self._lock:
-            self.spent += rec["cost_usd"]
+            # 시한을 넘긴 물음의 요금은 답이 돌아온 뒤에야 알 수 있다: 넉넉히 잡아 센다
+            self.spent += max(rec["cost_usd"], TIMEOUT_COST_USD if rec["answer"] == c.TIMEOUT else 0.0)
         return rec
 
     def close(self):
@@ -223,8 +225,8 @@ def summarize(records: list, labels: dict, fake: bool, snaps: dict | None = None
         n = len(rs)
         ok_share = (kinds["good"] + kinds["acceptable"]) / n
         room = sum(bool(r.get("can_turn_after")) for r in rs) / n
-        verdict = (room >= lab.get("min_room_after_share", 0.0) and ok_share >= crit["min_ok_share"] and kinds["bad"] <= crit["max_bad"]
-                   and in_time / n >= crit["min_in_time_share"])
+        verdict = (n >= crit.get("min_asks", 1) and room >= lab.get("min_room_after_share", 0.0)
+                   and ok_share >= crit["min_ok_share"] and kinds["bad"] <= crit["max_bad"] and in_time / n >= crit["min_in_time_share"])
         out[scene] = {
             "n": n, "answers": dict(Counter(r["answer"] for r in rs)),
             "good": kinds["good"], "acceptable": kinds["acceptable"], "bad": kinds["bad"], "other": kinds["other"],
@@ -232,11 +234,19 @@ def summarize(records: list, labels: dict, fake: bool, snaps: dict | None = None
             "timeouts": sum(r["answer"] == c.TIMEOUT for r in rs), "in_time_share": round(in_time / n, 3),
             "latency_mean_s": round(statistics.mean(lat), 3), "latency_max_s": round(max(lat), 3),
             "rejected": sum(len(r["rejected"]) for r in rs),
+            "first_try": sum(r["answer"] in c.TOOLS and not r["rejected"] for r in rs),
             "calls": sum(r["calls"] for r in rs), "cost_usd": round(sum(r["cost_usd"] for r in rs), 6),
             "room_after": sum(bool(r.get("can_turn_after")) for r in rs), "excluded": excluded.get(scene, ""),
             "pass": None if fake or scene in excluded else bool(verdict),
         }
     return out
+
+
+def overall(summary: dict, labels: dict) -> bool | None:
+    """기준 파일의 overall에 적힌 장면이 모두 합격했나. 적힌 것이 없거나 가짜 판이면 None."""
+    names = labels.get("overall", [])
+    passes = [summary[n]["pass"] if n in summary else False for n in names]
+    return None if not names or None in passes else all(passes)
 
 
 def table_md(summary: dict, meta: dict, skipped: dict) -> str:
@@ -252,17 +262,17 @@ def table_md(summary: dict, meta: dict, skipped: dict) -> str:
              f"커밋 안 된 바뀜: {meta['labels_dirty']}, --allow-dirty: {meta['allow_dirty']}",
              f"- 비워서 보낸 상태 항목: {', '.join(meta['dropped']) or '없음'}, 물은 수 {meta['asked']}/{meta['planned']}", ""]
     rows = ["| 장면 | 답(도구: 수) | 좋음 | 괜찮음 | 나쁨 | 기타 | 좋음+괜찮음 | 나쁨 비율 | 시한 넘김 | "
-            "시한 안 | 지연 평균/최대 s | 돌 자리 | 거절 | 호출 | 비용 $ | 판정 |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+            "시한 안 | 지연 평균/최대 s | 돌 자리 | 첫 답 통과 | 거절 | 호출 | 비용 $ | 판정 |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for scene, s in summary.items():
         answers = ", ".join(f"{k}: {v}" for k, v in sorted(s["answers"].items()))
         verdict = (s["excluded"] if s["excluded"] else "가짜: 판정 안 함" if s["pass"] is None
                    else ("합격" if s["pass"] else "불합격"))
         rows.append(f"| {scene} | {answers} | {s['good']} | {s['acceptable']} | {s['bad']} | {s['other']} | "
                     f"{s['ok_share']:.0%} | {s['bad_share']:.0%} | {s['timeouts']} | {s['in_time_share']:.0%} | "
-                    f"{s['latency_mean_s']:.2f}/{s['latency_max_s']:.2f} | {s['room_after']} | {s['rejected']} | {s['calls']} | "
+                    f"{s['latency_mean_s']:.2f}/{s['latency_max_s']:.2f} | {s['room_after']} | {s['first_try']} | {s['rejected']} | {s['calls']} | "
                     f"{s['cost_usd']:.4f} | {verdict} |")
-    tail = [""]
+    tail = [""] if meta.get("overall") is None else ["", f"전체 판정: **{'합격' if meta['overall'] else '불합격'}**"]
     for scene, why in skipped.items():
         tail.append(f"- {scene}: 묻지 않음 — {why}")
     total_calls = sum(s["calls"] for s in summary.values())
@@ -318,6 +328,10 @@ def main(argv=None) -> int:
     ap.add_argument("--env-dir", default=str(ROOT), help="folder that holds .env (the key is never printed)")
     ap.add_argument("--out", default="")
     args = ap.parse_args(argv)
+    if args.max_cost > 0.0 and not args.fake:
+        from fleet_core.agent_recovery.advisor import PRICES
+        if args.workers != 1 or args.model not in PRICES:
+            ap.error("--max-cost needs --workers 1 and a model with a known price")
 
     if not args.fake:
         from fleet_core.agent_recovery.advisor import load_env
@@ -384,6 +398,7 @@ def main(argv=None) -> int:
             if Path(args.labels).resolve().is_relative_to(ROOT) else args.labels,
             "labels_sha256": state["sha256"], "labels_dirty": state["dirty"], "allow_dirty": args.allow_dirty}
     summary = summarize(records, labels, args.fake, snaps)
+    meta["overall"] = overall(summary, labels)
     (out / "summary.json").write_text(json.dumps({"meta": meta, "skipped": skipped, "scenes": summary},
                                                  ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     md = table_md(summary, meta, skipped)
