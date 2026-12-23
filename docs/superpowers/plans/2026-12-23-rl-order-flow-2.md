@@ -1,4 +1,4 @@
-# RL 상품(`box_blue`) 주문 처리 — 계획 2: 주문 코어 RL 처리기 · 노드 연결 · [RL 바구니 준비] Implementation Plan (v0.3)
+# RL 상품(`box_blue`) 주문 처리 — 계획 2: 주문 코어 RL 처리기 · 노드 연결 · [RL 바구니 준비] Implementation Plan (v0.4)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -10,7 +10,7 @@
 
 **Spec:** `reports/스프린트_7회차/설계_RL상품_StandBox_적재_2026-12-19.md`(6판, 3 · 4 · 8-3 · 8-4장) + `reports/스프린트_7회차/개발요청_fleet_RL상품_7회차_2026-12-19_AI용.md`(RL-F1 ~ F8) + `reports/스프린트_7회차/개발요청_백엔드_RL상품_7회차_2026-12-19_AI용.md`(RL-B3 · B4). 인터페이스는 PR #103(contract 1.11, 명세 v0.28).
 
-**계획 판:** v0.3 (2026-12-23, codex 검토 반영 · 사용자가 제안안 승인: 보낼 때 `FILLING` 보고, `request_id`에 `boot_id` 유지, S-7 넓힘 유지. v0.3은 decision-scout 지적 반영). 열린 것 1 · 2 · 3 · 4 · 6과 판단 3 · 7 · 11은 정함(12-23 사용자 답). 회신 문서는 미리 보내지 않고 PR 담당자 검토로 받는다.
+**계획 판:** v0.4 (2026-12-23, 브랜치 전체 검토 반영: 판단 12 · 13 더함. 판단 12는 사용자 확정). v0.3 (2026-12-23, codex 검토 반영 · 사용자가 제안안 승인: 보낼 때 `FILLING` 보고, `request_id`에 `boot_id` 유지, S-7 넓힘 유지. v0.3은 decision-scout 지적 반영). 열린 것 1 · 2 · 3 · 4 · 6과 판단 3 · 7 · 11은 정함(12-23 사용자 답). 회신 문서는 미리 보내지 않고 PR 담당자 검토로 받는다.
 
 ## Global Constraints
 
@@ -206,7 +206,7 @@
   - **[강제 종료]**(`on_trip_command` abort 갈래 맨 앞): 그 건이 지금 job이면 `cancel("ABORT")`. 명령이 나오면 받고, `None`이고 `cancel_why == "ESTOP"`이면 `(False, REJECT_ORDER_STATE, f"{trip_id}: emergency stop, waiting for the arm answer")`. 멈춘 RL 건이나 `retry_trip`이면 바로 `ABORTED` 보고(`retry_trip` · S-6 막힘 비움). RL `HELD`는 기존 규칙 그대로.
   - **비상정지:** `on_estop`에서 `cancel("ESTOP")`. 그리고 `take_retry()`가 건을 돌려주면(DB가 이미 `FILLING`인 진행 중 건, 판단 11) 그 건을 `HOLD ESTOP`으로 처리한다(`detail` `"estop while waiting to resend"`, `_detached` + `HELD(ESTOP)` 보고, 알림 없음). 멈춘 RL 건(`FILLING_PAUSE`)은 버튼 없이는 움직이지 않으므로 그대로 둔다. `estop_hold_robots`는 `self._robots`에 있는 로봇만 돌려준다(Review Focus 3).
   - **재시작:** `StandFlow`는 새로 만들어지므로 바구니는 "모름"(거짓). `on_recover`는 바꾸지 않는다. 보낸 건은 DB가 `FILLING`이라 Hello가 `HELD(FLEET_RESTART)`로 바꿔 `_detached`로 온다.
-  - **주문판에서 사라진 건:** `on_order_board` 정리 때 멈춘 RL 건 목록과 `retry_trip`에서도 뺀다(지금 job은 그대로 결과를 기다리고, 결과 보고는 기존처럼 브리지가 판단).
+  - **주문판에서 사라진 건(v0.4 판단 12):** `on_order_board` 정리는 멈춘 RL 건 목록과 `retry_trip`을 지우지 않는다(`_detached` · `_parked`의 keep과 같은 까닭: 주문판이 늦거나 한 번 비어 와도 잊지 않음). 이 둘은 끝 보고 · 강제 종료 · 리셋으로만 비운다(`retry_trip`은 비상정지 때 `HELD(ESTOP)`로도 바뀜, 판단 11). 다시 들어온 멈춘 건은 새 후보가 아니고 S-7도 그대로다.
 
 - [ ] **Step 1: 실패하는 시험** (`test_orders_stand.py`, `test_orders_dispatch.py`의 `make()` 꼴 + `stand_enabled=True` 설정, 시각은 `make`의 시계)
   - `test_rl_trip_sent_when_ready`: RL 건 하나 + 일반 건 하나. 준비됨 · 바구니 뒤 `step_stand` → 출력에 `StandCmd("T-5", 1, "box_blue")` 하나. 일반 건은 지금처럼 배차.
@@ -348,6 +348,8 @@
 | 9. RL 후보는 주문판에서만 고른다 | 브리지 주문판이 같은 주문 일반 건이 끝나기 전 RL 건을 빼므로(#97) 복구 뒤에도 RL-F2 순서가 지켜진다. 복구 목록은 지금처럼 전체를 받아 끝난 건 판단에 쓴다 |
 | 10. 비상정지가 강제 종료보다 앞서고, 취소와 엇갈린 성공은 `SHIPPED` | 기존 Pode 갈래가 정지 판단 중 강제 종료를 거절한다. 실린 것은 실린 대로 기록한다 |
 | 11. 비상정지 때 다시 보내기를 기다리던 RL 건(`retry_trip`)도 `HELD(ESTOP)` | DB가 이미 `FILLING`인 진행 중 건이다. "비상정지 순간 진행 중이던 건은 보류"라는 기존 원칙 그대로이고, 해제 뒤 팔이 사람 확인 없이 다시 움직이지 않는다 |
+| 12. (사용자 확정 12-23, v0.4) 멈춘 RL 건 · `retry_trip`은 주문판 정리에서 남긴다 | v0.3은 주문판에서 빠지면 지웠다. 주문판이 한 번 비어 오면 S-7이 풀려, 다시 온 멈춘 건을 [담기 재개] 없이 보내거나 다른 RL 건이 작업대 위 앞 건의 상자를 집을 수 있다. 판단 8과 같은 원칙이고, central이 다른 길로 그 건을 닫으면 리셋까지 S-7이 막히는 대가도 같다 |
+| 13. (v0.4) 강제 종료 뒤 결과를 모름(`NO_RESULT`)은 `HOLD ARM_FAULT`(비상정지 뒤는 `HOLD ESTOP`) | `check()`의 "강제 종료 뒤 결과가 없으면 팔 상태를 모름"과 같은 규칙을 결과 길에도 둔다. `CANCELED`로 닫으면 상자가 이미 바구니에 들어갔어도 다음 RL 건이 바로 실린다 |
 
 ## 열린 것 (사용자가 정함)
 
@@ -372,6 +374,7 @@
 
 | 판 | 날짜 | 내용 |
 |---|---|---|
+| v0.4 | 2026-12-23 | 브랜치 전체 검토 반영: 판단 12(멈춘 RL 건 · `retry_trip`은 주문판 정리에서 남김, 사용자 확정) · 판단 13(강제 종료 뒤 결과 모름은 `HOLD ARM_FAULT`), Task 3 "주문판에서 사라진 건" 문장 바꿈. 코드 `fb100110` |
 | v0.3 | 2026-12-23 | 사용자 답 반영(판단 11 보류, 열린 것 2 사용자 구현 · 박정욱 님 리뷰, 회신은 PR 검토로, 노드 빌드는 `~/rl2_ws`). decision-scout 지적 반영: 비상정지 때 `retry_trip`도 `HELD(ESTOP)`(판단 11, `take_retry`, 시험 둘), 노드 수락 전 취소 시험, 인터페이스 명세 78 · 701 · 804행을 Task 5에서 고침, 열린 것 2를 제안안으로 정하고 박정욱 님 영역 파일 목록을 넓힘, 열린 것 6에 명세 · 설계 114행 |
 | v0.2 | 2026-12-23 | codex 검토(높음 4 · 중간 6 · 낮음 2) 반영, 사용자가 제안안 승인. 보낼 때 `FILLING`(판단 4 바꿈) · 결과 코드로만 시작 판정 · `NOT_READY`만 재시도 수 · `REJECTED`와 `NO_RESULT` 구분 · 알림은 `FILL_FAILED` · RL 보류는 `_like_revived`로 승인까지 유지 · `switch_waits` · `reset` · 후보는 주문판에서만 · 모든 `home_pending`에 S-6 · 버튼 뒤 풂과 같은 건 우선 · 비상정지가 강제 종료보다 앞섬 · RL 확인 창 글 셋 · Task 6 명령과 경우 · 시험 보완(`OPTIONAL` 목록, 등록 단언, `FakeAction` feedback, 재생 출력 일치) · 줄 번호 고침. 판단 8 ~ 10 더함 |
 | v0.1 | 2026-12-23 | 처음 씀. decision-scout 검토 반영(첫 feedback 전 재시작 시험, `request_id` 해석 확인, 설계 · 요청서 문구 어긋남을 열린 것 6으로). 기준 `feat/rl-order-flow` `0a8ed279` + #103 `e5665e9e`. 조사 요지는 세션 메모(fleet · 브리지 두 갈래) |
