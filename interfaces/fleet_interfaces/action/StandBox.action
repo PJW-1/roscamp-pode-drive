@@ -4,7 +4,7 @@
 # 노드는 자기 준비 상태를 /arm_ship/stand_state(ArmState)로 냄. 관제는 그 값이 IDLE이고 최신일 때만 보냄
 
 # ---- goal ----
-string request_id          # 중복 요청 방지. 관제는 trip_id#boot_id.attempt(IR-20 UUID의 예외, 노드는 해석하지 않는 문자열 키). 끝난 번호는 처음 결과(노드 재시작 전까지),
+string request_id          # 중복 요청 방지. 관제는 trip_id + 시도 번호. 끝난 번호는 처음 결과(노드 재시작 전까지),
                            # 도는 중인 번호는 NOT_READY, 시작하지 못한 번호는 다시 판단 (IR-20 · IR-21)
 string order_id            # trip_id
 string kind                # RL 상품 코드(1.11). 지금은 box_blue 하나. 노드가 모르는 값 · 빈 값이면 UNKNOWN_TARGET
