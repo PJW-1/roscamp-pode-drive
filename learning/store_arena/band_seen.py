@@ -4,6 +4,8 @@
 (docs/rl_band_memory_2026-12-23.md 덧붙임, docs/rl_band_teacher16_2026-12-23.md).
 참 위치와 vision_sim 의 화각 · 거리로 셈한다: 가림, 늦음, 놓침은 넣지 않으므로 정책이 실제로 보는 것보다 좋게 나온다.
 기다림 = 첫 에피소드에서 세운 스텝이 0.5 s 이상. 풀어 준 때 = 마지막으로 세운 스텝의 다음 스텝 (끝까지 세우고 있었으면 없음).
+스텝 i 의 판단은 물리 전 상태로 하고 rollouts 에는 물리 뒤 상태가 적히므로 (끝난 스텝의 사람 자리는 다음 에피소드의 것), 스텝 i 의
+판단은 i - 1 의 자세와 사람 자리로 본다.
 
 사용: python band_seen.py <out.json> <min share> <평가 폴더>...
       풀어 준 때 화각 안이던 비율이 폴더마다 min share 이상이고 풀어 준 때가 MIN_RELEASES 개 이상이면 0, 아니면 1.
@@ -49,13 +51,13 @@ def seen(d: str) -> dict:
         waits += 1
         vis = in_view(pose[: end + 1, e], person[: end + 1, e])
         held += len(idx)
-        held_in += int(vis[idx].sum())
-        go = int(idx[-1]) + 1
-        if go > end:
+        held_in += int(vis[np.maximum(idx - 1, 0)].sum())
+        at = int(idx[-1])  # 풀어 준 스텝 at + 1 의 판단에 쓴 상태
+        if at + 1 > end:
             continue
-        release.append(bool(vis[go]))
-        before = np.nonzero(vis[: go + 1])[0]
-        unseen.append((go - int(before[-1])) * dt if len(before) else math.inf)
+        release.append(bool(vis[at]))
+        before = np.nonzero(vis[: at + 1])[0]
+        unseen.append((at - int(before[-1])) * dt if len(before) else math.inf)
     n = len(release)
     return {"waits": waits, "held_steps": held, "held_in_view": held_in, "releases": n, "releases_in_view": sum(release),
             "share": sum(release) / n if n else 0.0, "unseen_s_median": float(np.median(unseen)) if n else None}

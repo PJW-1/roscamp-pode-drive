@@ -80,7 +80,8 @@ case "$STAGE" in
   band_try) R=$ROOT/try_${SHA:0:12} ;;
   band | teach | imit | imit_ppo | mem | mem_ppo | teach16 | imit16) R=$ROOT/runs ;;
   mem_try) R=$ROOT/try_${SHA:0:12} ;;
-  imit_smoke | imit16_smoke) R=$ROOT/smoke_${SHA:0:12} ;;
+  imit_smoke) R=$ROOT/smoke_${SHA:0:12} ;;
+  imit16_smoke) R=$ROOT/smoke16_${SHA:0:12} ;;
   *) echo "smoke, diag, r3, more, band_try, band, teach, imit_smoke, imit, imit_ppo, mem_try, mem, mem_ppo, teach16, imit16_smoke or imit16"; exit 2 ;;
 esac
 mkdir -p "$R"
@@ -212,23 +213,24 @@ case "$STAGE" in
     "$PY" "$S/band_seen.py" "$R/seen.json" 0.8 "$R/e_ruleW_s1_xcross" "$R/e_ruleW_s2_xcross" || FAIL=1
     "$PY" -c 'import json, sys; d = json.load(open(sys.argv[1])); sys.exit(not (d["complete"] and d["candidates"]["ruleW"]["pass"]))' \
       "$R/ruleW.json" || { echo "the teacher ruleW has not passed"; FAIL=1; }
-    [ $FAIL = 0 ] && touch "$R/teach16_ok"
+    [ $FAIL = 0 ] && echo "$SHA" > "$R/teach16_ok"
     exit $FAIL ;;
   imit16_smoke)
-    [ -f "$ROOT/runs/teach16_ok" ] || { echo "the teacher ruleW has not passed"; exit 2; }
+    [ "$(cat "$ROOT/runs/teach16_ok" 2> /dev/null)" = "$SHA" ] || { echo "the teacher ruleW has not passed with this copy"; exit 2; }
     imitate chk_ib 3 256 20 "$PV21/t_r0vp_s1/model_2343.pt" || exit 1
     # shellcheck disable=SC2086
     step chk_watch eval.json "$PY" "$S/play.py" --out "$R/chk_watch" --viz none --checkpoint "$R/chk_ib/model_2362.pt" \
       --num_envs 256 --episodes 1 --seed 11 $CELL_xcross $SEES --person_band "watch,$TEACHER" || exit 1
     "$PY" "$S/band_imitation.py" "$R/chk_ib/run.json" && touch "$R/ok" || exit 1 ;;
   imit16)
-    [ -f "$R/teach16_ok" ] || { echo "the teacher ruleW has not passed"; exit 2; }
-    [ -f "$ROOT/smoke_${SHA:0:12}/ok" ] || { echo "run imit16_smoke from this copy first"; exit 2; }
+    [ "$(cat "$R/teach16_ok" 2> /dev/null)" = "$SHA" ] || { echo "the teacher ruleW has not passed with this copy"; exit 2; }
+    [ -f "$ROOT/smoke16_${SHA:0:12}/ok" ] || { echo "run imit16_smoke from this copy first"; exit 2; }
     for run in ${*:-ib_s1 ib_s2}; do
       case "$run" in ib_s[12]) ;; *) echo "unknown run $run"; exit 2 ;; esac
       k=${run##*_s}
       imitate "t_$run" "$k" 4096 300 "$PV21/t_r0vp_s$k/model_2343.pt" || exit 1
       evals "$run" "$R/t_$run/model_2642.pt" "--person_band watch,$TEACHER $TRACK" || exit 1
+      "$PY" "$S/band_seen.py" "$R/seen_$run.json" 0.8 "$R/e_${run}_xcross"  # a record, not a condition for the policy
     done
     judge_imit ib || exit 1 ;;
   imit_smoke)

@@ -43,8 +43,19 @@ def test_counts_the_held_steps_and_the_last_release_in_the_camera_cone(tmp_path)
     ])
     r = B.seen(d)
     assert (r["waits"], r["releases"], r["releases_in_view"]) == (6, 5, 2)
-    assert r["held_steps"] == 4 * 40 + 61 + 20 and r["held_in_view"] == 40 + 20 + 61 + 20
-    assert abs(r["unseen_s_median"] - 1.05) < 1e-6  # 0, 0, 1.05 (스텝 39 에 마지막으로 봄, 60 에 풀어 줌), 끝내 못 봄 둘
+    assert r["held_steps"] == 4 * 40 + 61 + 20 and r["held_in_view"] == 40 + 21 + 61 + 20
+    assert abs(r["unseen_s_median"] - 1.0) < 1e-6  # 0, 0, 1.0 (스텝 39 끝에 마지막으로 봄, 59 끝에 정함), 끝내 못 봄 둘
+
+
+def test_a_decision_is_read_from_the_state_before_its_step(tmp_path):
+    """규칙은 스텝의 물리 전 상태로 정하고 rollouts 는 물리 뒤 상태를 적는다. 끝난 스텝의 사람 자리는 다음 에피소드의 것이다."""
+    just_in, reset = at(0.3, 0.4), at(0.3, 0.4)
+    just_in[59] = (0.5, 0.0)  # 스텝 59 끝 = 스텝 60 이 풀어 주기로 정할 때 보인 것
+    reset[60:] = (0.5, 0.0)  # 60 에서 끝나 초기화된 뒤의 자리
+    r = B.seen(record(tmp_path / "in", [(range(20, 60), 80, just_in)]))
+    assert (r["releases"], r["releases_in_view"]) == (1, 1)
+    r = B.seen(record(tmp_path / "out", [(range(20, 60), 60, reset)]))
+    assert (r["releases"], r["releases_in_view"]) == (1, 0)
 
 
 def test_the_command_line_needs_enough_waits_and_every_run_above_the_bar(tmp_path):
