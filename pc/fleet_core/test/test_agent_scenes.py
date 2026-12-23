@@ -13,6 +13,7 @@ from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery import prompts
 from fleet_core.agent_recovery.view import FrozenGateway
 from fleet_core.common.commands import RelocalizeCmd
+from test_agent_watch import codes, give, on
 
 TOOLS = Path(__file__).resolve().parents[3] / "tools/agent_recovery"
 HAS_AGENT = all(importlib.util.find_spec(n) for n in ("strands", "mcp"))
@@ -434,3 +435,48 @@ def test_batch_memory_takes_over_from_the_third_run(tmp_path):
     assert all(r["time_to_solve_s"] == r["t_done_s"] for r in agent)
     rule = next(r for r in recs if r["mode"] == "rule")
     assert rule["triggers"] == 0 and not rule["solved"]
+
+
+# ---- 행동 뒤 원래 길을 다시 보내기: 제자리에서 돌 자리가 있을 때만(12-23 GA1b: 후진 뒤 돌다가 진열대에 닿음) ----
+
+def beside_the_shelf(plan):
+    """v7 가운데 통로 끝, 남쪽 진열대(위 끝 y 0.404) 6.6 cm 옆에 앞을 대고 선 pode1이 작업대로 가려다 길을 못 찾는다."""
+    world = S.SceneWorld(starts={"pode1": "P-3", "pode2": "P-2"}, params=on(agent_max_tries=2), layout="v7",
+                         poses={"pode1": (1.394, 0.470, math.radians(-30.0))})
+    advisor = give(world, plan)
+    world.report()
+    world.call("WORK", "pode1")
+    assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 30.0)
+    return world, advisor
+
+
+def orders_while_held(world):
+    """pode1을 맡은 동안 간 이동 지시의 수."""
+    lines = [line for line in world.log if " pode1 " in line]
+    start = next(k for k, line in enumerate(lines) if "AGENT_TRIGGER" in line)
+    end = next((k for k, line in enumerate(lines) if "AGENT_HANDOFF" in line or "AGENT_SOLVED" in line), len(lines))
+    return sum("MoveOrderCmd" in line for line in lines[start:end])
+
+
+def test_without_room_to_turn_the_route_is_not_sent_and_another_way_is_asked():
+    # 5 cm만 물러나면 진열대에서 2.5 cm 멀어져, 돌 때 뒤 모서리가 아직 닿는다
+    world, advisor = beside_the_shelf([(C.RELOCALIZE, {}), (C.BACK_UP, {"distance_m": 0.05})])
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 60.0)
+    assert orders_while_held(world) == 0 and "AGENT_SOLVED" not in codes(world)
+    why = [e.detail for e in world.events if e.code in ("AGENT_RETRY", "AGENT_HANDOFF")]
+    assert len(why) == 2 and all("room to turn" in w for w in why)
+    assert "room to turn" in advisor.asked[1]["tried"][0]["result"]  # 다음 판단이 까닭을 안다
+
+
+def test_with_room_to_turn_the_route_is_sent_again():
+    world, _ = beside_the_shelf([(C.BACK_UP, {"distance_m": 0.1})])  # 5 cm 멀어진다
+    assert world.run_until(lambda: orders_while_held(world), 10.0)
+    assert not any("room to turn" in e.detail for e in world.events)
+
+
+def test_with_an_unknown_surrounding_the_route_is_not_sent():
+    world, _ = beside_the_shelf([(C.WAIT, {"seconds": 4.0})] * 2)
+    world.feed_local = lambda: None  # 로봇의 local costmap이 끊긴다
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 60.0)
+    assert orders_while_held(world) == 0
+    assert "unknown" in next(e.detail for e in world.events if e.code == "AGENT_RETRY")

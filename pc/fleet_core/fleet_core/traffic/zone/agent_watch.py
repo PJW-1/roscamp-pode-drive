@@ -7,8 +7,8 @@
 # 없거나 오래되면 "모름"이고 후진 · 이동은 거절한다. 고른 움직임은 보내기 직전에 새 지도로 한 번 더 검사한다.
 # 후진은 길 없이 거리만 보내 로봇의 Nav2 BackUp이 뒤를 보며 가고, 곧은 이동은 target_id "AGENT"를 달아 로봇이
 # 앞의 물체를 보면 서게 한다(로봇 쪽 agent_guard. 꺼진 로봇은 그 이동을 거절한다).
-# 풀림 확인 동안에만 원래 길을 다시 달린다. 에이전트가 못 하면(시간 초과 · 오류 · 호출 상한 · 도구 안 고름 · 횟수)
-# 맡기를 풀고, 가로챈 실패가 있으면 룰 복구가 세는 자리(_count_failure)를 그대로 부른다.
+# 풀림 확인 동안에만, 제자리에서 돌 자리가 있을 때만 원래 길을 다시 달린다.
+# 에이전트가 못 하면(시간 초과 · 오류 · 호출 상한 · 도구 안 고름 · 횟수) 맡기를 풀고, 가로챈 실패가 있으면 룰 복구가 세는 자리(_count_failure)를 그대로 부른다.
 # 끼어드는 자리는 원래 메서드 안에 있다: step(drive.py) · _watch_stall(watch.py) · _goal_failed(base.py) ·
 # on_move_result · on_retreat_result(results.py). 믹스인끼리 같은 메서드를 정의하지 않는다(test_zone_mixins).
 # 끄면 이 믹스인은 아무것도 하지 않는다(_agent_holds가 늘 False, 가로채기 없음).
@@ -42,7 +42,8 @@ from fleet_core.agent_recovery.view import (
 )
 from fleet_core.common.commands import MoveCmd, RelocalizeCmd, RetreatCmd
 from fleet_core.fleet_map.fleet_map import BODY_RADIUS_M
-from fleet_core.fleet_map.model import FOLLOW_PATH, NAV_GOAL
+from fleet_core.fleet_map.keepout import in_keepout
+from fleet_core.fleet_map.model import FOLLOW_PATH, NAV_GOAL, SHARED
 from fleet_core.fleet_map.model import RETREAT as RETREAT_MODE
 from fleet_core.traffic.mission import (
     AT_STATION,
@@ -68,6 +69,10 @@ ACT_SLACK_S = 10.0
 RELOCALIZE_S = 3.0  # 위치 다시 잡기 뒤 보고 자세가 바뀔 시간
 MAKE_WAY_MOVED_M = 0.2
 FROZEN_MOVE_M = 0.05  # 판단하는 사이 이만큼(또는 TURN_RAD) 움직였으면 고른 행동을 버리고 다시 묻는다
+# 행동 뒤 원래 길을 다시 보내려면 제자리에서 돌 때 이만큼 남아야 한다. 길을 다시 보낸 24번을 참 자세로 재니
+# 돌다가 진열대에 닿은 자리의 여유는 -1.5 cm였고, 3.6 cm부터는 모두 돌고도 닿지 않았다. 그 사이의 표본은 없다
+# (results/2026-12-22/agent_gz README 8.3). turn_room은 칸 크기 때문에 실제보다 0 ~ 1.8 cm 좁게 잰다
+TURN_ROOM_M = 0.005
 PERSON = "person"
 PERSON_RADIUS_M = 0.2  # 도구 검사에서 사람이 차지하는 둘레
 
@@ -539,7 +544,25 @@ class AgentWatch:
         self._agent_failed_try(m, ep, now, f"{tool} did not end in time")
 
     # ---- 풀렸나 ----
+    def _agent_cannot_turn(self, m, now: float) -> str:
+        """원래 길을 다시 보내면 안 되는 까닭(보내도 되면 빈 글). 넓은 구역에서는 Nav2가 제자리에서 돌고 떠나므로
+        돌 자리가 있어야 한다. 정해진 길(급행 · 도크 · 금지 구역 안)과 물러나기는 돌지 않고 곧게 간다."""
+        zone = self.site.zone_at(m.x, m.y)
+        if (zone is None or self.site.zones[zone].kind != SHARED or in_keepout(self.site, m.x, m.y)
+                or m.avoid.retreat_to):
+            return ""
+        near = self._agent_near(m, now)
+        if near is None:
+            return "the route was not sent: the surroundings are unknown (the robot's local costmap is missing or old)"
+        room = near.turn_room()
+        return "" if room >= TURN_ROOM_M else (
+            f"the route was not sent: no room to turn on the spot ({max(0.0, TURN_ROOM_M - room) * 100:.1f} cm short)")
+
     def _agent_verify(self, m, ep: Episode, now: float) -> None:
+        trouble = self._agent_cannot_turn(m, now)
+        if trouble:
+            self._agent_failed_try(m, ep, now, trouble)
+            return
         ep.phase, ep.verify_at = VERIFYING, (m.x, m.y)
         ep.until = now + self.params.agent_verify_s
         m.retry_at = now  # 원래 길을 지금 자리에서 다시 보낸다

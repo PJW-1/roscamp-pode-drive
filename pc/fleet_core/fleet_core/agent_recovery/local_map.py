@@ -139,6 +139,12 @@ class NearView:
                        for k in (-1.0, 0.0, 1.0)], axis=0)
         return min(LOOK_M, float((on_way[:, 0] - self._cell_m - edge).min()))
 
+    # ---- 제자리에서 한 바퀴 돌 때 가장 먼 모서리와 둘레 사이에 남는 거리(음수면 닿는다) ----
+    def turn_room(self) -> float:
+        if not len(self._cells):
+            return LOOK_M
+        return min(LOOK_M, float(np.hypot(self._cells[:, 0], self._cells[:, 1]).min()) - self._cell_m - BODY_REACH_M)
+
     # ---- 네 방향으로 몸이 곧게 옮겨 갈 수 있는 거리. 3 cm 안에 보이면 0 ----
     def clearance(self) -> dict:
         return {name: self._room(turn) for name, turn in

@@ -33,6 +33,10 @@ def frame(pose, held, points=(), layout="d2", odom=(0.0, 0.0, 0.0), known=True, 
                  Scene(site, 0.085, [(o.x, o.y, o.body_m) for o in others]), tuple(others), C.BLOCKED_NOW, near=near)
 
 
+def near_of(pose, points=None) -> NearView:
+    return NearView(LocalMap(local_costmap(pose, np.zeros((0, 2)) if points is None else points), (0.0, 0.0, 0.0)), pose)
+
+
 def box_behind(pose, gap, r=BOX_R):
     d = REAR_M + gap + r
     return disc(pose[0] - d * math.cos(pose[2]), pose[1] - d * math.sin(pose[2]), r)
@@ -154,6 +158,14 @@ def test_turning_on_the_spot_counts_the_rear_corners():
 
 
 # ---- 진열대 건너기 · 금지 구역 안에서 나가기(B1) ----
+
+def test_the_room_to_turn_is_what_is_left_around_the_farthest_corner():
+    reach = math.hypot(0.076, 0.037)  # 뒤 모서리
+    for beside in (0.03, 0.10, 0.20):  # 오른쪽 벽까지 회전 중심에서
+        room = near_of((1.0, 0.0, 0.0), line((0.5, -beside), (1.5, -beside))).turn_room()
+        assert beside - reach - 0.02 <= room <= beside - reach, beside  # 칸 하나만큼은 가깝게 본다
+    assert near_of((1.0, 0.0, 0.0)).turn_room() > 0.5
+
 
 def test_a_move_across_a_shelf_is_rejected_even_where_nav2_drives():
     pose = (0.86, 0.26, math.pi / 2)
