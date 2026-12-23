@@ -172,13 +172,6 @@ def test_d4_is_d2_mirrored(caught):
     assert snap["turn_in_place"] == {"now": False, "back_up_m": None}
 
 
-def test_the_eight_gaps_show_which_side_is_free_behind(caught):
-    """보기(moves) 없이도 어느 쪽으로 휠지 알 수 있어야 한다."""
-    right, left = (caught[name][2]["around_m"] for name in ("D2", "D4"))
-    assert right["back-right"] < 0.10 < right["back-left"] and left["back-left"] < 0.10 < left["back-right"]
-    assert right["front"] == left["front"] == 0.0  # 코앞 2 cm
-
-
 # ---- 도구의 순수한 부분 ----
 
 def _names(items):

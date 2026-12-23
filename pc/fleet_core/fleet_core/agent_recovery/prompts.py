@@ -10,8 +10,6 @@ from pathlib import Path
 from . import contract as c
 from . import drive
 
-AROUND_M = 0.5  # local_map.AROUND_M과 같다(그 모듈은 numpy를 써서 여기서 읽지 않는다. 시험이 같은지 본다)
-
 SNAPSHOT_BEGIN = "<snapshot>"
 SNAPSHOT_END = "</snapshot>"
 
@@ -67,9 +65,7 @@ Snapshot fields: trigger (blocked = the robot reports it stands before something
 for still_s seconds, plan_fail = no path found, repeat_fail = the same failure twice), failure (failure
 text), pose, goal, clearance_m (free distance front/back/left/right from the robot's own laser map;
 null = unknown, so {c.BACK_UP}, {c.MOVE_TO} and {c.DRIVE} are rejected; 0 = within 3 cm, may already touch; a drive must
-stop at least 3 cm short of anything), around_m (gap from the body to the nearest thing in each of eight
-directions seen from the robot, e.g. back-right = behind and to the right; 0 = within 3 cm, {AROUND_M} = nothing
-within {AROUND_M} m, null = unknown; it shows where the nose and the tail can swing when you compose a {c.DRIVE}), blockers (what
+stop at least 3 cm short of anything), blockers (what
 blocks: object, robot, keepout, person, unknown; "moving" when a camera track matches it), in_keepout and
 keepout_exit, free_points (free spots within 0.8 m), pose_doubt and pose_spread_m (localization doubt),
 others (other robots with their path ahead), carrying, tried, people (camera tracks near the robot: kind,
