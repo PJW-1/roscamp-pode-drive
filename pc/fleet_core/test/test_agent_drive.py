@@ -41,7 +41,7 @@ def test_steps_are_read_and_written_back(text, clean):
 
 @pytest.mark.parametrize("text, why", [
     ("", "steps"), ("slide left 0.1", "cannot read"), ("back 0.30", "0.15"), ("back 0.01", "0.03"),
-    ("forward 0.60", "0.45"), ("back 0.08 left 60", "at most 30"), ("turn left 8; forward 0.2", "bend"),
+    ("forward 0.60", "0.45"), ("back 0.08 left 60", "at most 30"), ("turn left 15; forward 0.2", "bend"),
     ("forward 0.05", "0.1"),  # 로봇은 5 cm 안이면 다 온 것으로 본다
     ("back 0.07 left 26.7", "at most 26"),  # 27도로 적히면 한계를 넘는다
     ("turn left 90", "forward step"), ("turn left 90; back 0.08", "bend while backing"),
@@ -74,6 +74,22 @@ def test_a_bend_forward_also_covers_the_turn_the_robot_starts_with():
     assert drive.shape(leg)[-1] == drive.road(leg)[-1]
     back, = drive.parse("back 0.10 left 30")
     assert drive.shape(back) == drive.road(back)  # 후진은 돌지 않고 떠난다
+
+
+def test_the_watch_still_sees_the_first_turn_of_a_bend_forward():
+    """떠나는 자세가 차례의 맨 앞이어야, 가는 동안의 감시(지금 자세부터 뒤로)가 첫 회전을 빼먹지 않는다."""
+    leg, = drive.parse("forward 0.20 left 60")
+    shape = drive.shape(leg)
+    assert shape[0] == (0.0, 0.0, 0.0) and max(q[2] for q in shape[1:5]) == pytest.approx(math.radians(15))
+
+
+def test_a_turn_may_not_be_finished_when_the_robot_starts_forward():
+    """제어기는 0.15 rad 안으로 들어오면 앞으로 가면서 마저 돈다."""
+    for side, sign in (("left", 1), ("right", -1)):
+        leg, = drive.parse(f"turn {side} 90; forward 0.25")
+        lag = [math.degrees(math.pi / 2 - sign * q[2]) for q in drive.shape(leg) if 0.005 < math.hypot(*q[:2]) < 0.015]
+        assert 7.0 < max(lag) < 8.6 and min(lag) == pytest.approx(0.0, abs=1e-9)
+        assert drive.shape(leg)[-1] == drive.road(leg)[-1]
 
 
 def test_a_half_turn_is_checked_on_both_sides():

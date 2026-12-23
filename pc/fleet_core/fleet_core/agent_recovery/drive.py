@@ -3,7 +3,7 @@
 # 단계는 지금 몸 기준이라 지도 좌표가 필요 없고, 다른 자리 같은 상황에서 그대로 다시 쓸 수 있다(memory.py).
 # 로봇 프로그램이 할 수 있는 것만 받는다: 곧은 후진은 Nav2 BackUp, 휘는 후진은 FollowPathReverse, 앞으로는
 # FollowPathGuarded(충돌 검사를 켠 것). 이것은 앞보기 점(10 cm 앞)이 0.15 rad 넘게 어긋나면 제자리에서 돌고 떠나므로,
-# 도는 단계는 10도부터이고 앞으로 가는 단계가 따른다. 휘는 전진도 그만큼 먼저 돌 수 있어 그 자리까지 검사한다.
+# 도는 단계는 20도부터이고 앞으로 가는 단계가 따른다. 휘는 전진이 먼저 도는 자리와, 덜 돈 채 떠나는 자리까지 검사한다.
 from __future__ import annotations
 
 import math
@@ -17,8 +17,9 @@ from .contract import BACK_UP_MAX_M, BACK_UP_MIN_M, UNKNOWN_NEAR
 FORWARD_MIN_M, FORWARD_MAX_M = 0.10, 0.45  # 로봇은 5 cm 안이면 다 온 것으로 본다
 TOTAL_MAX_M = 0.8
 STEPS_MAX = 4
-TURN_MIN_DEG, TURN_MAX_DEG = 10, 180
+TURN_MIN_DEG, TURN_MAX_DEG = 20, 180
 EITHER_WAY_DEG = 160  # 이보다 크게 돌면 로봇이 어느 쪽으로 돌지 모른다: 양쪽을 다 본다
+LAG_RAD, LAG_M = 0.15, 0.10  # 이만큼 덜 돈 채 떠나, 앞보기 거리쯤 가는 동안 마저 돈다
 EASE_M = 0.05  # 휘는 전진에서 로봇이 미리 도는 만큼(앞보기 10 cm의 절반 = 도착으로 보는 거리)
 BEND_R_M = 0.15  # 휘는 반지름의 하한(follower의 앞보기 0.10 m보다 크게)
 BEND_MIN_DEG = 5
@@ -101,12 +102,17 @@ def shape(leg: Leg) -> list:
         turns.insert(0, leg.turn - math.copysign(math.tau, leg.turn))
     out = [(0.0, 0.0, a) for turn in turns for a in _angles(0.0, turn)] if leg.turn else []
     way = road(leg)
+    if leg.turn:
+        lag = math.copysign(LAG_RAD, leg.turn)
+        for x, y, a in way[1:]:
+            out += [(x, y, b) for b in _angles(a - lag * max(0.0, 1.0 - math.hypot(x, y) / LAG_M), a)]
+        return out
     if leg.way < 0 or not leg.bend:
-        return out + (way[1:] if out else way)
+        return way
     early = leg.bend * min(1.0, EASE_M / leg.m)
     for x, y, a in way:
         ahead = min(a + early, leg.bend) if leg.bend > 0 else max(a + early, leg.bend)
-        out += [(x, y, b) for b in _angles(ahead, a)]
+        out += [(x, y, b) for b in _angles(a, ahead)]
     return out
 
 
