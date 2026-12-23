@@ -5,6 +5,8 @@
 # 비전 대역 고리: VISION_STANDIN_CMD를 주면 관제가 뜬 뒤 로봇마다 "$VISION_STANDIN_CMD <로봇>"을 띄운다(사람 트랙이 들어오면 씀, 지금은 비움)
 # 고르는 판(results/2026-12-22/agent_pick)은 PICK="P1 P2 ..."를 준다: 주문 파일 · 넣는 도구 · 판정이 그 폴더 것이 되고, 차례가 끝나면 판을 끝낸다.
 #   hand 칸(손으로 짠 행동)은 PICK이 있을 때만 된다. 안 주면 앞 판과 같다
+#   back 칸(10 cm 후진 규칙, AGENT_RECOVERY=0)과 moves 칸(정해 둔 움직임에서 고르는 규칙, 모델 없음)도 PICK이 있을 때만 된다(results/2026-12-23/tight_spots).
+#   PICK_CASES에 후보 파일을 주면 그것을 쓴다
 # 새 비교 판(README.md 8절)은 CMP="P4 P1 ..."를 준다: 종류 A · B의 주문을 12건으로 늘린 파일을 쓰고, 고장은 고르는 판의 것(pick.py)을 차례로 넣는다.
 #   주문이 다 끝나도 넣은 고장은 치울 때까지 기다린다
 # 무거운 작업 잠금 둘(.heavy_run.lock, .heavy_run.lock2)을 판마다 함께 쥔다: Gazebo는 한 번에 하나
@@ -13,7 +15,7 @@ export SRC=${SRC:-$HOME/gg_build/agentgz/src}
 ROOT=${GZ_OUT:-$HOME/gz_runs/agentgz}; NAME=$1; KIND=$2; LAYOUT=$3; ARM=$4; GUI=false; RVIZ=none
 [ "${5:-}" = view ] && GUI=true RVIZ=fleet
 OUT=$ROOT/$NAME
-[ -n "$NAME" ] && [[ $KIND =~ ^[AB]$ ]] && [[ $LAYOUT =~ ^[1-3]$ ]] && [[ $ARM =~ ^(rule|agent|fake)$ || ( $ARM = hand && -n ${PICK:-} ) ]] \
+[ -n "$NAME" ] && [[ $KIND =~ ^[AB]$ ]] && [[ $LAYOUT =~ ^[1-3]$ ]] && [[ $ARM =~ ^(rule|agent|fake)$ || ( $ARM =~ ^(hand|back|moves)$ && -n ${PICK:-} ) ]] \
   || { echo "usage: run.sh <name> <kind A|B> <layout 1..3> <arm rule|agent|fake> [view]"; exit 2; }
 SCEN=$HERE/gz_v7_$([ -n "${CMP:-}" ] && echo 12 || echo 6)$(echo "$KIND" | tr AB ab).yaml
 INJECT=("$HERE/inject.py" "$KIND"); PICK_DIR=$(dirname "$HERE")/agent_pick
@@ -33,7 +35,7 @@ TOP=$(readlink -f "$HERE/../../..")
 # 판 도구(faultlib.py)는 이 가지의 지도를 읽고 관제 · Gazebo는 빌드의 지도를 쓴다: 다르면 대기 지점 · 고정 경로가 어긋난다
 cmp "$TOP/pc/fleet_core/fleet_core/data/fleet_map_v7.yaml" "$(python3 -c 'from fleet_core.fleet_map.fleet_map import DATA; print(DATA)')/fleet_map_v7.yaml" || { echo "the build has another map: rebuild"; exit 1; }
 export AGENT_MEMORY=$ROOT/agent_memory.jsonl AGENT_RUN_ID=$NAME AGENT_FAKE=0
-case $ARM in rule) export AGENT_RECOVERY=0 ;; agent) export AGENT_RECOVERY=1 AGENT_ENV_DIR=${AGENT_ENV_DIR:-$TOP} ;; fake) export AGENT_RECOVERY=1 AGENT_FAKE=1 ;;
+case $ARM in rule | back) export AGENT_RECOVERY=0 ;; moves) export AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_MEMORY=$OUT/agent_memory.jsonl ;; agent) export AGENT_RECOVERY=1 AGENT_ENV_DIR=${AGENT_ENV_DIR:-$TOP} ;; fake) export AGENT_RECOVERY=1 AGENT_FAKE=1 ;;
   hand) export AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_HAND_FILE=$OUT/hand.json AGENT_MEMORY=$OUT/agent_memory.jsonl ;; esac
 # 실물 키트와 같은 차례로 읽는다: 설정 파일(청소 2바퀴) 다음에 프로필
 KIT=$SRC/tools/real_pode/transport_cleaner
@@ -49,7 +51,7 @@ want="a3g/smac2d//011111100/0.05//2/3.0/0/111"
 DRIVE="goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g cleaner_goal_controller:=true plan_keep_timed:=true cleaner_plan_keep:=false
   fsm_plan_fail_retry:=true rpp_center:=true keepout_escape:=true fsm_hold_last_pose:=true fsm_early_yield:=true fsm_amcl_refresh:=true cmd_gate:=true"
 # 실물 robots.sh와 같게: AGENT_RECOVERY=1이면 운반 로봇에 AGENT_GUARD(에이전트의 곧은 이동만 충돌 검사)를 켠다
-GUARD_LIVE=(); [ "$ARM" = rule ] || { DRIVE+=" agent_guard:=true"
+GUARD_LIVE=(); [[ $ARM =~ ^(rule|back)$ ]] || { DRIVE+=" agent_guard:=true"
   GUARD_LIVE=("pode_fsm guarded_controller_id" "controller_server FollowPathGuarded.use_collision_detection"); }
 mkdir -p "$OUT" && cd "$OUT" || exit 1
 cp "$SCEN" scenario.yaml
@@ -59,10 +61,16 @@ python3 "$HERE/layout.py" "$LAYOUT" > obstacles.yaml && python3 "$HERE/nav_value
 echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
 # hand 칸은 한 판에 고장이 열 번 넘게 들어가므로 판단 상한(기본 20, 가짜 판단도 센다)에 걸리지 않게 한다
 [ "$ARM" != hand ] || sed -i "s/^agent_call_cap: 20 /agent_call_cap: 900 /" fleet_params.yaml && { [ "$ARM" != hand ] || grep -q "^agent_call_cap: 900" fleet_params.yaml; } || { echo "agent_call_cap not set"; exit 1; }
-grep -q "^agent_recovery: $([ "$ARM" = rule ] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
+# 두 규칙의 스위치는 칸마다 여기서 적는다(빌드의 yaml 값에 기대지 않는다)
+if [ -n "${PICK:-}" ]; then
+  back=0 pick=false; [ "$ARM" != back ] || back=0.10; [ "$ARM" != moves ] || pick=true
+  sed -i -E "s/^plan_fail_backup_m: [0-9.]+ /plan_fail_backup_m: $back /; s/^agent_by_rule: [a-z]+ /agent_by_rule: $pick /" fleet_params.yaml
+  if [[ $ARM =~ ^(back|moves)$ ]]; then grep -q "^plan_fail_backup_m: $back " fleet_params.yaml && grep -q "^agent_by_rule: $pick " fleet_params.yaml || { echo "the switches of $ARM are not set: rebuild"; exit 1; }; fi
+fi
+grep -q "^agent_recovery: $([[ $ARM =~ ^(rule|back)$ ]] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
 # 옛 빌드의 fleet_params.sh는 AGENT_ENV_DIR을 모른다: .env 자리가 관제에 닿지 않으면 키를 넣고도 가짜로 돈다
 [ "$ARM" != agent ] || grep -qF "agent_env_dir: \"$AGENT_ENV_DIR\"" fleet_params.yaml || { echo "agent_env_dir is not $AGENT_ENV_DIR: rebuild"; exit 1; }
-echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat $(ls "$HERE"/*.py | grep -v /compare.py) "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10)$([ -z "${PICK:-}${CMP:-}" ] || echo " pick $(cat "$PICK_DIR"/*.py "$PICK_DIR"/*.yaml | sha1sum | cut -c1-10)")${CMP:+ cmp ${CMP// /+}} start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
+echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat $(ls "$HERE"/*.py | grep -v /compare.py) "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10)$([ -z "${PICK:-}${CMP:-}" ] || echo " pick $(cat "$PICK_DIR"/*.py "$PICK_DIR"/*.yaml ${PICK_CASES:+"$PICK_CASES"} | sha1sum | cut -c1-10)")${CMP:+ cmp ${CMP// /+}} start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
 # 넣었는데 아직 치우지 않은 고장이 있는가(판 폴더에서)
 fault_open() { awk '/"what": "injected"/ {o = 1} /"what": "cleared"/ {o = 0} END {exit !o}' faults.jsonl 2> /dev/null; }
 stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done

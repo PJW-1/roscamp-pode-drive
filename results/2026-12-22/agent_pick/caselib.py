@@ -1,9 +1,11 @@
-"""고르는 판의 후보(cases.yaml)를 그 판의 상자 자리에 맞춘다. pick.py와 hand_check.py가 함께 쓴다(ROS 없음)."""
+"""고르는 판의 후보(cases.yaml)를 그 판의 상자 자리에 맞춘다. pick.py와 hand_check.py가 함께 쓴다(ROS 없음).
+PICK_CASES에 다른 파일을 주면 그 후보를 쓴다(results/2026-12-23/tight_spots)."""
+import os
 from pathlib import Path
 
 import yaml
 
-CASES = yaml.safe_load((Path(__file__).resolve().parent / "cases.yaml").read_text(encoding="utf-8"))["cases"]
+CASES = yaml.safe_load(Path(os.environ.get("PICK_CASES") or Path(__file__).resolve().parent / "cases.yaml").read_text(encoding="utf-8"))["cases"]
 
 
 def at_layout(case, boxes):

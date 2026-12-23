@@ -1,0 +1,2 @@
+odd L R Z F
+even F Z R L

@@ -235,6 +235,9 @@ def gzip_or_text(path):
     return (gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw).decode("utf-8", "replace")
 
 
+NO_AGENT = ("rule", "back")  # 에이전트 복구를 끈 칸(back = 10 cm 후진 규칙, 12-23)
+
+
 def arm_of(folder):
     m = re.search(r" arm (\w+) ", (folder / "meta.txt").read_text(encoding="utf-8"))
     return m[1] if m else "unknown"
@@ -249,7 +252,7 @@ def live_check(folder):
             ("carrier", "GridBased.plugin"): "SmacPlanner2D", ("carrier", "GridBased.cost_travel_multiplier"): "4.0",
             ("cleaner", "progress_checker.plugin"): "SimpleProgressChecker", ("cleaner", "progress_checker.movement_time_allowance"): "10.0",
             ("cleaner", "GridBased.plugin"): "NavfnPlanner"}
-    if arm_of(folder) != "rule":  # 에이전트 칸: 에이전트의 곧은 이동은 충돌 검사를 켠 controller로(실물 AGENT_GUARD)
+    if arm_of(folder) not in NO_AGENT:  # 에이전트 칸: 에이전트의 곧은 이동은 충돌 검사를 켠 controller로(실물 AGENT_GUARD)
         want.update({("carrier", "guarded_controller_id"): "FollowPathGuarded",
                      ("carrier", "FollowPathGuarded.use_collision_detection"): "True"})
     bad, log, seen = [], None, set()
@@ -269,7 +272,7 @@ def live_check(folder):
             got = f"(launch.log) {made[1]}" if made else got
         if need and need not in got:
             bad.append(f"live {robot} {key}: {got.strip()[:60]}")
-    if arm_of(folder) != "rule":  # 룰 칸은 앞 판과 같은 검사 그대로
+    if arm_of(folder) not in NO_AGENT:  # 룰 칸은 앞 판과 같은 검사 그대로
         bad += [f"live {r} {key} not recorded" for r in ("pode1", "pode2") for who, key in want
                 if who == "carrier" and (r, key) not in seen]
         bad += agent_check(folder)
