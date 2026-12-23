@@ -23,6 +23,7 @@
 #   CLEAN_CLOSE_ON_POSE 비면 그대로. true 또는 false면 SRC의 clean_close_on_pose 키에 쓴다(키가 없으면 거절, 다가옴은 새 자세로만 판단)
 #   CLEAN_CLOSE_MARGIN_M 비면 그대로. 0 이상의 실수를 clean_close_margin_m에 쓴다(0=여유 없음, 키가 없으면 거절, 세운 뒤 다시 보내는 문턱 여유)
 #   CLEAN_CLOSE_SKIP_DOCK 비면 그대로. true 또는 false면 SRC의 clean_close_skip_dock 키에 쓴다(키가 없으면 거절, 도킹 중인 로봇은 다가옴으로 보지 않기)
+#   START_SETTLE_S 비면 그대로. 0 이상의 실수를 start_settle_s에 쓴다(0=바로 출발, 키가 없으면 거절, 켠 뒤 자세가 이만큼 이어져야 첫 goal)
 #   CLEAN_HOME_MEET 비면 그대로. true 또는 false면 SRC의 clean_home_meet 키에 쓴다(키가 없으면 거절, 집 가는 다리에서도 만나면 서기)
 #   CLEAN_CONFLICT_SKIP_START 비면 그대로. true 또는 false면 SRC의 clean_conflict_skip_start 키에 쓴다(키가 없으면 거절, 곁에 선 로봇 검사에서 다리 첫 점 빼기)
 #   CLEAN_REJOIN_CHECK 비면 그대로. true 또는 false면 SRC의 clean_rejoin_check 키에 쓴다(키가 없으면 거절, 회피 다리를 보내기 전에 복귀점 앞 줄 보기)
@@ -132,6 +133,13 @@ make_params() {
     grep -Eq '^clean_close_margin_m: *[0-9.]+( |$)' "$src" || { echo "CLEAN_CLOSE_MARGIN_M 거절: $src에 clean_close_margin_m 키가 없다" >&2; return 2; }
     sedargs+=(-e "s/^clean_close_margin_m: *[0-9.]+( |\$)/clean_close_margin_m: $cm\\1/")
     PARAM_KEYS+=" clean_close_margin_m=$cm"
+  fi
+  if [ -n "${START_SETTLE_S:-}" ]; then
+    local ss=$START_SETTLE_S
+    [[ $ss =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad START_SETTLE_S: $ss (0 이상의 실수, 0=바로 출발)" >&2; return 2; }
+    grep -Eq '^start_settle_s: *[0-9.]+( |$)' "$src" || { echo "START_SETTLE_S 거절: $src에 start_settle_s 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s/^start_settle_s: *[0-9.]+( |\$)/start_settle_s: $ss\\1/")
+    PARAM_KEYS+=" start_settle_s=$ss"
   fi
   if [ -n "$ep" ]; then
     case $ep in rpp|mppi) ;; *) echo "bad ETA_PROFILE: $ep (rpp 또는 mppi)" >&2; return 2 ;; esac

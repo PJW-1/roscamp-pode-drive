@@ -141,6 +141,15 @@ class Watches:
     blocked: BlockedEpisode = field(default_factory=BlockedEpisode)
 
 
+# ---- 관제를 켠 뒤 첫 goal 전에 자세 보고가 이어지는지 보기(start_settle_s) ----
+@dataclass
+class StartWatch:
+    since: float | None = None  # 첫 보고
+    steady_from: float = 0.0  # 끊김 없이 이어진 처음
+    waits: bool = False
+    done: bool = False
+
+
 # ---- 로봇 한 대의 관제 상태: 위치와 보고 ----
 @dataclass
 class Robot:
@@ -185,6 +194,7 @@ class Robot:
     hold: bool = False
     mode_blocked: bool = False  # 운영 모드가 달라 새 호출에서 뺌 (IR-73)
     mode_wait: bool = False  # 로봇 모드가 시스템 모드와 맞기 전: 새 goal과 새 호출을 보류 (RQ-F2)
+    start: StartWatch = field(default_factory=StartWatch)
     manual_hold: bool = False  # 수동 출고 승인 대기: 새 goal·order 늘리기·새 호출을 보류, 하던 goal은 그대로 (C-05)
     basket_check: bool = False  # 재시작 뒤 바구니 확인 대기: 새 호출만 받지 않고 길 · 목표 · 점유는 그대로 (C-01 F-18)
     lock_released: bool = False  # 락이 풀려 새 호출에서 뺌 (W-34)
@@ -199,6 +209,11 @@ class Robot:
     @property
     def live(self) -> bool:
         return self.placed and not self.health.fault
+
+    @property
+    def waits_start(self) -> bool:
+        """새 goal을 아직 내지 않는가: 모드가 맞기 전이거나, 켠 뒤 자세가 한동안 이어지기 전."""
+        return self.mode_wait or self.start.waits
 
     @property
     def available(self) -> bool:

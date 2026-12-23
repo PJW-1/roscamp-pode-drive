@@ -12,6 +12,7 @@ import run_fixes as rf  # noqa: E402
 
 rf.HERE = HERE
 rf.CELLS.clear()
-rf.CELLS.update({"끔": {}, "켬": {"clean_close_skip_dock": True}})
+rf.CELLS.update({"끔": {}, "켬": {"clean_close_skip_dock": True},
+                 "셋 다 켬": {"clean_close_skip_dock": True, "start_settle_s": 5.0}})
 if __name__ == "__main__":
     rf.main()

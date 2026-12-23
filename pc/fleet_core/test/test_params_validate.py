@@ -50,7 +50,7 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   # 홀에서는 미리 서지 않기(12-17): 없으면 끔
                                   "clean_no_prewait",
                                   # 비킬 자리 찾기 시간 상한 · 새 자세로만 다가옴 판단(12-18): 없으면 끔
-                                  "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose", "clean_close_margin_m", "clean_close_skip_dock", "clean_home_meet",
+                                  "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose", "clean_close_margin_m", "clean_close_skip_dock", "clean_home_meet", "start_settle_s",
                                   # 곁에 선 로봇 검사에서 다리 첫 점 빼기(12-18): 없으면 끔
                                   "clean_conflict_skip_start",
                                   # 비킬 자리 후보를 거르는 띠 줄이기 · 여유 0(12-18): 없으면 끔
@@ -295,7 +295,7 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         # 0이면 가장자리 다리 끝점 그대로(12-17)
                                         "clean_edge_end_in_m",
                                         # 0이면 다가옴 판단에 문턱 여유 없음(12-18)
-                                        "clean_close_margin_m"})
+                                        "clean_close_margin_m", "start_settle_s"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

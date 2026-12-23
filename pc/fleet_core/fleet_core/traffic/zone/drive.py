@@ -29,7 +29,7 @@ class Drive:
         if self._localizing(m):
             self._wait_localizing(m)
             return
-        if (m.mode_wait or m.manual_hold) and m.goal is None:
+        if (m.waits_start or m.manual_hold) and m.goal is None:
             return  # 모드가 맞을 때까지 새 goal을 내지 않는다. 보내지 않았으니 멈춤 감시도 재시도도 없다 (RQ-F2)
         if robot in self._cleaners:
             self._clean_step(m)

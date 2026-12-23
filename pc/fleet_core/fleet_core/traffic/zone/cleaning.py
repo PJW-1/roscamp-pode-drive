@@ -153,6 +153,7 @@ class CleanJob:
     home_met: str = ""
     home_met_since: float | None = None
     home_pass: set = field(default_factory=set)
+    home_try: tuple | None = None  # home_pass 로봇 곁을 떠나는 집 가는 goal (goal id, 처음 본 때, 그때 자리)
     # 붙어 서기: 설 자리(tuck.Tuck), 붙기 전에 가던 줄, 붙어 준 운반 로봇, 닿으면 쓸 복귀 계획
     tuck: tuck.Tuck | None = None
     tuck_line: int = -1
@@ -1130,6 +1131,11 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
                     return f"{other.name} is in its band ahead"
             elif self._stands_near(other, leg.points, reach):
                 return f"{other.name} stands near"
+            way = self._dock_way(other) if self.params.clean_close_skip_dock else None
+            if way is not None and len(way) > 1 and (
+                    share_ways_gap(way, ahead) <= near if ahead is not None else
+                    self._stands_near_dock(way, leg.points, reach)):
+                return f"{other.name} docks near"
             escape = other.name == leaving
             if escape:
                 base = self._base_line(other)
@@ -1187,6 +1193,12 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
                     return _path_gap(pos, [q, *pts[i + 1:]]) <= reach
             walked += span
         return True
+
+    def _stands_near_dock(self, way, pts, reach: float) -> bool:
+        """다리가 도킹하러 들어가는 길(way) 곁을 지나는가. 첫 점이 이미 곁이면 더 다가가는 다리만 막는다."""
+        start = _path_gap(pts[0], way)
+        limit = min(reach, start - 1e-3) if start <= reach else reach
+        return any(_segments_gap(a, b, *way) <= limit for a, b in pairwise(pts))
 
     def _band_ahead(self, band, first: int = 1):
         """운반 로봇이 곧 지날 띠: 첫 구간(band[:first + 1]) 전체와, 그 뒤는 로봇에서 clean_conflict_ahead_m 안."""
@@ -1358,10 +1370,38 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
                   and self._ways_meet(rest, band)
                   and not self._comes_late(other, rest, band)):
                 met, why = other, f"its way meets {other.name}'s way"
+            elif self._meets_docking(m, job, other, gap, ahead):
+                met, why = other, f"its way meets {other.name} docking ({gap:.2f} m)"
             elif closing:
                 # 서 있을 때도 본다: 다가오는 동안 새 다리를 보내지 않고 기다린다
                 met, why = other, f"{other.name} closes in ({gap:.2f} m)"
         return met, why
+
+    def _dock_way(self, other):
+        """도킹 중인 로봇의 지금 자리에서 도크까지. 도킹 중이 아니면 None."""
+        if other.goal is None or other.goal.kind != DOCK:
+            return None
+        station = self.site.stations.get(other.dest)
+        dock = other.docking_to or (station.dock if station is not None else "")
+        way = [(other.x, other.y)]
+        if dock in self.site.nodes and math.dist(way[0], self.site.node_pose(dock)) > 1e-6:
+            way.append(self.site.node_pose(dock))
+        return way
+
+    def _meets_docking(self, m, job, other, gap: float, ahead) -> bool:
+        """clean_close_skip_dock: 도킹 중인 로봇은 다가옴 대신, clean_yield_near_m 안에서 청소 로봇의 남은 길이
+        그 로봇 자리나 도크로 들어가는 길에 닿는지로 본다. 홀에서 미리 서지 않는 줄(clean_no_prewait)에서도 본다."""
+        p = self.params
+        way = self._dock_way(other) if p.clean_close_skip_dock and gap <= p.clean_yield_near_m else None
+        if way is None:
+            return False
+        if ahead is not None:
+            return share_ways_gap(way, ahead) <= share_reach(p)
+        if self._clean_routed(m.name):
+            mine = self._clean_band(m) or [(m.x, m.y)]
+        else:
+            mine = self._clean_rest(m, job) if job.goal_id is not None else [(m.x, m.y)]
+        return self._ways_meet(mine, way)
 
     def _closes_in(self, m, job, other, gap: float, last, now: float) -> bool:
         """운반 로봇이 clean_yield_near_m 안에서 지난 자리보다 다가왔는가(last: 지난 자리까지 거리, 없으면 None).
@@ -1441,13 +1481,15 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
     def _clean_make_way(self, m, other, why: str) -> bool:
         """청소 로봇 m을 운반 로봇 other의 길에서 비키게 한다. 비켰거나 비키러 가면 True."""
         job, now, p = self._cleaners[m.name], self._clock(), self.params
-        if not self.running or not m.available or m.mode_wait or self._localizing(m):
+        if not self.running or not m.available or m.waits_start or self._localizing(m):
             return False  # 모드가 맞기 전 청소 로봇에는 비킬 goal도 내지 않는다 (RQ-F2)
         if job.stage not in (LINES, BACK, EDGE):
             return False
         if job.leg is not None and job.leg.kind in (YIELD, EDGE_BACK) and job.goal_id is not None:
             return True
         if self._clean_routed(m.name):
+            if self._going_home_past(m, job, other, now):
+                return True  # 이미 그 로봇 곁을 떠나 집으로 가는 중이다
             # 경로 다리를 거두고 비킨다. 집으로 가기는 다음 차례에 길을 다시 짠다
             self._cancel_goal(m)
             self._drop_route(m)
@@ -1645,6 +1687,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
 
     @staticmethod
     def _clean_home_meet_reset(job) -> None:
+        job.home_try = None
         job.home_met, job.home_met_since = "", None
         job.home_pass = set()
 
@@ -1686,6 +1729,17 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
         else:
             self._clean_yield_on_the_way_home(m, job, other, why)
         return True
+
+    def _going_home_past(self, m, job, other, now: float) -> bool:
+        """더 서지 않기로 한 로봇(home_pass) 곁에서 집 가는 경로를 받아 떠나는 중인가. 그 goal로 clean_yield_wait_s가
+        지나도록 stall_move_m을 못 움직이면 False(전처럼 거두고 비킬 자리를 찾는다)."""
+        if not job.homing or other.name not in job.home_pass:
+            return False
+        p, here = self.params, (m.x, m.y)
+        if (job.home_try is None or job.home_try[0] != m.goal.id
+                or math.dist(here, job.home_try[2]) >= p.stall_move_m):
+            job.home_try = (m.goal.id, now, here)
+        return now - job.home_try[1] < p.clean_yield_wait_s
 
     def _clean_yield_on_the_way_home(self, m, job, other, why: str) -> bool:
         """집으로 가는 길이 막혀 선 동안에도 그 운반 로봇의 길 위면 비킬 점을 clean_retry_s마다 다시 찾는다."""
@@ -2068,7 +2122,7 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
 
     # ---- 보내기 ----
     def _clean_send(self, m, job, leg) -> None:
-        if m.mode_wait:
+        if m.waits_start:
             return  # 모드가 맞기 전에는 청소 goal을 내지 않는다. 맞은 뒤 다음 차례에 다시 고른다 (RQ-F2)
         goal_id = self._next_goal_id()
         self._tuck_drop(job)

@@ -287,3 +287,47 @@ def test_on_still_stops_for_a_waiting_robot_that_also_closes_in(routed, monkeypa
     w.step()
     stops = _home_stops(w)
     assert stops and "pode1 closes in" in stops[0].detail
+
+
+# ---- 집에 가기로 한 로봇(home_pass) 때문에 집 가는 경로를 곧바로 거두지 않는다 ----
+# 12-23 실물 3단계: "더 서지 않고 집으로 간다" 0.4 s 뒤 _watch_near가 경로를 거두기를 세 번 되풀이해 16 s를 더 섰다
+def _passed_home(passed=True):
+    w, c, order = _routed_home(True)
+    t, job = w.t, w.job
+    m = t._robots["pode1"]
+    _drive(m, t, end="E-3")
+    if passed:
+        job.home_pass.add("pode1")
+    w.pos["pode1"] = (EAST[0], EAST[1] + 0.13)  # 바로 옆에 서서 못 나아간다
+    w.out.clear()
+    return w, c, order
+
+
+def _cancelled(w, goal_id):
+    return any(isinstance(o, CancelCmd) and o.robot == CLEANER_NAME and o.goal_id == goal_id for o in w.out)
+
+
+def test_the_way_home_past_a_passed_robot_is_not_taken_back_at_once():
+    w, c, order = _passed_home()
+    for _ in range(80):  # 8 s: near_stuck_s(5 s)를 넘긴다
+        w.step()
+    assert not _cancelled(w, order.goal_id) and c.goal is not None and c.goal.id == order.goal_id
+
+
+def test_the_way_home_is_taken_back_when_it_stays_stuck():
+    """집 가는 길로도 못 나아가면 전처럼 거두고 비킬 자리를 찾는다(끝없이 기다리지 않는다)."""
+    w, c, order = _passed_home()
+    for _ in range(250):
+        w.step()
+    assert _cancelled(w, order.goal_id)
+
+
+@pytest.mark.parametrize("why", ["pode1 is blocked by it", "stands on pode1's way to Q2"])
+def test_every_caller_leaves_the_way_home_past_a_passed_robot(why):
+    w, c, order = _passed_home()
+    t = w.t
+    assert t._clean_make_way(c, t._robots["pode1"], why) is True  # 이미 비켜 가는 중이다
+    assert c.goal is not None and c.goal.id == order.goal_id
+    w2, c2, order2 = _passed_home(passed=False)
+    w2.t._clean_make_way(c2, w2.t._robots["pode1"], why)
+    assert c2.goal is None or c2.goal.id != order2.goal_id  # 지나가기로 한 로봇이 아니면 전과 같다

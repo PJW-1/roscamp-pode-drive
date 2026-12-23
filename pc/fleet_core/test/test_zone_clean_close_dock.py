@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 import pytest
@@ -109,3 +110,61 @@ def test_on_still_stops_when_the_docking_robot_is_on_the_way(share):
     w.report("pode1")
     other, why = t._clean_meeting(c, w.job)
     assert other is t._robots["pode1"] and "closes in" not in why
+
+
+# ---- 실물 설정(홀에서 미리 서지 않기 켬): 앞길 검사가 꺼진 줄에서도 도킹 중인 로봇 앞에서는 선다 ----
+# 12-23 Codex 지적 · 재현: 처음 고친 코드는 좁은 줄 11개 모두에서 도킹 중인 로봇 앞에 서지 않았다
+def _real(share):
+    return replace(load_params(), clean_close_skip_dock=True, clean_no_prewait=True, clean_share=share,
+                   clean_close_on_pose=True, clean_close_margin_m=0.03, clean_yield_fast=True)
+
+
+def _approach(k, side, share, toward=False):
+    """줄 k를 달리는 동안 0.33 m 앞 · 옆 side m에 있던 로봇이 도킹을 시작한다. 선 까닭과 그때 중심 사이 거리."""
+    w = World({"pode1": "P-2", CLEANER_NAME: "P-1"}, _real(share))
+    _, a, b, _ = w.to_line(k)
+    t, job = w.t, w.job
+    c, m = t._robots[CLEANER_NAME], t._robots["pode1"]
+    here, end = w.at(a, b, 0.02), job.leg.points[-1]
+    span = math.dist(here, end)
+    if span < 0.4:
+        pytest.skip("줄이 짧다")
+    u = ((end[0] - here[0]) / span, (end[1] - here[1]) / span)
+    spot = (here[0] + u[0] * 0.33 - u[1] * side, here[1] + u[1] * 0.33 + u[0] * side)
+    m.goal, m.route = Goal(DOCK, 999), None
+    m.phase, m.dest = "TO_WORK", ""  # 도크 자리를 비워 로봇 자리만 본다(도크 쪽은 아래 시험)
+    for n in range(round(span / 0.02)):
+        w.now += 0.2
+        w.pos[CLEANER_NAME] = w.at(here, end, min(span, 0.02 * n))
+        w.report()
+        w.pos["pode1"] = (spot[0], spot[1] + 0.004 * (n % 2))
+        w.report("pode1")
+        if job.goal_id is None:
+            return "", None
+        other, why = t._clean_meeting(c, job)
+        if other is not None:
+            return why, math.dist(w.pos[CLEANER_NAME], w.pos["pode1"])
+    return "", None
+
+
+@pytest.mark.parametrize("share", [False, True])
+@pytest.mark.parametrize("k", range(14))
+def test_real_settings_stop_before_a_docking_robot_on_the_line(k, share):
+    why, gap = _approach(k, 0.0, share)
+    assert why and gap >= 0.20, (why, gap)  # 몸통 반지름 둘(0.17) + 여유 3 cm 밖에서 선다
+
+
+@pytest.mark.parametrize("k", range(14))
+def test_real_settings_pass_a_docking_robot_beside_the_line(k):
+    assert _approach(k, 0.23, False) == ("", None)
+
+
+def test_real_settings_stop_when_the_dock_is_across_the_way(monkeypatch):
+    """로봇은 옆에 있지만 들어갈 도크가 남은 길 쪽이면 선다."""
+    w, here, sign = _scene(True)
+    t, c, m = w.t, w.t._robots[CLEANER_NAME], w.t._robots["pode1"]
+    assert t._clean_meeting(c, w.job)[0] is None
+    m.docking_to = "P-3"
+    monkeypatch.setitem(t.site.nodes, "P-3", replace(t.site.nodes["P-3"], x=here[0], y=here[1] - sign * 0.10))
+    other, why = t._clean_meeting(c, w.job)
+    assert other is m and "docking" in why

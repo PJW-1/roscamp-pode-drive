@@ -24,6 +24,7 @@ cleaner=${CLEANER:-pode2}
 [[ $names =~ ^pode[0-9]+\ pode[0-9]+(\ pode[0-9]+)?$ ]] || die "로봇 둘 또는 셋이 필요하다(HOSTS 또는 ROBOTS): '$names'"
 [ "$(tr ' ' '\n' <<< "$names" | sort -u | wc -l)" = "$(wc -w <<< "$names")" ] || die "같은 로봇 이름이 두 번 있다: '$names'"
 [[ " $names " == *" $cleaner "* ]] || die "CLEANER($cleaner)가 로봇 목록($names)에 없다"
+[[ ${JOIN_GAP_S:-0} =~ ^[0-9]+$ ]] || die "bad JOIN_GAP_S: $JOIN_GAP_S (0 이상의 정수, 초)"
 case ${VISION_LINK:-} in ''|0|1) ;; *) die "bad VISION_LINK: $VISION_LINK (0|1)" ;; esac
 [ "${VISION_LINK:-}" != 1 ] || [[ ${VISION_TRACKS:-} =~ ^[01]?$ ]] || die "bad VISION_TRACKS: $VISION_TRACKS (0|1)"
 src="$REPO/pc/fleet_core/fleet_core/data/fleet_params.yaml"
@@ -60,6 +61,7 @@ say "== $TAG 관제 시작 (commit $(git -C "$REPO" rev-parse --short HEAD), 로
 if [ "${VISION_LINK:-}" = 1 ]; then
   say "검출 노드도 띄운다: $runs/vision_$TAG.log (로봇마다 camera_tx.sh 송출이 켜져 있어야 한다)"
   WATCH_PID=$$ setsid "$here/vision.sh" run $names > "$runs/vision_$TAG.log" 2>&1 < /dev/null &
+  sleep "${JOIN_GAP_S:-0}"   # 검출이 로봇에 붙는 동안 관제까지 한꺼번에 붙지 않게
 fi
 exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \
   robots:="$names" cleaners:="$cleaner" map_file:=v7 scenario:=real_three_orders monitor:=false \

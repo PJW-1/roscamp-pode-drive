@@ -117,7 +117,9 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `CLEAN_YIELD_FAST` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_yield_fast`: 청소 로봇이 비킬 자리를 찾을 때 후보마다 길을 다듬지 않고 고른 하나만 다듬는다. 한 번 찾는 데 `clean_yield_budget_s`(0.3 s)를 넘기면 그만 찾고 집으로 간다(관제가 최대 9.79 s 멈춘 것, results/2026-12-18/yield_stall) |
 | `CLEAN_CLOSE_ON_POSE` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_close_on_pose`: 운반 로봇이 다가오는지를 그 로봇의 새 자세가 들어온 차례에만 다시 판단한다(보냈다 세웠다 되풀이, results/2026-12-18/yield_stall) |
 | `CLEAN_CLOSE_MARGIN_M` (관제) | `0` (여유 없음) | 0 이상의 실수(m) · 비움 | `clean_close_margin_m`: `clean_close_on_pose`로 세운 뒤 0.30 m + 이 값 밖으로 멀어지거나, 가장 가까웠던 때보다 이 값만큼 멀어지거나, 상대 goal이 없어야 다시 보낸다(results/2026-12-18/clean_fixes) |
-| `CLEAN_CLOSE_SKIP_DOCK` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_close_skip_dock`: 도킹 중인 운반 로봇은 다가오는 로봇으로 보지 않아 옆 줄을 끊지 않는다. 앞길에 그 로봇이 있으면 전처럼 선다(results/2026-12-23/clean_close_dock) |
+| `CLEAN_CLOSE_SKIP_DOCK` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_close_skip_dock`: 도킹 중인 운반 로봇은 다가오는 로봇으로 보지 않아 옆 줄을 끊지 않는다. 0.30 m 안에서 남은 길이 그 로봇이나 들어갈 도크에 닿을 때만 선다(results/2026-12-23/clean_close_dock) |
+| `START_SETTLE_S` (관제) | `0` (바로 출발) | 0 이상의 실수(s) · 비움 | `start_settle_s`: 관제를 켠 뒤 로봇마다 자세 보고가 이만큼 끊기지 않고 이어져야 첫 goal을 보낸다. 30 s가 지나면 알리고 보낸다(results/2026-12-23/clean_close_dock) |
+| `JOIN_GAP_S` | `0` | 0 이상의 정수(s) | 검출 노드를 띄운 뒤 관제를 띄우기까지 기다리는 시간. 로봇에 한꺼번에 붙지 않게 한다 |
 | `CLEAN_HOME_MEET` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_home_meet`: 청소 로봇이 집으로 가는 다리에서도 운반 로봇을 만나면 선다. 남이 예약한 지점 둘레에서는 서지 않고, 만남이 10 s 넘게 이어지면 다시 집으로 간다. `CLEAN_CLOSE_ON_POSE`와 함께 켠다(없으면 집 가는 다리를 0.2 s마다 보냈다 거둔다, results/2026-12-18/clean_fixes) |
 | `CLEAN_CONFLICT_SKIP_START` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_conflict_skip_start`: "곁에 선 로봇" 검사에서 다리 첫 점(청소 로봇 자기 자리)이 이미 0.18 m 안이면 첫 점은 빼고, 그 로봇에서 멀어지는 다리인지로 본다(results/2026-12-18/clean_fixes) |
 | `CLEAN_REJOIN_CHECK` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_rejoin_check`: 우회 · 줄 시작 가기 · 바퀴 끝 다시 시도를 보내기 전에 복귀점 앞 0.20 m를 지금 비용 지도와 앞서 본 물체 칸으로 보고, 막혔거나 남은 줄이 0.10 m 이하면 보내지 않고 건너뜀으로 적는다(results/2026-12-18/clean_fixes) |

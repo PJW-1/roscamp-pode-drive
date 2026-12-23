@@ -79,7 +79,7 @@ grep -vE '^clean_edge_(gap_m|end_in_m):' "$root/edge1.yaml" > "$root/noedgekey.y
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
-grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_close_margin_m|clean_close_skip_dock|clean_home_meet|clean_conflict_skip_start|clean_rejoin_check|clean_yield_band_ahead|clean_yield_margin_zero|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
+grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_close_margin_m|clean_close_skip_dock|start_settle_s|clean_home_meet|clean_conflict_skip_start|clean_rejoin_check|clean_yield_band_ahead|clean_yield_margin_zero|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
 sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
@@ -103,7 +103,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_CLOSE_SKIP_DOCK -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u VISION_TRACKS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_CLOSE_SKIP_DOCK -u START_SETTLE_S -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u VISION_TRACKS \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -349,6 +349,16 @@ for v in x -1 .5 true; do
   go plain CLEAN_CLOSE_MARGIN_M=$v
   check "CLEAN_CLOSE_MARGIN_M=$v 거절" "$(refused plain && echo 0 || echo 1)"
 done
+go plain START_SETTLE_S=5
+check "START_SETTLE_S=5를 쓴다(rc $rc)" "$(started && [ "$(key start_settle_s)" = 5 ] && echo 0 || echo 1)"
+for v in -1 x 5s; do
+  go plain START_SETTLE_S=$v
+  check "START_SETTLE_S=$v 거절" "$(refused plain && echo 0 || echo 1)"
+done
+go nonew START_SETTLE_S=5
+check "원본에 start_settle_s 키가 없으면 거절" "$(refused nonew && grep -q 'start_settle_s 키가 없다' <<< "$O" && echo 0 || echo 1)"
+go plain JOIN_GAP_S=1.5
+check "JOIN_GAP_S=1.5 거절" "$(refused plain && echo 0 || echo 1)"
 go nonew CLEAN_CLOSE_MARGIN_M=0.03
 check "원본에 clean_close_margin_m 키가 없으면 거절" "$(refused nonew && grep -q 'clean_close_margin_m 키가 없다' <<< "$O" && echo 0 || echo 1)"
 go plain
@@ -512,7 +522,7 @@ if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params i
   PYP="$repo0/pc/fleet_core" go real PROFILE="$here/real_1217.conf" VISION_PYTHON="$root/bin/vpy"
   d=$(diff "$root/demo.yaml" "$P" | sed -nE 's/^> ([a-z_]+: *[a-z0-9.]+).*/\1/p' | sort | tr '\n' ',')
   check "진짜 load_params: real_1217.conf를 받고 시연과 다른 줄은 정한 것뿐(rc $rc, $d)" \
-    "$(started && [ "$d" = "clean_avoid_edge: true,clean_avoid_hold: true,clean_avoid_near_shelf: true,clean_avoid_sweep: true,clean_close_margin_m: 0.03,clean_close_on_pose: true,clean_close_skip_dock: true,clean_conflict_skip_start: true,clean_hold_eta: true,clean_home_meet: true,clean_no_prewait: true,clean_private_leave: true,clean_rejoin_check: true,clean_share: true,clean_yield_fast: true," ] && echo 0 || echo 1)"
+    "$(started && [ "$d" = "clean_avoid_edge: true,clean_avoid_hold: true,clean_avoid_near_shelf: true,clean_avoid_sweep: true,clean_close_margin_m: 0.03,clean_close_on_pose: true,clean_close_skip_dock: true,clean_conflict_skip_start: true,clean_hold_eta: true,clean_home_meet: true,clean_no_prewait: true,clean_private_leave: true,clean_rejoin_check: true,clean_share: true,clean_yield_fast: true,start_settle_s: 5," ] && echo 0 || echo 1)"
 else
   echo "건너뜀: 진짜 load_params(fleet_core를 import하지 못함)"
 fi
