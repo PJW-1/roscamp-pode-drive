@@ -1,0 +1,14 @@
+[INFO] [1798025367.502278463] [pode1.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [1798025368.282161098] [pode1.pode_fsm]: vision link: waits for a person or a robot seen on /pode1/vision/detections
+[INFO] [1798025368.876194727] [pode1.pode_fsm]: amcl refresh on: /pode1/request_nomotion_update every 2.0 s after 1.0 s standing
+[INFO] [1798025368.891503579] [pode1.pode_fsm]: pode_fsm for pode1 ready, estop_required=false
+[INFO] [1798025379.328947245] [pode1.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1798025382.151965239] [pode1.pode_fsm]: start pose trusted: score 0.78 over 58 beams at (0.38, 0.10, 90 deg)
+[INFO] [1798025640.792996987] [pode1.pode_fsm]: VISION_STOP kind=person at=(0.95,-0.02)
+[INFO] [1798025643.839997648] [pode1.pode_fsm]: VISION_GO why=limit kind=person after=3.0s
+[INFO] [1798025650.978095322] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025668.892375081] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025735.251099312] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025803.587748742] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025806.380110385] [pode1.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025860.853798433] [pode1.pode_fsm]: goal ended: SUPERSEDED

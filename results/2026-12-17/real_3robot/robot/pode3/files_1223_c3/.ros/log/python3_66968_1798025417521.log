@@ -1,0 +1,28 @@
+[INFO] [1798025419.527623637] [pode3.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [1798025420.567854033] [pode3.pode_fsm]: vision link: waits for a person or a robot seen on /pode3/vision/detections
+[INFO] [1798025421.205857369] [pode3.pode_fsm]: amcl refresh on: /pode3/request_nomotion_update every 2.0 s after 1.0 s standing
+[INFO] [1798025421.220160696] [pode3.pode_fsm]: pode_fsm for pode3 ready, estop_required=false
+[INFO] [1798025436.265908643] [pode3.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1798025438.514260180] [pode3.pode_fsm]: start pose trusted: score 0.78 over 68 beams at (0.64, 0.10, 90 deg)
+[INFO] [1798025620.649304297] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025622.690210021] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025677.444432533] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025728.641730646] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025730.894814033] [pode3.pode_fsm]: navigate_to_pose #2 aborted: 205 
+[INFO] [1798025730.902717488] [pode3.pode_fsm]: goal ended: NAV_ABORTED
+[INFO] [1798025828.162373377] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025830.161330943] [pode3.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[INFO] [1798025840.263411778] [pode3.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025855.969399138] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025856.325621087] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025865.056492925] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025867.958573354] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025920.242707397] [pode3.pode_fsm]: goal ended: SUPERSEDED
+[INFO] [1798025987.009712634] [pode3.pode_fsm]: VISION_STOP kind=person at=(0.43,0.42)
+[INFO] [1798025990.075016233] [pode3.pode_fsm]: VISION_GO why=limit kind=person after=3.1s
+[INFO] [1798025993.011498067] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025993.218114261] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025995.816493209] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025996.406173273] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025997.412992079] [pode3.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025998.607614877] [pode3.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)

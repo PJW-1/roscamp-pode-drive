@@ -1,0 +1,76 @@
+[INFO] [1798025328.809807645] [pode2.pode_fsm]: start pose check on: stays LOCALIZING until the scan matches the map (threshold 0.60, recover True, slots P-1(0.12, 0.10), P-2(0.38, 0.10), P-3(0.64, 0.10))
+[INFO] [1798025329.466652650] [pode2.pode_fsm]: vision link: waits for a person or a robot seen on /pode2/vision/detections
+[INFO] [1798025329.875167497] [pode2.pode_fsm]: amcl refresh on: /pode2/request_nomotion_update every 2.0 s after 1.0 s standing
+[INFO] [1798025329.898746838] [pode2.pode_fsm]: pode_fsm for pode2 ready, estop_required=false
+[INFO] [1798025335.031290343] [pode2.pode_fsm]: follow_path and navigate_to_pose servers are ready and Nav2 is active
+[INFO] [1798025337.749130581] [pode2.pode_fsm]: start pose trusted: score 0.77 over 35 beams at (0.12, 0.10, 90 deg)
+[INFO] [1798025613.282035376] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025628.305733833] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025635.191634483] [pode2.pode_fsm]: PEER_STOP peer=pode1 gap=0.35
+[INFO] [1798025635.196787931] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 0)
+[INFO] [1798025640.207795853] [pode2.pode_fsm]: PEER_GO why=limit peer=pode1 after=5.0s
+[INFO] [1798025640.210378642] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025641.192123666] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025641.643243689] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025649.499220962] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025651.494517910] [pode2.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[INFO] [1798025653.712408776] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025668.451129054] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025668.631329112] [pode2.pode_fsm]: navigate_to_pose #7 canceled: 208 
+[INFO] [1798025670.915452102] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025685.840837426] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025685.882012945] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[INFO] [1798025692.236344075] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025692.290727423] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025693.860232786] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025694.790056919] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025695.836027111] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025697.843298300] [pode2.pode_fsm]: state RECOVERING -> BLOCKED  (self-recovery attempts used 1)
+[INFO] [1798025700.103301885] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025727.131124343] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025740.893412757] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025741.239895533] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025750.354231738] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025750.584560038] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025757.108347244] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025762.036214999] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025762.283915911] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025775.037470708] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025775.104049652] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025780.885564904] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025781.089760187] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025790.591249660] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025802.564150984] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025811.466418651] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025811.545029094] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025818.189197892] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025819.483272247] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[INFO] [1798025835.283531800] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025835.635063694] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025914.192202877] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025914.686214904] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[INFO] [1798025930.685084167] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025931.332448133] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798025936.189140864] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025936.289050130] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[INFO] [1798025942.843883222] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798025943.292033750] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[INFO] [1798025948.392387172] [pode2.pode_fsm]: VISION_STOP kind=person at=(0.44,0.36)
+[INFO] [1798025950.772038532] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025964.064753644] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798025974.294070404] [pode2.pode_fsm]: VISION_STOP kind=person at=(0.42,0.36)
+[INFO] [1798025977.292832569] [pode2.pode_fsm]: VISION_GO why=limit kind=person after=3.0s
+[INFO] [1798026056.766902874] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798026057.681951440] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798026064.847893790] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798026064.986196361] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[INFO] [1798026070.354232331] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798026070.588553159] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 1)
+[INFO] [1798026077.159279752] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798026077.430570097] [pode2.pode_fsm]: state RECOVERING -> IDLE  (self-recovery attempts used 0)
+[INFO] [1798026114.039252385] [pode2.pode_fsm]: state MOVING -> RECOVERING wait (self-recovery attempts used 1)
+[INFO] [1798026114.758147633] [pode2.pode_fsm]: state RECOVERING -> MOVING  (self-recovery attempts used 0)
+[INFO] [1798026123.196861635] [pode2.pode_fsm]: VISION_STOP kind=person at=(0.45,0.39)
+[INFO] [1798026125.690152538] [pode2.pode_fsm]: goal ended: CANCELED
+[INFO] [1798026125.801110256] [pode2.pode_fsm]: VISION_STOP kind=person at=(0.44,0.39)
+[INFO] [1798026126.364378906] [pode2.pode_fsm]: VISION_GO why=limit kind=person after=0.6s

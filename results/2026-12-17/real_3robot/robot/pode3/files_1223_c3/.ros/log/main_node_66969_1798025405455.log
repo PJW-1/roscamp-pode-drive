@@ -1,0 +1,2 @@
+[INFO] [1798025405.761121247] [pode3.pinky_imu_bno055]: Initialize IMU device [0xffffffff] on /dev/i2c-0
+[INFO] [1798026696.195082752] [rclcpp]: signal_handler(SIGINT/SIGTERM)

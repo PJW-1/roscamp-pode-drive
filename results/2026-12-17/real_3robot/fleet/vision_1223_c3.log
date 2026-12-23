@@ -1,0 +1,736 @@
+pode1: 포트 4000는 이미 받는 중이라 검출만 띄운다. 따로 띄운 camera_rx면 영상이 절반쯤 빠질 수 있다(끄고 다시 시작하면 여기서 띄운다)
+pode2: 포트 4001는 이미 받는 중이라 검출만 띄운다. 따로 띄운 camera_rx면 영상이 절반쯤 빠질 수 있다(끄고 다시 시작하면 여기서 띄운다)
+pode3: 포트 4002는 이미 받는 중이라 검출만 띄운다. 따로 띄운 camera_rx면 영상이 절반쯤 빠질 수 있다(끄고 다시 시작하면 여기서 띄운다)
+검출 시작: pode1 pode2 pode3 (python /home/ane/vision_venv/bin/python3, 속도 계산 1)
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-23-20-33-06-120807-ane-GP75-Leopard-10SEK-444484
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-23-20-33-06-125913-ane-GP75-Leopard-10SEK-444483
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [444516]
+[INFO] [track_node-1]: process started with pid [444517]
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-23-20-33-06-320074-ane-GP75-Leopard-10SEK-444494
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-23-20-33-06-335836-ane-GP75-Leopard-10SEK-444493
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-23-20-33-06-454729-ane-GP75-Leopard-10SEK-444506
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [track_node-1]: process started with pid [444520]
+[INFO] [python3-1]: process started with pid [444524]
+[INFO] [launch]: All log files can be found below /home/ane/.ros/log/2026-12-23-20-33-06-547582-ane-GP75-Leopard-10SEK-444507
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [python3-1]: process started with pid [444525]
+[INFO] [track_node-1]: process started with pid [444529]
+[python3-1] [INFO] [1798025591.942959257] [pode1.detector]: YOLO model=/home/ane/ros2camp/build_real1217/install/podeamr/share/podeamr/models/best.pt device=cuda:0 names={0: 'person', 1: 'amr_pode', 2: 'cart'}
+[python3-1] [INFO] [1798025591.943171667] [pode2.detector]: YOLO model=/home/ane/ros2camp/build_real1217/install/podeamr/share/podeamr/models/best.pt device=cuda:0 names={0: 'person', 1: 'amr_pode', 2: 'cart'}
+[python3-1] [INFO] [1798025591.952892617] [pode3.detector]: YOLO model=/home/ane/ros2camp/build_real1217/install/podeamr/share/podeamr/models/best.pt device=cuda:0 names={0: 'person', 1: 'amr_pode', 2: 'cart'}
+[track_node-1] [INFO] [1798025597.003322862] [pode1.track_node]: tracks: frames=43 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798025597.173136323] [pode2.track_node]: tracks: frames=41 no_tf=0 old=6 clock_off=0 now=6
+[track_node-1] [INFO] [1798025597.500353638] [pode3.track_node]: tracks: frames=46 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798025602.043461064] [pode1.detector]: YOLO 16.9 fps
+[python3-1] [INFO] [1798025602.064199963] [pode2.detector]: YOLO 14.8 fps
+[python3-1] [INFO] [1798025602.095296129] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025606.990160648] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025607.157446000] [pode2.track_node]: tracks: frames=93 no_tf=5 old=0 clock_off=0 now=0
+[track_node-1] [WARN] [1798025607.157946730] [pode2.track_node]: 5 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798025607.486645498] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=8
+[python3-1] [INFO] [1798025612.045962274] [pode1.detector]: YOLO 12.0 fps
+[python3-1] [INFO] [1798025612.063651369] [pode2.detector]: YOLO 9.5 fps
+[python3-1] [INFO] [1798025612.092635795] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025616.989009124] [pode1.track_node]: tracks: frames=93 no_tf=0 old=7 clock_off=0 now=5
+[track_node-1] [INFO] [1798025617.157096229] [pode2.track_node]: tracks: frames=88 no_tf=2 old=0 clock_off=0 now=2
+[track_node-1] [WARN] [1798025617.157362307] [pode2.track_node]: 2 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798025617.486597985] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[python3-1] [INFO] [1798025622.043642659] [pode1.detector]: YOLO 11.6 fps
+[python3-1] [INFO] [1798025622.064389221] [pode2.detector]: YOLO 13.2 fps
+[python3-1] [INFO] [1798025622.092792085] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025626.989164723] [pode1.track_node]: tracks: frames=89 no_tf=0 old=11 clock_off=0 now=6
+[track_node-1] [INFO] [1798025627.157614894] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[track_node-1] [INFO] [1798025627.486787018] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[python3-1] [INFO] [1798025632.043478592] [pode1.detector]: YOLO 15.5 fps
+[python3-1] [INFO] [1798025632.064374325] [pode2.detector]: YOLO 14.5 fps
+[python3-1] [INFO] [1798025632.092564597] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025636.989366183] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025637.157601640] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025637.486627361] [pode3.track_node]: tracks: frames=81 no_tf=0 old=19 clock_off=0 now=1
+[python3-1] [INFO] [1798025642.043536766] [pode1.detector]: YOLO 13.0 fps
+[python3-1] [INFO] [1798025642.064449644] [pode2.detector]: YOLO 15.7 fps
+[python3-1] [INFO] [1798025642.092423793] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798025646.989934308] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025647.157391514] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025647.487705868] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798025652.043244611] [pode1.detector]: YOLO 14.5 fps
+[python3-1] [INFO] [1798025652.064564880] [pode2.detector]: YOLO 11.4 fps
+[python3-1] [INFO] [1798025652.092656141] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025656.989094733] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025657.158000232] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[track_node-1] [INFO] [1798025657.486602885] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798025662.043496738] [pode1.detector]: YOLO 15.5 fps
+[python3-1] [INFO] [1798025662.064129178] [pode2.detector]: YOLO 10.5 fps
+[python3-1] [INFO] [1798025662.092774512] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025666.989441716] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798025667.157406263] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798025667.488857464] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[python3-1] [INFO] [1798025672.044163324] [pode1.detector]: YOLO 13.0 fps
+[python3-1] [INFO] [1798025672.064067560] [pode2.detector]: YOLO 11.5 fps
+[python3-1] [INFO] [1798025672.092668938] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025676.989263749] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798025677.157267712] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[track_node-1] [INFO] [1798025677.487090768] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798025682.044214046] [pode1.detector]: YOLO 16.1 fps
+[python3-1] [INFO] [1798025682.064068051] [pode2.detector]: YOLO 13.1 fps
+[python3-1] [INFO] [1798025682.092943183] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025686.989028062] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798025687.159285360] [pode2.track_node]: tracks: frames=89 no_tf=0 old=11 clock_off=0 now=5
+[track_node-1] [INFO] [1798025687.487294049] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[python3-1] [INFO] [1798025692.043404824] [pode1.detector]: YOLO 14.4 fps
+[python3-1] [INFO] [1798025692.064283589] [pode2.detector]: YOLO 14.3 fps
+[python3-1] [INFO] [1798025692.096769328] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025696.988982593] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025697.157714786] [pode2.track_node]: tracks: frames=79 no_tf=5 old=13 clock_off=0 now=7
+[track_node-1] [WARN] [1798025697.158187036] [pode2.track_node]: 5 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798025697.487209551] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[python3-1] [INFO] [1798025702.043350938] [pode1.detector]: YOLO 15.3 fps
+[python3-1] [INFO] [1798025702.064322850] [pode2.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798025702.092407711] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798025706.989277176] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[track_node-1] [INFO] [1798025707.157222981] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798025707.487043307] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798025712.046247103] [pode1.detector]: YOLO 16.1 fps
+[python3-1] [INFO] [1798025712.064448504] [pode2.detector]: YOLO 16.1 fps
+[python3-1] [INFO] [1798025712.092422426] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025716.989055130] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798025717.157114592] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=1
+[track_node-1] [INFO] [1798025717.486460551] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[python3-1] [INFO] [1798025722.043696681] [pode1.detector]: YOLO 15.9 fps
+[python3-1] [INFO] [1798025722.063768962] [pode2.detector]: YOLO 14.5 fps
+[python3-1] [INFO] [1798025722.093387003] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025726.989171712] [pode1.track_node]: tracks: frames=92 no_tf=0 old=8 clock_off=0 now=10
+[track_node-1] [INFO] [1798025727.157463398] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=1
+[track_node-1] [INFO] [1798025727.486898557] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798025732.044081858] [pode1.detector]: YOLO 16.4 fps
+[python3-1] [INFO] [1798025732.063654412] [pode2.detector]: YOLO 12.5 fps
+[python3-1] [INFO] [1798025732.093255725] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025736.989316714] [pode1.track_node]: tracks: frames=96 no_tf=0 old=4 clock_off=0 now=3
+[track_node-1] [INFO] [1798025737.157610327] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798025737.487017204] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798025742.044274022] [pode1.detector]: YOLO 13.1 fps
+[python3-1] [INFO] [1798025742.064042351] [pode2.detector]: YOLO 14.2 fps
+[python3-1] [INFO] [1798025742.093404763] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025746.990613918] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[track_node-1] [INFO] [1798025747.157144196] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798025747.486545873] [pode3.track_node]: tracks: frames=93 no_tf=0 old=7 clock_off=0 now=2
+[python3-1] [INFO] [1798025752.043884659] [pode1.detector]: YOLO 15.0 fps
+[python3-1] [INFO] [1798025752.064051088] [pode2.detector]: YOLO 16.5 fps
+[python3-1] [INFO] [1798025752.095387412] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025756.989240038] [pode1.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=1
+[track_node-1] [INFO] [1798025757.157239276] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=1
+[track_node-1] [INFO] [1798025757.486648685] [pode3.track_node]: tracks: frames=81 no_tf=0 old=19 clock_off=0 now=2
+[python3-1] [INFO] [1798025762.043325613] [pode1.detector]: YOLO 14.4 fps
+[python3-1] [INFO] [1798025762.063861931] [pode2.detector]: YOLO 12.8 fps
+[python3-1] [INFO] [1798025762.094075501] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798025766.989179018] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798025767.157183460] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798025767.486784718] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798025772.043309138] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798025772.064935385] [pode2.detector]: YOLO 14.1 fps
+[python3-1] [INFO] [1798025772.092635280] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025776.989426440] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798025777.160718066] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798025777.486605070] [pode3.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=3
+[python3-1] [INFO] [1798025782.045251512] [pode1.detector]: YOLO 14.4 fps
+[python3-1] [INFO] [1798025782.064366642] [pode2.detector]: YOLO 16.7 fps
+[python3-1] [INFO] [1798025782.093084396] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025786.989080052] [pode1.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798025787.157194462] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=2
+[track_node-1] [INFO] [1798025787.486609921] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[python3-1] [INFO] [1798025792.046660431] [pode1.detector]: YOLO 10.2 fps
+[python3-1] [INFO] [1798025792.063841213] [pode2.detector]: YOLO 10.7 fps
+[python3-1] [INFO] [1798025792.092893897] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025796.989787929] [pode1.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=5
+[track_node-1] [INFO] [1798025797.159273392] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=7
+[track_node-1] [INFO] [1798025797.486872287] [pode3.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[python3-1] [INFO] [1798025802.043522927] [pode1.detector]: YOLO 12.0 fps
+[python3-1] [INFO] [1798025802.063890975] [pode2.detector]: YOLO 14.8 fps
+[python3-1] [INFO] [1798025802.094107688] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025806.989192082] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798025807.157199311] [pode2.track_node]: tracks: frames=85 no_tf=0 old=15 clock_off=0 now=4
+[track_node-1] [INFO] [1798025807.486940505] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798025812.045537924] [pode1.detector]: YOLO 11.3 fps
+[python3-1] [INFO] [1798025812.064269562] [pode2.detector]: YOLO 15.3 fps
+[python3-1] [INFO] [1798025812.092669635] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025816.988991612] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798025817.157133951] [pode2.track_node]: tracks: frames=89 no_tf=0 old=11 clock_off=0 now=6
+[track_node-1] [INFO] [1798025817.487587848] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798025822.044776826] [pode1.detector]: YOLO 15.0 fps
+[python3-1] [INFO] [1798025822.063577988] [pode2.detector]: YOLO 11.5 fps
+[python3-1] [INFO] [1798025822.093181538] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798025826.989076241] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[track_node-1] [INFO] [1798025827.157214143] [pode2.track_node]: tracks: frames=90 no_tf=0 old=7 clock_off=0 now=3
+[track_node-1] [INFO] [1798025827.489671586] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798025832.043245744] [pode1.detector]: YOLO 14.2 fps
+[python3-1] [INFO] [1798025832.063947088] [pode2.detector]: YOLO 15.7 fps
+[python3-1] [INFO] [1798025832.093212577] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025836.989261685] [pode1.track_node]: tracks: frames=93 no_tf=0 old=7 clock_off=0 now=3
+[track_node-1] [INFO] [1798025837.157348757] [pode2.track_node]: tracks: frames=97 no_tf=0 old=3 clock_off=0 now=3
+[track_node-1] [INFO] [1798025837.486702866] [pode3.track_node]: tracks: frames=95 no_tf=0 old=1 clock_off=0 now=5
+[python3-1] [INFO] [1798025842.043504307] [pode1.detector]: YOLO 15.3 fps
+[python3-1] [INFO] [1798025842.064037240] [pode2.detector]: YOLO 15.4 fps
+[python3-1] [INFO] [1798025842.093146361] [pode3.detector]: YOLO 14.5 fps
+[track_node-1] [INFO] [1798025846.990398729] [pode1.track_node]: tracks: frames=95 no_tf=0 old=5 clock_off=0 now=4
+[track_node-1] [INFO] [1798025847.157103989] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798025847.486701689] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798025852.043193043] [pode1.detector]: YOLO 15.8 fps
+[python3-1] [INFO] [1798025852.064145814] [pode2.detector]: YOLO 15.0 fps
+[python3-1] [INFO] [1798025852.092611209] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025856.989015251] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798025857.157134112] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798025857.486591260] [pode3.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=6
+[python3-1] [INFO] [1798025862.043326272] [pode1.detector]: YOLO 16.3 fps
+[python3-1] [INFO] [1798025862.063845928] [pode2.detector]: YOLO 14.0 fps
+[python3-1] [INFO] [1798025862.092665248] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025866.990123114] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798025867.157634540] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798025867.486821272] [pode3.track_node]: tracks: frames=90 no_tf=0 old=10 clock_off=0 now=2
+[python3-1] [INFO] [1798025872.046100615] [pode1.detector]: YOLO 13.9 fps
+[python3-1] [INFO] [1798025872.063666819] [pode2.detector]: YOLO 15.1 fps
+[python3-1] [INFO] [1798025872.092481422] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025876.989036002] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798025877.157177268] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=9
+[track_node-1] [INFO] [1798025877.486646153] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[python3-1] [INFO] [1798025882.043471282] [pode1.detector]: YOLO 12.1 fps
+[python3-1] [INFO] [1798025882.063705637] [pode2.detector]: YOLO 13.0 fps
+[python3-1] [INFO] [1798025882.092631382] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025886.989362239] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798025887.157442058] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798025887.486986691] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798025892.043342463] [pode1.detector]: YOLO 16.3 fps
+[python3-1] [INFO] [1798025892.064153839] [pode2.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798025892.092633334] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025896.989768233] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[track_node-1] [INFO] [1798025897.157410534] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798025897.486556999] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798025902.044437754] [pode1.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798025902.066829458] [pode2.detector]: YOLO 13.1 fps
+[python3-1] [INFO] [1798025902.096218513] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798025906.989134657] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798025907.157451251] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798025907.488719625] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798025912.043325553] [pode1.detector]: YOLO 11.8 fps
+[python3-1] [INFO] [1798025912.064284111] [pode2.detector]: YOLO 15.8 fps
+[python3-1] [INFO] [1798025912.092443391] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025916.989158470] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798025917.157624910] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[track_node-1] [INFO] [1798025917.486598613] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[python3-1] [INFO] [1798025922.043325722] [pode1.detector]: YOLO 12.8 fps
+[python3-1] [INFO] [1798025922.063826351] [pode2.detector]: YOLO 16.2 fps
+[python3-1] [INFO] [1798025922.092478931] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025926.989524558] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798025927.157447944] [pode2.track_node]: tracks: frames=88 no_tf=0 old=11 clock_off=0 now=4
+[track_node-1] [INFO] [1798025927.486654211] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[python3-1] [INFO] [1798025932.043875666] [pode1.detector]: YOLO 14.9 fps
+[python3-1] [INFO] [1798025932.063862469] [pode2.detector]: YOLO 13.0 fps
+[python3-1] [INFO] [1798025932.093011699] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025936.989017683] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025937.157448327] [pode2.track_node]: tracks: frames=85 no_tf=0 old=15 clock_off=0 now=4
+[track_node-1] [INFO] [1798025937.486834994] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[python3-1] [INFO] [1798025942.043340792] [pode1.detector]: YOLO 14.5 fps
+[python3-1] [INFO] [1798025942.063246700] [pode2.detector]: YOLO 12.8 fps
+[python3-1] [INFO] [1798025942.093974083] [pode3.detector]: YOLO 15.8 fps
+[track_node-1] [INFO] [1798025946.989402713] [pode1.track_node]: tracks: frames=96 no_tf=0 old=4 clock_off=0 now=5
+[track_node-1] [INFO] [1798025947.157274197] [pode2.track_node]: tracks: frames=76 no_tf=9 old=5 clock_off=0 now=7
+[track_node-1] [WARN] [1798025947.157751793] [pode2.track_node]: 9 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798025947.486669860] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[python3-1] [INFO] [1798025952.043645361] [pode1.detector]: YOLO 13.3 fps
+[python3-1] [INFO] [1798025952.063846563] [pode2.detector]: YOLO 14.2 fps
+[python3-1] [INFO] [1798025952.092804903] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798025956.994593325] [pode1.track_node]: tracks: frames=91 no_tf=0 old=9 clock_off=0 now=7
+[track_node-1] [INFO] [1798025957.157128064] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=7
+[track_node-1] [INFO] [1798025957.486914212] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[python3-1] [INFO] [1798025962.043633476] [pode1.detector]: YOLO 14.7 fps
+[python3-1] [INFO] [1798025962.063727539] [pode2.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798025962.092600876] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025966.989091762] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798025967.157390700] [pode2.track_node]: tracks: frames=77 no_tf=21 old=2 clock_off=0 now=4
+[track_node-1] [WARN] [1798025967.157792463] [pode2.track_node]: 21 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798025967.486598274] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798025972.043833963] [pode1.detector]: YOLO 16.5 fps
+[python3-1] [INFO] [1798025972.063693279] [pode2.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798025972.092911792] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025976.989153093] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798025977.157569383] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025977.486639246] [pode3.track_node]: tracks: frames=88 no_tf=0 old=12 clock_off=0 now=2
+[python3-1] [INFO] [1798025982.043722028] [pode1.detector]: YOLO 15.0 fps
+[python3-1] [INFO] [1798025982.063952928] [pode2.detector]: YOLO 16.4 fps
+[python3-1] [INFO] [1798025982.092624542] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025986.990147349] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=9
+[track_node-1] [INFO] [1798025987.157417949] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798025987.486492403] [pode3.track_node]: tracks: frames=98 no_tf=0 old=2 clock_off=0 now=9
+[python3-1] [INFO] [1798025992.043826046] [pode1.detector]: YOLO 13.8 fps
+[python3-1] [INFO] [1798025992.063661263] [pode2.detector]: YOLO 12.0 fps
+[python3-1] [INFO] [1798025992.092726900] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798025996.989219740] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=9
+[track_node-1] [INFO] [1798025997.157060274] [pode2.track_node]: tracks: frames=77 no_tf=19 old=1 clock_off=0 now=0
+[track_node-1] [WARN] [1798025997.157358856] [pode2.track_node]: 19 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798025997.486786418] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026002.043809254] [pode1.detector]: YOLO 15.0 fps
+[python3-1] [INFO] [1798026002.064232816] [pode2.detector]: YOLO 15.5 fps
+[python3-1] [INFO] [1798026002.093309252] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026006.989218121] [pode1.track_node]: tracks: frames=98 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798026007.158434194] [pode2.track_node]: tracks: frames=90 no_tf=12 old=0 clock_off=0 now=2
+[track_node-1] [WARN] [1798026007.159030638] [pode2.track_node]: 12 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026007.487173423] [pode3.track_node]: tracks: frames=98 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798026012.043384296] [pode1.detector]: YOLO 11.9 fps
+[python3-1] [INFO] [1798026012.063537067] [pode2.detector]: YOLO 12.2 fps
+[python3-1] [INFO] [1798026012.092868680] [pode3.detector]: YOLO 14.9 fps
+[track_node-1] [INFO] [1798026016.989437431] [pode1.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=5
+[track_node-1] [INFO] [1798026017.157197190] [pode2.track_node]: tracks: frames=57 no_tf=43 old=0 clock_off=0 now=4
+[track_node-1] [WARN] [1798026017.157464775] [pode2.track_node]: 43 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026017.487014183] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=8
+[python3-1] [INFO] [1798026022.044408856] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026022.064235800] [pode2.detector]: YOLO 12.4 fps
+[python3-1] [INFO] [1798026022.092676768] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026026.989149491] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798026027.157464406] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798026027.486667875] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[python3-1] [INFO] [1798026032.043347109] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026032.064367828] [pode2.detector]: YOLO 14.2 fps
+[python3-1] [INFO] [1798026032.092616102] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026036.989189000] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026037.157042750] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=3
+[track_node-1] [INFO] [1798026037.486909959] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026042.043587481] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026042.064183427] [pode2.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026042.092536993] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026046.989185904] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=8
+[track_node-1] [INFO] [1798026047.157516197] [pode2.track_node]: tracks: frames=80 no_tf=0 old=20 clock_off=0 now=2
+[track_node-1] [INFO] [1798026047.486706639] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026052.043526030] [pode1.detector]: YOLO 14.4 fps
+[python3-1] [INFO] [1798026052.063887840] [pode2.detector]: YOLO 13.4 fps
+[python3-1] [INFO] [1798026052.093070136] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026056.989178651] [pode1.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=8
+[track_node-1] [INFO] [1798026057.157092547] [pode2.track_node]: tracks: frames=89 no_tf=0 old=11 clock_off=0 now=2
+[track_node-1] [INFO] [1798026057.486626209] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[python3-1] [INFO] [1798026062.044105937] [pode1.detector]: YOLO 16.4 fps
+[python3-1] [INFO] [1798026062.063795534] [pode2.detector]: YOLO 11.0 fps
+[python3-1] [INFO] [1798026062.092697064] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026066.989428118] [pode1.track_node]: tracks: frames=89 no_tf=0 old=11 clock_off=0 now=6
+[track_node-1] [INFO] [1798026067.157007943] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026067.486566958] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026072.043593343] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026072.063575877] [pode2.detector]: YOLO 15.9 fps
+[python3-1] [INFO] [1798026072.092893533] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026076.989151553] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026077.157087912] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798026077.486516589] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026082.043764918] [pode1.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026082.063668931] [pode2.detector]: YOLO 14.9 fps
+[python3-1] [INFO] [1798026082.092517239] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026086.989058565] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026087.157035705] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798026087.486584623] [pode3.track_node]: tracks: frames=89 no_tf=0 old=11 clock_off=0 now=5
+[python3-1] [INFO] [1798026092.043477697] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026092.064237902] [pode2.detector]: YOLO 10.3 fps
+[python3-1] [INFO] [1798026092.093212919] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026096.989083118] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798026097.157111451] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=3
+[track_node-1] [INFO] [1798026097.486539456] [pode3.track_node]: tracks: frames=95 no_tf=0 old=5 clock_off=0 now=5
+[python3-1] [INFO] [1798026102.043933421] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026102.063705005] [pode2.detector]: YOLO 10.4 fps
+[python3-1] [INFO] [1798026102.092855121] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026106.989124984] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026107.157215910] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798026107.486560074] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026112.043998445] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026112.063983629] [pode2.detector]: YOLO 12.6 fps
+[python3-1] [INFO] [1798026112.092618259] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026116.989340552] [pode1.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=6
+[track_node-1] [INFO] [1798026117.157181167] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=8
+[track_node-1] [INFO] [1798026117.486498960] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026122.043937569] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026122.064021309] [pode2.detector]: YOLO 15.0 fps
+[python3-1] [INFO] [1798026122.092649838] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026126.989056062] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026127.157280679] [pode2.track_node]: tracks: frames=96 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798026127.486596202] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026132.043587745] [pode1.detector]: YOLO 15.3 fps
+[python3-1] [INFO] [1798026132.063929993] [pode2.detector]: YOLO 16.5 fps
+[python3-1] [INFO] [1798026132.093048090] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026136.989399958] [pode1.track_node]: tracks: frames=99 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026137.156976213] [pode2.track_node]: tracks: frames=87 no_tf=13 old=0 clock_off=0 now=2
+[track_node-1] [WARN] [1798026137.157211236] [pode2.track_node]: 13 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026137.486697040] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026142.043404864] [pode1.detector]: YOLO 14.6 fps
+[python3-1] [INFO] [1798026142.063671463] [pode2.detector]: YOLO 13.7 fps
+[python3-1] [INFO] [1798026142.093028390] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026146.989028624] [pode1.track_node]: tracks: frames=98 no_tf=0 old=2 clock_off=0 now=5
+[track_node-1] [INFO] [1798026147.157462891] [pode2.track_node]: tracks: frames=84 no_tf=12 old=0 clock_off=0 now=2
+[track_node-1] [WARN] [1798026147.157941281] [pode2.track_node]: 12 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026147.486559471] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026152.044562035] [pode1.detector]: YOLO 16.5 fps
+[python3-1] [INFO] [1798026152.063608881] [pode2.detector]: YOLO 15.3 fps
+[python3-1] [INFO] [1798026152.092831633] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026156.989080895] [pode1.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798026157.157113922] [pode2.track_node]: tracks: frames=86 no_tf=0 old=14 clock_off=0 now=3
+[track_node-1] [INFO] [1798026157.486479453] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026162.043443904] [pode1.detector]: YOLO 13.2 fps
+[python3-1] [INFO] [1798026162.064276713] [pode2.detector]: YOLO 14.2 fps
+[python3-1] [INFO] [1798026162.092642492] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026166.989159439] [pode1.track_node]: tracks: frames=94 no_tf=0 old=6 clock_off=0 now=6
+[track_node-1] [INFO] [1798026167.157335203] [pode2.track_node]: tracks: frames=94 no_tf=3 old=3 clock_off=0 now=3
+[track_node-1] [WARN] [1798026167.157711384] [pode2.track_node]: 3 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026167.486713276] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026172.044342653] [pode1.detector]: YOLO 12.8 fps
+[python3-1] [INFO] [1798026172.063713190] [pode2.detector]: YOLO 10.5 fps
+[python3-1] [INFO] [1798026172.092617576] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026176.989147124] [pode1.track_node]: tracks: frames=88 no_tf=0 old=12 clock_off=0 now=5
+[track_node-1] [INFO] [1798026177.157019975] [pode2.track_node]: tracks: frames=78 no_tf=20 old=2 clock_off=0 now=2
+[track_node-1] [WARN] [1798026177.157265895] [pode2.track_node]: 20 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026177.486579148] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026182.043474284] [pode1.detector]: YOLO 16.5 fps
+[python3-1] [INFO] [1798026182.064293990] [pode2.detector]: YOLO 13.5 fps
+[python3-1] [INFO] [1798026182.093091439] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026186.989035911] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026187.157085610] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798026187.486559062] [pode3.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[python3-1] [INFO] [1798026192.043910709] [pode1.detector]: YOLO 13.2 fps
+[python3-1] [INFO] [1798026192.064244719] [pode2.detector]: YOLO 10.1 fps
+[python3-1] [INFO] [1798026192.092772062] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026196.988983768] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026197.157160090] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798026197.486540970] [pode3.track_node]: tracks: frames=86 no_tf=0 old=14 clock_off=0 now=3
+[python3-1] [INFO] [1798026202.044675162] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026202.064099882] [pode2.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026202.093233211] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026206.989094680] [pode1.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798026207.157266997] [pode2.track_node]: tracks: frames=96 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026207.486570579] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798026212.043574627] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026212.063824348] [pode2.detector]: YOLO 15.8 fps
+[python3-1] [INFO] [1798026212.092472927] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026216.989606646] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026217.157210643] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026217.486535790] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026222.043423497] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026222.063755807] [pode2.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026222.092531097] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026226.989150889] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026227.157477026] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=8
+[track_node-1] [INFO] [1798026227.486554126] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026232.043806078] [pode1.detector]: YOLO 13.8 fps
+[python3-1] [INFO] [1798026232.064060468] [pode2.detector]: YOLO 15.4 fps
+[python3-1] [INFO] [1798026232.092539640] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026236.989217516] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798026237.157270142] [pode2.track_node]: tracks: frames=92 no_tf=6 old=0 clock_off=0 now=0
+[track_node-1] [WARN] [1798026237.157583886] [pode2.track_node]: 6 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026237.486481013] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[python3-1] [INFO] [1798026242.043601204] [pode1.detector]: YOLO 15.2 fps
+[python3-1] [INFO] [1798026242.063704676] [pode2.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026242.092581091] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026246.989019127] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798026247.157077187] [pode2.track_node]: tracks: frames=101 no_tf=1 old=0 clock_off=0 now=6
+[track_node-1] [WARN] [1798026247.157314218] [pode2.track_node]: 1 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026247.486685175] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026252.043404725] [pode1.detector]: YOLO 14.3 fps
+[python3-1] [INFO] [1798026252.063685054] [pode2.detector]: YOLO 16.5 fps
+[python3-1] [INFO] [1798026252.092573750] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026256.988974140] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=2
+[track_node-1] [INFO] [1798026257.157207826] [pode2.track_node]: tracks: frames=96 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798026257.486540204] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026262.043750047] [pode1.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026262.063858826] [pode2.detector]: YOLO 15.6 fps
+[python3-1] [INFO] [1798026262.092897571] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026266.989002130] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798026267.157149624] [pode2.track_node]: tracks: frames=89 no_tf=11 old=0 clock_off=0 now=3
+[track_node-1] [WARN] [1798026267.157426751] [pode2.track_node]: 11 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026267.486926007] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026272.043591283] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026272.063600537] [pode2.detector]: YOLO 16.9 fps
+[python3-1] [INFO] [1798026272.093922370] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026276.989300174] [pode1.track_node]: tracks: frames=80 no_tf=0 old=20 clock_off=0 now=3
+[track_node-1] [INFO] [1798026277.157422986] [pode2.track_node]: tracks: frames=60 no_tf=27 old=13 clock_off=0 now=2
+[track_node-1] [WARN] [1798026277.157783156] [pode2.track_node]: 27 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026277.486500709] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026282.043589499] [pode1.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026282.063942739] [pode2.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026282.092684963] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026286.989159576] [pode1.track_node]: tracks: frames=94 no_tf=0 old=6 clock_off=0 now=4
+[track_node-1] [INFO] [1798026287.157420565] [pode2.track_node]: tracks: frames=75 no_tf=23 old=2 clock_off=0 now=3
+[track_node-1] [WARN] [1798026287.157846451] [pode2.track_node]: 23 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026287.486588486] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026292.043773157] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026292.063688034] [pode2.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026292.093122487] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026296.989372622] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798026297.157161449] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=3
+[track_node-1] [INFO] [1798026297.486742387] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798026302.043594474] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026302.064322185] [pode2.detector]: YOLO 16.3 fps
+[python3-1] [INFO] [1798026302.092607938] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026306.990239556] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798026307.157063273] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798026307.486535053] [pode3.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=5
+[python3-1] [INFO] [1798026312.043749457] [pode1.detector]: YOLO 16.4 fps
+[python3-1] [INFO] [1798026312.064000311] [pode2.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026312.092772067] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026316.989302752] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=10
+[track_node-1] [INFO] [1798026317.157291132] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798026317.486406753] [pode3.track_node]: tracks: frames=81 no_tf=0 old=19 clock_off=0 now=5
+[python3-1] [INFO] [1798026322.043430454] [pode1.detector]: YOLO 16.7 fps
+[python3-1] [INFO] [1798026322.064450341] [pode2.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026322.093576251] [pode3.detector]: YOLO 15.8 fps
+[track_node-1] [INFO] [1798026326.989232736] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798026327.157104381] [pode2.track_node]: tracks: frames=95 no_tf=4 old=1 clock_off=0 now=5
+[track_node-1] [WARN] [1798026327.157374367] [pode2.track_node]: 4 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026327.486446337] [pode3.track_node]: tracks: frames=96 no_tf=0 old=4 clock_off=0 now=5
+[python3-1] [INFO] [1798026332.043481630] [pode1.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026332.063744255] [pode2.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026332.092988277] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026336.989346991] [pode1.track_node]: tracks: frames=98 no_tf=0 old=2 clock_off=0 now=6
+[track_node-1] [INFO] [1798026337.157137563] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=3
+[track_node-1] [INFO] [1798026337.487148397] [pode3.track_node]: tracks: frames=89 no_tf=9 old=0 clock_off=0 now=0
+[track_node-1] [WARN] [1798026337.487664652] [pode3.track_node]: 9 frames had no odom TF at scan time
+[python3-1] [INFO] [1798026342.043582688] [pode1.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026342.063771173] [pode2.detector]: YOLO 16.6 fps
+[python3-1] [INFO] [1798026342.092778518] [pode3.detector]: YOLO 14.5 fps
+[track_node-1] [INFO] [1798026346.989041391] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026347.157229999] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798026347.486472352] [pode3.track_node]: tracks: frames=89 no_tf=9 old=0 clock_off=0 now=6
+[track_node-1] [WARN] [1798026347.486823332] [pode3.track_node]: 9 frames had no odom TF at scan time
+[python3-1] [INFO] [1798026352.043478270] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026352.064346269] [pode2.detector]: YOLO 16.5 fps
+[python3-1] [INFO] [1798026352.092878639] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026356.989102052] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026357.157209659] [pode2.track_node]: tracks: frames=89 no_tf=11 old=0 clock_off=0 now=4
+[track_node-1] [WARN] [1798026357.157527162] [pode2.track_node]: 11 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026357.486408647] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026362.043781040] [pode1.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026362.063888158] [pode2.detector]: YOLO 14.9 fps
+[python3-1] [INFO] [1798026362.092721194] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026366.989604695] [pode1.track_node]: tracks: frames=98 no_tf=0 old=2 clock_off=0 now=6
+[track_node-1] [INFO] [1798026367.157405743] [pode2.track_node]: tracks: frames=65 no_tf=35 old=0 clock_off=0 now=3
+[track_node-1] [WARN] [1798026367.157743216] [pode2.track_node]: 35 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026367.486411120] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026372.043522756] [pode1.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026372.064265533] [pode2.detector]: YOLO 14.7 fps
+[python3-1] [INFO] [1798026372.092529229] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026376.989186992] [pode1.track_node]: tracks: frames=84 no_tf=0 old=16 clock_off=0 now=5
+[track_node-1] [INFO] [1798026377.157069115] [pode2.track_node]: tracks: frames=84 no_tf=16 old=0 clock_off=0 now=3
+[track_node-1] [WARN] [1798026377.157503418] [pode2.track_node]: 16 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026377.486423915] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798026382.043357456] [pode1.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026382.063552140] [pode2.detector]: YOLO 16.7 fps
+[python3-1] [INFO] [1798026382.093057384] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026386.989306503] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026387.157147032] [pode2.track_node]: tracks: frames=95 no_tf=0 old=5 clock_off=0 now=3
+[track_node-1] [INFO] [1798026387.486574984] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026392.043626603] [pode1.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026392.063732262] [pode2.detector]: YOLO 13.6 fps
+[python3-1] [INFO] [1798026392.093103331] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026396.989337191] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026397.157196231] [pode2.track_node]: tracks: frames=78 no_tf=0 old=22 clock_off=0 now=3
+[track_node-1] [INFO] [1798026397.486465607] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798026402.043610649] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026402.063773224] [pode2.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026402.092987446] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026406.989195062] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026407.157477849] [pode2.track_node]: tracks: frames=93 no_tf=0 old=3 clock_off=0 now=3
+[track_node-1] [INFO] [1798026407.486915509] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026412.043688272] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026412.064257203] [pode2.detector]: YOLO 15.5 fps
+[python3-1] [INFO] [1798026412.092553969] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026416.989373710] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026417.157246316] [pode2.track_node]: tracks: frames=84 no_tf=16 old=0 clock_off=0 now=3
+[track_node-1] [WARN] [1798026417.157563035] [pode2.track_node]: 16 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026417.486851738] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=8
+[python3-1] [INFO] [1798026422.043600994] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026422.063627162] [pode2.detector]: YOLO 16.2 fps
+[python3-1] [INFO] [1798026422.093105664] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026426.990535061] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026427.157191877] [pode2.track_node]: tracks: frames=98 no_tf=0 old=2 clock_off=0 now=2
+[track_node-1] [INFO] [1798026427.486979384] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026432.043931427] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026432.063726001] [pode2.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026432.092778993] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026436.989229388] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026437.157127919] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798026437.486792517] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026442.043993272] [pode1.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026442.063767496] [pode2.detector]: YOLO 15.2 fps
+[python3-1] [INFO] [1798026442.092683237] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026446.988940651] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026447.157307818] [pode2.track_node]: tracks: frames=86 no_tf=11 old=1 clock_off=0 now=0
+[track_node-1] [WARN] [1798026447.157684882] [pode2.track_node]: 11 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026447.486452957] [pode3.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=5
+[python3-1] [INFO] [1798026452.043617257] [pode1.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026452.063823322] [pode2.detector]: YOLO 15.1 fps
+[python3-1] [INFO] [1798026452.092855636] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026456.992526401] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798026457.157276160] [pode2.track_node]: tracks: frames=79 no_tf=18 old=1 clock_off=0 now=4
+[track_node-1] [WARN] [1798026457.157568501] [pode2.track_node]: 18 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026457.486430733] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026462.043435931] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026462.064052656] [pode2.detector]: YOLO 16.5 fps
+[python3-1] [INFO] [1798026462.092969027] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026466.989444629] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026467.157285548] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798026467.486797166] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[python3-1] [INFO] [1798026472.044100243] [pode1.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026472.064151575] [pode2.detector]: YOLO 15.1 fps
+[python3-1] [INFO] [1798026472.092690161] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026476.989070109] [pode1.track_node]: tracks: frames=94 no_tf=0 old=6 clock_off=0 now=7
+[track_node-1] [INFO] [1798026477.157157236] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026477.486536751] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798026482.043712979] [pode1.detector]: YOLO 15.9 fps
+[python3-1] [INFO] [1798026482.063780516] [pode2.detector]: YOLO 13.9 fps
+[python3-1] [INFO] [1798026482.092741412] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026486.989336729] [pode1.track_node]: tracks: frames=88 no_tf=0 old=12 clock_off=0 now=6
+[track_node-1] [INFO] [1798026487.157206541] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=2
+[track_node-1] [INFO] [1798026487.486995172] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026492.043423139] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026492.063588781] [pode2.detector]: YOLO 16.9 fps
+[python3-1] [INFO] [1798026492.092631122] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026496.989105970] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026497.157182592] [pode2.track_node]: tracks: frames=75 no_tf=24 old=1 clock_off=0 now=3
+[track_node-1] [WARN] [1798026497.157445521] [pode2.track_node]: 24 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026497.486413762] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026502.044712959] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026502.063669629] [pode2.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026502.092862123] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026506.988967051] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026507.157243301] [pode2.track_node]: tracks: frames=65 no_tf=12 old=16 clock_off=0 now=3
+[track_node-1] [WARN] [1798026507.157570426] [pode2.track_node]: 12 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026507.486559776] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026512.044273186] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026512.063872079] [pode2.detector]: YOLO 15.4 fps
+[python3-1] [INFO] [1798026512.093710183] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026516.989168017] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=12
+[track_node-1] [INFO] [1798026517.157035104] [pode2.track_node]: tracks: frames=97 no_tf=0 old=3 clock_off=0 now=2
+[track_node-1] [INFO] [1798026517.486409079] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026522.043623911] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026522.063679222] [pode2.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026522.092943108] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026526.989222883] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026527.157199469] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798026527.487058765] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026532.043561628] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026532.063562605] [pode2.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026532.092821133] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026536.989050116] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026537.157419842] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798026537.486452074] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026542.043652429] [pode1.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026542.064168009] [pode2.detector]: YOLO 15.3 fps
+[python3-1] [INFO] [1798026542.092689815] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026546.989057424] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026547.157279683] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=3
+[track_node-1] [INFO] [1798026547.486552745] [pode3.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=6
+[python3-1] [INFO] [1798026552.043705488] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026552.064151780] [pode2.detector]: YOLO 16.6 fps
+[python3-1] [INFO] [1798026552.092925096] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026556.989309859] [pode1.track_node]: tracks: frames=96 no_tf=4 old=0 clock_off=0 now=5
+[track_node-1] [WARN] [1798026556.990039276] [pode1.track_node]: 4 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026557.157635940] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798026557.486448267] [pode3.track_node]: tracks: frames=80 no_tf=0 old=20 clock_off=0 now=5
+[python3-1] [INFO] [1798026562.044184488] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026562.063970703] [pode2.detector]: YOLO 16.7 fps
+[python3-1] [INFO] [1798026562.092800721] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026566.989002343] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026567.157076949] [pode2.track_node]: tracks: frames=85 no_tf=14 old=1 clock_off=0 now=4
+[track_node-1] [WARN] [1798026567.157395142] [pode2.track_node]: 14 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026567.486413700] [pode3.track_node]: tracks: frames=95 no_tf=0 old=5 clock_off=0 now=5
+[python3-1] [INFO] [1798026572.044884091] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026572.064342723] [pode2.detector]: YOLO 16.9 fps
+[python3-1] [INFO] [1798026572.092686829] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026576.989144883] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026577.157204457] [pode2.track_node]: tracks: frames=98 no_tf=0 old=2 clock_off=0 now=4
+[track_node-1] [INFO] [1798026577.486768891] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026582.043394221] [pode1.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026582.063759611] [pode2.detector]: YOLO 15.4 fps
+[python3-1] [INFO] [1798026582.093033559] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026586.989202823] [pode1.track_node]: tracks: frames=96 no_tf=0 old=4 clock_off=0 now=5
+[track_node-1] [INFO] [1798026587.157471858] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[track_node-1] [INFO] [1798026587.486815823] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026592.043415183] [pode1.detector]: YOLO 16.2 fps
+[python3-1] [INFO] [1798026592.064298181] [pode2.detector]: YOLO 15.1 fps
+[python3-1] [INFO] [1798026592.092640825] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026596.989081530] [pode1.track_node]: tracks: frames=92 no_tf=0 old=8 clock_off=0 now=6
+[track_node-1] [INFO] [1798026597.157402391] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798026597.486557225] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026602.043418964] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026602.063501320] [pode2.detector]: YOLO 16.7 fps
+[python3-1] [INFO] [1798026602.092736685] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026606.989388744] [pode1.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=5
+[track_node-1] [INFO] [1798026607.157322705] [pode2.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=4
+[track_node-1] [INFO] [1798026607.486496937] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026612.043887856] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026612.063769898] [pode2.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026612.092703642] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026616.989091911] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[track_node-1] [INFO] [1798026617.157349092] [pode2.track_node]: tracks: frames=93 no_tf=0 old=7 clock_off=0 now=4
+[track_node-1] [INFO] [1798026617.486906375] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026622.043501725] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026622.063703433] [pode2.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026622.092745773] [pode3.detector]: YOLO 15.8 fps
+[track_node-1] [INFO] [1798026626.989071963] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[track_node-1] [INFO] [1798026627.157156158] [pode2.track_node]: tracks: frames=83 no_tf=0 old=17 clock_off=0 now=4
+[track_node-1] [INFO] [1798026627.486621906] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026632.043356667] [pode1.detector]: YOLO 13.9 fps
+[python3-1] [INFO] [1798026632.063913595] [pode2.detector]: YOLO 14.5 fps
+[python3-1] [INFO] [1798026632.092986349] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026636.989287199] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798026637.157178694] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[track_node-1] [INFO] [1798026637.486633673] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=6
+[python3-1] [INFO] [1798026642.043329976] [pode1.detector]: YOLO 11.3 fps
+[python3-1] [INFO] [1798026642.063891509] [pode2.detector]: YOLO 13.8 fps
+[python3-1] [INFO] [1798026642.092937838] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026646.989038411] [pode1.track_node]: tracks: frames=79 no_tf=20 old=1 clock_off=0 now=7
+[track_node-1] [WARN] [1798026646.989387174] [pode1.track_node]: 20 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026647.157322745] [pode2.track_node]: tracks: frames=92 no_tf=6 old=2 clock_off=0 now=8
+[track_node-1] [WARN] [1798026647.157616220] [pode2.track_node]: 6 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026647.486839162] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=7
+[python3-1] [INFO] [1798026652.044329216] [pode1.detector]: YOLO 11.2 fps
+[python3-1] [INFO] [1798026652.064429586] [pode2.detector]: YOLO 12.1 fps
+[python3-1] [INFO] [1798026652.096209906] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026656.989037509] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798026657.157274213] [pode2.track_node]: tracks: frames=95 no_tf=0 old=1 clock_off=0 now=9
+[track_node-1] [INFO] [1798026657.486553562] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=4
+[python3-1] [INFO] [1798026662.043496684] [pode1.detector]: YOLO 17.0 fps
+[python3-1] [INFO] [1798026662.063989704] [pode2.detector]: YOLO 14.0 fps
+[python3-1] [INFO] [1798026662.092988215] [pode3.detector]: YOLO 16.0 fps
+[track_node-1] [INFO] [1798026666.989537758] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798026667.157310434] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=9
+[track_node-1] [INFO] [1798026667.486786809] [pode3.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=5
+[python3-1] [INFO] [1798026672.043473523] [pode1.detector]: YOLO 16.9 fps
+[python3-1] [INFO] [1798026672.063922828] [pode2.detector]: YOLO 12.9 fps
+[python3-1] [INFO] [1798026672.093308288] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026676.989257368] [pode1.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=1
+[track_node-1] [INFO] [1798026677.157492444] [pode2.track_node]: tracks: frames=100 no_tf=0 old=0 clock_off=0 now=9
+[track_node-1] [INFO] [1798026677.486638302] [pode3.track_node]: tracks: frames=82 no_tf=0 old=18 clock_off=0 now=5
+[python3-1] [INFO] [1798026682.043295873] [pode1.detector]: YOLO 17.1 fps
+[python3-1] [INFO] [1798026682.064840614] [pode2.detector]: YOLO 11.1 fps
+[python3-1] [INFO] [1798026682.093260291] [pode3.detector]: YOLO 15.9 fps
+[track_node-1] [INFO] [1798026686.989304249] [pode1.track_node]: tracks: frames=92 no_tf=0 old=8 clock_off=0 now=1
+[track_node-1] [INFO] [1798026687.157642201] [pode2.track_node]: tracks: frames=92 no_tf=6 old=2 clock_off=0 now=11
+[track_node-1] [WARN] [1798026687.157891589] [pode2.track_node]: 6 frames had no odom TF at scan time
+[track_node-1] [INFO] [1798026687.486590563] [pode3.track_node]: tracks: frames=99 no_tf=0 old=1 clock_off=0 now=6
+[python3-1] [INFO] [1798026692.043680305] [pode1.detector]: YOLO 17.2 fps
+[python3-1] [INFO] [1798026692.067678282] [pode2.detector]: YOLO 14.3 fps
+[python3-1] [INFO] [1798026692.094210565] [pode3.detector]: YOLO 15.8 fps
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+[INFO] [python3-1]: sending signal 'SIGINT' to process[python3-1]
+[INFO] [track_node-1]: sending signal 'SIGINT' to process[track_node-1]
+[INFO] [python3-1]: sending signal 'SIGINT' to process[python3-1]
+[INFO] [track_node-1]: sending signal 'SIGINT' to process[track_node-1]
+[INFO] [track_node-1]: sending signal 'SIGINT' to process[track_node-1]
+[INFO] [python3-1]: sending signal 'SIGINT' to process[python3-1]
+[INFO] [track_node-1]: process has finished cleanly [pid 444517]
+[INFO] [track_node-1]: process has finished cleanly [pid 444520]
+[INFO] [track_node-1]: process has finished cleanly [pid 444529]
+[INFO] [python3-1]: process has finished cleanly [pid 444525]
+[INFO] [python3-1]: process has finished cleanly [pid 444516]
+[INFO] [python3-1]: process has finished cleanly [pid 444524]

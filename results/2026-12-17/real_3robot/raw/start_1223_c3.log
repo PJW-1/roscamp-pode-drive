@@ -1,0 +1,60 @@
+경고: DOCK_MODE=node(ALLOW_DOCK_NODE=1). 이 트리에 pode_dock dock.launch.py가 없으면 launch가 멈춘다
+관제 params 확인: params clean_max_laps=2 dock_front=true clean_edge_every=0 dock_exit_replan=true clean_avoid=true clean_home_dock=true clean_route_legs=true clean_skip_parked=true clean_nav2_avoid=true clean_trim_parked=true clean_avoid_remember=true clean_avoid_near_shelf=true clean_avoid_edge=true clean_avoid_hold=true clean_avoid_sweep=true clean_hold_eta=true clean_no_prewait=true clean_yield_fast=true clean_close_on_pose=true clean_close_skip_dock=true clean_home_meet=true clean_conflict_skip_start=true clean_rejoin_check=true clean_private_leave=true clean_share=true clean_wait_near_m=0 clean_close_margin_m=0.03 start_settle_s=5 eta_profile=rpp clean_edge_corner_radius_m=0 clean_edge_gap_m=0 clean_edge_end_in_m=0, 도킹 dock_node_robots, 가짜 팔 기본(arm_left arm_right arm_ship)
+주행 스위치: NAV_CTL=a3g NAV_PLANNER=smac2d LOCAL_INFLATION=기본, 청소 로봇 pode2 같이 받음(CLEANER_NAV=1, NAV_PLANNER는 빼고), 통로 먼저 0(운반 로봇만), 길 만들기 재시도 1(운반 로봇만), 금지 구역 탈출 1(운반 로봇만), 통로 가운데 맞추기 1(운반 로봇만), 진행 검사 3.0 s · MPPI 잡음 매 주기 0(운반 로봇만), joint_state_publisher 끔 1(모든 로봇), bag costmap 끔, CPU 줄이기(모든 로봇): NO_JOINT_STATES=1 POSE_RELAY=1 FSM_LEAN=0 WATCHDOG_CPP=1 NAV_LEAN=1 BAG_LEAN=1, 마지막 자세 보내기 1(모든 로봇), 닿기 전 양보 1(모든 로봇), 비전 연결 1(모든 로봇)
+IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)
+위치 추정(모든 로봇): AMCL_ALPHA=0.05 EKF=0 SCAN_DESKEW=0 AMCL_REFRESH=1
+길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)
+[pode2] recording /pode2 to /home/pinky/nav2fleet_real/bags/1223_c3 (pid 74343), log logs/bag_1223_c3.log
+[pode2] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode2] make_params: fixed-line check off
+[pode2] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode2] make_params: amcl alpha1 ~ 4 = 0.05
+[pode2] started (speed 0.12 m/s, group 74460), log /home/pinky/nav2fleet_real/logs/launch_202834.log
+[pode2] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode2] imu rec on: pinky_imu_bno055 publishes imu_raw (recording only)
+[pode2] no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+[pode2] bringup joint_states moved to an unused name (no empty tf)
+[pode2] cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true hold_last_pose:=true early_yield:=true vision_link:=true amcl_refresh:=true
+[pode2] amcl alpha1 ~ 4: 0.05
+[pode2] amcl refresh on: pode_fsm calls request_nomotion_update every 2 s while standing
+[pode2] pode2 시작 (NO_JSP=1 NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 IMU_REC=1 POSE_HOLD=1 EARLY_YIELD=1 VISION_LINK=1 AMCL_REFRESH=1 AMCL_ALPHA=0.05 NAV_CTL=a3g)
+[pode2] IDLE
+[pode1] recording /pode1 to /home/pinky/ifp_1216/nav2fleet_real/bags/1223_c3 (pid 69606), log logs/bag_1223_c3.log
+[pode1] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode1] make_params: fixed-line check off
+[pode1] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode1] make_params: planner smac2d
+[pode1] make_params: amcl alpha1 ~ 4 = 0.05
+[pode1] make_params: progress check 3.0 s, turning in place counts (nav2_controller::PoseProgressChecker, 0.5 rad)
+[pode1] started (speed 0.12 m/s, group 69716), log /home/pinky/ifp_1216/nav2fleet_real/logs/launch_202908.log
+[pode1] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode1] rpp center on: fixed paths keep to the middle of narrow corridors (pode_rpp_center)
+[pode1] imu rec on: pinky_imu_bno055 publishes imu_raw (recording only)
+[pode1] no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+[pode1] bringup joint_states moved to an unused name (no empty tf)
+[pode1] cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true plan_keep_timed:=true plan_fail_retry:=true keepout_escape:=true hold_last_pose:=true early_yield:=true vision_link:=true amcl_refresh:=true
+[pode1] amcl alpha1 ~ 4: 0.05
+[pode1] amcl refresh on: pode_fsm calls request_nomotion_update every 2 s while standing
+[pode1] nav progress check: 3.0 s, turning in place counts as progress
+[pode1] pode1 시작 (PLAN_FAIL_RETRY=1 KEEPOUT_ESCAPE=1 RPP_CENTER=1 NAV_PROGRESS_S=3.0 NO_JSP=1 NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 IMU_REC=1 POSE_HOLD=1 EARLY_YIELD=1 VISION_LINK=1 AMCL_REFRESH=1 AMCL_ALPHA=0.05 NAV_CTL=a3g NAV_PLANNER=smac2d KEEP_TIMED=1)
+[pode1] IDLE
+[pode3] recording /pode3 to /home/pinky/ifp_1217/nav2fleet_real/bags/1223_c3 (pid 66783), log logs/bag_1223_c3.log
+[pode3] make_params: speed 0.12 m/s -> params/nav2_params.yaml, params/avoidance.yaml
+[pode3] make_params: fixed-line check off
+[pode3] make_params: nav ctl a3g, added FollowPathMPPI_G_settle_A3_e_f_g
+[pode3] make_params: planner smac2d
+[pode3] make_params: amcl alpha1 ~ 4 = 0.05
+[pode3] make_params: progress check 3.0 s, turning in place counts (nav2_controller::PoseProgressChecker, 0.5 rad)
+[pode3] ./start.sh: line 396: logs/imu_check.txt: No such file or directory
+[pode3] started (speed 0.12 m/s, group 66905), log /home/pinky/ifp_1217/nav2fleet_real/logs/launch_202955.log
+[pode3] nav ctl a3g: Nav2 goals start with FollowPathMPPI_G_settle_A3_e_f_g (FollowPathGoal stays selectable)
+[pode3] rpp center on: fixed paths keep to the middle of narrow corridors (pode_rpp_center)
+[pode3] imu rec on: pinky_imu_bno055 publishes imu_raw (recording only)
+[pode3] no joint_state_publisher: bringup without it (wheel and caster frames are not published)
+[pode3] bringup joint_states moved to an unused name (no empty tf)
+[pode3] cpu lean on: pose_relay:=true watchdog_cpp:=true nav_lean:=true plan_keep_timed:=true plan_fail_retry:=true keepout_escape:=true hold_last_pose:=true early_yield:=true vision_link:=true amcl_refresh:=true
+[pode3] amcl alpha1 ~ 4: 0.05
+[pode3] amcl refresh on: pode_fsm calls request_nomotion_update every 2 s while standing
+[pode3] nav progress check: 3.0 s, turning in place counts as progress
+[pode3] pode3 시작 (PLAN_FAIL_RETRY=1 KEEPOUT_ESCAPE=1 RPP_CENTER=1 NAV_PROGRESS_S=3.0 NO_JSP=1 NO_JOINT_STATES=1 POSE_RELAY=1 WATCHDOG_CPP=1 NAV_LEAN=1 IMU_REC=1 POSE_HOLD=1 EARLY_YIELD=1 VISION_LINK=1 AMCL_REFRESH=1 AMCL_ALPHA=0.05 NAV_CTL=a3g NAV_PLANNER=smac2d KEEP_TIMED=1)
+[pode3] IDLE

@@ -1,0 +1,193 @@
+[ERROR] [1798025427.887028483] [pode3.planner_server]: Inflation layer either not found or inflation is not set sufficiently for optimized non-circular collision checking capabilities. It is HIGHLY recommended to set the inflation radius to be at MINIMUM half of the robot's largest cross-section. See github.com/ros-planning/navigation2/tree/main/nav2_smac_planner#potential-fields for full instructions. This will substantially impact run-time performance.
+[WARN] [1798025431.864743356] [pode3.controller_server]: Parameter controller_server.verbose not found
+[WARN] [1798025611.561925877] [pode3.controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[WARN] [1798025612.463393668] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.6727 Hz.
+[WARN] [1798025612.677104497] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=1 p50=20.47 p95=20.47 max=20.47 over_slow=0 window_s=180.8 slow_ms=50.0 total_n=1
+[WARN] [1798025612.678099003] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.3574 Hz.
+[WARN] [1798025616.178350603] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0148 Hz.
+[WARN] [1798025618.436201684] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.9529 Hz.
+[ERROR] [1798025622.655730767] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for compute_path_keep in node halt!
+[ERROR] [1798025622.678483742] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[WARN] [1798025623.008936199] [pode3.controller_server]: center: FollowPath corridor done, used 2, refused 0, most 0.004 m 0.1 deg
+[WARN] [1798025628.462291800] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025632.460656232] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025634.461483381] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025667.464285472] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025669.464367871] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025672.467113676] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025675.463418010] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025678.462220245] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025681.463672969] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025682.011437008] [pode3.controller_server]: center: FollowPath corridor done, used 175, refused 0, most 0.013 m 3.8 deg
+[WARN] [1798025684.463474775] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025687.460942875] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025690.460589082] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025693.460309238] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025695.460835572] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025697.461159441] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025700.460088780] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025702.460793703] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025704.460815389] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025706.461159713] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025709.461936638] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025712.461842636] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025715.460489638] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025717.462118229] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025720.461558848] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025722.461794609] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025724.463771344] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025727.462802809] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025728.742643830] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=193 p50=14.67 p95=24.45 max=32.59 over_slow=0 window_s=116.1 slow_ms=50.0 total_n=194
+[WARN] [1798025728.743139917] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025728.777017932] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025728.838623873] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025728.873598800] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025728.920373411] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025728.973449868] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025729.029508324] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025729.073342472] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025729.850693360] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.8205 Hz.
+[WARN] [1798025730.843184483] [pode3.planner_server]: GridBased plugin failed to plan from (0.18, 0.72) to (0.38, 0.24): "Start occupied"
+[WARN] [1798025730.843387610] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[ERROR] [1798025730.886982854] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[WARN] [1798025730.887460385] [pode3.bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[ERROR] [1798025730.888611574] [pode3.bt_navigator]: Goal failed
+[WARN] [1798025731.461495774] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025733.023996279] [pode3.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[WARN] [1798025813.563847234] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=131 p50=12.83 p95=26.31 max=42.16 over_slow=0 window_s=84.8 slow_ms=50.0 total_n=325
+[WARN] [1798025813.674937851] [pode3.planner_server]: GridBased plugin failed to plan from (0.38, 0.20) to (1.66, 0.15): "no valid path found"
+[WARN] [1798025813.675140848] [pode3.planner_server]: [compute_path_to_pose] [ActionServer] Aborting handle.
+[WARN] [1798025813.777592206] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.7228 Hz.
+[WARN] [1798025813.904143199] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 13.7280 Hz.
+[WARN] [1798025814.060498127] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8459 Hz.
+[WARN] [1798025814.223847928] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 8.8724 Hz.
+[WARN] [1798025814.223941075] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[WARN] [1798025814.329771111] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.4796 Hz.
+[WARN] [1798025814.491753078] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 4.3503 Hz
+[WARN] [1798025814.636275824] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8141 Hz.
+[WARN] [1798025815.842652996] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.9039 Hz.
+[WARN] [1798025818.147598419] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025818.149050252] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.8359 Hz.
+[WARN] [1798025818.208266440] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025818.210626076] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.2818 Hz.
+[WARN] [1798025819.414808420] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.6308 Hz.
+[WARN] [1798025821.774131712] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.2253 Hz.
+[WARN] [1798025823.589231385] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=175 p50=14.11 p95=29.84 max=40.98 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=500
+[WARN] [1798025826.923310047] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025826.947163260] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025826.996549313] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025827.049107400] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025827.100174395] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025827.144670251] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025827.202390550] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025827.675486311] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025827.676507557] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.2070 Hz.
+[WARN] [1798025829.980040949] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.8091 Hz.
+[ERROR] [1798025830.030623949] [pode3.controller_server]: Failed to make progress
+[WARN] [1798025830.034565325] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[WARN] [1798025830.256693204] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 4.9245 Hz.
+[WARN] [1798025831.678683725] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025831.732069468] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025831.775567930] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025831.832342851] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025832.315491203] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.1149 Hz.
+[WARN] [1798025833.243854078] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025833.298422972] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025833.352306004] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025833.398331045] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025833.636370905] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=151 p50=18.33 p95=27.66 max=35.39 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=651
+[WARN] [1798025834.675476434] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.7692 Hz.
+[ERROR] [1798025835.526093894] [pode3.controller_server]: Failed to make progress
+[WARN] [1798025835.549740425] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[WARN] [1798025835.964484318] [pode3.global_costmap.global_costmap]: KeepoutFilter: New filter mask arrived from /pode3/keepout_filter_mask topic. Updating old filter mask.
+[WARN] [1798025836.474995058] [pode3.planner_server]: Planner loop missed its desired rate of 20.0000 Hz. Current loop rate is 1.8983 Hz
+[WARN] [1798025836.625511242] [pode3.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[WARN] [1798025837.858236326] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025837.859208832] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.5189 Hz.
+[WARN] [1798025837.877073325] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025837.977292079] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025839.460193770] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 21.2196 Hz.
+[ERROR] [1798025839.612142528] [pode3.controller_server]: Failed to make progress
+[WARN] [1798025839.618796461] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[WARN] [1798025839.886612345] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 3.9630 Hz.
+[WARN] [1798025840.248743892] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.2885 Hz.
+[ERROR] [1798025840.295849048] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[WARN] [1798025840.583113812] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025840.636007838] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025840.684245702] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025840.738632857] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025840.781837637] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025842.366727258] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.1572 Hz.
+[WARN] [1798025842.574728741] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.7127 Hz.
+[WARN] [1798025842.884196702] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025842.885127246] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.6319 Hz.
+[WARN] [1798025842.958741506] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025843.109678665] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025843.214293121] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025843.452366681] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025843.518940939] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025843.560756163] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025843.607393676] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025843.646274956] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=133 p50=17.57 p95=28.78 max=34.17 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=784
+[WARN] [1798025844.944601356] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.9280 Hz.
+[WARN] [1798025853.659060158] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=167 p50=13.66 p95=22.37 max=36.94 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=951
+[WARN] [1798025859.069716736] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025859.124722771] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025859.173433868] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025859.236682112] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025859.307794107] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 15.9361 Hz.
+[WARN] [1798025860.416667176] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.6533 Hz.
+[WARN] [1798025863.704786460] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=174 p50=16.40 p95=29.09 max=39.44 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=1125
+[WARN] [1798025864.537375144] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025864.586584216] [pode3.controller_server]: Optimizer fail to compute path
+[WARN] [1798025866.278724161] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 16.3420 Hz.
+[ERROR] [1798025867.828953740] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[WARN] [1798025873.460645677] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025876.459805000] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025893.459763123] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025895.461946919] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025911.460151963] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025914.460667638] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025916.462280216] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025919.461282377] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025921.462535413] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025924.461347637] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025925.004549151] [pode3.controller_server]: center: FollowPath corridor done, used 176, refused 0, most 0.021 m 3.0 deg
+[WARN] [1798025926.463673020] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025929.460694494] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025931.460813507] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025934.461302682] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025937.461174042] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025940.460749639] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025943.460834776] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025946.460401968] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025948.460539079] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025950.460959036] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025952.461192806] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025954.462544372] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025957.461542005] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025959.462612197] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025962.461082250] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025964.461256870] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025966.461436413] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025969.461508593] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025971.461631276] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025974.460424183] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025976.460652301] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025978.461624572] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025981.460124039] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025983.460545013] [pode3.global_costmap.global_costmap]: KeepoutFilter: Pose is in keepout zone, reducing cost override to navigate out.
+[WARN] [1798025985.698249912] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=75 p50=19.15 p95=27.39 max=28.17 over_slow=0 window_s=122.0 slow_ms=50.0 total_n=1200
+[WARN] [1798025985.700047444] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1870 Hz.
+[ERROR] [1798025987.031527036] [pode3.bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[WARN] [1798025990.151937477] [pode3.controller_server]: FollowPathMPPI_G_settle_A3_e_f_g: no recent command on the command topic, holding velocity in prediction
+[WARN] [1798025995.705880143] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=101 p50=12.53 p95=20.10 max=35.67 over_slow=0 window_s=10.0 slow_ms=50.0 total_n=1301
+[WARN] [1798025995.843589710] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 19.1063 Hz.
+[ERROR] [1798025996.294574256] [pode3.controller_server]: Failed to make progress
+[WARN] [1798025996.307319665] [pode3.controller_server]: [follow_path] [ActionServer] Aborting handle.
+[WARN] [1798025996.461528907] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 7.3128 Hz.
+[WARN] [1798025997.067206708] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.1541 Hz.
+[WARN] [1798025997.568335492] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 20.0343 Hz.
+[WARN] [1798026000.275869109] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 17.4670 Hz.
+[WARN] [1798026005.997720571] [pode3.controller_server]: timing FollowPathMPPI_G_settle_A3_e_f_g: n=140 p50=11.24 p95=17.69 max=25.60 over_slow=0 window_s=10.3 slow_ms=50.0 total_n=1441
+[WARN] [1798026006.679537046] [pode3.controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 18.7431 Hz.
