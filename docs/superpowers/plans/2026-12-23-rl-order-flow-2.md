@@ -1,4 +1,4 @@
-# RL 상품(`box_blue`) 주문 처리 — 계획 2: 주문 코어 RL 처리기 · 노드 연결 · [RL 바구니 준비] Implementation Plan (v0.5)
+# RL 상품(`box_blue`) 주문 처리 — 계획 2: 주문 코어 RL 처리기 · 노드 연결 · [RL 바구니 준비] Implementation Plan (v0.6)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -10,7 +10,7 @@
 
 **Spec:** `reports/스프린트_7회차/설계_RL상품_StandBox_적재_2026-12-19.md`(6판, 3 · 4 · 8-3 · 8-4장) + `reports/스프린트_7회차/개발요청_fleet_RL상품_7회차_2026-12-19_AI용.md`(RL-F1 ~ F8) + `reports/스프린트_7회차/개발요청_백엔드_RL상품_7회차_2026-12-19_AI용.md`(RL-B3 · B4). 인터페이스는 PR #103(contract 1.11, 명세 v0.28).
 
-**계획 판:** v0.5 (2026-12-23, PR #106 채희주 님 검토 반영: 판단 4 좁힘 — 움직인 뒤의 `NOT_READY`는 보류, 사용자 확정). v0.4 (2026-12-23, 브랜치 전체 검토 반영: 판단 12 · 13 더함. 판단 12는 사용자 확정). v0.3 (2026-12-23, codex 검토 반영 · 사용자가 제안안 승인: 보낼 때 `FILLING` 보고, `request_id`에 `boot_id` 유지, S-7 넓힘 유지. v0.3은 decision-scout 지적 반영). 열린 것 1 · 2 · 3 · 4 · 6과 판단 3 · 7 · 11은 정함(12-23 사용자 답). 회신 문서는 미리 보내지 않고 PR 담당자 검토로 받는다.
+**계획 판:** v0.6 (2026-12-23, 채희주 님 `feat/fleet-rl-lock`을 합치고 `stand_state` 구독 · 값을 하나로 맞춤, 이력 참고). v0.5 (2026-12-23, PR #106 채희주 님 검토 반영: 판단 4 좁힘 — 움직인 뒤의 `NOT_READY`는 보류, 사용자 확정). v0.4 (2026-12-23, 브랜치 전체 검토 반영: 판단 12 · 13 더함. 판단 12는 사용자 확정). v0.3 (2026-12-23, codex 검토 반영 · 사용자가 제안안 승인: 보낼 때 `FILLING` 보고, `request_id`에 `boot_id` 유지, S-7 넓힘 유지. v0.3은 decision-scout 지적 반영). 열린 것 1 · 2 · 3 · 4 · 6과 판단 3 · 7 · 11은 정함(12-23 사용자 답). 회신 문서는 미리 보내지 않고 PR 담당자 검토로 받는다.
 
 ## Global Constraints
 
@@ -256,7 +256,7 @@
   - **보내지 못함 · 명시적 거절:** 막히거나 `server_is_ready()`가 아니거나 goal 응답이 거절이면 `core.on_stand_result(trip, attempt, False, "REJECTED", "PLATE", False)`.
   - **결과 모름:** goal을 수락한 뒤 결과 future가 예외로 끝나면 핸들을 지우지 않고 그 핸들에 취소를 보낸 뒤(기존 `_goal_result`의 일반 팔 갈래처럼 바로 지우지 않음) `core.on_stand_result(trip, attempt, False, "NO_RESULT", "", False)`. 핸들은 취소 답이 오거나 `arm_cancel_wait_s`가 지나면 지운다.
   - feedback → `core.on_stand_feedback(trip, attempt, fb.phase)`. 결과 → `core.on_stand_result(trip, attempt, *adapters.stand_result(r))`. 취소는 기존 `self._goals.cancel` · 다시 보내기 꼴을 따른다.
-  - `stand_state` 구독(contract `stand_state`, QoS `STATE`)은 `_arm_states` · `_mode_sync` · `_observe_lock`에 넣지 않고 `self._stand_state = (msg, 도착 시각)`에만 둔다. 노드 타이머(`_check_arms_lost`가 도는 곳)에서 `ready = 도착 후 1.5 s(RECONNECT_GAP_S) 안 and msg.state == IDLE and msg.lock and msg.mode == 시스템 모드`를 계산해 바뀔 때만 `core.on_stand_ready(ready)`. 거짓이 된 까닭(`stale` · `state=ERROR:{detail}` · `mode` · `lock`)은 노드 로그 한 줄.
+  - `stand_state` 구독(contract `stand_state`, QoS `STATE`)은 `_arm_states` · `_mode_sync` · `_observe_lock`에 넣지 않고 `self._stand_state = (msg, 도착 시각)`에만 둔다. 노드 타이머(`_check_arms_lost`가 도는 곳)에서 `ready = 도착 후 1.5 s(RECONNECT_GAP_S) 안 and msg.state == IDLE and msg.lock and msg.mode == 시스템 모드`를 계산해 바뀔 때만 `core.on_stand_ready(ready)`. 거짓이 된 까닭(`stale` · `state=ERROR:{detail}` · `mode` · `lock`)은 노드 로그 한 줄. (v0.6에서 바뀜: RL 운영이면 같은 값으로 `_observe_lock(stand=True)` · `_sync_stand_lock`도 부른다. 이력 v0.6)
   - `rl_basket_ready` 서비스(contract 이름, `RobotCommand`)는 `_on_manual_ship` 꼴: `robot_id`가 `"arm_ship"`이 아니면 기존 대상 거절, 맞으면 `admin.local`로 한 번만 `core.on_rl_basket_ready()`.
   - `_finish_recovery`의 `arm_ship` WARN 로그는 그대로 둔다.
 - [ ] **Step 1: 실패하는 시험** (`test_node_stand.py`, `node_bench.py` 꼴)
@@ -375,6 +375,7 @@
 
 | 판 | 날짜 | 내용 |
 |---|---|---|
+| v0.6 | 2026-12-23 | G-3: 채희주 님 `feat/fleet-rl-lock`(`8130bf8`, RL 운영 `arm_ship` 락을 `stand_state`로, A-12)을 #106에 합침(merge commit로 원래 커밋 보존). 같은 이름 메서드가 둘 생기는 것을 맞춤: `stand_state` 구독 · `_post_stand_state` · `_on_stand_state`는 Task 4의 하나, 값은 `_stand_state` 한 곳, `_on_stand_state`가 RL 운영이면 락 처리를 이어 부름. RL 운영 여부는 `FleetParams.stand_enabled`(노드 매개변수 지움). 락 시험은 설정 파일로 RL 운영을 켜고, 일반 운영에서 `stand_state`가 풀림을 보여도 락이 그대로인지 확인을 더함. 잠금 확정 뒤 풀림 표시를 보는 4곳은 결과 보고 뒤에 표시가 바뀌므로 잠깐 기다림(가끔 실패하던 것). 코드는 머지 커밋 `912b3005`에 |
 | v0.5 | 2026-12-23 | PR #106 채희주 님 검토(세우기 노드가 시작 자세로 움직인 뒤 온도 검사로 `NOT_READY` · `box_at UNKNOWN` · `home_pending true`를 낼 수 있음) 반영, 사용자 확정: `NOT_READY`는 `box_at == PLATE`이고 `home_pending` 거짓일 때만 다시 보냄, 그 밖은 `HOLD ARM_FAULT`(판단 4). `judge_stand`에 `home_pending` 인자. 노드 쪽 `moved` 기준 수정은 채희주 님. 같은 회신에서 정함: `feat/fleet-rl-lock`을 #106에 합침(브랜치가 원격에 올라온 뒤), G-2 지금대로 · G-6 뒤로 · G-7 계획 2 병합 전까지 `box_blue` 재고 0 |
 | v0.4 | 2026-12-23 | 브랜치 전체 검토 반영: 판단 12(멈춘 RL 건 · `retry_trip`은 주문판 정리에서 남김, 사용자 확정) · 판단 13(강제 종료 뒤 결과 모름은 `HOLD ARM_FAULT`), Task 3 "주문판에서 사라진 건" 문장 바꿈. 코드 `fb100110` |
 | v0.3 | 2026-12-23 | 사용자 답 반영(판단 11 보류, 열린 것 2 사용자 구현 · 박정욱 님 리뷰, 회신은 PR 검토로, 노드 빌드는 `~/rl2_ws`). decision-scout 지적 반영: 비상정지 때 `retry_trip`도 `HELD(ESTOP)`(판단 11, `take_retry`, 시험 둘), 노드 수락 전 취소 시험, 인터페이스 명세 78 · 701 · 804행을 Task 5에서 고침, 열린 것 2를 제안안으로 정하고 박정욱 님 영역 파일 목록을 넓힘, 열린 것 6에 명세 · 설계 114행 |
