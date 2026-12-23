@@ -1,25 +1,27 @@
 ============================= test session starts ==============================
 platform linux -- Python 3.12.3, pytest-7.4.4, pluggy-1.4.0 -- /usr/bin/python3
 rootdir: /mnt/c/Users/pjw/ros2camp/wt/closing-guard-rp2/results/2026-12-23/closing_guard/replay
-collecting ... collected 18 items
+collecting ... collected 20 items
 
 test_closing_parity.py::test_defaults_match_the_cpp_long_window_scene PASSED [  5%]
-test_closing_parity.py::test_matches_the_recorded_decisions PASSED       [ 11%]
-test_closing_parity.py::test_static_ranges_cases_of_the_cpp_test PASSED  [ 16%]
-test_closing_parity.py::test_ray_table_equals_scan_to_rays_on_the_real_scan_shape PASSED [ 22%]
-test_closing_parity.py::test_timing_scans_at_10hz_with_control_at_20hz PASSED [ 27%]
-test_closing_parity.py::test_timing_a_scan_gap_leaves_the_reference_too_old PASSED [ 33%]
-test_closing_parity.py::test_static_ranges_ignores_nan_points_like_the_cpp_min PASSED [ 38%]
-test_closing_parity.py::test_path_filter_counts_only_points_ahead_inside_the_path PASSED [ 44%]
-test_replay_counting.py::test_forward_intervals_end_at_the_next_command_or_after_fresh PASSED [ 50%]
-test_replay_counting.py::test_stop_needs_a_hit_inside_a_forward_interval_and_counts_only_the_overlap PASSED [ 55%]
-test_replay_counting.py::test_dodge_candidate_uses_only_hits_inside_the_long_standing_overlap PASSED [ 61%]
-test_replay_counting.py::test_caught_rays_keep_only_runs_of_min_rays PASSED [ 66%]
-test_replay_counting.py::test_person_is_compared_in_the_map_frame_with_the_pose_at_each_stamp PASSED [ 72%]
-test_map_mask.py::test_masked_rays_cannot_trigger PASSED                 [ 77%]
-test_map_mask.py::test_mask_does_not_change_the_stored_rays PASSED       [ 83%]
-test_map_mask.py::test_no_mask_or_all_false_mask_matches_the_recorded_decisions PASSED [ 88%]
-test_map_mask.py::test_map_mask_uses_ray_bearing_in_the_base_frame_from_the_lidar_origin PASSED [ 94%]
-test_map_mask.py::test_map_mask_without_a_map_pose_masks_nothing PASSED  [100%]
+test_closing_parity.py::test_matches_the_recorded_decisions PASSED       [ 10%]
+test_closing_parity.py::test_static_ranges_cases_of_the_cpp_test PASSED  [ 15%]
+test_closing_parity.py::test_ray_table_equals_scan_to_rays_on_the_real_scan_shape PASSED [ 20%]
+test_closing_parity.py::test_timing_scans_at_10hz_with_control_at_20hz PASSED [ 25%]
+test_closing_parity.py::test_timing_a_scan_gap_leaves_the_reference_too_old PASSED [ 30%]
+test_closing_parity.py::test_static_ranges_ignores_nan_points_like_the_cpp_min PASSED [ 35%]
+test_closing_parity.py::test_path_filter_counts_only_points_ahead_inside_the_path PASSED [ 40%]
+test_replay_counting.py::test_forward_intervals_end_at_the_next_command_or_after_fresh PASSED [ 45%]
+test_replay_counting.py::test_stop_needs_a_hit_inside_a_forward_interval_and_counts_only_the_overlap PASSED [ 50%]
+test_replay_counting.py::test_dodge_candidate_uses_only_hits_inside_the_long_standing_overlap PASSED [ 55%]
+test_replay_counting.py::test_caught_rays_keep_only_runs_of_min_rays PASSED [ 60%]
+test_replay_counting.py::test_person_is_compared_in_the_map_frame_with_the_pose_at_each_stamp PASSED [ 65%]
+test_map_mask.py::test_masked_rays_cannot_trigger PASSED                 [ 70%]
+test_map_mask.py::test_mask_does_not_change_the_stored_rays PASSED       [ 75%]
+test_map_mask.py::test_no_mask_or_all_false_mask_matches_the_recorded_decisions PASSED [ 80%]
+test_map_mask.py::test_map_mask_uses_ray_bearing_in_the_base_frame_from_the_lidar_origin PASSED [ 85%]
+test_map_mask.py::test_map_mask_without_a_map_pose_masks_nothing PASSED  [ 90%]
+test_variant_fixture.py::test_recorded_hits_replay_exactly PASSED        [ 95%]
+test_variant_fixture.py::test_fixture_covers_the_cases_the_cpp_port_needs PASSED [100%]
 
-============================== 18 passed in 0.47s ==============================
+============================== 20 passed in 0.70s ==============================

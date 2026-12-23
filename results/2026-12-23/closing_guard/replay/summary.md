@@ -26,6 +26,9 @@
 | `summarize.py` | 판정과 표(`tables.md`, 아래 3절부터 그대로 옮김) |
 | `align_check.py` · `align_check.txt` | 스캔 stamp와 odom TF 시각이 맞는지 확인(기록만) |
 | `per_bag_drop_no_return/` · `tables_drop_no_return.md` · `replay_run_drop_no_return.log` | 반사실(기록만, 판정에 안 씀): 돌아오지 않은 레이를 점으로 넣지 않으면 |
+| `test_map_mask.py` · `compare_candidates.py` · `per_bag_A/` · `per_bag_B/` · `per_bag_AB/` · `tables_candidates.md` | README 3.3절 후보 A · B · A+B 비교와 고르기(12절) |
+| `per_bag_c3/` · `per_bag_c3_A/` · `tables_c3_confirm.md` | 1223_c3 확인(13절) |
+| `make_variant_fixture.py` · `fixtures/closing_cases_variants.json` · `test_variant_fixture.py` | C++ 이식용 같음 시험 자료(14절) |
 
 실행(WSL): bag은 저장소 밖 `~/cg_replay/`에 `git show origin/data/real-1217-3robot:<path>`로 꺼내고, 압축이 파일째(.mcap.zst)라
 metadata의 `compression_format: zstd` · `compression_mode: FILE` · 파일 이름 `.mcap.zst`로 고쳐 `SequentialCompressionReader`로
@@ -516,3 +519,27 @@ python3 compare_candidates.py tables_candidates.md 1223_c1b,1223_c2c per_bag A=p
   1332.2는 1332.29로 시작이 늦음). 사람 때문에 정당한 멈춤(전진 중)은 c3에 없다.
 - 결론: c1b · c2c에서 고른 A는 c3에서도 기준보다 괜히 멈춤이 적지만(10분마다 131.4 → 40.0) 바를 채우지 못하고, 정당한 멈춤을
   거의 다 잃는다(8 → 1). README 3.3절대로 미달을 기록하고 A를 단계 3 · 4의 플러그인 기본값으로 쓴다(그 판정은 조정자 몫).
+
+## 14. C++ 이식용 같음 시험 자료 `fixtures/closing_cases_variants.json`
+
+- 만든 것: `make_variant_fixture.py`(c1b · c2c만, c3은 쓰지 않음). 장면마다 그 구간 첫 스캔부터 **새** `ClosingGuard`에 넣고,
+  스텝마다 `add_scan`이 받은 그대로(stamp, origin = 라이다 원점의 odom x · y, yaw = base yaw, 360 rays, mask)와 돌려준 hit를
+  쓴다(now = stamp). 레이는 돌아오지 않은 빔을 nan으로 만든 것(`CG_DROP_NO_RETURN=1`의 레이)이고, JSON에는 nan 대신 0.0 +
+  `nan_rays` 번호. `unknown_no_return: false` 장면은 guard가 그 nan을 지금 C++처럼 100 m로 바꾸고(capped), true 장면은 모름으로
+  둔다. 곧 false 장면은 재생 기준 판(nan 대신 2.0 m)과 같은 입력이 아니라 C++ 지금 판정의 nan 처리를 본다. mask는 후보 B 가림
+  (지도 점유 칸 0.05 m 안 끝점) 번호, 가림이 없는 장면은 빈 목록이고 guard에 None을 줬다. 파라미터는 모두 기본값.
+- 문턱 검사: stop_range ± 5e-5 m, closing_mps ± 2e-4 m/s, yaw ± 1e-6 rad로 바꿔 돌려도 hit가 바뀌는 스텝이 없다(`margin_flips: []`).
+- 장면(시각은 bag 첫 메시지부터 수신 시각)
+
+| 장면 | 구간 | unknown_no_return | 가림 | 스텝 | hit | 가림을 빼면 hit | 담은 것 |
+|---|---|---|---|---|---|---|---|
+| c1b_pode1_robot_wall_base | c1b pode1 205.5 ~ 211.6 s | false | 없음 | 61 | 17 | - | 기준 정당한 멈춤 207.01(pode2) + 벽 괜히 멈춤 210.4 |
+| c1b_pode1_robot_wall_A | 같음 | true | 없음 | 61 | 15 | - | 같은 구간, 후보 A |
+| c1b_pode1_robot_wall_AB | 같음 | true | 있음 | 61 | 8 | 15 | 로봇 멈춤(+1.5 ~ 2.5 s)은 남고 벽 멈춤(+4.9 ~ 5.5 s)은 가림이 없앰 |
+| c1b_pode2_wall_B | c1b pode2 478.0 ~ 481.0 s | false | 있음 | 30 | 0 | 12 | A의 벽 · 진열대 괜히 멈춤 479.4를 B가 없앰 |
+| c2c_pode2_person_B | c2c pode2 286.4 ~ 293.0 s | false | 있음 | 66 | 2 | 47 | 기준 사람 멈춤 287.58 구간, B는 대부분 가림 |
+
+- 시험 `test_variant_fixture.py`: 자료를 판정 사본에 다시 넣으면 모든 스텝 hit가 같음(nan 되돌림 · mask 바이트 포함), 모름 켬 ·
+  끔, 가림 있는 · 없는 장면, 모든 장면에 nan 레이, 가림 장면마다 가림을 빼면 hit가 늘어남. 모든 재생 시험 함께
+  `pytest_parity.txt` **20 passed**.
+- C++ 쪽: `add_scan(nan 되돌린 rays, origin[0], origin[1], yaw, stamp, stamp, &mask_bytes)`, 장면마다 새 guard, 스텝 0부터 견준다.
