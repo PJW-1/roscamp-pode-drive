@@ -10,8 +10,8 @@ sys.path.insert(0, str(HERE))
 import judge4 as j  # noqa: E402
 
 
-def run(root, name, arm, faults, *, decisions=None, layout=1, gap=0.1, cost=None, build="abc+sim", bad=(), switches=None, held=None):
-    d = root / name
+def run(root, name, arm, faults, *, decisions=None, layout=None, gap=0.1, cost=None, build="abc+sim", bad=(), switches=None, held=None):
+    d, layout = root / name, layout or (int(name[1]) - 1) % 3 + 1
     d.mkdir(parents=True)
     rows = [{"id": f"{k}-1", "outcome": "solved" if s else "fail", "took_s": 10.0 if s else None, "why": "" if s else "isolated", "held_contacts": [], "robot": "pode1", "injected": 5.0, "cleared": 20.0} for k, s in faults]
     (d / "pick.json").write_text(json.dumps({"bad": list(bad), "truth_gap_s": gap, "left_in_place": [], "faults": rows, "notes": [], "short": [], "decisions": decisions or {}, "usage": {},
@@ -39,6 +39,18 @@ def test_a_run_whose_switches_are_not_those_of_its_arm_is_not_counted(tmp_path):
     for x, arm in j.MORE.items():
         assert j.load(run(tmp_path, f"{x}2", arm, [("L", 1)], decisions={"rule": 1}))["bad"] == []
     assert "asked something else" in j.load(run(tmp_path, "E3", "rl", [("L", 1)], decisions={"claude": 1}))["bad"][0]
+
+
+def test_a_run_of_another_arm_or_layout_is_not_counted(tmp_path):
+    assert "ran arm moves" in j.load(run(tmp_path, "R1", "moves", [("L", 1)], decisions={"rule": 1}))["bad"][0]
+    assert "in layout 3" in j.load(run(tmp_path, "R2", "rule", [("L", 1)], layout=3))["bad"][0]
+
+
+def test_a_refused_key_stops_the_choosing_arm_even_when_the_escape_ran(tmp_path):
+    d = run(tmp_path, "C1", "choose", [("L", 1)], decisions={"llm": 1, "rule": 1})
+    said = "rule rl_escape {} in 0.00 s, calls 0: error: AuthenticationError: 401 invalid x-api-key"
+    (d / "fleet_record.jsonl").write_text(json.dumps({"out": "EventOut", "t": 1.0, "robot": "pode1", "level": "I", "code": "AGENT_DECISION", "detail": said}) + "\n", encoding="utf-8")
+    assert j.load(d)["bad"][0].startswith("API refused")
 
 
 def test_one_number_counts_once(tmp_path):
@@ -89,13 +101,14 @@ def test_a_question_nobody_waited_for_is_still_paid(tmp_path):
         for code, said in (("AGENT_HANDOFF", "timeout: no answer from the advisor"), ("AGENT_DECISION", "rule rl_escape {} in 0.00 s, calls 0: timeout: no answer from the advisor"),
                            ("AGENT_HANDOFF", "no_action: nothing helps")):
             f.write(json.dumps({"out": "EventOut", "t": 2.0, "robot": "pode1", "level": "I", "code": code, "detail": said}) + "\n")
-    assert j.paid(tmp_path) == pytest.approx(before + 2 * j.MISSED_USD)
+    assert j.paid(tmp_path) == pytest.approx(before + 2 * j.ASK_USD)
 
 
 @pytest.mark.parametrize(("did", "who"), [
     ([], "지금 규칙"), ([("ACT", "rule back_up {'distance_m': 0.1}")], "먼저 한 후진"),
     ([("ACT", "rule back_up {'distance_m': 0.1}"), ("DECISION", "llm rl_escape {} in 2 s"), ("ACT", "llm rl_escape {}"), ("SOLVED", "x")], "AI rl_escape"),
-    ([("ACT", "rule rl_escape {}")], "탈출 RL(관제가 바로 씀)"), ([("ACT", "llm drive {'steps': 'x'}"), ("HANDOFF", "timeout: x")], "지금 규칙(넘긴 뒤)")])
+    ([("ACT", "rule rl_escape {}")], "탈출 RL(관제가 바로 씀)"),
+    ([("ACT", "no 0.10 m back first: it leaves its zones")], "지금 규칙"), ([("ACT", "llm wait {}"), ("ACT", "memory back_up does not fit now: x")], "AI wait"), ([("ACT", "llm drive {'steps': 'x'}"), ("HANDOFF", "timeout: x")], "지금 규칙(넘긴 뒤)")])
 def test_the_stage_that_ended_a_case(did, who):
     assert j.stage([(1.0, *d) for d in did]) == who
 
@@ -118,6 +131,7 @@ def test_runs_of_different_builds_are_not_compared(tmp_path, capsys, monkeypatch
     run(tmp_path, "K1", "back", [("L", 0)])
     run(tmp_path, "K2", "back", [("L", 0)], bad=["rtf 0.8"])
     screens = tmp_path / "screens"
+    assert j.four(tmp_path, screens) == 1 and "확인 판이 없다" in capsys.readouterr().out
     run(screens, "S1", "back", [("L", 0)])
     assert j.four(tmp_path, screens) == 0
     said = capsys.readouterr().out

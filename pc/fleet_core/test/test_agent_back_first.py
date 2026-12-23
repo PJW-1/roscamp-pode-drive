@@ -96,6 +96,13 @@ def test_it_does_not_back_out_of_the_zones_it_holds():
     assert not [c for c in world.traffic.take_output() if isinstance(c, RetreatCmd)] and len(advisor.asked) == 1
 
 
+def test_it_does_not_back_from_a_pose_that_is_no_longer_reported():
+    world, m, advisor = driving([(C.WAIT, {"seconds": 1.0})], agent_back_first_m=0.10)
+    m.report.last_seen = world.now - world.params.comm_timeout_s - 0.1
+    plan_fails(world, m)
+    assert not [c for c in world.traffic.take_output() if isinstance(c, RetreatCmd)]
+
+
 # ---- 답이 없을 때 ----
 def silent(monkeypatch, kinds, decision=None, **kw):
     """상자 앞에 끼어 있고, 물었는데 답이 없다. kinds = 탈출 RL이 합격한 종류."""

@@ -399,6 +399,8 @@ class AgentWatch:
         d, here, route = self.params.agent_back_first_m, (m.x, m.y), m.route
         if not d or ep.trigger != C.PLAN_FAIL or self._agent_barred(m):
             return False
+        if now - m.report.last_seen > self.params.comm_timeout_s:
+            return False  # 소식이 끊겨 지금 자리를 모른다(health.comm은 틱에서만 바뀐다)
         if route is None or route.done >= len(route.edges) or route.edges[route.done].mode != NAV_GOAL:
             return False
         if not inside_held(self.site, tuple(self.grants.held_by(m.name)), here, back_point((*here, m.yaw), d)):

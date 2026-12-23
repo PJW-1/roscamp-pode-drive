@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OLD = HERE.parents[1] / "2026-12-22"
 sys.path[:0] = [str(HERE.parent / "agent_arm"), str(HERE.parent / "plan_backup"), str(HERE.parent / "agent_gz_now"), str(OLD / "agent_gz"), str(OLD / "agent_pick")]
-from budget import MIN_CALLS, MISSED_USD, put_cap, spent  # noqa: E402
-from check_run import agent_events, check  # noqa: E402
+from budget import MIN_CALLS, put_cap, spent  # noqa: E402
+from check_run import REFUSED, agent_events, check  # noqa: E402
 
 LIMIT_USD, CAP = 1.5, 20
 ASK_USD = 0.06  # 다음 판의 요청 하나에 잡는 돈: 답이 상한(1,024토큰)까지 차고 글이 7,900토큰이어도 안 넘는다. 지난 물음 101번에서 가장 비싼 것은 0.027이었다
@@ -26,6 +26,7 @@ SPOILED = ("partial", "remove_failed", "plan_stopped", "operator_gave_up")
 META = re.compile(r"^(\S+) kind \w layout (\d) arm (\w+) .*?built (\S+) script (\S+) pick (\S+) start")
 ARMS = {"R": "rule", "K": "back", "M": "moves", "G": "agent"}
 MORE = {"E": "rl", "C": "choose"}
+LETTERS = {**ARMS, **MORE, "S": "back", "H": "hand"}  # 판 이름의 첫 글자
 ASKS = ("agent", "choose")  # 모델에 묻는 칸
 # 칸마다 관제가 실제로 읽은 값(판 폴더의 fleet_params.yaml). 다르면 그 칸이 아니다
 SWITCH_KEYS = ("plan_fail_backup_m", "agent_recovery", "agent_by_rule", "agent_back_first_m", "agent_rl_only", "agent_rl_policy")
@@ -47,6 +48,9 @@ def load(folder):
     got = tuple(values.get(k) for k in SWITCH_KEYS)
     bad += [f"arm {m[3]} ran with {dict(zip(SWITCH_KEYS, got, strict=True))}"] if got != SWITCHES.get(m[3]) else []
     bad += [f"{k} is {values.get(k)}, not {v}" for k, v in AI_VALUES.items() if m[3] in ASKS and values.get(k) != v]
+    x, n = folder.name[0], int(folder.name[1])
+    if m[3] != LETTERS[x] or int(m[2]) != (n - 1) % 3 + 1:
+        bad.append(f"{folder.name} ran arm {m[3]} in layout {m[2]}")
     if pick["truth_gap_s"] > 0.2:
         bad.append(f"truth gap {pick['truth_gap_s']} s")
     bad += [f"{r} was left where it failed" for r in pick["left_in_place"]]
@@ -55,6 +59,8 @@ def load(folder):
     if m[3] in ASKS:
         rc, why = check(folder)
         bad += [why] if rc == 7 else []
+        # choose 칸은 거절당한 뒤 탈출 RL을 바로 쓰면 넘김이 남지 않는다: 그 결정 글에서 찾는다
+        bad += [f"API refused: {e[3][:160]}" for e in agent_events(folder) if e[2] == "AGENT_DECISION" and e[3].startswith("rule rl_escape") and REFUSED.search(e[3])][:1]
     if m[3] in ("moves", "rl") and set(pick["decisions"]) - {"rule"}:
         bad.append(f"the {m[3]} arm asked something else: {pick['decisions']}")
     return {"name": folder.name, "layout": m[2], "arm": m[3], "same": (m[4], m[5], m[6]), "bad": bad, "pick": pick, "folder": folder,
@@ -70,10 +76,10 @@ def valid(root, letters):
 
 
 def paid(root):
-    """쓴 돈. budget.spent에, 관제가 먼저 기다리기를 그만둬 요금이 안 적힌 물음을 하나에 MISSED_USD로 더한다."""
+    """쓴 돈. budget.spent에, 관제가 먼저 기다리기를 그만둬 요금이 안 적힌 물음을 하나에 ASK_USD로 더한다."""
     late = sum("no answer from the advisor" in e[3] or "the answer came after" in e[3]
                for f in root.glob("*/fleet_record.jsonl") for e in agent_events(f.parent) if e[2] in ("AGENT_DECISION", "AGENT_HANDOFF"))
-    return spent(root) + MISSED_USD * late
+    return spent(root) + ASK_USD * late
 
 
 def cap(root, yaml):
@@ -128,7 +134,8 @@ def totals(runs):
     acts = {}
     for f in faults:
         if f["outcome"] == "solved":
-            key = f["acts"][-1].split(":")[0] if f.get("acts") else "-"
+            did = [a for a in f.get("acts") or [] if acted(a)]
+            key = did[-1].split(":")[0] if did else "-"
             acts[key] = acts.get(key, 0) + 1
     return {"runs": len(runs), "solved": sum(f["outcome"] == "solved" for f in faults), "counted": len(faults), "spots": {k: rate(v) for k, v in sorted(spots(runs).items())},
             "contacts": sum(len(r["pick"]["run_contacts"]) for r in runs), "new_while_moving": held, "isolated": sum(f.get("why") == "isolated" for f in faults),
@@ -142,9 +149,14 @@ def steps(folder, f):
             if robot == f.get("robot") and f["injected"] <= t <= f["cleared"] and code in ("AGENT_DECISION", "AGENT_ACT", "AGENT_SOLVED", "AGENT_HANDOFF")]
 
 
+def acted(said):
+    """AGENT_ACT 가운데 정말 한 행동인가. 못 한 후진과 지금 맞지 않는 기억도 같은 이름으로 적힌다."""
+    return not said.startswith("no ") and "does not fit now" not in said
+
+
 def stage(did):
     """마지막에 로봇을 맡고 있던 쪽: 지금 규칙 | 먼저 한 후진 | 탈출 RL(관제가 바로 씀) | AI <도구>."""
-    last = next((s for s in reversed(did) if s[1] in ("ACT", "HANDOFF")), None)
+    last = next((s for s in reversed(did) if s[1] == "HANDOFF" or s[1] == "ACT" and acted(s[2])), None)
     if last is None or last[1] == "HANDOFF":
         return "지금 규칙(넘긴 뒤)" if last else "지금 규칙"
     who, tool = last[2].split()[:2]
@@ -183,7 +195,7 @@ def passed(t, rule):
 
 def arms_of(root, arms, screen_root):
     """칸마다의 셈을 찍고 (셈, 빌드 · 도구 묶음)을 돌려준다. 빌드 · 도구에는 확인 판의 것도 든다."""
-    got, tools, short = {}, {r["same"] for r in valid(screen_root, "SH")[0]}, []
+    got, tools, short = {}, {r["same"] for r in valid(screen_root, "SH")[0]} or {("no screen runs",)}, []
     for x, arm in arms.items():
         runs, bad = valid(root, x)
         for r in runs:
@@ -205,7 +217,7 @@ def arms_of(root, arms, screen_root):
 
 def compare(got, tools, judged, pairs):
     if len(tools) != 1:
-        print("견주지 않음: 빌드나 도구가 다르다", sorted(tools))
+        print("견주지 않음: 빌드나 도구가 다르거나 확인 판이 없다", sorted(tools))
         return 1
     for x in judged:
         if got[x]["counted"] and got["R"]["counted"]:

@@ -31,7 +31,8 @@ for run; do
     if [ -n "$ai" ]; then
       "${AGENT_VENV:-$HOME/.venvs/agent-recovery}/bin/python" "$ARMS/key_check.py" "$AGENT_ENV_DIR" || { broke="the key was refused"; break; }
       python3 "$HERE/judge4.py" --cap "$GZ_OUT" "$PARAMS" || { broke="the money limit"; break; }
-      rm -f "$GZ_OUT/memory_before.jsonl"; [ ! -e "$MEM" ] || cp "$MEM" "$GZ_OUT/memory_before.jsonl"; asking=1
+      rm -f "$GZ_OUT/memory_before.jsonl"; [ ! -e "$MEM" ] || cp "$MEM" "$GZ_OUT/memory_before.jsonl" || { echo "could not save $MEM"; exit 1; }
+      asking=1
     fi
     for try in $(seq 30); do PICK=$plan bash "$GZ/run.sh" "$name" A $(((n - 1) % 3 + 1)) $arm; rc=$?; [ $rc = 3 ] || break; sleep 20; done
     [ $rc = 0 ] || { forget; echo "$name: run.sh failed ($rc)"; exit 1; }
