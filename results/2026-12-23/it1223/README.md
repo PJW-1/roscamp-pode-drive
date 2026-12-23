@@ -15,7 +15,7 @@
 | `team_branches/` | 팀 저장소에 아직 올리지 않은 로컬 가지 넷 |
 | `tools/` | 이날 쓴 시작 · 감시 · 분석 스크립트 |
 
-푸는 법: `zstd -d 파일.mcap.zst`. 원본과 같은지는 `robot/`에서 `sha256sum -c sha256_it_1223.txt`(오전 · 14시대), `sha256sum -c sha256_it1223_1.txt`(오후). 로봇과 PC의 시계 차이는 `robot/clock.json`(저녁에 잼). `it_1223_*`의 마지막 조각 7개는 끝이 닫히지 않은 채 남아 있어 그대로는 열리지 않을 수 있다(`mcap recover`).
+푸는 법: `robot/`에서 `find . -name "*.mcap.zst" -exec zstd -d {} +`. 원본과 같은지는 **모두 푼 뒤** 같은 폴더에서 `sha256sum -c sha256_it_1223.txt`(오전 · 14시대), `sha256sum -c sha256_it1223_1.txt`(오후). 로봇과 PC의 시계 차이는 `robot/clock.json`(저녁에 잼). `it_1223_*`의 마지막 조각 7개는 끝이 닫히지 않은 채 남아 있어 그대로는 열리지 않을 수 있다(`mcap recover`).
 
 ## 15:20 ~ 16:27 판에서 있었던 일 (관제 기록)
 
