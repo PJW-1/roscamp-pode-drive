@@ -63,8 +63,12 @@ class _Frame:
 
 
 class ClosingGuard:
-    def __init__(self, p=None, keep_nan=False):
+    def __init__(self, p=None, keep_nan=False, path_y=None, lidar_xy=(0.0, 0.0)):
         self.p = p or ClosingParams()
+        # 기록만(반사실 V2 · V3): path_y가 있으면 걸린 레이의 지금 점이 base 좌표 x > 0, |y| <= path_y일 때만 센다.
+        # lidar_xy는 base에서 라이다 원점. C++ 판정은 None
+        self.path_y = path_y
+        self.lidar_xy = lidar_xy
         # 기록만(반사실): True면 nan 레이를 100 m로 바꾸지 않고 둔다. static_ranges가 nan 점을 버리므로
         # "돌아오지 않은 레이를 먼 점으로 보지 않기"와 같다. C++ 판정은 False
         self.keep_nan = keep_nan
@@ -125,6 +129,13 @@ class ClosingGuard:
             closing = (still - cur.rays.astype(np.float64)) / dt
         near = ((np.abs(deg) <= self.p.half_width_deg + 1e-4) & (cur.rays < stop)
                 & np.isfinite(closing) & (closing > self.p.closing_mps))
+        if self.path_y is not None:
+            th = np.radians(deg)
+            r = cur.rays.astype(np.float64)
+            with np.errstate(invalid="ignore"):
+                bx = self.lidar_xy[0] + r * np.cos(th)
+                by = self.lidar_xy[1] + r * np.sin(th)
+                near &= (bx > 0.0) & (np.abs(by) <= self.path_y)
         run = 0
         for i in np.flatnonzero(near):
             run = run + 1 if (i > 0 and near[i - 1]) else 1

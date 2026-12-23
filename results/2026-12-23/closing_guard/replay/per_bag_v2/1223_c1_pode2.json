@@ -1,0 +1,38 @@
+{
+ "run": "1223_c1",
+ "robot": "pode2",
+ "scans": 1243,
+ "tf_miss": 28,
+ "hits": 0,
+ "episodes": 0,
+ "fwd_s": 0.0,
+ "cmd_msgs": 0,
+ "odom_move_s": 0,
+ "bag_s": 126.1,
+ "stops": 0,
+ "justified_stops": 0,
+ "unjustified_stops": 0,
+ "unjustified_stop_s": 0,
+ "dodge_candidates": 0,
+ "unjustified_dodges": 0,
+ "peers_known": [
+  "pode1"
+ ],
+ "persons_known": false,
+ "lidar": [
+  -0.017,
+  0.0,
+  3.1416
+ ],
+ "events": [],
+ "map_fit": 1.0,
+ "self_returns": {
+  "scans": 1243,
+  "moving_scans": 0,
+  "cells": [],
+  "frac_all": null,
+  "frac_moving": null,
+  "bearing_deg": null,
+  "dist_m": null
+ }
+}

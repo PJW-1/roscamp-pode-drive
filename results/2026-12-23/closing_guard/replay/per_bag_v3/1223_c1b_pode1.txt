@@ -1,0 +1,11 @@
+# 1223_c1b_pode1: scans 5190 (tf miss 57), hits 32, episodes 8, forward 120.1 s of 519.9 s (cmd_vel msgs 4621, odom moving 110.0 s)
+stops 1 (justified 1, unjustified 0, 0 s), dodge candidates 1 (unjustified 1), peers ['pode2'], persons True, map fit 0.95
+t0	dur	hits	stop	dodge	stand	justified	cause	bearings	ranges	v	w	cmd_v	state	peer	map_d	foot_d	max_gap	revealed	old_view	peer_in_cone	still
+195.22	1.6	11	0	1	1.6	-	other	[17, 18, 19]	[0.253, 0.248, 0.242]	0.0	0.0	None	IDLE	('pode2', 0.244, 26.0)	0.226	0.173	0.106	1.0	saw_past	1	[0.947, 0.952, 0.954]
+207.01	0.5	3	1	0	0.12	robot pode2 d=0.26 brg=16 closer=0.08	other	[12, 13, 14, 16]	[0.255, 0.253, 0.245, 0.247]	0.079	-0.281	0.07	MOVING	('pode2', 0.237, 20.3)	0.34	0.181	0.122	1.0	saw_past	1	[0.762, 0.762, 0.764, 0.765]
+342.49	0.3	1	0	0	0.3	-	other	[-30, -29]	[0.126, 0.124]	0.0	0.0	None	RECOVERING	('pode2', 0.141, -18.4)	0.153	0.052	0.105	0.0	no_return	1	[0.305, 0.305]
+353.37	0.3	1	0	0	0.3	-	other	[-28, -27]	[0.125, 0.114]	0.0	0.0	None	BLOCKED	('pode2', 0.141, -17.7)	0.155	0.045	0.104	0.0	no_return	1	[0.308, 0.309]
+362.36	0.3	1	0	0	0.3	-	other	[-6, -5]	[0.129, 0.121]	0.001	0.013	None	IDLE	('pode2', 0.141, -16.9)	0.16	0.064	0.103	1.0	saw_past	1	[0.902, 0.894]
+362.76	0.3	1	0	0	0.3	-	other	[-5, -4]	[0.107, 0.108]	0.0	0.0	None	IDLE	('pode2', 0.14, -17.0)	0.15	0.05	0.103	1.0	saw_past	1	[0.895, 0.888]
+363.06	1.0	6	0	0	1.0	-	other	[-2, -1, 0]	[0.126, 0.126, 0.123]	0.0	0.0	None	IDLE	('pode2', 0.143, -15.8)	0.15	0.066	0.103	1.0	saw_past	1	[0.878, 0.875, 0.87]
+364.36	1.01	8	0	0	0.18	-	other	[-25, -24]	[0.129, 0.128]	0.001	0.0	-0.03	RECOVERING	('pode2', 0.146, -33.1)	0.153	0.06	0.105	0.0	saw_past	1	[0.341, 0.344]

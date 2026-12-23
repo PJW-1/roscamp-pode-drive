@@ -134,3 +134,12 @@ def test_static_ranges_ignores_nan_points_like_the_cpp_min():
     out = static_ranges(rays, 0, 0, 0, 0, 0, 0, 0)
     assert math.isinf(out[180])
     assert out[179] == pytest.approx(5.0)
+
+
+def test_path_filter_counts_only_points_ahead_inside_the_path():
+    # 기록만 판(V2 · V3)의 걸러내기: 정면(0도) 점은 남고, 옆 40도 0.2 m 점(y = 0.13)은 |y| <= 0.10에서 빠진다
+    def run(lo, hi, path_y):
+        g = ClosingGuard(ClosingParams(0.26, 60.0, 0.2, 8.0, 0.04, 0.3, 2), path_y=path_y, lidar_xy=(-0.017, 0.0))
+        return any(g.add_scan(_ramp(0.40 - 0.01 * i, lo, hi), 0, 0, 0, i * 0.05, i * 0.05) for i in range(18))
+    assert run(178, 183, None) and run(178, 183, 0.10)
+    assert run(218, 223, None) and not run(218, 223, 0.10)

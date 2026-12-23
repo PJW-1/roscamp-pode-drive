@@ -1,0 +1,342 @@
+{
+ "run": "1223_c2c",
+ "robot": "pode2",
+ "scans": 7519,
+ "tf_miss": 48,
+ "hits": 16,
+ "episodes": 8,
+ "fwd_s": 232.2,
+ "cmd_msgs": 7759,
+ "odom_move_s": 234.5,
+ "bag_s": 756.5,
+ "stops": 3,
+ "justified_stops": 0,
+ "unjustified_stops": 3,
+ "unjustified_stop_s": 1.2,
+ "dodge_candidates": 1,
+ "unjustified_dodges": 0,
+ "peers_known": [
+  "pode1",
+  "pode3"
+ ],
+ "persons_known": true,
+ "lidar": [
+  -0.017,
+  0.0,
+  3.1416
+ ],
+ "events": [
+  {
+   "t0": 364.1,
+   "dur": 1.2,
+   "n_hits": 6,
+   "stop": false,
+   "dodge": true,
+   "stand_overlap": 1.2,
+   "justified": "robot pode1 d=0.24 brg=47 closer=0.07",
+   "bearings": [
+    39,
+    40,
+    42
+   ],
+   "ranges": [
+    0.126,
+    0.123,
+    0.119
+   ],
+   "v": 0.002,
+   "w": 0.164,
+   "cmd_v": 0.0,
+   "state": "MOVING",
+   "peer": [
+    "pode1",
+    0.243,
+    46.5
+   ],
+   "map_dist": 0.11,
+   "foot_dist": 0.039,
+   "max_gap": 0.107,
+   "cause": "other",
+   "still": [
+    0.416,
+    0.416,
+    0.416
+   ],
+   "revealed": 0.0,
+   "old_view": "saw_past",
+   "peer_in_cone": true
+  },
+  {
+   "t0": 366.11,
+   "dur": 0.3,
+   "n_hits": 1,
+   "stop": false,
+   "dodge": false,
+   "stand_overlap": 0.3,
+   "justified": null,
+   "bearings": [
+    -37,
+    -36
+   ],
+   "ranges": [
+    0.1,
+    0.124
+   ],
+   "v": -0.001,
+   "w": 0.999,
+   "cmd_v": 0.0,
+   "state": "MOVING",
+   "peer": [
+    "pode1",
+    0.224,
+    -39.0
+   ],
+   "map_dist": 0.12,
+   "foot_dist": 0.023,
+   "max_gap": 0.104,
+   "cause": "turn_in_place",
+   "still": [
+    0.689,
+    0.689
+   ],
+   "revealed": 1.0,
+   "old_view": "no_return",
+   "peer_in_cone": true
+  },
+  {
+   "t0": 367.89,
+   "dur": 0.5,
+   "n_hits": 3,
+   "stop": true,
+   "dodge": false,
+   "stand_overlap": 0.0,
+   "justified": null,
+   "bearings": [
+    -13,
+    -12,
+    -11
+   ],
+   "ranges": [
+    0.206,
+    0.204,
+    0.203
+   ],
+   "v": 0.113,
+   "w": 0.038,
+   "cmd_v": 0.12,
+   "state": "MOVING",
+   "peer": [
+    "pode1",
+    0.228,
+    -116.7
+   ],
+   "map_dist": 0.036,
+   "foot_dist": 0.142,
+   "max_gap": 0.104,
+   "cause": "wall_shelf",
+   "still": [
+    0.758,
+    0.758,
+    0.394
+   ],
+   "revealed": 0.67,
+   "old_view": "no_return",
+   "peer_in_cone": false
+  },
+  {
+   "t0": 456.92,
+   "dur": 0.4,
+   "n_hits": 2,
+   "stop": true,
+   "dodge": false,
+   "stand_overlap": 0.0,
+   "justified": null,
+   "bearings": [
+    -15,
+    -14
+   ],
+   "ranges": [
+    0.235,
+    0.237
+   ],
+   "v": 0.048,
+   "w": 0.585,
+   "cmd_v": 0.05,
+   "state": "MOVING",
+   "peer": [
+    "pode3",
+    0.454,
+    141.3
+   ],
+   "map_dist": 0.042,
+   "foot_dist": 0.17,
+   "max_gap": 0.107,
+   "cause": "turn_in_place",
+   "still": [
+    0.487,
+    0.488
+   ],
+   "revealed": 0.0,
+   "old_view": "saw_past",
+   "peer_in_cone": false
+  },
+  {
+   "t0": 469.41,
+   "dur": 0.3,
+   "n_hits": 1,
+   "stop": true,
+   "dodge": false,
+   "stand_overlap": 0.03,
+   "justified": null,
+   "bearings": [
+    31,
+    32
+   ],
+   "ranges": [
+    0.115,
+    0.116
+   ],
+   "v": 0.049,
+   "w": 0.065,
+   "cmd_v": 0.053,
+   "state": "IDLE",
+   "peer": [
+    "pode3",
+    1.098,
+    -26.3
+   ],
+   "map_dist": 0.042,
+   "foot_dist": 0.042,
+   "max_gap": 0.103,
+   "cause": "wall_shelf",
+   "still": [
+    0.527,
+    0.519
+   ],
+   "revealed": 1.0,
+   "old_view": "no_return",
+   "peer_in_cone": false
+  },
+  {
+   "t0": 564.12,
+   "dur": 0.3,
+   "n_hits": 1,
+   "stop": false,
+   "dodge": false,
+   "stand_overlap": 0.3,
+   "justified": null,
+   "bearings": [
+    -3,
+    -2
+   ],
+   "ranges": [
+    0.222,
+    0.22
+   ],
+   "v": -0.001,
+   "w": 0.958,
+   "cmd_v": 0.0,
+   "state": "MOVING",
+   "peer": [
+    "pode3",
+    0.363,
+    -24.2
+   ],
+   "map_dist": 0.041,
+   "foot_dist": 0.163,
+   "max_gap": 0.111,
+   "cause": "turn_in_place",
+   "still": [
+    0.519,
+    0.523
+   ],
+   "revealed": 1.0,
+   "old_view": "saw_past",
+   "peer_in_cone": true
+  },
+  {
+   "t0": 564.42,
+   "dur": 0.3,
+   "n_hits": 1,
+   "stop": false,
+   "dodge": false,
+   "stand_overlap": 0.3,
+   "justified": null,
+   "bearings": [
+    -20,
+    -19
+   ],
+   "ranges": [
+    0.222,
+    0.224
+   ],
+   "v": 0.001,
+   "w": 1.027,
+   "cmd_v": 0.0,
+   "state": "MOVING",
+   "peer": [
+    "pode3",
+    0.359,
+    -41.9
+   ],
+   "map_dist": 0.036,
+   "foot_dist": 0.153,
+   "max_gap": 0.111,
+   "cause": "turn_in_place",
+   "still": [
+    0.513,
+    0.521
+   ],
+   "revealed": 1.0,
+   "old_view": "saw_past",
+   "peer_in_cone": true
+  },
+  {
+   "t0": 655.44,
+   "dur": 0.3,
+   "n_hits": 1,
+   "stop": false,
+   "dodge": false,
+   "stand_overlap": 0.3,
+   "justified": null,
+   "bearings": [
+    25,
+    26
+   ],
+   "ranges": [
+    0.179,
+    0.18
+   ],
+   "v": -0.001,
+   "w": -0.013,
+   "cmd_v": 0.0,
+   "state": "IDLE",
+   "peer": [
+    "pode3",
+    0.292,
+    34.7
+   ],
+   "map_dist": 0.14,
+   "foot_dist": 0.107,
+   "max_gap": 0.103,
+   "cause": "other",
+   "still": [
+    0.444,
+    0.452
+   ],
+   "revealed": 0.0,
+   "old_view": "saw_past",
+   "peer_in_cone": true
+  }
+ ],
+ "map_fit": 0.964,
+ "self_returns": {
+  "scans": 7519,
+  "moving_scans": 1686,
+  "cells": [],
+  "frac_all": 0.0,
+  "frac_moving": 0.0,
+  "bearing_deg": null,
+  "dist_m": null
+ }
+}

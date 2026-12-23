@@ -1,0 +1,8 @@
+# 1223_c2c_pode3: scans 6698 (tf miss 149), hits 20, episodes 5, forward 107.6 s of 669.3 s (cmd_vel msgs 6162, odom moving 98.8 s)
+stops 0 (justified 0, unjustified 0, 0 s), dodge candidates 1 (unjustified 0), peers ['pode1', 'pode2'], persons True, map fit 0.956
+t0	dur	hits	stop	dodge	stand	justified	cause	bearings	ranges	v	w	cmd_v	state	peer	map_d	foot_d	max_gap	revealed	old_view	peer_in_cone	still
+167.53	0.6	4	0	0	0.6	robot pode2 d=0.25 brg=22 closer=0.06	other	[15, 16, 17, 20]	[0.243, 0.237, 0.236, 0.217]	0.0	0.0	None	IDLE	('pode2', 0.245, 22.1)	0.139	0.148	0.106	1.0	saw_past	1	[0.926, 0.929, 0.931, 0.941]
+352.27	1.2	10	0	1	1.2	robot pode1 d=0.29 brg=-6 closer=0.07	other	[-4, -3, -1, 0]	[0.259, 0.232, 0.248, 0.257]	-0.001	-0.013	None	IDLE	('pode1', 0.256, -27.8)	0.237	0.175	0.107	1.0	saw_past	1	[0.908, 0.907, 0.904, 0.903]
+391.93	0.3	1	0	0	0.3	-	other	[4, 5]	[0.198, 0.197]	0.0	0.0	None	MOVING	('pode1', 0.253, 6.0)	0.09	0.139	0.114	0.0	no_return	1	[0.398, 0.406]
+393.93	0.3	1	0	0	0.3	-	other	[-1, 0]	[0.152, 0.192]	0.0	0.0	None	MOVING	('pode1', 0.251, 6.7)	0.08	0.095	0.104	0.0	no_return	1	[0.33, 0.343]
+395.32	0.8	4	0	0	0.8	-	other	[-8, -7]	[0.165, 0.165]	0.0	0.0	None	MOVING	('pode1', 0.247, 7.4)	0.07	0.106	0.105	0.0	saw_past	1	[0.276, 0.281]

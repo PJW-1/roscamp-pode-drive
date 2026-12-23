@@ -51,6 +51,8 @@ PC = {"1223_c1b": "pc_1223_c1b", "1223_c2c": "pc_1223_c2c"}
 P = ClosingParams()
 # 기록만(반사실): 환경 변수 CG_DROP_NO_RETURN=1이면 돌아오지 않은 레이를 obs_max 점으로 넣지 않는다(판정 바깥의 비교용)
 DROP_NO_RETURN = __import__("os").environ.get("CG_DROP_NO_RETURN") == "1"
+# 기록만(반사실 V2 · V3): CG_PATH_Y=0.10이면 걸린 점이 몸 앞(base x > 0) · 길 안(|y| <= 0.10 m)일 때만 센다
+PATH_Y = float(__import__("os").environ["CG_PATH_Y"]) if __import__("os").environ.get("CG_PATH_Y") else None
 CMD_FWD, STAND_V, DODGE_S, CMD_FRESH = 0.01, 0.02, 1.0, 0.5
 PEER_HALF, PEER_R, PEER_CLOSER, PEER_LOOK = 60.0, 0.45, 0.05, 1.0
 PERSON_R, PERSON_BEFORE, PERSON_AFTER = 0.3, 0.5, 0.1
@@ -255,7 +257,7 @@ def map_pose(rb, t, lidar=False):
 def replay_robot(rb, pode):
     lid = chain(rb["static"], rb["scans"][0][2])
     rb["lidar"] = lid
-    g = ClosingGuard(P, keep_nan=DROP_NO_RETURN)
+    g = ClosingGuard(P, keep_nan=DROP_NO_RETURN, path_y=PATH_Y, lidar_xy=(lid[0], lid[1]))
     table, shape = None, None
     hits, tf_miss = [], 0
     stamps = []
