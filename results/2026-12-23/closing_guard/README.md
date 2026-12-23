@@ -141,6 +141,51 @@
 
 ## 3. 결과 (2절 기준은 결과를 본 뒤 고치지 않았다)
 
+### 3.1 단계 1: 단위 시험 — **통과**(알려진 결함 셋은 사용자 결정 대기, 아래)
+
+가지 끝 48eab19bd에서 돌린 결과다(nav_config · 시뮬 연결 · pode_fsm은 478ad60ed 빌드, 그 뒤 바뀐 것은 플러그인 상태 알림과 단계 3 판정뿐).
+
+| 묶음 | 결과 | 어디서 |
+|---|---|---|
+| `pode_closing_guard` `test_closing_guard` | 15 passed | WSL colcon 빌드(Release) |
+| `pode_closing_guard` `test_dodge` | 11 passed | 같음 |
+| `pode_closing_guard` `test_closing_guard_shim` | 23 passed | 같음 |
+| `pode_fsm` 전체(가드 봐주기 시험 23개 포함) | Windows 784 passed · 28 skipped, WSL(ROS 있음) 1017 passed · 6 skipped | Windows pytest, 병합 빌드 위 WSL pytest |
+| `pode_nav_config` | 264 passed | 병합 빌드 위 WSL pytest |
+| `fleet_gz_sim` 연결 시험 셋(`test_sim_nav_params` · `test_launch_wiring` · `test_one_pode_wiring`) | 236 passed | 같음 |
+| 키트 `tools/test/test_real_pode.py` · `test_robots.sh` | 연결 갈래가 WSL clone(68a9c4f · d037ba7)에서 돌림: 556 passed · 1 failed, `test_robots.sh` 실패 0. 실패 1은 바탕 커밋 b6200bddd에서도 실패(`test_kit_maps_are_drawn_from_the_real_shelves`) | 이 창에서 다시 돌리지 않음 |
+
+2.1절 기준과 시험의 대응:
+
+| 기준 | 시험 |
+|---|---|
+| 판정이 `closing_cases.json`과 같다 | `ClosingParity.MatchesThePythonGuardOnRecordedScenes` |
+| 서 있는 장면 · 제자리 회전에 안 걸리고 다가오는 것에 걸린다 | `ClosingGuard.StaysQuietInAStaticScene…`, `IgnoresAStandingThing…`, `StopsForSomethingThatComesCloser…` |
+| 막는 동안 전진만 0, 회전 · 후진은 그대로 | `ShimTest.StopModeBlocksOnlyForward…`, dodge 장면 시험들 |
+| 비키기 고르기(좁은 통로 뒤로, 넓은 곳 옆, 뒤 막힘, 모두 막힘, 벽 · 로봇 쪽 안 감) | `Dodge.*` 11개, `ShimTest`의 자리 없으면 섬 · 몸 뒤 2 cm 판 |
+| 비킨 뒤 1 s 비면 안쪽으로 돌아감, 비키는 중 뒤에 들어오면 멈춤 | `ShimTest`의 뒤로 비키고 복귀 · 중단(DODGE_ABORT) 시험 |
+| 진행 검사: 막는 동안 실패 안 함, 20 s 넘으면 안쪽대로 | `GuardProgressChecker` 시험 셋, 10 s 이어 붙이기 시험 |
+| pode_fsm: 1 s 정체 · 10 s 막힘 보고 안 시작, 10 s 넘으면 원래 규칙, 0.5 s 끊기면 끝 | `pode_fsm/test/test_closing_guard.py` 23개 |
+| launch · 키트: 끔이면 같음, 앞 controller만 감쌈, 나쁜 값 거절 | `pode_nav_config/test/test_closing_guard.py` 23개 · `test_nav2_launch.py` 6개, 키트 시험 |
+
+알려진 결함(플러그인 Codex 3차 검토 지적, 세 차례 고친 뒤라 더 고치지 않고 사용자에게 물음):
+
+1. 진행 검사 봐주기는 10 s 안에 다시 걸린 막기를 앞 막기와 이어 센다(`guard_board.cpp`). 그 사이 로봇이 실제로 달린 시간도
+   20 s 상한에 들어간다. 예: 8 s 서고 8 s 달린 뒤 다시 서면, 두 번째 멈춤 약 4 s 뒤 상한에 걸린다. 그 뒤 계속 서 있으면 안쪽
+   진행 검사가 Nav2를 실패시킬 수 있다. "계속 오가는 사람" 장면처럼 멈춤과 달림이 되풀이되는 곳에서 나올 수 있다.
+2. 1e-12 m/s처럼 아주 낮은 속도 제한에서는 비키기 시간 상한 계산이 넘친다(실제 Nav2 속도 제한으로는 나오기 어렵다).
+3. 1e-9 → 1e-12처럼 아주 작은 비율 사이의 변화는 시간 상한을 늘리지 않는다.
+
+지키지 않은 지적: 막는 동안(Stop · Wait) 안쪽 controller의 후진 · 회전은 그대로 내보낸다(사용자 규칙 "후진, 회전, 도킹은
+막지 마"). 병합 뒤 고친 것: pode_fsm에서 goal을 다시 보낼 때 봐주기 구간이 새로 열리던 결함(두 번 고침, 지금은 구간을 연 로봇
+자리에서 5 cm), 막기가 한 번도 안 걸린 로봇이 상태 글을 하나도 내지 않아 Gazebo 판이 무효가 되던 결함(켤 때와 goal이
+끝날 때마다 부르는 reset() 뒤 첫 계산 주기에 지금 상태를 한 번 냄. 그 goal에 안 쓰인 감싸개는 내지 않음).
+
+판정 도구의 한계(상태 알림 쪽을 세 차례 고친 뒤 나온 Codex 지적이라 적기만 함): 상태 글에는 어느 감싸개 · 어느 goal의
+글인지 표지가 없어서, 판정은 받은 시각으로만 가른다. 단계 3에서 다시 시도한 판에 앞 시도의 글이 0.5 s 넘게 늦게 도착하거나,
+단계 4에서 주행 중 글이 녹화에서 모두 빠지고 끌 때 나온 글만 남으면 잘못 셀 수 있다. `bench_node`는 다시 시도하기 전에
+0.5 s를 기다린 뒤 판 기록을 새로 만들고, 단계 4는 같은 녹화기가 그 토픽을 내내 받으므로 실제 판에서는 일어나기 어렵다고 본다.
+
 ### 3.2 단계 2: 기록 재생 — **(a) · (b) · (c) 모두 불합격**
 
 자세한 표 · 사건 목록 · 방법은 `replay/summary.md`. 판정 사본(Python)은 `closing_cases.json` 네 장면과 C++ 시험 경우에서
