@@ -28,6 +28,7 @@ from fleet_core.common.commands import (
     FillCmd,
     MoveCmd,
     MoveOrderCmd,
+    PaceCmd,
     ReportOrderCmd,
     ReportTripCmd,
     RetreatCmd,
@@ -507,9 +508,9 @@ class FleetManagerNode(Node):
     def _on_robot_state(self, robot, msg: RobotState) -> None:
         # 첫 위치: 켜진 뒤 LOCALIZING이 아닌 첫 보고. 침묵 · 도달 검사 전에 본다 (F-18).
         # 바구니 확인 대기는 "켜진 순간 어디 있었나"로 가르므로 첫 값만 두고 뒤에 움직여도 바꾸지 않는다.
-        # LOCALIZING 위치는 아직 믿을 수 없어 건너뛴다
+        # LOCALIZING 위치는 아직 믿을 수 없어 건너뛴다(비상정지 중에는 detail에 LOCALIZING이 온다)
         if (robot not in self._first_pose and robot in self._transports
-                and msg.state != RobotState.STATE_LOCALIZING):
+                and RobotState.STATE_LOCALIZING not in (msg.state, msg.detail)):
             self._first_pose[robot] = (msg.pose.x, msg.pose.y)
         self._pode_states[robot] = msg
         self._pode_heard[robot] = time.monotonic()
@@ -1524,6 +1525,10 @@ class FleetManagerNode(Node):
                 self._arm_goal_or_hold(command)
             case CheckClearCmd():
                 self._ask_clear(command)
+            case PaceCmd():
+                # 로봇에 속도 상한을 보내는 인터페이스가 아직 없다. 켜도 로봇은 제 속도로 간다
+                self.get_logger().warning("merge_slowdown has no robot interface yet: the speed "
+                                          "limit is not sent", once=True)
             case CancelCmd():
                 if not self._drop_held_arm_goal(command):
                     self._goals.cancel((command.robot, command.goal_id), now)
