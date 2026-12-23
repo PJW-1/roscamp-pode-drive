@@ -1,0 +1,59 @@
+GA1    agent A1 solved 3/4 P4-1=27.072 P1-1=22.104 P4-2=10.008 P1-2=fail:isolated | whole {'pode1:walls': 138.46, 'pode2:walls': 78.38} held [('pode2', 'walls', 78.38), ('pode2', 'walls', 206.5)] before [] | shipped 12 isolated 1 | not counted [] | decisions {'llm': 7} llm 8 fake 0 usd 0.190312
+GB1    agent B1 solved 3/4 P4-1=36.252 P1-1=9.612 P4-2=10.872 P1-2=fail:isolated | whole {'pode1:walls': 185.82} held [('pode1', 'walls', 185.82)] before [] | shipped 12 isolated 1 | not counted [] | decisions {'llm': 4, 'memory': 3} llm 4 fake 0 usd 0.097356
+GA2b   agent A2 solved 4/4 P4-1=23.112 P1-1=24.336 P4-2=22.14 P1-2=21.744 | whole {'pode1:walls': 24.98, 'pode2:walls': 84.56} held [] before [('pode1', 'walls', 26.76), ('pode1', 'walls', 141.7)] | shipped 12 isolated 0 | not counted [] | decisions {'llm': 7} llm 7 fake 0 usd 0.168004
+GB2    agent B2 solved 4/4 P4-1=19.08 P1-1=12.276 P4-2=14.904 P1-2=11.664 | whole {'pode1:walls': 193.26, 'pode2:walls': 32.64} held [] before [] | shipped 12 isolated 0 | not counted [] | decisions {'memory': 2} llm 0 fake 0 usd 0
+GA3    agent A3 solved 4/4 P4-1=40.788 P1-1=9.828 P4-2=9.396 P1-2=9.504 | whole {'pode1:walls': 25.12} held [] before [] | shipped 12 isolated 0 | not counted [] | decisions {'llm': 2, 'memory': 2} llm 2 fake 0 usd 0.050448
+GB3    agent B3 solved 4/4 P4-1=19.584 P1-1=9.936 P4-2=4.968 P1-2=9.576 | whole {'pode1:walls': 89.94, 'pode2:walls': 22.7, 'pode1:pode3': 135.48, 'pode2:pode3': 360.54} held [('pode1', 'pode3', 154.78)] before [('pode1', 'pode3', 135.48), ('pode2', 'walls', 22.7)] | shipped 12 isolated 2 | not counted [] | decisions {'llm': 3, 'memory': 3} llm 3 fake 0 usd 0.072668
+  by kind {'P1': '10/12', 'P4': '12/12'}, whole-run contacts 12
+  time only recorded: median 17.0 s
+GA1 call cap 20 timeouts 0 budget stops 0 answers 7 of them over 5 s 1 slowest 5.16 s | chose ['relocalize', 'back_up', 'relocalize', 'drive', 'wait', 'relocalize', 'drive'] | solved by ['back_up (llm)', 'drive (llm)']
+      31.1 pode1 pose: the walls it sees do not fit the map (fit 0.12): no other pose is clearly better (0.09)
+      32.3 pode1 pose: the walls it sees do not fit the map (fit 0.12): no other pose is clearly better (0.07)
+      38.7 pode1 pose: the walls it sees do not fit the map (fit 0.12): moves the pose 2 cm, 10 deg to (1.398, 0.490) (sure 0.17)
+     206.6 pode2 isolated: NAV_ABORTED; holds ['HALL']
+GB1 call cap 20 timeouts 0 budget stops 0 answers 4 of them over 5 s 1 slowest 5.30 s | chose ['relocalize', 'back_up', 'back_up', 'back_up', 'back_up', 'relocalize', 'drive'] | solved by ['back_up (llm)', 'back_up (memory)', 'back_up (memory)']
+      32.0 pode2 pose: the walls it sees do not fit the map (fit 0.07): the pose it found is inside a shelf or a wall (0.17)
+      34.4 pode2 pose: the walls it sees do not fit the map (fit 0.06): the pose it found is inside a shelf or a wall (0.14)
+      44.7 pode2 pose: the walls it sees do not fit the map (fit 0.06): moves the pose 2 cm, 18 deg to (1.397, 0.491) (sure 0.20)
+     202.8 pode1 pose: the walls it sees do not fit the map (fit 0.16): no other pose is clearly better (0.02)
+     202.8 pode1 isolated: POSE_LOST (3 tries: stopped on the way: the body would touch, or get closer to something it may already touch); holds ['HALL']
+GA2b call cap 16 timeouts 0 budget stops 0 answers 7 of them over 5 s 0 slowest 4.42 s | chose ['relocalize', 'drive', 'wait', 'relocalize', 'back_up', 'relocalize', 'drive'] | solved by ['back_up (llm)', 'drive (llm)']
+GB2 call cap 11 timeouts 0 budget stops 0 answers 0 of them over 5 s 0 slowest 0.00 s | chose ['drive', 'drive'] | solved by ['drive (memory)', 'drive (memory)']
+GA3 call cap 11 timeouts 0 budget stops 0 answers 2 of them over 5 s 1 slowest 5.89 s | chose ['relocalize', 'back_up', 'back_up', 'back_up'] | solved by ['back_up (llm)', 'back_up (memory)', 'back_up (memory)']
+      27.2 pode1 pose: the walls it sees do not fit the map (fit 0.09): no other pose is clearly better (0.09)
+      36.9 pode1 pose: the walls it sees do not fit the map (fit 0.08): the pose it found is inside a shelf or a wall (0.18)
+      40.4 pode1 pose: the walls it sees do not fit the map (fit 0.09): the pose it found is inside a shelf or a wall (0.16)
+      50.2 pode1 pose: the walls it sees do not fit the map (fit 0.09): moves the pose 4 cm, 32 deg to (1.404, 0.494) (sure 0.20)
+GB3 call cap 10 timeouts 0 budget stops 0 answers 3 of them over 5 s 1 slowest 5.68 s | chose ['back_up', 'back_up', 'back_up', 'drive', 'relocalize', 'wait'] | solved by ['back_up (memory)', 'back_up (memory)', 'back_up (memory)']
+      24.0 pode2 pose: the walls it sees do not fit the map (fit 0.11): the pose it found is inside a shelf or a wall (0.14)
+      28.3 pode2 pose: the walls it sees do not fit the map (fit 0.06): moves the pose 6 cm, 46 deg to (1.419, 0.491) (sure 0.18)
+     127.5 pode1 pose: the walls it sees do not fit the map (fit 0.16): no other pose is clearly better (0.00)
+     153.9 pode1 pose: the walls it sees do not fit the map (fit 0.04): no other pose is clearly better (0.01)
+     161.5 pode1 pose: the walls it sees do not fit the map (fit 0.00): no other pose is clearly better (0.03)
+     163.9 pode1 pose: the walls it sees do not fit the map (fit 0.00): no other pose is clearly better (0.01)
+     172.2 pode1 pose: the walls it sees do not fit the map (fit 0.00): no other pose is clearly better (0.01)
+     174.5 pode1 pose: the walls it sees do not fit the map (fit 0.00): no other pose is clearly better (0.00)
+     187.4 pode1 pose: the walls it sees do not fit the map (fit 0.00): no other pose is clearly better (0.01)
+     189.8 pode1 pose: the walls it sees do not fit the map (fit 0.00): no other pose is clearly better (0.01)
+      98.5 pode1 isolated: DOCK_FAILED; holds ['HALL', 'WORK_DOCK']
+     189.8 pode1 isolated: POSE_LOST (3 tries: the route was not sent: the pose is wrong and no other pose is clearly better (0.01)); holds ['HALL']
+rule RA2 pode2 after P1-2: 213.0 ~ 228.2 s, drove 0.30 m, off by up to 20 cm 103 deg
+agent before GA1 pode1 after P4-1: 22.8 ~ 46.6 s, drove 0.60 m, off by up to 17 cm 58 deg
+agent before GA1 pode2 after P4-2: 101.5 ~ 134.9 s, drove 0.72 m, off by up to 83 cm 180 deg
+agent before GB1 pode2 after P4-1: 22.4 ~ 48.2 s, drove 0.60 m, off by up to 15 cm 51 deg
+agent before GA2 pode1 after P4-1: 23.2 ~ 35.0 s, drove 0.67 m, off by up to 18 cm 48 deg
+agent before GB2 pode2 after P4-1: 23.4 ~ 37.8 s, drove 0.77 m, off by up to 17 cm 53 deg
+agent before GA3 pode1 after P4-1: 22.7 ~ 93.4 s, drove 1.28 m, off by up to 58 cm 105 deg
+agent before GB3 pode2 after P4-1: 23.0 ~ 44.8 s, drove 0.37 m, off by up to 9 cm 44 deg
+agent before GB3 pode2 after P4-2: 149.0 ~ 184.2 s, drove 1.26 m, off by up to 57 cm 93 deg
+back up 10 cm RA1 pode2 after P4-2: 91.3 ~ 118.0 s, drove 0.59 m, off by up to 74 cm 180 deg
+back up 10 cm RA2 pode1 after P4-1: 23.2 ~ 34.2 s, drove 0.33 m, off by up to 8 cm 46 deg
+back up 10 cm RA2 pode2 after P4-2: 90.9 ~ 101.4 s, drove 0.24 m, off by up to 9 cm 39 deg
+back up 10 cm RB2 pode2 after P4-1: 24.1 ~ 34.6 s, drove 0.45 m, off by up to 13 cm 38 deg
+agent now GB3 pode1 after P4-2: 91.5 ~ 101.6 s, drove 0.24 m, off by up to 11 cm 41 deg
+TOTAL rule {"solved": 8, "counted": 24, "by_kind": {"P1": "0/12", "P4": "8/12"}, "contacts": 10, "held_new": 0, "isolated": 16, "lost_drives": 1, "shipped": 72}
+TOTAL agent before {"solved": 22, "counted": 24, "by_kind": {"P1": "11/12", "P4": "11/12"}, "contacts": 9, "held_new": 0, "isolated": 4, "lost_drives": 8, "shipped": 72}
+TOTAL back up 10 cm {"solved": 23, "counted": 24, "by_kind": {"P1": "12/12", "P4": "11/12"}, "contacts": 8, "held_new": 0, "isolated": 2, "lost_drives": 4, "shipped": 72}
+TOTAL agent now {"solved": 22, "counted": 24, "by_kind": {"P1": "10/12", "P4": "12/12"}, "contacts": 12, "held_new": 4, "isolated": 4, "lost_drives": 1, "shipped": 72}
+BUILD now ['646e92a47+sim.patch(877e00a9af)'] before ['3d396d491+sim.patch(877e00a9af)']
+VERDICT {"pass": false, "better_than_rule": true, "no_new_contact_while_held": false, "contacts_ok": true, "rule": {"solved": {"now": 22.0, "other": 8, "band": 10.95, "is": "better"}, "contacts": {"now": 12, "other": 10, "band": 9.38, "is": "same"}, "isolated": {"now": 4, "other": 16, "band": 8.94, "is": "better"}, "lost_drives": {"now": 1, "other": 1, "band": 2.83, "is": "same"}}, "agent before": {"solved": {"now": 22.0, "other": 22, "band": 13.27, "is": "same"}, "contacts": {"now": 12, "other": 9, "band": 9.17, "is": "same"}, "isolated": {"now": 4, "other": 4, "band": 5.66, "is": "same"}, "lost_drives": {"now": 1, "other": 8, "band": 6.0, "is": "better"}}, "back up 10 cm": {"solved": {"now": 22.0, "other": 23, "band": 13.42, "is": "same"}, "contacts": {"now": 12, "other": 8, "band": 8.94, "is": "same"}, "isolated": {"now": 4, "other": 2, "band": 4.9, "is": "same"}, "lost_drives": {"now": 1, "other": 4, "band": 4.47, "is": "same"}}}
