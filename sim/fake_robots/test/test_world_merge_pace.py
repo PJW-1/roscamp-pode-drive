@@ -9,6 +9,7 @@ from fleet_core import coverage
 from fleet_core.common.commands import PaceCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map.geometry import point_segment_distance
+from fleet_core.manager import FleetManager
 
 ROBOTS = {"pode1": "P-2", "pode2": "P-3"}
 SEED = 2  # 대기 지점 앞 merge_zone_m 안에서 늦추는 일이 생기는 판
@@ -97,7 +98,8 @@ def test_slows_only_in_the_last_stretch_and_clear_of_the_cleaning_lines():
     """대기 지점(W는 Q1, O는 O_X) 앞 merge_zone_m 밖이나 청소 줄 위에서는 늦추지 않는다."""
     paced = 0
     for seed in (901, 902, 903):
-        w = ZoneWorld(layout="v7", seed=seed, robots={**ROBOTS, "pode3": "P-1"}, cleaners=("pode3",),
+        w = ZoneWorld(layout="v7", seed=seed, robots={**ROBOTS, "pode3": "P-1"},
+                      manager_factory=lambda *args: FleetManager(*args, cleaners=("pode3",)),
                       dock_s=26.0, rng_per_robot=True, overrides={"merge_slowdown": True})
         lines, p = coverage.make_plan(w.site, coverage.Params()).lines, w.params
         moved = p.nav_speed_mps * w.dt * 2  # 보고와 명령이 늦는 동안 움직인 거리
