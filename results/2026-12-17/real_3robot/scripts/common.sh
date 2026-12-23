@@ -59,9 +59,10 @@ camera_up() {  # 송출(로봇). 로봇에는 아무것도 깔지 않는다
 VPY=${VISION_PYTHON:-$HOME/vision_venv/bin/python3}   # 검출 노드를 돌릴 파이썬(vision.sh 기본과 같다)
 has_vision_msgs() { on "$1" '[ -d /opt/ros/jazzy/share/vision_msgs ] || [ -d ~/nav2fleet_ws/install/vision_msgs ]'; }
 vision_off() {  # 비전을 뺄 로봇: 모형을 본 기록(run.sh person)이 없거나, vision_msgs가 없는 로봇. 까닭은 stderr로
+  # PERSON_SKIP=1: 모형 확인을 건너뛰고 비전을 켠다(사용자 결정 12-23)
   local r out=
   for r in $ROBOTS; do
-    if ! grep -q 'person 보임' "$D/person/$r.txt" 2> /dev/null; then echo "$r: 모형을 본 기록이 없다 → 비전 뺌" >&2; out+=" $r"
+    if [ "${PERSON_SKIP:-}" != 1 ] && ! grep -q 'person 보임' "$D/person/$r.txt" 2> /dev/null; then echo "$r: 모형을 본 기록이 없다 → 비전 뺌" >&2; out+=" $r"
     elif ! has_vision_msgs "$r"; then echo "$r: vision_msgs가 없다(로봇에는 깔지 않는다) → 비전 뺌" >&2; out+=" $r"; fi
   done
   echo "${out# }"
