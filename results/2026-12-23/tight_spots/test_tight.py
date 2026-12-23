@@ -13,7 +13,7 @@ import judge4 as j  # noqa: E402
 def run(root, name, arm, faults, *, decisions=None, layout=1, gap=0.1, cost=None, build="abc+sim", bad=(), switches=None, held=None):
     d = root / name
     d.mkdir(parents=True)
-    rows = [{"id": f"{k}-1", "outcome": "solved" if s else "fail", "took_s": 10.0 if s else None, "why": "" if s else "isolated", "held_contacts": []} for k, s in faults]
+    rows = [{"id": f"{k}-1", "outcome": "solved" if s else "fail", "took_s": 10.0 if s else None, "why": "" if s else "isolated", "held_contacts": [], "robot": "pode1", "injected": 5.0, "cleared": 20.0} for k, s in faults]
     (d / "pick.json").write_text(json.dumps({"bad": list(bad), "truth_gap_s": gap, "left_in_place": [], "faults": rows, "notes": [], "short": [], "decisions": decisions or {}, "usage": {},
                                              "run_contacts": {}, "run_held": held or {}}), encoding="utf-8")
     (d / "meta.txt").write_text(f"{name} kind A layout {layout} arm {arm} gui false built {build} script s1 pick p1 start 2026\nend: x\n", encoding="utf-8")
@@ -33,8 +33,12 @@ def test_a_run_counts_only_when_its_arm_did_what_the_arm_is_for(tmp_path):
 
 
 def test_a_run_whose_switches_are_not_those_of_its_arm_is_not_counted(tmp_path):
-    assert "ran with" in j.load(run(tmp_path, "K1", "back", [("L", 0)], switches=("0", "false", "false")))["bad"][0]
-    assert "ran with" in j.load(run(tmp_path, "R1", "rule", [("L", 0)], switches=("0.10", "false", "false")))["bad"][0]
+    assert "ran with" in j.load(run(tmp_path, "K1", "back", [("L", 0)], switches=j.SWITCHES["rule"]))["bad"][0]
+    assert "ran with" in j.load(run(tmp_path, "R1", "rule", [("L", 0)], switches=j.SWITCHES["back"]))["bad"][0]
+    assert "ran with" in j.load(run(tmp_path, "C1", "choose", [("L", 0)], switches=j.SWITCHES["agent"]))["bad"][0]
+    for x, arm in j.MORE.items():
+        assert j.load(run(tmp_path, f"{x}2", arm, [("L", 1)], decisions={"rule": 1}))["bad"] == []
+    assert "asked something else" in j.load(run(tmp_path, "E3", "rl", [("L", 1)], decisions={"claude": 1}))["bad"][0]
 
 
 def test_one_number_counts_once(tmp_path):
@@ -48,7 +52,7 @@ def test_the_money_already_spent_sets_the_next_cap(tmp_path):
     yaml = tmp_path / "p.yaml"
     yaml.write_text("agent_call_cap: 20 # x\n", encoding="utf-8")
     run(tmp_path, "G1", "agent", [("L", 1)], cost=0.60)  # 0.60 + 시한 넘김 하나 0.05
-    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 17 " in yaml.read_text(encoding="utf-8")  # 0.85 / 0.05
+    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 14 " in yaml.read_text(encoding="utf-8")  # 0.85 / 0.06
     run(tmp_path, "G2", "agent", [("L", 1)], cost=0.60)
     assert j.cap(tmp_path, yaml) == 8 and "agent_call_cap: 0 " in yaml.read_text(encoding="utf-8")  # 네 번은 묻지 않는다
 
@@ -78,16 +82,53 @@ def test_an_arm_passes_only_with_all_three():
         assert list(j.passed({**good, **worse}, rule).values()).count(False) == 1
 
 
+def test_a_question_nobody_waited_for_is_still_paid(tmp_path):
+    d = run(tmp_path, "G1", "agent", [("L", 1)], cost=0.10)
+    before = j.paid(tmp_path)
+    with open(d / "fleet_record.jsonl", "a", encoding="utf-8") as f:
+        for code, said in (("AGENT_HANDOFF", "timeout: no answer from the advisor"), ("AGENT_DECISION", "rule rl_escape {} in 0.00 s, calls 0: timeout: no answer from the advisor"),
+                           ("AGENT_HANDOFF", "no_action: nothing helps")):
+            f.write(json.dumps({"out": "EventOut", "t": 2.0, "robot": "pode1", "level": "I", "code": code, "detail": said}) + "\n")
+    assert j.paid(tmp_path) == pytest.approx(before + 2 * j.MISSED_USD)
+
+
+@pytest.mark.parametrize(("did", "who"), [
+    ([], "지금 규칙"), ([("ACT", "rule back_up {'distance_m': 0.1}")], "먼저 한 후진"),
+    ([("ACT", "rule back_up {'distance_m': 0.1}"), ("DECISION", "llm rl_escape {} in 2 s"), ("ACT", "llm rl_escape {}"), ("SOLVED", "x")], "AI rl_escape"),
+    ([("ACT", "rule rl_escape {}")], "탈출 RL(관제가 바로 씀)"), ([("ACT", "llm drive {'steps': 'x'}"), ("HANDOFF", "timeout: x")], "지금 규칙(넘긴 뒤)")])
+def test_the_stage_that_ended_a_case(did, who):
+    assert j.stage([(1.0, *d) for d in did]) == who
+
+
+def test_the_story_keeps_to_the_robot_and_the_time_of_the_case(tmp_path, capsys):
+    d = run(tmp_path, "C1", "choose", [("L", 1)], decisions={"llm": 1})
+    with open(d / "fleet_record.jsonl", "a", encoding="utf-8") as f:
+        for t, robot, said in ((4.0, "pode1", "llm wait {}"), (6.0, "pode1", "llm drive {}"), (7.0, "pode2", "llm make_way {}")):
+            f.write(json.dumps({"out": "EventOut", "t": t, "robot": robot, "level": "I", "code": "AGENT_ACT", "detail": said}) + "\n")
+    r = j.load(d)
+    r["faults"][0].update(robot="pode1", injected=5.0, cleared=20.0)
+    j.story([r])
+    said = capsys.readouterr().out
+    assert "<- AI drive" in said and "make_way" not in said and "llm wait" not in said and "1.0 ACT llm drive" in said
+
+
 def test_runs_of_different_builds_are_not_compared(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(j, "totals", lambda runs: {"solved": 1, "counted": 4, "contacts": 0, "new_while_moving": []})
     run(tmp_path, "R1", "rule", [("L", 0)])
     run(tmp_path, "K1", "back", [("L", 0)])
     run(tmp_path, "K2", "back", [("L", 0)], bad=["rtf 0.8"])
-    assert j.four(tmp_path) == 0
+    screens = tmp_path / "screens"
+    run(screens, "S1", "back", [("L", 0)])
+    assert j.four(tmp_path, screens) == 0
     said = capsys.readouterr().out
     assert "지금 규칙: 유효한 판 1개" in said and "K2 무효: rtf 0.8" in said and "판정 10 cm 후진 불합격" in said
+    new = tmp_path / "three"
+    run(new, "E1", "rl", [("L", 0)])
+    assert j.three(new, screens, tmp_path) == 0 and "판정 탈출 RL만" in capsys.readouterr().out
+    run(new, "C1", "choose", [("L", 0)], build="other")
+    assert j.three(new, screens, tmp_path) == 1 and "견주지 않음" in capsys.readouterr().out
     run(tmp_path, "K3", "back", [("L", 0)], build="other")
-    assert j.four(tmp_path) == 1
+    assert j.four(tmp_path, screens) == 1
     said = capsys.readouterr().out
     assert "견주지 않음" in said and "판정" not in said and "견줌" not in said
 

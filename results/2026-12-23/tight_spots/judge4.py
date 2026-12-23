@@ -4,7 +4,8 @@ judge4.py --why <판 폴더>            무효인 까닭 한 줄(유효하면 �
 judge4.py --cap <판들의 뿌리> <yaml>  쓴 돈을 더해 다음 판의 요청 상한을 적는다. 다섯 번을 못 물으면 exit 8
 judge4.py --screen <판들의 뿌리>      자리 확인 판의 표
 judge4.py --ready <확인 판들의 뿌리> <plan.txt>   비교에 넣을 자리가 모두 확인을 통과했는가(아니면 exit 1)
-judge4.py --four <판들의 뿌리> [<확인 판들의 뿌리>]   네 칸의 표와 판정. 빌드나 도구가 다르면 견주지 않고 exit 1"""
+judge4.py --four <판들의 뿌리> <확인 판들의 뿌리>   네 칸의 표와 판정. 확인 판까지 빌드나 도구가 다르면 견주지 않고 exit 1
+judge4.py --three <셋째 비교 판들의 뿌리> <확인 판들의 뿌리> <네 칸 판들의 뿌리>   ../backup_then_ai: 탈출 RL만 · 10 cm 후진 뒤 AI가 고름을 네 칸의 기록과 견준다"""
 import json
 import math
 import re
@@ -16,18 +17,24 @@ HERE = Path(__file__).resolve().parent
 OLD = HERE.parents[1] / "2026-12-22"
 sys.path[:0] = [str(HERE.parent / "agent_arm"), str(HERE.parent / "plan_backup"), str(HERE.parent / "agent_gz_now"), str(OLD / "agent_gz"), str(OLD / "agent_pick")]
 from budget import MIN_CALLS, MISSED_USD, put_cap, spent  # noqa: E402
-from check_run import check  # noqa: E402
+from check_run import agent_events, check  # noqa: E402
 
-LIMIT_USD, CAP = 1.5, 20  # 상한은 요청 하나가 낼 수 있는 가장 큰 돈(MISSED_USD 0.05)으로 정하므로, 한 판이 다 물어도 LIMIT_USD를 넘지 않는다
+LIMIT_USD, CAP = 1.5, 20
+ASK_USD = 0.06  # 다음 판의 요청 하나에 잡는 돈: 답이 상한(1,024토큰)까지 차고 글이 7,900토큰이어도 안 넘는다. 지난 물음 101번에서 가장 비싼 것은 0.027이었다
 COUNTED = ("solved", "fail")
 SPOILED = ("partial", "remove_failed", "plan_stopped", "operator_gave_up")
 META = re.compile(r"^(\S+) kind \w layout (\d) arm (\w+) .*?built (\S+) script (\S+) pick (\S+) start")
 ARMS = {"R": "rule", "K": "back", "M": "moves", "G": "agent"}
+MORE = {"E": "rl", "C": "choose"}
+ASKS = ("agent", "choose")  # 모델에 묻는 칸
 # 칸마다 관제가 실제로 읽은 값(판 폴더의 fleet_params.yaml). 다르면 그 칸이 아니다
-SWITCHES = {"rule": ("0", "false", "false"), "back": ("0.10", "false", "false"), "moves": ("0", "true", "true"), "agent": ("0", "true", "false"), "hand": ("0", "true", "false")}
-SWITCH_KEYS = ("plan_fail_backup_m", "agent_recovery", "agent_by_rule")
-AI_VALUES = {"agent_timeout_s": "7.0", "agent_pose_fit": "0.18", "agent_rl_policy": '""', "agent_model": "claude-opus-5-5", "agent_effort": "low", "agent_fake": "false"}
-NAME = {"R": "지금 규칙", "K": "10 cm 후진", "M": "정해 둔 움직임", "G": "AI"}
+SWITCH_KEYS = ("plan_fail_backup_m", "agent_recovery", "agent_by_rule", "agent_back_first_m", "agent_rl_only", "agent_rl_policy")
+SWITCHES = {"rule": ("0", "false", "false", "0", "false", '""'), "back": ("0.10", "false", "false", "0", "false", '""'),
+            "moves": ("0", "true", "true", "0", "false", '""'), "agent": ("0", "true", "false", "0", "false", '""'),
+            "hand": ("0", "true", "false", "0", "false", '""'), "rl": ("0", "true", "false", "0", "true", "store_arena_escape_E1"),
+            "choose": ("0", "true", "false", "0.10", "false", "store_arena_escape_E1")}
+AI_VALUES = {"agent_timeout_s": "7.0", "agent_pose_fit": "0.18", "agent_model": "claude-opus-5-5", "agent_effort": "low", "agent_fake": "false"}
+NAME = {"R": "지금 규칙", "K": "10 cm 후진", "M": "정해 둔 움직임", "G": "AI", "E": "탈출 RL만", "C": "후진 뒤 AI가 고름"}
 
 
 def load(folder):
@@ -39,17 +46,17 @@ def load(folder):
     values = dict(re.findall(r"(?m)^(\w+): (\S+)", (folder / "fleet_params.yaml").read_text(encoding="utf-8")))
     got = tuple(values.get(k) for k in SWITCH_KEYS)
     bad += [f"arm {m[3]} ran with {dict(zip(SWITCH_KEYS, got, strict=True))}"] if got != SWITCHES.get(m[3]) else []
-    bad += [f"{k} is {values.get(k)}, not {v}" for k, v in AI_VALUES.items() if m[3] == "agent" and values.get(k) != v]
+    bad += [f"{k} is {values.get(k)}, not {v}" for k, v in AI_VALUES.items() if m[3] in ASKS and values.get(k) != v]
     if pick["truth_gap_s"] > 0.2:
         bad.append(f"truth gap {pick['truth_gap_s']} s")
     bad += [f"{r} was left where it failed" for r in pick["left_in_place"]]
     bad += [f"{f['id']} {f['recheck']} on the record, not {f['outcome']}" for f in pick["faults"] if f.get("recheck_differs")]
     bad += sorted({n["what"] for n in pick["notes"] if n["what"] in SPOILED}) + [f"{f['id']} cut after it was put in" for f in pick["faults"] if f.get("cut_after_injection")]
-    if m[3] == "agent":
+    if m[3] in ASKS:
         rc, why = check(folder)
         bad += [why] if rc == 7 else []
-    if m[3] == "moves" and set(pick["decisions"]) - {"rule"}:
-        bad.append(f"the moves arm asked something else: {pick['decisions']}")
+    if m[3] in ("moves", "rl") and set(pick["decisions"]) - {"rule"}:
+        bad.append(f"the {m[3]} arm asked something else: {pick['decisions']}")
     return {"name": folder.name, "layout": m[2], "arm": m[3], "same": (m[4], m[5], m[6]), "bad": bad, "pick": pick, "folder": folder,
             "faults": [f for f in pick["faults"] if f["outcome"] in COUNTED], "others": [f"{f['id']} {f['outcome']}" for f in pick["faults"] if f["outcome"] not in COUNTED] + pick["short"]}
 
@@ -62,9 +69,16 @@ def valid(root, letters):
     return list(good.values()), bad
 
 
+def paid(root):
+    """쓴 돈. budget.spent에, 관제가 먼저 기다리기를 그만둬 요금이 안 적힌 물음을 하나에 MISSED_USD로 더한다."""
+    late = sum("no answer from the advisor" in e[3] or "the answer came after" in e[3]
+               for f in root.glob("*/fleet_record.jsonl") for e in agent_events(f.parent) if e[2] in ("AGENT_DECISION", "AGENT_HANDOFF"))
+    return spent(root) + MISSED_USD * late
+
+
 def cap(root, yaml):
-    used = spent(root)
-    calls = min(CAP, int((LIMIT_USD - used) / MISSED_USD + 1e-9))
+    used = paid(root)
+    calls = min(CAP, int((LIMIT_USD - used) / ASK_USD + 1e-9))
     calls = calls if calls >= MIN_CALLS else 0
     put_cap(yaml, calls)
     print(f"spent {used:.3f} of {LIMIT_USD} USD, the next run may ask {calls} times")
@@ -122,6 +136,35 @@ def totals(runs):
             "not_counted": [f"{r['name']} {o}" for r in runs for o in r["others"]]}
 
 
+def steps(folder, f):
+    """이 막힘 동안 그 로봇의 [(막힌 뒤 s, 사건, 글)]: 무엇을 왜 골랐고 무엇을 했나."""
+    return [(round(t - f["injected"], 1), code[6:], said) for t, robot, code, said in agent_events(folder)
+            if robot == f.get("robot") and f["injected"] <= t <= f["cleared"] and code in ("AGENT_DECISION", "AGENT_ACT", "AGENT_SOLVED", "AGENT_HANDOFF")]
+
+
+def stage(did):
+    """마지막에 로봇을 맡고 있던 쪽: 지금 규칙 | 먼저 한 후진 | 탈출 RL(관제가 바로 씀) | AI <도구>."""
+    last = next((s for s in reversed(did) if s[1] in ("ACT", "HANDOFF")), None)
+    if last is None or last[1] == "HANDOFF":
+        return "지금 규칙(넘긴 뒤)" if last else "지금 규칙"
+    who, tool = last[2].split()[:2]
+    return {"back_up": "먼저 한 후진", "rl_escape": "탈출 RL(관제가 바로 씀)"}.get(tool, tool) if who == "rule" else f"AI {tool}"
+
+
+def story(runs):
+    """막힘마다 풀었거나 못 푼 단계와, 고른 것 · 까닭을 차례로 찍는다."""
+    ends = {}
+    for r in runs:
+        for f in r["faults"]:
+            did = steps(r["folder"], f)
+            key = (stage(did), f["outcome"])
+            ends[key] = ends.get(key, 0) + 1
+            print(f"  {r['name']} {f['id']} {f['outcome']} {f.get('took_s') or f.get('why')} s 접촉 {f.get('contacts') or '없음'} <- {key[0]}")
+            for t, code, said in did:
+                print(f"     {t:6.1f} {code} {said}")
+    print("  끝낸 단계", {f"{a} {b}": n for (a, b), n in sorted(ends.items())})
+
+
 def against(a, b):
     """a 칸과 b 칸: 푼 수(센 수를 b에 맞춤)와 판 전체 접촉의 (a, b, 폭, 말)."""
     out = {}
@@ -138,9 +181,10 @@ def passed(t, rule):
     return {"푼 수가 나음": a["solved"][3] == "나음", "움직인 동안 새 접촉 0": not t["new_while_moving"], "판 전체 접촉이 많지 않음": a["contacts"][3] != "나쁨"}
 
 
-def four(root, screen_root=None):
-    got, tools, short = {}, set(), []
-    for x in ARMS:
+def arms_of(root, arms, screen_root):
+    """칸마다의 셈을 찍고 (셈, 빌드 · 도구 묶음)을 돌려준다. 빌드 · 도구에는 확인 판의 것도 든다."""
+    got, tools, short = {}, {r["same"] for r in valid(screen_root, "SH")[0]}, []
+    for x, arm in arms.items():
         runs, bad = valid(root, x)
         for r in runs:
             print(r["name"], r["arm"], "배치", r["layout"], " ".join(f"{f['id']}={f['took_s'] if f['outcome'] == 'solved' else 'fail:' + f['why']}" for f in r["faults"]),
@@ -148,27 +192,42 @@ def four(root, screen_root=None):
         for r in bad:
             print(r["name"], "무효:", "; ".join(r["bad"]))
         tools |= {r["same"] for r in runs}
-        if len({r["name"][:2] for r in runs}) != 6 or len(runs) != 6 or any(r["arm"] != ARMS[x] for r in runs):
+        if len(runs) != 6 or any(r["arm"] != arm for r in runs):
             short.append(f"{NAME[x]}: 유효한 판 {len(runs)}개")
         got[x] = totals(runs)
     for x, t in got.items():
         print("합", NAME[x], json.dumps(t, ensure_ascii=False))
-    print(f"쓴 돈 {spent(root):.3f}달러")
-    if screen_root:
-        tools |= {r["same"] for r in valid(screen_root, "SH")[0]}
+    print(f"쓴 돈 {paid(root):.3f}달러")
     if short:
         print("모자람", json.dumps(short, ensure_ascii=False))
+    return got, tools
+
+
+def compare(got, tools, judged, pairs):
     if len(tools) != 1:
         print("견주지 않음: 빌드나 도구가 다르다", sorted(tools))
         return 1
-    for x in "KMG":
+    for x in judged:
         if got[x]["counted"] and got["R"]["counted"]:
             checks = passed(got[x], got["R"])
             print("판정", NAME[x], "합격" if all(checks.values()) else "불합격", json.dumps(checks, ensure_ascii=False))
-    for a, b in (("K", "R"), ("M", "R"), ("G", "R"), ("M", "K"), ("G", "K"), ("G", "M")):
+    for a, b in pairs:
         if got[a]["counted"] and got[b]["counted"]:
             print("견줌", NAME[a], "대", NAME[b], json.dumps(against(got[a], got[b]), ensure_ascii=False))
     return 0
+
+
+def four(root, screen_root):
+    return compare(*arms_of(root, ARMS, screen_root), "KMG", ("KR", "MR", "GR", "MK", "GK", "GM"))
+
+
+def three(root, screen_root, four_root):
+    old, tools = arms_of(four_root, ARMS, screen_root)
+    new, more = arms_of(root, MORE, screen_root)
+    for x, where in (("E", root), ("G", four_root), ("C", root)):
+        print("고른 것과 까닭:", NAME[x])
+        story(valid(where, x)[0])
+    return compare({**old, **new}, tools | more, "EC", ("ER", "CR", "CG", "CE", "GE", "CK", "CM"))
 
 
 def main():
@@ -186,7 +245,7 @@ def main():
         print("확인을 통과하지 못한 자리가 plan에 있다", sorted(missing)) if missing else None
         sys.exit(bool(missing))
     else:
-        sys.exit(four(root, Path(sys.argv[3]).expanduser() if len(sys.argv) > 3 else None))
+        sys.exit({"--four": four, "--three": three}[what](root, *(Path(a).expanduser() for a in sys.argv[3:])))
 
 
 if __name__ == "__main__":

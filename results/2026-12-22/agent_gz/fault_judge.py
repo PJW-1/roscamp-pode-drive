@@ -255,6 +255,8 @@ def live_check(folder):
     if arm_of(folder) not in NO_AGENT:  # 에이전트 칸: 에이전트의 곧은 이동은 충돌 검사를 켠 controller로(실물 AGENT_GUARD)
         want.update({("carrier", "guarded_controller_id"): "FollowPathGuarded",
                      ("carrier", "FollowPathGuarded.use_collision_detection"): "True"})
+    if arm_of(folder) in ("rl", "choose"):  # 에이전트의 RL 탈출을 켠 칸(results/2026-12-23/backup_then_ai)
+        want.update({("carrier", "escape_controller_id"): "FollowPathRLEscape", ("carrier", "FollowPathRLEscape.policy"): "store_arena_escape_E1"})
     bad, log, seen = [], None, set()
     for line in f.read_text(encoding="utf-8").splitlines():
         parts = line.split(maxsplit=3)
@@ -285,7 +287,7 @@ def agent_check(folder):
     # runner.py: 한 번 못 뜨면 끝까지 룰이다. 기록 파일과 판단 사건을 모두 본다
     broken = re.search(r"advisor could not start: (.*)", gzip_or_text(folder / "launch.log")) or re.search(r"((?:ModuleNotFound|Import)Error.*)", "\n".join(said))
     bad = [f"the agent did not start: {broken[1][:80]}"] if broken else []
-    if arm_of(folder) == "agent" and any(d.startswith("fake") for d in said):
+    if arm_of(folder) in ("agent", "choose") and any(d.startswith("fake") for d in said):
         bad.append("fake answers in the agent arm")  # 키를 못 읽으면 가짜 모델이 답한다: 에이전트 성능으로 세지 않는다
     return bad
 

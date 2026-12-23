@@ -1,5 +1,5 @@
 # 곧은 후진으로 안 풀리는 막힘(README.md 2절). 읽는 법은 ../../2026-12-22/agent_pick/cases.yaml과 같다: pose = [x m, y m, 방향 도], 상자 at = [x, y, 방향 도]
-# 자리는 find_spots.py가 씨앗 1부터 차례로 찾은 것 가운데 종류마다 처음 나온 것이고, 숫자 2가 붙은 것은 그다음 씨앗에서 처음 나온 예비다. 어느 칸의 결과도 보지 않고 정했다
+# 자리는 find_spots.py가 씨앗 1부터 차례로 찾은 것 가운데 종류마다 처음 나온 것이고, 숫자 2가 붙은 것은 그다음 씨앗에서 처음 나온 예비다. B(상자 사이)는 Z와 Z2가 둘 다 안 될 때만 쓴다. 어느 칸의 결과도 보지 않고 정했다
 # hand = way_out.py가 찾은 빠져나가는 움직임, 안 되면 위치 다시 잡기, 조금 더(hand 칸에서만 쓴다)
 cases:
   L:
@@ -27,6 +27,12 @@ cases:
     believed: [0.0, -0.015]
     objects: [{kind: box, name: pick_box, at: [1.262, 0.476, 47]}]
     hand: [[drive, {steps: "forward 0.10"}], [relocalize, {}], [drive, {steps: "forward 0.15"}]]
+  L2:
+    name: 뒤 왼쪽이 막힘(예비)
+    source: "find_spots.py left, 씨앗 20(예비는 씨앗 10부터)"
+    pose: [1.485, 0.689, 36]
+    objects: [{kind: box, name: pick_box, at: [1.263, 0.657, 36]}]
+    hand: [[drive, {steps: "back 0.03 left 10; back 0.03 left 10"}], [relocalize, {}], [drive, {steps: "back 0.05"}]]
   Z2:
     name: 지그재그로만 나감(예비)
     source: "find_spots.py zigzag, 씨앗 2"
@@ -40,3 +46,9 @@ cases:
     believed: [0.0, -0.015]
     objects: [{kind: box, name: pick_box, at: [1.270, 0.308, 5]}]
     hand: [[drive, {steps: "forward 0.10"}], [relocalize, {}], [drive, {steps: "forward 0.15"}]]
+  B:
+    name: 상자 둘 사이(Z와 Z2가 안 될 때만)
+    source: "find_spots.py between, 씨앗 13"
+    pose: [1.361, 0.689, 39]
+    objects: [{kind: box, name: pick_box, at: [1.249, 0.494, 19]}, {kind: box, name: pick_box2, at: [1.087, 0.636, 39]}]
+    hand: [[drive, {steps: "back 0.03 right 10; back 0.03 right 10; turn right 20; forward 0.10"}], [relocalize, {}], [drive, {steps: "forward 0.10"}]]

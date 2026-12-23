@@ -1,0 +1,58 @@
+diff --git a/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py b/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py
+index 243feb4..7a6a860 100644
+--- a/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py
++++ b/sim/fleet_gz_sim/fleet_gz_sim/launch_parts.py
+@@ -331,7 +331,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
+           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.REAL,
+           auto_mppi: bool = True, follow_wall: bool = False, aisle_first: bool = False,
+           rpp_center: bool = False, plan_keep_timed: bool = False, keepout_escape: bool = False,
+-          agent_guard: bool = False,
++          agent_guard: bool = False, agent_escape: bool = False,
+           fsm_extra: dict | None = None,
+           amcl_offset: tuple[float, float, float] | None = None,
+           sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "", nav_after: dict | None = None) -> list:
+@@ -383,6 +383,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
+                 "plan_keep_timed": "true" if plan_keep_timed else "false",
+                 "keepout_escape": "true" if keepout_escape else "false",
+                 "agent_guard": "true" if agent_guard else "false",
++                "agent_escape": "true" if agent_escape else "false",
+                 "use_composition": "true" if nav_composition else "false",
+                 "navigation_delay_s": str(float(navigation_delay_s)),
+                 "bt_after_plan_keep": "true" if bt_after_plan_keep else "false",
+@@ -412,6 +413,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
+         fsm_args.update(fsm_extra or {})
+         if agent_guard:  # 실물 real_pode.launch.py와 같게: Nav2 블록과 pode_fsm 값을 함께 켠다
+             fsm_args["guarded_controller_id"] = "FollowPathGuarded"
++        if agent_escape:  # 에이전트의 RL 탈출(rl_escape). 시뮬에서만 켠다
++            fsm_args["escape_controller_id"] = "FollowPathRLEscape"
+         include = IncludeLaunchDescription(
+             PythonLaunchDescriptionSource(str(share("pode_fsm") / "launch" /
+                                               "pode_fsm.launch.py")),
+diff --git a/sim/fleet_gz_sim/launch/gz.launch.py b/sim/fleet_gz_sim/launch/gz.launch.py
+index 3f72345..0dc98c5 100644
+--- a/sim/fleet_gz_sim/launch/gz.launch.py
++++ b/sim/fleet_gz_sim/launch/gz.launch.py
+@@ -57,6 +57,7 @@ ARGS = {
+     "plan_keep_timed": ("false", "true면 길 유지의 시간 조건을 켠다(실물 KEEP_TIMED). 운반 로봇만"),
+     "keepout_escape": ("false", "실물 KEEPOUT_ESCAPE. 운반 로봇만"),
+     "agent_guard": ("false", "실물 AGENT_GUARD(에이전트의 곧은 이동만 충돌 검사를 켠 controller로). 운반 로봇만"),
++    "agent_escape": ("false", "에이전트의 RL 탈출 controller(FollowPathRLEscape)를 더한다. 운반 로봇만"),
+     "rpp_center": ("false", "실물 RPP_CENTER. 운반 로봇만"),
+     "transport_nav_after": ("", "운반 로봇만 controller 블록을 더한 뒤 덮을 yaml(실물 NAV_PROGRESS_S · MPPI_REGEN · NAV_PLANNER,"
+                                 " results/2026-12-18/mppi_stuck/gz/nav_after.py가 만든다). 비면 없음"),
+@@ -448,6 +449,7 @@ def _start(context):
+     center = flag(value("rpp_center"), "rpp_center")
+     escape = flag(value("keepout_escape"), "keepout_escape")
+     guard = flag(value("agent_guard"), "agent_guard")
++    rl_escape = flag(value("agent_escape"), "agent_escape")
+     after_path = value("transport_nav_after").strip()
+     nav_after = yaml.safe_load(Path(after_path).read_text(encoding="utf-8")) if after_path else None
+     if after_path and not isinstance(nav_after, dict):
+@@ -516,6 +518,7 @@ def _start(context):
+                                       plan_keep_timed=timed and robot not in cleaner_names,
+                                       keepout_escape=escape and robot not in cleaner_names,
+                                       agent_guard=guard and robot not in cleaner_names,
++                                      agent_escape=rl_escape and robot not in cleaner_names,
+                                       amcl_offset=amcl_offsets.get(robot), sim_amcl=sim_amcl,
+                                       goal_controller="" if robot in plain_goal else goal_controller,
+                                       nav_after=None if robot in cleaner_names else nav_after)
