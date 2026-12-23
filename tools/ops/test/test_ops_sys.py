@@ -287,7 +287,7 @@ def test_fleet_last_choice(tmp_path):
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps({"pode": "real", "phody": "mock", "phony": "mock", "server": "10.0.0.5:11811"}))
     f = make(tmp_path)[0].read_state(ENV).fleet
-    assert f.last_choice == Choice(False, True, True, "10.0.0.5:11811")
+    assert f.last_choice == Choice(False, False, False, True, True, "10.0.0.5:11811")
 
 
 def test_fleet_no_saved_choice(tmp_path):

@@ -301,10 +301,10 @@ def test_history_record_has_no_env():
 
 
 def test_state_json_roundtrips():
-    s = st(last_choice=Choice(pode_mock=False, server=DS), work_state={"run_mode": "PAUSE"})
+    s = st(last_choice=Choice(pode1_mock=False, server=DS), work_state={"run_mode": "PAUSE"})
     rec = state_json(s)
     json.loads(json.dumps(rec))
     assert rec["bridge"]["health"] == "꺼짐"
     assert rec["db"]["health"] == "켜짐"
-    assert rec["fleet"]["last_choice"]["pode_mock"] is False
+    assert rec["fleet"]["last_choice"]["pode1_mock"] is False
     assert rec["ds"] == {"addr": DS, "ok": True}

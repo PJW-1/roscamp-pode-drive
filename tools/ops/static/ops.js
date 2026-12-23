@@ -82,7 +82,9 @@ function render(s) {
   setDetail(fleet, [
     ["다른 곳에서 실행", f.external.length ? f.external.join(", ") : null],
     ["마지막으로 고른 값", c ? "(실행 중인 값과 다를 수 있음)" : null],
-    ["Pode", c ? kind(c.pode_mock) : null],
+    ["Pode1", c ? kind(c.pode1_mock) : null],
+    ["Pode2", c ? kind(c.pode2_mock) : null],
+    ["Pode3", c ? kind(c.pode3_mock) : null],
     ["작업셀 팔(Phody)", c ? kind(c.phody_mock) : null],
     ["출고 팔(Phony)", c ? kind(c.phony_mock) : null],
     ["서버", c ? c.server : null],
