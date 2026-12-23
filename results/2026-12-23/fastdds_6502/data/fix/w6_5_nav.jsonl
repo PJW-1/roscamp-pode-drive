@@ -1,0 +1,27 @@
+{"t": 1798020420.371, "ev": "answered", "server": "follow_path", "goal_left": true}
+{"t": 1798020424.74, "ev": "answered", "server": "follow_path", "goal_left": false}
+{"t": 1798020424.742, "ev": "answered", "server": "backup", "goal_left": false}
+{"t": 1798020424.744, "ev": "answered", "server": "navigate_to_pose", "goal_left": false}
+{"t": 1798020426.131, "ev": "answered", "server": "follow_path", "goal_left": false}
+{"t": 1798020426.131, "ev": "answered", "server": "backup", "goal_left": false}
+{"t": 1798020426.132, "ev": "answered", "server": "navigate_to_pose", "goal_left": false}
+{"t": 1798020426.155, "ev": "saved"}
+{"t": 1798020428.618, "ev": "held", "server": "follow_path"}
+{"t": 1798020428.618, "ev": "held", "server": "backup"}
+{"t": 1798020428.619, "ev": "held", "server": "navigate_to_pose"}
+{"t": 1798020428.63, "ev": "cut"}
+{"t": 1798020431.137, "ev": "answered", "server": "follow_path", "goal_left": false}
+{"t": 1798020431.142, "ev": "answered", "server": "navigate_to_pose", "goal_left": false}
+{"t": 1798020431.144, "ev": "answered", "server": "backup", "goal_left": false}
+{"t": 1798020431.638, "ev": "status_lost"}
+{"t": 1798020431.646, "ev": "new_goal", "accepted": true}
+{"t": 1798020432.646, "ev": "link", "goal_left": true, "v": 0.0}
+{"t": 1798020438.119, "ev": "answered", "server": "follow_path", "goal_left": false}
+{"t": 1798020438.119, "ev": "answered", "server": "backup", "goal_left": false}
+{"t": 1798020438.119, "ev": "answered", "server": "navigate_to_pose", "goal_left": true}
+{"t": 1798020438.138, "ev": "new_goal_end"}
+{"t": 1798020439.622, "ev": "answered", "server": "follow_path", "goal_left": false}
+{"t": 1798020439.622, "ev": "answered", "server": "backup", "goal_left": false}
+{"t": 1798020439.623, "ev": "answered", "server": "navigate_to_pose", "goal_left": false}
+{"t": 1798020486.206, "ev": "answered", "server": "follow_path", "goal_left": true}
+{"t": 1798020486.211, "ev": "answered", "server": "follow_path", "goal_left": true}
