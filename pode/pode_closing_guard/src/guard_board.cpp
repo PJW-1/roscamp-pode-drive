@@ -17,7 +17,9 @@ constexpr int64_t kJoinNs = 10000000000;
 // 단, 풀렸다가 다시 걸린 자리가 앞 막기가 끝난 자리에서도, 이어진 막기를 시작한 자리에서도 이만큼 넘게
 // 떨어졌으면 두 막기 사이에 실제로 나아간 것이니 새 막기로 보고 상한을 처음부터 잰다(사용자 결정 12-23 (가)).
 // 막는 중의 움직임(비키기)은 앞 조건이, 비켰다가 처음 자리로 돌아오기는 뒤 조건이 진행에서 뺀다.
-// 거리는 진행 검사의 움직임 기준(required_movement_radius 0.05, pode_fsm nav_progress_m 0.05)과 같다
+// 거리는 진행 검사의 움직임 기준(required_movement_radius 0.05, pode_fsm nav_progress_m 0.05)과 같다.
+// 다시 걸린 때 자리를 모르면 나아갔다고 보지 않는다(이어 센다: 정체로 일찍 보는 쪽으로만 틀린다). shim은 막는 중
+// 표시를 계산 주기에서만 내고 그 전에 자리를 적으므로 실제로는 늘 자리가 있다
 constexpr double kMovedM = 0.05;
 }  // namespace
 
@@ -37,18 +39,13 @@ void GuardBoard::mark(const std::string & key, bool active, int64_t now_ns, doub
     bool fresh = !e.seen || now_ns - e.last_ns > kJoinNs || now_ns < e.last_ns;
     // 막는 중 표시가 끊기지 않고 이어지는 중인지(직전 표시가 막는 중이고 kActiveFreshS 안)
     const bool going_on = e.seen && e.active && now_ns - e.last_ns <= kActiveFreshNs;
-    if (!fresh && !going_on) {
-      e.recheck = true;
-    }
-    if (!fresh && e.recheck && placed) {
-      e.recheck = false;
+    if (!fresh && !going_on && placed) {
       fresh = e.anchored && e.ended && std::hypot(x - e.end_x, y - e.end_y) > kMovedM &&
         std::hypot(x - e.anchor_x, y - e.anchor_y) > kMovedM;
     }
     if (fresh) {
       e.since_ns = now_ns;
       e.anchored = false;
-      e.recheck = false;
     }
     if (!e.anchored && placed) {
       e.anchored = true;
