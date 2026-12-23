@@ -9,10 +9,10 @@
  "cmd_msgs": 4922,
  "odom_move_s": 128.7,
  "bag_s": 558.1,
- "stops": 6,
+ "stops": 5,
  "justified_stops": 0,
- "unjustified_stops": 6,
- "unjustified_stop_s": 4.0,
+ "unjustified_stops": 5,
+ "unjustified_stop_s": 3.7,
  "dodge_candidates": 1,
  "unjustified_dodges": 0,
  "peers_known": [
@@ -30,9 +30,11 @@
    "dur": 0.99,
    "n_hits": 7,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -59,
     -58
@@ -67,9 +69,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -43,
     -42,
@@ -107,9 +111,11 @@
    "dur": 1.2,
    "n_hits": 6,
    "stop": true,
+   "stop_s": 1.2,
    "dodge": false,
    "stand_overlap": 0.05,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -6,
     -5
@@ -143,10 +149,12 @@
    "t0": 266.39,
    "dur": 0.3,
    "n_hits": 1,
-   "stop": true,
+   "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.1,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     29,
     30
@@ -181,9 +189,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": true,
+   "stop_s": 0.3,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     31,
     32,
@@ -221,18 +231,18 @@
    "dur": 0.6,
    "n_hits": 2,
    "stop": true,
+   "stop_s": 0.6,
    "dodge": false,
    "stand_overlap": 0.11,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -25,
-    -24,
-    -22
+    -24
    ],
    "ranges": [
     0.118,
-    0.115,
-    0.103
+    0.115
    ],
    "v": -0.001,
    "w": 0.917,
@@ -244,16 +254,15 @@
     23.2
    ],
    "map_dist": 0.022,
-   "foot_dist": 0.038,
+   "foot_dist": 0.048,
    "max_gap": 0.103,
    "cause": "turn_in_place",
    "still": [
     0.498,
-    0.498,
-    0.502
+    0.498
    ],
-   "revealed": 0.33,
-   "old_view": "saw_past",
+   "revealed": 0.0,
+   "old_view": "no_return",
    "peer_in_cone": false
   },
   {
@@ -261,9 +270,11 @@
    "dur": 0.6,
    "n_hits": 3,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.6,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     16,
     17,
@@ -301,9 +312,11 @@
    "dur": 0.4,
    "n_hits": 2,
    "stop": true,
+   "stop_s": 0.4,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -29,
     -28
@@ -338,9 +351,11 @@
    "dur": 0.4,
    "n_hits": 2,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.39,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -56,
     -55
@@ -375,9 +390,11 @@
    "dur": 2.4,
    "n_hits": 20,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 2.4,
-   "justified": "robot pode1 d=0.27 brg=59 closer=0.09",
+   "justified": null,
+   "dodge_justified": "robot pode1 d=0.27 brg=59 closer=0.09",
    "bearings": [
     59,
     60
@@ -412,20 +429,20 @@
    "dur": 1.2,
    "n_hits": 10,
    "stop": true,
+   "stop_s": 1.2,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -46,
     -45,
-    -44,
-    -42
+    -44
    ],
    "ranges": [
     0.2,
     0.204,
-    0.217,
-    0.234
+    0.217
    ],
    "v": 0.125,
    "w": 0.013,
@@ -443,7 +460,6 @@
    "still": [
     0.98,
     1.007,
-    1.106,
     1.106
    ],
    "revealed": 1.0,

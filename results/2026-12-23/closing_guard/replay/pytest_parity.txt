@@ -1,14 +1,18 @@
-============================= test session starts ==============================
-platform linux -- Python 3.12.3, pytest-7.4.4, pluggy-1.4.0 -- /usr/bin/python3
 rootdir: /mnt/c/Users/pjw/ros2camp/wt/closing-guard-rp/results/2026-12-23/closing_guard/replay
-collecting ... collected 7 items
+collecting ... collected 13 items
 
-test_closing_parity.py::test_defaults_match_the_cpp_long_window_scene PASSED [ 14%]
-test_closing_parity.py::test_matches_the_recorded_decisions PASSED       [ 28%]
-test_closing_parity.py::test_static_ranges_cases_of_the_cpp_test PASSED  [ 42%]
-test_closing_parity.py::test_ray_table_equals_scan_to_rays_on_the_real_scan_shape PASSED [ 57%]
-test_closing_parity.py::test_timing_scans_at_10hz_with_control_at_20hz PASSED [ 71%]
-test_closing_parity.py::test_timing_a_scan_gap_leaves_the_reference_too_old PASSED [ 85%]
-test_closing_parity.py::test_static_ranges_ignores_nan_points_like_the_cpp_min PASSED [100%]
+test_closing_parity.py::test_defaults_match_the_cpp_long_window_scene PASSED [  7%]
+test_closing_parity.py::test_matches_the_recorded_decisions PASSED       [ 15%]
+test_closing_parity.py::test_static_ranges_cases_of_the_cpp_test PASSED  [ 23%]
+test_closing_parity.py::test_ray_table_equals_scan_to_rays_on_the_real_scan_shape PASSED [ 30%]
+test_closing_parity.py::test_timing_scans_at_10hz_with_control_at_20hz PASSED [ 38%]
+test_closing_parity.py::test_timing_a_scan_gap_leaves_the_reference_too_old PASSED [ 46%]
+test_closing_parity.py::test_static_ranges_ignores_nan_points_like_the_cpp_min PASSED [ 53%]
+test_closing_parity.py::test_path_filter_counts_only_points_ahead_inside_the_path PASSED [ 61%]
+test_replay_counting.py::test_forward_intervals_end_at_the_next_command_or_after_fresh PASSED [ 69%]
+test_replay_counting.py::test_stop_needs_a_hit_inside_a_forward_interval_and_counts_only_the_overlap PASSED [ 76%]
+test_replay_counting.py::test_dodge_candidate_uses_only_hits_inside_the_long_standing_overlap PASSED [ 84%]
+test_replay_counting.py::test_caught_rays_keep_only_runs_of_min_rays PASSED [ 92%]
+test_replay_counting.py::test_person_is_compared_in_the_map_frame_with_the_pose_at_each_stamp PASSED [100%]
 
-============================== 7 passed in 0.27s ===============================
+============================== 13 passed in 0.70s ==============================

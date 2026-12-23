@@ -12,7 +12,7 @@
  "stops": 23,
  "justified_stops": 0,
  "unjustified_stops": 23,
- "unjustified_stop_s": 29.9,
+ "unjustified_stop_s": 28.75,
  "dodge_candidates": 2,
  "unjustified_dodges": 0,
  "peers_known": [
@@ -31,9 +31,11 @@
    "dur": 1.61,
    "n_hits": 10,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 1.61,
-   "justified": "robot pode2 d=0.30 brg=41 closer=0.09",
+   "justified": null,
+   "dodge_justified": "robot pode2 d=0.30 brg=41 closer=0.09",
    "bearings": [
     36,
     37
@@ -68,9 +70,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.22,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     30,
     31
@@ -105,22 +109,22 @@
    "dur": 1.61,
    "n_hits": 10,
    "stop": true,
+   "stop_s": 1.48,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     44,
     45,
     46,
-    47,
-    49
+    47
    ],
    "ranges": [
     0.099,
     0.096,
     0.094,
-    0.095,
-    0.093
+    0.095
    ],
    "v": 0.122,
    "w": 0.038,
@@ -131,12 +135,11 @@
     0.839,
     159.2
    ],
-   "map_dist": 0.15,
+   "map_dist": 0.16,
    "foot_dist": 0.014,
    "max_gap": 0.106,
    "cause": "other",
    "still": [
-    1.91,
     1.91,
     1.91,
     1.91,
@@ -151,9 +154,11 @@
    "dur": 1.6,
    "n_hits": 12,
    "stop": true,
+   "stop_s": 1.6,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -42,
     -41,
@@ -197,16 +202,16 @@
    "dur": 3.7,
    "n_hits": 32,
    "stop": true,
+   "stop_s": 3.7,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
-    37,
     39,
     40
    ],
    "ranges": [
-    0.224,
     0.211,
     0.197
    ],
@@ -224,7 +229,6 @@
    "max_gap": 0.106,
    "cause": "turn_in_place",
    "still": [
-    1.961,
     0.971,
     0.939
    ],
@@ -237,9 +241,11 @@
    "dur": 5.19,
    "n_hits": 42,
    "stop": true,
+   "stop_s": 5.19,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -32,
     -31,
@@ -283,9 +289,11 @@
    "dur": 1.0,
    "n_hits": 5,
    "stop": true,
+   "stop_s": 1.0,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -27,
     -26,
@@ -329,9 +337,11 @@
    "dur": 0.5,
    "n_hits": 3,
    "stop": true,
+   "stop_s": 0.5,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -35,
     -34,
@@ -369,9 +379,11 @@
    "dur": 0.5,
    "n_hits": 2,
    "stop": true,
+   "stop_s": 0.5,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -53,
     -52,
@@ -409,9 +421,11 @@
    "dur": 2.3,
    "n_hits": 21,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 2.3,
-   "justified": "robot pode1 d=0.29 brg=-6 closer=0.07",
+   "justified": null,
+   "dodge_justified": "robot pode1 d=0.29 brg=-6 closer=0.07",
    "bearings": [
     -4,
     -3,
@@ -431,7 +445,7 @@
    "peer": [
     "pode1",
     0.255,
-    -33.4
+    -30.7
    ],
    "map_dist": 0.237,
    "foot_dist": 0.175,
@@ -452,9 +466,11 @@
    "dur": 1.09,
    "n_hits": 6,
    "stop": true,
+   "stop_s": 1.09,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     44,
     45,
@@ -492,9 +508,11 @@
    "dur": 0.4,
    "n_hits": 2,
    "stop": true,
+   "stop_s": 0.4,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     48,
     49,
@@ -541,9 +559,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": true,
+   "stop_s": 0.3,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     51,
     52
@@ -578,9 +598,11 @@
    "dur": 1.3,
    "n_hits": 11,
    "stop": true,
+   "stop_s": 1.3,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     50,
     51,
@@ -636,9 +658,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.3,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     4,
     5
@@ -673,9 +697,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.3,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -1,
     0
@@ -710,9 +736,11 @@
    "dur": 0.8,
    "n_hits": 4,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.8,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -8,
     -7
@@ -747,9 +775,11 @@
    "dur": 0.6,
    "n_hits": 3,
    "stop": true,
+   "stop_s": 0.6,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -44,
     -43,
@@ -793,9 +823,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": true,
+   "stop_s": 0.3,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -42,
     -41
@@ -830,9 +862,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": true,
+   "stop_s": 0.3,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -47,
     -46
@@ -867,9 +901,11 @@
    "dur": 2.7,
    "n_hits": 23,
    "stop": true,
+   "stop_s": 2.7,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     43,
     44,
@@ -910,9 +946,11 @@
    "dur": 1.1,
    "n_hits": 9,
    "stop": true,
+   "stop_s": 1.1,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -27,
     -26,
@@ -953,20 +991,20 @@
    "dur": 2.7,
    "n_hits": 25,
    "stop": true,
+   "stop_s": 2.7,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     24,
     25,
-    27,
     29,
     30
    ],
    "ranges": [
     0.253,
     0.24,
-    0.224,
     0.207,
     0.197
    ],
@@ -986,7 +1024,6 @@
    "still": [
     1.885,
     1.886,
-    1.888,
     1.891,
     1.891
    ],
@@ -999,9 +1036,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": true,
+   "stop_s": 0.3,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -25,
     -24,
@@ -1039,20 +1078,20 @@
    "dur": 1.5,
    "n_hits": 11,
    "stop": true,
+   "stop_s": 0.85,
    "dodge": false,
    "stand_overlap": 0.5,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -29,
     -28,
-    -27,
-    -24
+    -27
    ],
    "ranges": [
     0.21,
     0.22,
-    0.225,
-    0.248
+    0.225
    ],
    "v": 0.123,
    "w": -0.013,
@@ -1070,8 +1109,7 @@
    "still": [
     1.886,
     1.886,
-    1.886,
-    1.876
+    1.886
    ],
    "revealed": 1.0,
    "old_view": "no_return",
@@ -1082,9 +1120,11 @@
    "dur": 1.6,
    "n_hits": 9,
    "stop": true,
+   "stop_s": 1.6,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -26,
     -25,
@@ -1122,9 +1162,11 @@
    "dur": 0.41,
    "n_hits": 2,
    "stop": true,
+   "stop_s": 0.41,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -55,
     -54,
@@ -1162,21 +1204,17 @@
    "dur": 0.9,
    "n_hits": 7,
    "stop": true,
+   "stop_s": 0.53,
    "dodge": false,
    "stand_overlap": 0.45,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
-    52,
-    54,
-    56,
     58,
     59,
     60
    ],
    "ranges": [
-    0.249,
-    0.233,
-    0.195,
     0.182,
     0.171,
     0.167
@@ -1195,9 +1233,6 @@
    "max_gap": 0.104,
    "cause": "turn_in_place",
    "still": [
-    0.781,
-    0.781,
-    0.781,
     0.584,
     0.584,
     0.584
@@ -1211,9 +1246,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": true,
+   "stop_s": 0.3,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -40,
     -39,

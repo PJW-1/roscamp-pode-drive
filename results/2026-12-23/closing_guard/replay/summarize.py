@@ -60,7 +60,7 @@ def main():
     pic = Counter(e["cause"] for _, e in ev_bad if e["peer_in_cone"])
     secs = Counter()
     for _, e in ev_bad:
-        secs[e["cause"]] += e["dur"]
+        secs[e["cause"]] += e["stop_s"]
     L.append("## 괜히 멈춤의 까닭 (기록만)\n")
     L.append("| 까닭 | 수 | 시간 s | 그 가운데 revealed ≥ 0.5 | 그 가운데 다른 로봇이 정면 0.45 m 안(가까워지지 않음) |")
     L.append("|---|---|---|---|---|")
@@ -83,19 +83,19 @@ def main():
         st = Counter(e["state"] for e in ys)
         L.append(f"- 그때 FSM 상태: {dict(st)}")
         md = sorted(e["map_dist"] for e in ys if e["map_dist"] is not None)
-        L.append(f"- 걸린 첫 레이 점에서 지도 점유 칸까지 가운데값 {md[len(md) // 2]:.3f} m, 0.05 m 안 {sum(1 for x in md if x <= 0.05)}"
+        L.append(f"- 첫 걸림의 걸린 레이 점 가운데 지도 점유 칸에 가장 가까운 것의 거리(map_dist) 가운데값 {md[len(md) // 2]:.3f} m, 0.05 m 안 {sum(1 for x in md if x <= 0.05)}"
                  f"/{len(md)}")
         sp = sorted(abs(e["v"]) for e in ys)
         L.append(f"- 그때 로봇 |v| 가운데값 {sp[len(sp) // 2]:.3f} m/s, |w| > 0.3 {sum(1 for e in ys if abs(e['w']) > 0.3)}번")
         L.append("")
     # 사건 목록
     L.append("## 괜히 멈춤 사건 목록\n")
-    L.append("t0 = bag 첫 메시지부터 s(로봇 bag 수신 시각), 방향 · 거리 = 덩이 첫 걸림의 걸린 레이(base 기준 도, 라이다에서 m), "
+    L.append("t0 = bag 첫 메시지부터 s(로봇 bag 수신 시각), 멈춘 시간 = 덩이와 전진 명령 구간의 겹침, 방향 · 거리 = 덩이 첫 걸림의 걸린 레이(나란히 2개 이상인 줄)(base 기준 도, 라이다에서 m), "
              "v · w = odom, 가장 가까운 로봇 = (이름, 내 라이다에서 m, 정면 기준 도)\n")
-    L.append("| bag | t0 | 길이 s | 로봇 v | w | cmd v | 상태 | 걸린 방향(도) | 거리(m) | 가장 가까운 로봇 | 까닭 | revealed | old_view | 지도 m |")
+    L.append("| bag | t0 | 멈춘 시간 s | 로봇 v | w | cmd v | 상태 | 걸린 방향(도) | 거리(m) | 가장 가까운 로봇 | 까닭 | revealed | old_view | 지도 m |")
     L.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for r, e in ev_bad:
-        L.append(f"| {r['run']} {r['robot']} | {e['t0']} | {e['dur']} | {e['v']} | {e['w']} | {e['cmd_v']} | {e['state']} | "
+        L.append(f"| {r['run']} {r['robot']} | {e['t0']} | {e['stop_s']} | {e['v']} | {e['w']} | {e['cmd_v']} | {e['state']} | "
                  f"{short(e['bearings'])} | {short(e['ranges'])} | {e['peer']} | {e['cause']} | {e['revealed']} | "
                  f"{e['old_view']} | {e['map_dist']} |")
     L.append("")
@@ -103,7 +103,7 @@ def main():
     for r in rows:
         for e in r["events"]:
             if e["stop"] and e["justified"]:
-                L.append(f"- {r['run']} {r['robot']} t0 {e['t0']} 길이 {e['dur']} s: {e['justified']}")
+                L.append(f"- {r['run']} {r['robot']} t0 {e['t0']} 멈춘 시간 {e['stop_s']} s: {e['justified']}")
     L.append("")
     L.append("## 비키기 후보 (선 채 1.0 s 넘게 걸림)\n")
     L.append("| bag | t0 | 길이 s | 선 채 겹침 s | 정당함 | 멈춤으로도 셈 | 상태 | 걸린 방향 | 거리 | 가장 가까운 로봇 | 까닭 |")
@@ -112,7 +112,7 @@ def main():
         for e in r["events"]:
             if e["dodge"]:
                 L.append(f"| {r['run']} {r['robot']} | {e['t0']} | {e['dur']} | {e['stand_overlap']} | "
-                         f"{e['justified'] or '괜히'} | {'예' if e['stop'] else '아니오'} | {e['state']} | "
+                         f"{e['dodge_justified'] or '괜히'} | {'예' if e['stop'] else '아니오'} | {e['state']} | "
                          f"{short(e['bearings'])} | {short(e['ranges'])} | {e['peer']} | {e['cause']} |")
     L.append("")
     L.append("## 자기 몸 점 (기록만, 비키기 설계용)\n")

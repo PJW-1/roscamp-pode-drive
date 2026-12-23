@@ -1,3 +1,3 @@
-# 1223_c2_pode2: scans 2118 (tf miss 38), hits 0, episodes 0, forward 0.0 s of 213.6 s (cmd_vel msgs 0, odom moving 0 s)
+# 1223_c2_pode2: scans 2118 (tf miss 38), hits 0, episodes 0, forward 0 s of 213.6 s (cmd_vel msgs 0, odom moving 0 s)
 stops 0 (justified 0, unjustified 0, 0 s), dodge candidates 0 (unjustified 0), peers ['pode1', 'pode3'], persons False, map fit 0.997
-t0	dur	hits	stop	dodge	stand	justified	cause	bearings	ranges	v	w	cmd_v	state	peer	map_d	foot_d	max_gap	revealed	old_view	peer_in_cone	still
+t0	dur	hits	stop	stop_s	dodge	stand	justified	dodge_justified	cause	bearings	ranges	v	w	cmd_v	state	peer	map_d	foot_d	max_gap	revealed	old_view	peer_in_cone	still

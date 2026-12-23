@@ -31,18 +31,18 @@
    "dur": 1.2,
    "n_hits": 6,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": true,
    "stand_overlap": 1.2,
-   "justified": "robot pode1 d=0.24 brg=47 closer=0.07",
+   "justified": null,
+   "dodge_justified": "robot pode1 d=0.24 brg=47 closer=0.07",
    "bearings": [
     39,
-    40,
-    42
+    40
    ],
    "ranges": [
     0.126,
-    0.123,
-    0.119
+    0.123
    ],
    "v": 0.002,
    "w": 0.164,
@@ -51,14 +51,13 @@
    "peer": [
     "pode1",
     0.243,
-    46.5
+    47.3
    ],
    "map_dist": 0.11,
-   "foot_dist": 0.039,
+   "foot_dist": 0.044,
    "max_gap": 0.107,
    "cause": "other",
    "still": [
-    0.416,
     0.416,
     0.416
    ],
@@ -71,9 +70,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.3,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -37,
     -36
@@ -108,9 +109,11 @@
    "dur": 0.5,
    "n_hits": 3,
    "stop": true,
+   "stop_s": 0.5,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -13,
     -12,
@@ -148,9 +151,11 @@
    "dur": 0.4,
    "n_hits": 2,
    "stop": true,
+   "stop_s": 0.4,
    "dodge": false,
    "stand_overlap": 0.0,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -15,
     -14
@@ -185,9 +190,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": true,
+   "stop_s": 0.3,
    "dodge": false,
    "stand_overlap": 0.03,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     31,
     32
@@ -222,9 +229,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.3,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -3,
     -2
@@ -259,9 +268,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.3,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     -20,
     -19
@@ -296,9 +307,11 @@
    "dur": 0.3,
    "n_hits": 1,
    "stop": false,
+   "stop_s": 0.0,
    "dodge": false,
    "stand_overlap": 0.3,
    "justified": null,
+   "dodge_justified": null,
    "bearings": [
     25,
     26
