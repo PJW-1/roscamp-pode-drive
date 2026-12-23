@@ -65,3 +65,7 @@
 ## 에이전트 여섯 판(12-23 11:05 ~ 11:31): A1에서 멈춤
 
 GA1 · GA1b · GA1c 모두 고장이 빠져 세지 않는다. 기억은 빈 채로 되돌렸다. 표와 까닭은 `../../2026-12-22/agent_gz/README.md` 7.8절, `compare.py`가 찍은 글은 `agent_runs_uncounted.txt`. 다음 방법은 사용자가 정한다.
+
+## 다시 도는 비교 판(12-23 오후)
+
+`AGENT_ENV_DIR=~/.config/pode_agent turns.sh [판 이름 ...]`으로 돈다(`arm.sh`를 부르고, 메모리 부족에 대비한다). 기준과 경과는 `../../2026-12-22/agent_gz/README.md` 8절.

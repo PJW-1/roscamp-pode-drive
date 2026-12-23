@@ -184,3 +184,26 @@ def test_the_run_waits_only_for_a_fault_that_was_put_in(tmp_path, whats, open_):
     (tmp_path / "faults.jsonl").write_text("".join(json.dumps({"t": 1.0, "what": w, "fault": "P4-1"}) + "\n" for w in whats))
     line = next(x for x in (GZ / "run.sh").read_text(encoding="utf-8").splitlines() if x.startswith("fault_open()"))
     assert (subprocess.run(["bash", "-c", line + "; fault_open"], cwd=tmp_path).returncode == 0) is open_
+
+
+@needs_bash
+@pytest.mark.parametrize("ended", [False, True])
+def test_what_a_dead_shell_left_running_is_stopped(tmp_path, ended):
+    def left(name):
+        return subprocess.Popen(["bash", "-c", f"trap '' INT; exec -a {name} sleep 60"], start_new_session=True)
+    mine, other = left("agent_gz/gz"), left("someone_else")
+    (tmp_path / "RA1").mkdir()
+    (tmp_path / "RA1/meta.txt").write_text("RA1 kind A\n" + ("end: finished\n" if ended else ""))
+    (tmp_path / "RA1/pids.txt").write_text(f"launch 999999 bag {mine.pid} gate {other.pid}\nmonitor  inject  vision\n")
+    shell = subprocess.Popen(["sleep", "1"])
+    guard = subprocess.Popen(["bash", str(HERE / "guard.sh"), str(shell.pid)], env={**os.environ, "GZ_OUT": str(tmp_path)})
+    try:
+        assert mine.poll() is None  # 셸이 살아 있는 동안에는 건드리지 않는다
+        shell.wait(5)
+        if not ended:
+            mine.wait(10)
+        guard.wait(15)
+        assert (mine.poll() is None) is ended and other.poll() is None  # 남의 프로그램은 PID가 적혀 있어도 멈추지 않는다
+    finally:
+        for p in (mine, other):
+            p.kill()
