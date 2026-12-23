@@ -3,6 +3,7 @@
 // 판정은 pode_rl_controller의 ClosingGuard를 옮긴 것(closing_guard.hpp), 비키기 계획은 dodge.hpp
 #pragma once
 
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -25,6 +26,13 @@
 
 namespace pode_closing_guard
 {
+
+// 비키기 조각 시간 상한(초)의 크기 한도. 아주 낮은 속도 제한에서도 rclcpp::Time에 더할 수 있게 자른다
+constexpr double kMaxDeadlineS = 1.0e6;
+// s를 [-kMaxDeadlineS, kMaxDeadlineS]로 자른다(nan은 kMaxDeadlineS)
+double bounded_deadline_s(double s);
+// 속도 비율 f가 ref보다 내려갔는지. 상대로 견주어 아주 작은 비율 사이의 하락도 본다
+bool scale_dropped(double f, double ref);
 
 class ClosingGuardShim : public nav2_core::Controller
 {
@@ -78,6 +86,8 @@ protected:
   bool stepDodge(const rclcpp::Time & now, const Pose2 & here, Twist2 & cmd);
   void startDodge(const rclcpp::Time & now, const Pose2 & here, const DodgePlan & plan);
   void abortDodge(const rclcpp::Time & now, const std::string & why);
+  // 지금 조각의 시간 상한을 add_s만큼 늘린다(합은 kMaxDeadlineS 안으로)
+  void pushDeadline(const rclcpp::Time & now, double add_s);
   void endEpisode(const rclcpp::Time & now, const std::string & why);
   // cycle: 계산 주기에서 부를 때 참. 알림(announce_)은 계산 주기에서만 낸다
   void publishState(const rclcpp::Time & now, bool cycle = false);
@@ -159,6 +169,9 @@ protected:
   // 참이면 다음 계산 주기에 지금 상태를 한 번 낸다(activate · reset 뒤). 막기가 안 걸린 goal도 글이 남고, 그 goal에
   // 안 쓰인 감싸개(reset만 받음)는 글을 내지 않는다
   bool announce_{true};
+  // 마지막 계산 주기의 로봇 자리(막기 상태판이 풀렸다 다시 걸린 사이에 나아갔는지 잰다)
+  double here_x_{std::numeric_limits<double>::quiet_NaN()};
+  double here_y_{std::numeric_limits<double>::quiet_NaN()};
   int stops_{0}, dodges_total_{0}, no_room_{0}, aborts_{0};
   long blocked_cycles_{0};
   int sum_stops_{0}, sum_dodges_{0}, sum_no_room_{0}, sum_aborts_{0};

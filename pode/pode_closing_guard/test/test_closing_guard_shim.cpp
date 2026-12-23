@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <random>
 #include <string>
@@ -804,6 +805,103 @@ TEST_F(ShimTest, ProgressCheckerJoinsWithinTenSecondsOfTheLastMark)
   }
   EXPECT_FALSE(last);
   board.clear(key);
+}
+
+// 두 막기 사이에 로봇이 이어진 막기를 시작한 자리에서 5 cm 넘게 옮겨 갔으면 새 막기로 보고 상한을 처음부터 잰다.
+// 막는 중의 움직임(비키기)이나, 비켰다가 처음 자리로 돌아온 것은 진행으로 치지 않는다
+TEST_F(ShimTest, ProgressCheckerStartsANewCapAfterTheRobotReallyMoved)
+{
+  node_->declare_parameter(
+    "progress_checker.closing_guard_inner_progress_checker", std::string("fake::Checker"));
+  node_->declare_parameter("progress_checker.closing_guard_excuse_s", 10.0);
+  TestChecker c;
+  c.initialize(node_, "progress_checker");
+  auto & board = pode_closing_guard::GuardBoard::instance();
+  const std::string key = node_->get_fully_qualified_name();
+  geometry_msgs::msg::PoseStamped pose;
+  const auto at = [&](double t) {
+      t_ = t;
+      setTime();
+      return static_cast<int64_t>(t * 1e9);
+    };
+  // Codex 사례: 8 s 막힘, 8 s 동안 0.5 m 달림, 다시 막힘. 두 번째 막기 4 s(이어 세면 20 s)에도 봐준다
+  for (double t = 900.0; t <= 908.0 + 1e-9; t += 0.05) {
+    board.mark(key, true, at(t), 0.0, 0.0);
+  }
+  for (double t = 908.05; t <= 916.0 + 1e-9; t += 0.05) {
+    board.mark(key, false, at(t), 0.5 * (t - 908.0) / 8.0, 0.0);
+  }
+  for (double t = 916.05; t <= 920.0 + 1e-9; t += 0.05) {
+    board.mark(key, true, at(t), 0.5, 0.0);
+  }
+  EXPECT_TRUE(c.check(pose));
+  EXPECT_EQ(c.cappedCount(), 0);
+  board.clear(key);
+  // 막는 중에 뒤로 15 cm 비키고, 풀린 뒤 처음 자리 1 cm 앞까지 돌아와 다시 막힘: 이어 센다(6 s + 5 s > 10 s)
+  for (double t = 1000.0; t <= 1006.0 + 1e-9; t += 0.05) {
+    board.mark(key, true, at(t), -0.15 * std::min(1.0, (t - 1000.0) / 3.0), 0.0);
+  }
+  for (double t = 1006.05; t <= 1008.0 + 1e-9; t += 0.05) {
+    board.mark(key, false, at(t), -0.15 + 0.16 * (t - 1006.0) / 2.0, 0.0);
+  }
+  for (double t = 1008.05; t <= 1011.0 + 1e-9; t += 0.05) {
+    board.mark(key, true, at(t), 0.01, 0.0);
+  }
+  EXPECT_FALSE(c.check(pose));
+  EXPECT_EQ(c.cappedCount(), 1);
+  board.clear(key);
+  // 4 cm만 옮겨 다시 막힘: 이어 센다
+  for (double t = 1100.0; t <= 1106.0 + 1e-9; t += 0.05) {
+    board.mark(key, true, at(t), 0.0, 0.0);
+  }
+  board.mark(key, false, at(1106.5), 0.04, 0.0);
+  for (double t = 1107.0; t <= 1112.0 + 1e-9; t += 0.05) {
+    board.mark(key, true, at(t), 0.04, 0.0);
+  }
+  EXPECT_FALSE(c.check(pose));
+  board.clear(key);
+}
+
+// 1e-12 m/s 같은 제한에서도 조각의 시간 상한이 rclcpp 시각에 더할 수 있는 값이라 비키기가 예외 없이 이어진다
+TEST_F(ShimTest, DodgeSurvivesAVanishingSpeedLimit)
+{
+  auto shim = make("dodge");
+  shim->setSpeedLimit(1e-12, false);
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  ASSERT_NO_THROW(
+    drive(*shim, sc, 600, [&](const Trace & run) {return run.phase.back() == Phase::kDodge;}));
+  ASSERT_EQ(shim->phase(), Phase::kDodge);
+  // 제한이 더 내려가도(1e-12 -> 1e-15) 상한을 다시 잡다가 넘치지 않는다
+  shim->setSpeedLimit(1e-15, false);
+  Trace r;
+  ASSERT_NO_THROW(r = drive(*shim, sc, 10));
+  EXPECT_EQ(shim->phase(), Phase::kDodge);
+  EXPECT_LE(dodgeSpeedMax(r), 1e-15 + 1e-18);
+}
+
+TEST(DeadlineMath, BoundsTheSecondsSoTheyFitAnRclcppTime)
+{
+  using pode_closing_guard::bounded_deadline_s;
+  using pode_closing_guard::kMaxDeadlineS;
+  EXPECT_DOUBLE_EQ(bounded_deadline_s(3.5), 3.5);
+  EXPECT_DOUBLE_EQ(bounded_deadline_s(-2.0), -2.0);
+  EXPECT_DOUBLE_EQ(bounded_deadline_s(3e11), kMaxDeadlineS);
+  EXPECT_DOUBLE_EQ(bounded_deadline_s(std::numeric_limits<double>::infinity()), kMaxDeadlineS);
+  EXPECT_DOUBLE_EQ(bounded_deadline_s(std::numeric_limits<double>::quiet_NaN()), kMaxDeadlineS);
+  EXPECT_DOUBLE_EQ(bounded_deadline_s(-std::numeric_limits<double>::infinity()), -kMaxDeadlineS);
+  EXPECT_NO_THROW(rclcpp::Time(1798000000, 0, RCL_ROS_TIME) + rclcpp::Duration::from_seconds(kMaxDeadlineS));
+}
+
+TEST(DeadlineMath, SeesADropBetweenTinyScales)
+{
+  using pode_closing_guard::scale_dropped;
+  EXPECT_TRUE(scale_dropped(1e-12, 1e-9));
+  EXPECT_TRUE(scale_dropped(0.4, 0.5));
+  EXPECT_FALSE(scale_dropped(0.5, 0.5));
+  EXPECT_FALSE(scale_dropped(1e-9, 1e-9));
+  EXPECT_FALSE(scale_dropped(0.6, 0.5));
+  // 셈 오차만큼의 차이는 하락으로 보지 않는다
+  EXPECT_FALSE(scale_dropped(0.5 * (1.0 - 1e-12), 0.5));
 }
 
 // 아주 낮은 속도 제한도 비키는 속도에 그대로 걸린다

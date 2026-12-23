@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <string>
@@ -15,8 +16,11 @@ class GuardBoard
 public:
   static GuardBoard & instance();
 
-  // 이번 주기에 막기 · 비키기 · 기다림 중인지 적는다
-  void mark(const std::string & key, bool active, int64_t now_ns);
+  // 이번 주기에 막기 · 비키기 · 기다림 중인지 적는다. x, y는 그때 로봇 자리(모르면 nan)
+  void mark(
+    const std::string & key, bool active, int64_t now_ns,
+    double x = std::numeric_limits<double>::quiet_NaN(),
+    double y = std::numeric_limits<double>::quiet_NaN());
   // 막기가 지금이거나 grace_s 안에 있었고, 이어진 막기가 cap_s를 넘지 않았으면 참. capped는 상한을 넘었는지.
   // 막는 중 표시도 0.5 s(grace_s가 더 길면 grace_s) 넘게 새로 적히지 않으면 낡은 것으로 본다
   bool excused(
@@ -30,6 +34,10 @@ private:
     int64_t since_ns{0};
     int64_t last_ns{0};
     bool seen{false};
+    // 이어진 막기를 시작한 자리(로봇 자리를 받은 때만)
+    bool anchored{false};
+    double anchor_x{0.0};
+    double anchor_y{0.0};
   };
   mutable std::mutex mutex_;
   std::map<std::string, Entry> entries_;

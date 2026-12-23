@@ -418,6 +418,8 @@ geometry_msgs::msg::TwistStamped ClosingGuardShim::computeVelocityCommands(
     last_hold_ = now;
   }
   const Pose2 here{pose.pose.position.x, pose.pose.position.y, yawOf(pose.pose.orientation)};
+  here_x_ = here.x;
+  here_y_ = here.y;
   const double v_meas = velocity.linear.x;
 
   switch (phase_) {
@@ -499,11 +501,33 @@ geometry_msgs::msg::TwistStamped ClosingGuardShim::computeVelocityCommands(
 }
 
 // ---- 비키기 ----
+double bounded_deadline_s(double s)
+{
+  if (std::isnan(s)) {
+    return kMaxDeadlineS;
+  }
+  return std::clamp(s, -kMaxDeadlineS, kMaxDeadlineS);
+}
+
+bool scale_dropped(double f, double ref)
+{
+  return f < ref * (1.0 - 1e-9);
+}
+
+// 아주 낮은 속도 제한(비율 0에 가까움)이면 상한은 kMaxDeadlineS(약 11.6일)로 사실상 없다. 그동안 서 있으면
+// 진행 검사 봐주기 상한(closing_guard_excuse_s)이 지나 Nav2가 goal을 끝낸다
 double ClosingGuardShim::segDeadline(const Segment & s, double scale) const
 {
   const double t = s.v != 0.0 ? s.length / (std::abs(s.v) * scale) :
     (std::abs(s.w) > 1e-9 ? s.length / std::abs(s.w) : 0.0);
-  return 2.0 * t + 1.0;
+  return bounded_deadline_s(2.0 * t + 1.0);
+}
+
+void ClosingGuardShim::pushDeadline(const rclcpp::Time & now, double add_s)
+{
+  const double left = (seg_deadline_ - now).seconds();
+  seg_deadline_ = now + rclcpp::Duration::from_seconds(
+    bounded_deadline_s(left + bounded_deadline_s(add_s)));
 }
 
 void ClosingGuardShim::maybeDodge(const rclcpp::Time & now, const Pose2 & here, double v_meas)
@@ -665,8 +689,7 @@ bool ClosingGuardShim::stepDodge(const rclcpp::Time & now, const Pose2 & here, T
     total_m_ + left + kExtendStep <= max_total_m_ + 1e-6)
   {
     seg.length += kExtendStep;
-    seg_deadline_ = seg_deadline_ + rclcpp::Duration::from_seconds(
-      2.0 * kExtendStep / (std::abs(seg.v) * deadline_scale_));
+    pushDeadline(now, 2.0 * kExtendStep / (std::abs(seg.v) * deadline_scale_));
     extended_ = true;
   }
   if (seg_done_ >= seg.length - 1e-3) {
@@ -688,10 +711,9 @@ bool ClosingGuardShim::stepDodge(const rclcpp::Time & now, const Pose2 & here, T
   // 속도 제한은 매 주기 다시 읽어 직선 · 호 조각을 같은 길(같은 곡률)로 느리게 간다.
   // 제한이 낮아지면 남은 길에 맞춰 시간 상한을 늘린다(멈춰 있으면 여전히 시간 초과로 끝난다)
   const double f = go.v != 0.0 ? speedScale() : 1.0;
-  if (go.v != 0.0 && f < deadline_scale_ - 1e-9) {
+  if (go.v != 0.0 && scale_dropped(f, deadline_scale_)) {
     const double left_now = std::max(0.0, go.length - seg_done_);
-    seg_deadline_ = seg_deadline_ + rclcpp::Duration::from_seconds(
-      2.0 * left_now / std::abs(go.v) * (1.0 / f - 1.0 / deadline_scale_));
+    pushDeadline(now, 2.0 * left_now / std::abs(go.v) * (1.0 / f - 1.0 / deadline_scale_));
     deadline_scale_ = f;
   }
   if (now > seg_deadline_) {
@@ -725,7 +747,7 @@ void ClosingGuardShim::endEpisode(const rclcpp::Time & now, const std::string & 
 void ClosingGuardShim::publishState(const rclcpp::Time & now, bool cycle)
 {
   const std::string s = phaseName(phase_);
-  GuardBoard::instance().mark(key_, phase_ != Phase::kIdle, now.nanoseconds());
+  GuardBoard::instance().mark(key_, phase_ != Phase::kIdle, now.nanoseconds(), here_x_, here_y_);
   const bool announce = cycle && announce_;
   if (cycle) {
     announce_ = false;
