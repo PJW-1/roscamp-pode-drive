@@ -38,6 +38,12 @@ private:
     bool anchored{false};
     double anchor_x{0.0};
     double anchor_y{0.0};
+    // 마지막으로 자리를 받은 막는 중 표시의 자리(앞 막기가 끝난 자리)
+    bool ended{false};
+    double end_x{0.0};
+    double end_y{0.0};
+    // 다시 걸렸는데 그때 자리를 몰라 아직 견주지 못함: 자리를 처음 받는 표시에서 견준다
+    bool recheck{false};
   };
   mutable std::mutex mutex_;
   std::map<std::string, Entry> entries_;

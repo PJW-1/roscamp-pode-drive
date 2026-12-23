@@ -860,6 +860,38 @@ TEST_F(ShimTest, ProgressCheckerStartsANewCapAfterTheRobotReallyMoved)
   }
   EXPECT_FALSE(c.check(pose));
   board.clear(key);
+  // 막힌 동안 뒤로 15 cm 비킨 자리에서 잠깐 풀렸다 그대로 다시 막히고, 막힌 채 처음 자리로 돌아와 거기서 잠깐
+  // 풀렸다 다시 막히기를 되풀이한다: 두 막기 사이에는 움직이지 않았으니 줄곧 이어 센다
+  bool last = true;
+  for (double t = 1200.0; t <= 1240.0 + 1e-9; t += 0.05) {
+    const double k = std::fmod(t - 1200.0 + 1e-9, 8.0);
+    const bool active = !(k >= 3.0 && k < 3.2) && !(k >= 6.8 && k < 7.0);
+    double x = 0.0;
+    if (k < 3.0) {
+      x = -0.05 * k;
+    } else if (k < 3.2) {
+      x = -0.15;
+    } else if (k < 6.8) {
+      x = -0.15 + 0.15 * (k - 3.2) / 3.6;
+    }
+    board.mark(key, active, at(t), x, 0.0);
+    last = c.check(pose);
+  }
+  EXPECT_FALSE(last);
+  board.clear(key);
+  // 다시 막힌 첫 표시에 자리를 모르면, 자리를 처음 안 주기에 견준다(0.5 m 나아갔으니 새 막기)
+  for (double t = 1300.0; t <= 1308.0 + 1e-9; t += 0.05) {
+    board.mark(key, true, at(t), 0.0, 0.0);
+  }
+  for (double t = 1308.05; t <= 1316.0 + 1e-9; t += 0.05) {
+    board.mark(key, false, at(t), 0.5 * (t - 1308.0) / 8.0, 0.0);
+  }
+  board.mark(key, true, at(1316.05));
+  for (double t = 1316.1; t <= 1320.0 + 1e-9; t += 0.05) {
+    board.mark(key, true, at(t), 0.5, 0.0);
+  }
+  EXPECT_TRUE(c.check(pose));
+  board.clear(key);
 }
 
 // 1e-12 m/s 같은 제한에서도 조각의 시간 상한이 rclcpp 시각에 더할 수 있는 값이라 비키기가 예외 없이 이어진다
