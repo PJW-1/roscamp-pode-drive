@@ -78,7 +78,7 @@ tools/run/fleet_docker.sh logs <fleet|central> [-f]
 bash docker/fleet/test_fleet_docker.sh
 ```
 
-docker 데몬 · ROS 없이 돌고, 마지막 줄이 `통과 N · 실패 0 · …`이어야 합니다. 판단 코드 시험은 `PYTHONPATH=tools/run python -m pytest tools/run/test -q`입니다. CI가 이미지를 빌드하지 않고 이 셸 시험도 CI에 없으므로, 이 폴더나 `fleet_docker.sh`를 바꾼 PR은 PR 전에 위 시험과 `tools/run/fleet_docker.sh local up -d fleet --fake-robots "pode1 pode2 pode3" --fake-arms "arm_left arm_right arm_ship"`로 실제로 뜨는지 봅니다.
+docker 데몬 · ROS 없이 돌고, 마지막 줄이 `통과 N · 실패 0 · …`이어야 합니다. 판단 코드 시험은 `PYTHONPATH=tools/run python -m pytest tools/run/test -q`입니다. CI가 이미지를 빌드하지 않고 이 셸 시험도 CI에 없으므로, 이 폴더나 `fleet_docker.sh`를 바꾼 PR은 PR 전에 위 시험과 `tools/run/fleet_docker.sh local up fleet -d --fake-robots "pode1 pode2 pode3" --fake-arms "arm_left arm_right arm_ship"`로 실제로 뜨는지 봅니다.
 
 ## 문제 해결
 

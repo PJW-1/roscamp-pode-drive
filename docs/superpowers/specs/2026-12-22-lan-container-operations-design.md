@@ -20,11 +20,12 @@ flowchart LR
     Local["관제 PC 브라우저"] --> Ops["운영 화면<br/>127.0.0.1:50001"]
     Ops -->|"bridge_docker.sh"| Bridge["서비스 브리지 컨테이너<br/>(업무 웹 포함)"]
     Ops -->|"docker compose"| DB["PostgreSQL 컨테이너"]
-    Ops -.->|"상태만 읽음"| Fleet["주행 관제 tmux 세션<br/>(실행 창이 켜고 끔)"]
+    Ops -->|"켜고 끔(fleet_docker.sh)"| Fleet["주행 관제 컨테이너"]
+    Ops -->|"켜고 끔(fleet_docker.sh)"| Central["주문 처리(central) 컨테이너"]
     User["고객·관리자 브라우저"] --> Bridge
     Bridge --> DB
     Bridge <-->|"ROS 2"| Fleet
-    Central["호스트 central"] <-->|"ROS 2"| Bridge
+    Central <-->|"ROS 2"| Bridge
 ```
 
 | 부분 | 1차에서 하는 일 | 운영 화면에서 보는 것 |
