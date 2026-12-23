@@ -19,6 +19,7 @@ from .merge_pace import MergePace
 from .move_orders import MoveOrders
 from .order_answers import OrderAnswers
 from .placement import Placement
+from .plan_backup import PlanBackup
 from .progress import Progress
 from .redock import Redock
 from .results import Results
@@ -31,7 +32,7 @@ from .yard_retreat import YardRetreat
 # ---- ZoneTraffic 클래스와 틱 순서 ----
 class ZoneTraffic(AgentWatch, Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
                   Results, Redock, Progress, Placement, Blocked, DockExit, YardRetreat, Health, Watch,
-                  Backoff, GoalLife, CleanShare, Cleaning, ZoneBase):
+                  Backoff, PlanBackup, GoalLife, CleanShare, Cleaning, ZoneBase):
     # ---- 조회 위임 ----
     @property
     def everyone_placed(self) -> bool:
