@@ -84,6 +84,10 @@ class Frame:
     relocalize: bool = True
     people: tuple = ()  # 로봇 카메라가 본 것(vision/tracks): people_near()가 만든 사전들
     near: object = None  # local_map.NearView(로봇의 local costmap). 없거나 오래됐으면 None = 모름
+    # ---- RL 탈출(rl_escape)만 쓴다 ----
+    ahead: tuple = ()  # 다음 목표들의 (x, y), 가까운 것부터
+    sees_people: bool = False  # 이 로봇의 카메라 추적이 지금 오고 있다
+    lost: bool = False  # 보고 자세가 지도와 안 맞는다
 
     @property
     def xy(self) -> tuple:
@@ -114,6 +118,9 @@ def snapshot(f: Frame) -> dict:
         "people": [dict(p) for p in f.people[:PEOPLE_MAX]],
         "camera": None,  # 관제에는 카메라 영상이 오지 않는다(추적 결과만 people로 온다)
     }
+    if f.rl_policy:  # 끄면 상태가 지금과 같다
+        bad = _check_escape(f)
+        snap["rl_escape"] = {"fits_now": bad is None, "why_not": bad.detail if bad else None}
     return snap
 
 
@@ -198,7 +205,7 @@ def people_near(pose, tracks, now: float, stale_s: float = 1.0) -> tuple:
         return 0.0 < ahead <= WAY_AHEAD_M and abs(side) <= WAY_SIDE_M
     out = []
     for robot, (at, data) in sorted(tracks.items()):
-        fresh = (now - at) <= stale_s and data.get("frame") == "map" and bool(data.get("valid", True))
+        fresh = tracks_fresh((at, data), now, stale_s)
         items = data.get("tracks")
         for t in items if isinstance(items, list) else ():
             try:
@@ -225,6 +232,14 @@ def people_near(pose, tracks, now: float, stale_s: float = 1.0) -> tuple:
                         "age_s": round(max(0.0, now - at) + max(0.0, age), 2)})
     out.sort(key=lambda p: (not p["valid"], p["dist_m"]))
     return tuple(out)
+
+
+def tracks_fresh(track, now: float, stale_s: float = 1.0) -> bool:
+    """로봇 하나의 추적 묶음 (받은 시각, 사전)이 지금 쓸 수 있는가. 사람이 없다는 것도 이때만 안다."""
+    if track is None:
+        return False
+    at, data = track
+    return (now - at) <= stale_s and data.get("frame") == "map" and bool(data.get("valid", True))
 
 
 def pose_doubt(f: Frame) -> bool:
@@ -304,13 +319,8 @@ class FrozenGateway:
         return self._answer(RELOCALIZE, {}, bad or ActionResult(ACCEPTED, "asks AMCL to update in place"))
 
     def rl_escape(self, robot: str) -> ActionResult:
-        bad = self._mine(robot)
-        if bad is None:
-            # 자리만 만들어 둔다: 정책이 들어와도 관제 쪽 실행은 아직 없다
-            why = "no RL escape policy is installed" if not self.frame.rl_policy else \
-                "the RL escape policy is not wired to the fleet yet"
-            bad = ActionResult(UNAVAILABLE, why)
-        return self._answer(RL_ESCAPE, {}, bad)
+        bad = self._mine(robot) or _check_escape(self.frame)
+        return self._answer(RL_ESCAPE, {}, bad or ActionResult(ACCEPTED, "the learned policy steers for a few seconds"))
 
     # ---- 돌아가기: 관제 룰의 막힘 표시와 다른 길 찾기를 지금 쓴다 ----
     def detour(self, robot: str) -> ActionResult:
@@ -387,6 +397,14 @@ def _check_move(f: Frame, x: float, y: float) -> ActionResult | None:
     return None
 
 
+def _check_escape(f: Frame) -> ActionResult | None:
+    if not f.rl_policy:
+        return ActionResult(UNAVAILABLE, "no RL escape policy is installed")
+    from . import escape  # numpy를 쓴다: 켰을 때만 읽는다
+    why, _ = escape.check(f)
+    return ActionResult(REJECTED, why) if why else None
+
+
 def refusal(f: Frame, action: Action) -> str:
     """이미 고른 움직임을 이 모습에서 다시 검사한다(고르는 사이 둘레가 바뀌었을 수 있다). 되면 빈 글."""
     if action.tool == BACK_UP:
@@ -398,6 +416,8 @@ def refusal(f: Frame, action: Action) -> str:
             return drive.check(f, drive.parse(action.args["steps"]), inside_held)
         except ValueError as exc:
             return str(exc)
+    elif action.tool == RL_ESCAPE:
+        bad = _check_escape(f)
     else:
         bad = None
     return bad.detail if bad is not None else ""

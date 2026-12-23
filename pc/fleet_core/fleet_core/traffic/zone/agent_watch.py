@@ -18,6 +18,7 @@ import math
 import os
 import time
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery import drive
@@ -43,6 +44,7 @@ from fleet_core.agent_recovery.view import (
     people_near,
     refusal,
     snapshot,
+    tracks_fresh,
 )
 from fleet_core.common.commands import MoveCmd, RelocalizeCmd, RetreatCmd
 from fleet_core.fleet_map.fleet_map import BODY_RADIUS_M
@@ -65,6 +67,7 @@ from fleet_core.traffic.mission import (
 from .agent_place import ASK, GIVE_UP, GO, LET_GO, PLACING, PoseCheck
 from .robots import Goal
 
+ESCAPE_AHEAD = 3  # RL 탈출이 따라갈 길의 끝으로 보는 다음 목표 수
 AGENT_GOAL = "agent"  # 에이전트 행동 goal의 종류(관제의 다른 결과 처리가 손대지 않는다)
 ASKING, ACTING, VERIFYING = "asking", "acting", "verifying"
 TURN_RAD = 0.15  # 이만큼 돌면 제자리가 아니다
@@ -399,7 +402,16 @@ class AgentWatch:
                      tuple(self.grants.held_by(m.name)), self.site, scene, others, ep.trigger,
                      ep.still_s, ep.failure, 2 if ep.trigger == C.REPEAT_FAIL else int(bool(ep.failure)),
                      goal, blocker, self._agent_carrying(m), tuple(_public(t) for t in ep.tried),
-                     None, p.agent_rl_policy, p.agent_relocalize, people, self._agent_near(m, now))
+                     None, p.agent_rl_policy, p.agent_relocalize, people, self._agent_near(m, now),
+                     self._agent_ahead(m) if p.agent_rl_policy else (),
+                     tracks_fresh(book.tracks.get(m.name), now), ep.lost)
+
+    def _agent_ahead(self, m) -> tuple:
+        route = m.route
+        if route is None or route.stale:
+            return ()
+        nodes = [e.b for e in route.edges[route.done:route.done + ESCAPE_AHEAD]]
+        return tuple((self.site.nodes[n].x, self.site.nodes[n].y) for n in nodes)
 
     def _agent_other(self, o, book) -> Other:
         plan = getattr(o.plan, "points", ()) or ()
@@ -513,6 +525,8 @@ class AgentWatch:
             self._agent_go(m, ep, frame, float(args["x"]), float(args["y"]), now)
         elif tool == C.WAIT:
             ep.until = now + float(args["seconds"])
+        elif tool == C.RL_ESCAPE:
+            self._agent_escape(m, ep, frame, now)
         elif tool == C.RELOCALIZE:
             self._out.append(RelocalizeCmd(m.name))
             ep.moved, ep.until = True, now + RELOCALIZE_S
@@ -547,6 +561,34 @@ class AgentWatch:
                                  self._goal_priority(m)))
         self._agent_goal(m, ep.goal_id, mode)
         ep.until = now + math.dist((x, y), (tx, ty)) / MOVE_SPEED_MPS + ACT_SLACK_S
+
+    # ---- RL 탈출: 짧은 길 하나를 로봇의 탈출 controller로. 틱마다 보고, 빠져나오면 바로 거둔다 ----
+    def _agent_escape(self, m, ep: Episode, frame: Frame, now: float) -> None:
+        from fleet_core.agent_recovery import escape
+        _, points = escape.check(frame)
+        x, y = points[-1]
+        yaw = math.atan2(y - points[-2][1], x - points[-2][0])
+        path = tuple((*p, math.atan2(q[1] - p[1], q[0] - p[0])) for p, q in pairwise(points)) + ((x, y, yaw),)
+        ep.goal_id = self._next_goal_id()
+        self._out.append(MoveCmd(m.name, ep.goal_id, "AGENT_ESCAPE", x, y, yaw, path, True, FOLLOW_PATH,
+                                 self._goal_priority(m)))
+        self._agent_goal(m, ep.goal_id, FOLLOW_PATH)
+        ep.until = now + escape.LIMIT_S
+
+    def _agent_escaping(self, m, ep: Episode, now: float) -> None:
+        """빠져나왔으면 거두고 원래 길로. 사람 · 로봇이 오거나, 둘레를 모르거나, 쥔 구역을 나가거나, 시간이 넘으면 세우고
+        룰 복구에 넘긴다(다시 묻지 않는다)."""
+        from fleet_core.agent_recovery import escape
+        frame = self._agent_frame(m, ep, now)
+        if frame.near is not None and escape.free(self.site, frame.near) and not self._agent_cannot_turn(m, now):
+            self._cancel_goal(m)
+            self._agent_verify(m, ep, now)
+            return
+        why = (escape.company(frame) or ("the robot's local costmap stopped coming" if frame.near is None else "")
+               or ("" if inside_held(self.site, frame.held, frame.xy, frame.xy) else "it leaves the zones it holds")
+               or (f"still tight after {escape.LIMIT_S:g} s" if now >= ep.until else ""))
+        if why:
+            self._agent_failed_try(m, ep, now, f"{C.RL_ESCAPE} stopped: {why}")
 
     # ---- drive: 단계마다 goal 하나 ----
     def _agent_next_leg(self, m, ep: Episode, now: float) -> None:
@@ -636,6 +678,9 @@ class AgentWatch:
             if trouble:
                 self._agent_failed_try(m, ep, now, f"stopped on the way: {trouble}")
                 return
+        if tool == C.RL_ESCAPE:
+            self._agent_escaping(m, ep, now)
+            return
         if tool == C.MAKE_WAY:
             other = self._robots.get(ep.other)
             moved = other is not None and math.dist((other.x, other.y), ep.other_at) >= MAKE_WAY_MOVED_M
@@ -732,6 +777,8 @@ class AgentWatch:
         elif m.goal is not None and m.goal.kind == AGENT_GOAL:
             self._cancel_goal(m)
         ep.tries += 1
+        if ep.phase == ACTING and ep.action.tool == C.RL_ESCAPE:
+            ep.tries = max(ep.tries, p.agent_max_tries)  # 탈출이 안 되면 룰 복구가 이어받는다(사용자 지시 12-23)
         if ep.tries >= p.agent_max_tries:
             self._agent_place(m, ep, now, GIVE_UP, f"{ep.tries} tries: {why}")
             return

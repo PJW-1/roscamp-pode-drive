@@ -49,6 +49,8 @@ from pode_fsm.yield_nav import NavYield
 
 # ---- 관제 에이전트가 보내는 곧은 이동의 target_id와, 그 이동이 믿는 local costmap의 나이 상한 ----
 AGENT_TARGET = "AGENT"
+ESCAPE_TARGET = "AGENT_ESCAPE"  # RL 탈출: 몇 초만 escape_controller_id로 간다
+ESCAPE_ATTACH_M = 0.32  # 막힌 로봇은 길에서 떨어져 있다. 학습 때의 0.30 m에 칸 하나쯤 더한다
 COSTMAP_STALE_S = 2.0
 
 # ---- core에서도 내보내는 명령, 상태, 결과 이름 ----
@@ -228,17 +230,19 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             return self._end_active(CANCELED, stop=True) + [Finish(goal_id, False, NAV_ABORTED)]
         if mode == MODE_NAV_GOAL:
             return self._move_nav(goal_id, now, target_id, target, pose)
-        guarded = target_id == AGENT_TARGET
-        if guarded and (not self.p.agent_guard or self._costmap_stale(now)):
+        escape = target_id == ESCAPE_TARGET
+        guarded = escape or target_id == AGENT_TARGET
+        able = self.p.agent_escape if escape else self.p.agent_guard
+        if guarded and (not able or self._costmap_stale(now)):
             # 충돌 검사 없이는 달리지 않는다
-            why = NAV_ABORTED if self.p.agent_guard else NAV_UNAVAILABLE
+            why = NAV_ABORTED if able else NAV_UNAVAILABLE
             return self._end_active(CANCELED, stop=True) + [Finish(goal_id, False, why)]
         here = (float(pose[0]), float(pose[1]))
         tx, ty, tyaw = (float(v) for v in target)
         if path:
             points = [(float(p[0]), float(p[1])) for p in path]
             _, off = Polyline(points).project(here)
-            if off > self.p.connect_tolerance_m:
+            if off > (ESCAPE_ATTACH_M if escape else self.p.connect_tolerance_m):
                 return (self._end_active(CANCELED, stop=True)
                         + [Finish(goal_id, False, PATH_NOT_CONNECTED)])
             if math.dist(points[-1], (tx, ty)) > 1e-6:
@@ -248,7 +252,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         handover = self._goals.busy(now)
         cmds = self._end_active(CANCELED, stop=handover)
         g = Move(goal_id, target_id, (tx, ty, tyaw), Polyline(points), final_goal=final_goal,
-                  free_heading=free_heading, guarded=guarded)
+                  free_heading=free_heading, guarded=guarded,
+                  escape_until=now + self.p.agent_escape_s if escape else None)
         if guarded:  # 막힘 감시를 쉬므로 앞 goal의 막힘 보고를 물려받지 않는다
             self._blocked, self._clear_since, self._blocked_points = False, None, None
             self._drop_hold()
@@ -411,6 +416,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         if isinstance(g, Move) and g.guarded and self._costmap_stale(now):
             cmds += self._end_active(NAV_ABORTED, stop=True)
             g = None
+        if isinstance(g, Move) and g.escape_until is not None and now >= g.escape_until:
+            cmds += self._end_active(TIMEOUT, stop=True)
+            g = None
         if isinstance(g, Move) and pose is not None:
             g.s = self._track(g, pose)
         # ---- goal 넘겨받기와 NavGoal 감시, 로봇단 교착 처리 ----
@@ -494,12 +502,14 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         g.last_send = now
         self._nav_running = True
         self._nav_live[g.seq] = math.inf
+        # RL 탈출은 학습 때처럼 떨어진 길을 그대로 준다(로봇에서 길로 가는 선을 붙이지 않는다)
         rest, g.sent_from, g.sent_lead = joined_rest(
-            g.route, g.s, self.p.turn_radius_m, pose, self.p.join_min_off_m, self.p.join_slope)
+            g.route, g.s, self.p.turn_radius_m, pose if g.escape_until is None else None,
+            self.p.join_min_off_m, self.p.join_slope)
         g.sent = Polyline(rest)
         poses = poses_along(rest, g.target[2], self.p.path_step_m)
         return [SendPath(g.seq, poses, final_goal=g.final_goal, free_heading=g.free_heading,
-                         guarded=g.guarded)]
+                         guarded=g.guarded, escape=g.escape_until is not None)]
 
     # ---- 현재 goal 종료와 주행, 후진 취소 ----
     def _end_active(self, reason: str, stop: bool) -> list:

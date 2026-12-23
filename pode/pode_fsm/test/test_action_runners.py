@@ -412,6 +412,11 @@ def test_a_guarded_path_always_goes_to_the_guarded_controller(final, free, monke
     runner._guarded_id = ""  # 이름이 없으면 보내지 않는다
     assert runner.send(2, path, final, False, free, guarded=True) is False
     assert len(runner._client.goals) == 1
+    # RL 탈출은 제 controller로만 간다. 이름이 없으면 보내지 않는다
+    assert runner.send(3, path, final, False, free, guarded=True, escape=True) is False
+    runner._escape_id = "Escape"
+    assert runner.send(4, path, final, False, free, guarded=True, escape=True)
+    assert runner._client.goals[-1].controller_id == "Escape"
 
 
 # ---- 명령 유실 감지용: 수락 알림과 seq마다 첫 피드백 ----

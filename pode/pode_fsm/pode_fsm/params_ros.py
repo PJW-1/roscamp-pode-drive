@@ -22,7 +22,8 @@ _FLOAT_PARAMS = (
     "local_wait_s", "local_backup_m", "local_peer_near_m", "peers_timeout_s",
     "early_yield_ahead_m", "early_yield_corridor_m", "early_yield_window_s",
     "early_yield_close_m", "early_yield_wait_s", "early_yield_clear_s",
-    "follow_lost_detect_s", "follow_watch_s", "plan_fail_backup_m", "plan_fail_wait_s")
+    "follow_lost_detect_s", "follow_watch_s", "plan_fail_backup_m", "plan_fail_wait_s",
+    "agent_escape_s")
 _INT_PARAMS = ("recovery_attempts", "follow_resend_max", "plan_fail_count", "plan_fail_max")
 _ORDER_PARAMS = ("join_m", "pass_m")
 

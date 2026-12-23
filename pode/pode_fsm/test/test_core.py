@@ -1745,6 +1745,56 @@ def test_estop_heartbeat_loss_and_cancel_end_a_guarded_line_like_any_other():
         assert Finish("a1", False, why) in cmds and CancelNav() in cmds
 
 
+# ---- RL 탈출(target_id "AGENT_ESCAPE"): 탈출 controller로 몇 초만, 그 뒤는 관제가 정한다 ----
+def escaping(costmap_at=1.0, **params):
+    fsm = ready(agent_escape=True, **params)
+    if costmap_at is not None:
+        fsm.see_costmap(costmap_at)
+    return fsm
+
+
+def escape_move(fsm, gid="e1", t=1.0, off=0.25):
+    pose = (P3[0] + off, P3[1], NORTH)  # 길은 로봇에서 off만큼 떨어져 있다
+    return fsm.move(gid, t, "AGENT_ESCAPE", (*P4, NORTH), [P3, P4], pose, mode="follow_path")
+
+
+def test_an_escape_goes_to_its_own_controller_on_the_path_as_given():
+    [send] = sends(escape_move(escaping(join_slope=2.0)))
+    assert send.escape and send.guarded
+    assert send.poses[0][:2] == pytest.approx(P3)  # 로봇 자리에서 길로 가는 선을 붙이지 않는다
+    [line] = sends(agent_move(guarded()))
+    assert not line.escape
+
+
+@pytest.mark.parametrize("fsm, why", [(ready(agent_guard=True), NAV_UNAVAILABLE),
+                                      (escaping(costmap_at=None), NAV_ABORTED)])
+def test_an_escape_needs_its_controller_and_a_fresh_costmap(fsm, why):
+    if why == NAV_UNAVAILABLE:
+        fsm.see_costmap(1.0)
+    cmds = escape_move(fsm)
+    assert sends(cmds) == [] and Finish("e1", False, why) in cmds
+
+
+def test_an_escape_too_far_from_the_path_is_refused():
+    assert Finish("e1", False, PATH_NOT_CONNECTED) in escape_move(escaping(), off=0.4)
+    assert Finish("a1", False, PATH_NOT_CONNECTED) in agent_move(guarded(), pose=(P3[0] + 0.25, P3[1], NORTH))
+
+
+def test_the_robot_ends_an_escape_by_itself_after_the_limit():
+    fsm = escaping(agent_escape_s=3.0)
+    escape_move(fsm)
+    pose = (P3[0] + 0.25, P3[1], NORTH)
+    for t in (2.0, 3.0, 3.9):
+        fsm.heartbeat(t)
+        fsm.see_costmap(t)
+        assert "Finish" not in kinds(fsm.tick(t, pose, STILL, obstacle))
+    fsm.heartbeat(4.0)
+    fsm.see_costmap(4.0)
+    cmds = fsm.tick(4.0, pose, DRIVING, obstacle)
+    assert Finish("e1", False, TIMEOUT) in cmds and CancelNav() in cmds
+    assert fsm.state() == IDLE
+
+
 def test_a_guarded_line_does_not_inherit_a_blocked_report():
     fsm = guarded(recovery_attempts=0)
     move(fsm, "g1", 1.0)

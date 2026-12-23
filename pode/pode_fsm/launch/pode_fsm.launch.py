@@ -41,6 +41,10 @@ def generate_launch_description():
                               description="관제 에이전트의 곧은 이동(target_id AGENT)을 보낼, 충돌"
                                           " 검사를 켠 Nav2 controller(nav2.launch.py agent_guard:=true의"
                                           " FollowPathGuarded). 비면 그 이동을 NAV_UNAVAILABLE로 거절"),
+        DeclareLaunchArgument("escape_controller_id", default_value="",
+                              description="관제 에이전트의 RL 탈출(target_id AGENT_ESCAPE)을 보낼 Nav2"
+                                          " controller(정책 store_arena_escape_E1). 비면 NAV_UNAVAILABLE로 거절."
+                                          " 시뮬에서만 켠다"),
         DeclareLaunchArgument("horizon_cap_mps", default_value=str(FsmParams().horizon_cap_mps),
                               description="잠금 경계 속도 제한의 상한(m/s). RPP는 그 제한을"
                                           " 속도로 쓰므로 Nav2 desired_linear_vel 이하로"),
@@ -122,6 +126,8 @@ def generate_launch_description():
                     LaunchConfiguration("through_controller_id"), value_type=str),
                 "guarded_controller_id": ParameterValue(
                     LaunchConfiguration("guarded_controller_id"), value_type=str),
+                "escape_controller_id": ParameterValue(
+                    LaunchConfiguration("escape_controller_id"), value_type=str),
                 "horizon_cap_mps": ParameterValue(
                     LaunchConfiguration("horizon_cap_mps"), value_type=float),
                 "battery_topic": ParameterValue(

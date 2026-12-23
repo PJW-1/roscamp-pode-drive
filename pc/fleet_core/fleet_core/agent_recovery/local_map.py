@@ -89,6 +89,11 @@ class NearView:
         """지도 창 전체의 치명 칸 중심(몸 틀)."""
         return self._cells
 
+    @property
+    def cell_m(self) -> float:
+        """칸 중심에서 칸 모서리까지."""
+        return self._cell_m
+
     # ---- 같은 지도를 다른 자세에서(물러난 뒤 돌 수 있는지 미리 본다) ----
     def at(self, pose) -> NearView:
         return NearView(self.local, pose)

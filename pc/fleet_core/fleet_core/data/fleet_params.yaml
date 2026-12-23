@@ -207,6 +207,6 @@ agent_sync: false              # 머리 없는 세계 전용(판단을 틱 안�
 agent_memory_path: ~/.ros/fleet_agent_memory.jsonl  # 기억 JSONL 경로(판을 넘어 모은다). 빈 글이면 판 안에서만 기억한다
 agent_run_id: ""               # 기억에 적는 판 이름. 빈 글이면 띄운 시각
 agent_env_dir: ""              # .env를 찾을 폴더. 빈 글이면 관제를 띄운 폴더
-agent_rl_policy: ""            # RL 탈출 정책(자리만 있다. 빈 글이면 "쓸 수 없음")
+agent_rl_policy: ""            # RL 탈출 정책. 빈 글이면 "쓸 수 없음"(기본). 로봇 escape_controller_id와 함께, 시뮬에서만 켠다
 agent_relocalize: true         # 위치 다시 잡기(AMCL nomotion update) 도구를 쓸 수 있다
 agent_on_robot: ""             # 판단을 자기 안의 에이전트(pode_agent)에 묻는 운반 로봇 이름들. 빈 글이면 모두 관제 PC에서

@@ -342,7 +342,8 @@ class FleetParams:
     agent_memory_path: str = "~/.ros/fleet_agent_memory.jsonl"  # 기억 JSONL(판을 넘어 모은다). 빈 글이면 판 안에서만
     agent_run_id: str = ""  # 기억에 적는 판 이름. 빈 글이면 띄운 시각
     agent_env_dir: str = ""  # .env를 찾을 폴더. 빈 글이면 관제를 띄운 폴더
-    agent_rl_policy: str = ""  # RL 탈출 정책. 자리만 있다(빈 글이면 "쓸 수 없음")
+    # RL 탈출(rl_escape) 정책 이름. 빈 글(기본)이면 "쓸 수 없음". 로봇 쪽 escape_controller_id와 함께 켠다. 시뮬에서만 쓴다
+    agent_rl_policy: str = ""
     agent_relocalize: bool = True  # 위치 다시 잡기(AMCL nomotion update) 도구를 쓸 수 있다
     # 판단을 로봇에서 도는 에이전트(pode_agent)에 묻는 운반 로봇 이름들("pode1" · "pode1 pode2"). 빈 글이면 모두 관제 PC에서.
     # 로봇의 에이전트가 없거나 끊기면 PC 에이전트로 넘기지 않고 룰 복구가 이어받는다(agent_recovery/remote.py)
