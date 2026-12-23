@@ -101,7 +101,9 @@ class ClosingGuard:
         self.have_hit = False
         self.last_hit = 0.0
 
-    def add_scan(self, rays, x, y, yaw, stamp, now):
+    def add_scan(self, rays, x, y, yaw, stamp, now, mask=None):
+        """mask(후보 B, 기본 None): 레이마다 참이면 이 스캔의 판정에서 그 레이는 걸리지 않는다. 쌓아 두는 레이는 바꾸지
+        않는다(뒤 스캔의 기준으로는 그대로 쓰인다). None이면 지금 판정과 똑같다."""
         self.last_judge = None
         if not self.enabled():
             return False
@@ -124,14 +126,14 @@ class ClosingGuard:
                 self.history.popleft()
             age = stamp - self.history[0].stamp
             max_age = self.p.lookback_s + max(0.5 * self.p.lookback_s, 0.15)
-            hit = age <= max_age and self.judge(self.history[0], cur)
+            hit = age <= max_age and self.judge(self.history[0], cur, mask)
         self.history.append(cur)
         if hit:
             self.have_hit = True
             self.last_hit = now
         return hit
 
-    def judge(self, ref, cur):
+    def judge(self, ref, cur, mask=None):
         n = cur.rays.size
         if n == 0 or ref.rays.size != n:
             return False
@@ -145,6 +147,8 @@ class ClosingGuard:
             closing = (still - cur.rays.astype(np.float64)) / dt
         near = ((np.abs(deg) <= self.p.half_width_deg + 1e-4) & (cur.rays < stop)
                 & np.isfinite(closing) & (closing > self.p.closing_mps))
+        if mask is not None:
+            near &= ~np.asarray(mask, dtype=bool)
         if self.path_y is not None:
             th = np.radians(deg)
             r = cur.rays.astype(np.float64)

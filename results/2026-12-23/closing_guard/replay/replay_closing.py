@@ -58,6 +58,9 @@ P = ClosingParams()
 DROP_NO_RETURN = __import__("os").environ.get("CG_DROP_NO_RETURN") == "1"
 # 기록만(반사실 V2 · V3): CG_PATH_Y=0.10이면 걸린 점이 몸 앞(base x > 0) · 길 안(|y| <= 0.10 m)일 때만 센다
 PATH_Y = float(__import__("os").environ["CG_PATH_Y"]) if __import__("os").environ.get("CG_PATH_Y") else None
+# 후보 B(README 3.3절): CG_MAP_MASK_M=0.05면 지금 스캔의 레이 끝점을 그 스캔 stamp의 map 자세로 지도에 옮겨, 지도 점유 칸에서
+# 이 거리 안인 레이는 그 스캔의 판정에서 뺀다(쌓아 두는 레이는 그대로). 없으면 끔
+MAP_MASK_M = float(__import__("os").environ["CG_MAP_MASK_M"]) if __import__("os").environ.get("CG_MAP_MASK_M") else None
 CMD_FWD, STAND_V, DODGE_S, CMD_FRESH = 0.01, 0.02, 1.0, 0.5
 PEER_HALF, PEER_R, PEER_CLOSER, PEER_LOOK = 60.0, 0.45, 0.05, 1.0
 PERSON_R, PERSON_BEFORE, PERSON_AFTER = 0.3, 0.5, 0.1
@@ -259,12 +262,29 @@ def map_pose(rb, t, lidar=False):
     return compose(p, rb["lidar"]) if lidar else p
 
 
-def replay_robot(rb, pode):
+def map_mask(rb, st, rays, grid, mask_m):
+    """후보 B: 유한한 레이 k의 끝점(라이다 원점에서 base 기준 -180 + k 도)을 stamp st의 map 자세(AMCL map -> odom ∘
+    odom -> base)로 지도에 옮겨 grid.dist_at <= mask_m이면 참. map 자세가 없으면 None(가리지 않음)."""
+    mb = map_pose(rb, st)
+    if mb is None:
+        return None
+    lid = rb["lidar"]
+    r = np.asarray(rays, dtype=np.float64)
+    th = np.radians(-180.0 + np.arange(r.size) * 360.0 / r.size)
+    ok = np.isfinite(r)
+    rr = np.where(ok, r, 0.0)
+    mx, my = to_map(mb, lid[0] + rr * np.cos(th), lid[1] + rr * np.sin(th))
+    return ok & (grid.dist_at(mx, my) <= mask_m)
+
+
+def replay_robot(rb, pode, grid=None, mask_m=None, record=None):
+    """record(기록만, 시험 자료 만들기): 넣은 스캔마다 record(수신 시각, stamp, rays, x, y, yaw, mask, hit)를 부른다."""
     lid = chain(rb["static"], rb["scans"][0][2])
     rb["lidar"] = lid
     g = ClosingGuard(P, keep_nan=DROP_NO_RETURN, path_y=PATH_Y, lidar_xy=(lid[0], lid[1]))
     table, shape = None, None
     hits, tf_miss = [], 0
+    mask_stat = dict(scans=0, no_pose=0, masked_rays=0)
     stamps = []
     raw = {}  # 최근 스캔의 원래 빔(stamp -> ranges, rmin, rmax, 빔 표)
     self_pts = []  # 스캔마다 base 중심 0.20 m 안 점(base 좌표)과 그때 움직였는지
@@ -296,7 +316,17 @@ def replay_robot(rb, pode):
         raw[st] = (ranges, rmin, rmax, table)
         while len(raw) > 40:
             raw.pop(next(iter(raw)))
-        hit = g.add_scan(rays, lp[0], lp[1], o[2], st, rt)
+        mask = None
+        if mask_m is not None:
+            mask = map_mask(rb, st, rays, grid, mask_m)
+            mask_stat["scans"] += 1
+            if mask is None:
+                mask_stat["no_pose"] += 1
+            else:
+                mask_stat["masked_rays"] += int(mask.sum())
+        hit = g.add_scan(rays, lp[0], lp[1], o[2], st, rt, mask)
+        if record is not None:
+            record(rt, st, rays, lp[0], lp[1], o[2], mask, hit)
         if hit:
             ref = g.history[0]
             cur = g.history[-1]
@@ -311,6 +341,7 @@ def replay_robot(rb, pode):
                              px=px.tolist(), py=py.tolist(), max_gap=float(gaps.max()),
                              ref_age=float(cur.stamp - ref.stamp),
                              old_view=old_view(raw.get(ref.stamp), ref, cur, idx)))
+    rb["mask_stat"] = mask_stat
     return hits, tf_miss, self_returns(self_pts)
 
 
@@ -478,7 +509,7 @@ def analyse_run(run, bags, grid, out_dir):
     persons = read_persons(bags / PC[run]) if run in PC else None
     results = {}
     for pode, rb in robots.items():
-        hits, tf_miss, selfp = replay_robot(rb, pode)
+        hits, tf_miss, selfp = replay_robot(rb, pode, grid, MAP_MASK_M)
         own_cells = set((c[0], c[1]) for c in selfp["cells"])
         cmd = Lookup(rb["cmd"])
         od = Lookup(rb["odom"])
@@ -587,7 +618,9 @@ def analyse_run(run, bags, grid, out_dir):
                    dodge_candidates=len(dodges),
                    unjustified_dodges=sum(1 for x in dodges if not x["dodge_justified"]),
                    peers_known=sorted(o for o in robots if o != pode), persons_known=persons is not None,
-                   lidar=[round(x, 4) for x in rb["lidar"]], events=events, self_points=selfp)
+                   lidar=[round(x, 4) for x in rb["lidar"]], events=events, self_points=selfp,
+                   variant=dict(drop_no_return=DROP_NO_RETURN, map_mask_m=MAP_MASK_M, path_y=PATH_Y),
+                   mask_stat=rb["mask_stat"] if MAP_MASK_M is not None else None)
         results[pode] = res
         write_outputs(res, out_dir)
     # 지도 맞는지: 모든 스캔 점 가운데 지도 점유 칸 0.05 m 안 비율(로봇마다 스캔 50개 표본)
