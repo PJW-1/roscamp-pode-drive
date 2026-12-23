@@ -1,4 +1,4 @@
-"""운영 화면의 상태 읽기와 허용된 명령 실행: docker · tmux · /proc · ss · HTTP · TCP.
+"""운영 화면의 상태 읽기와 허용된 명령 실행: docker · tmux · /proc · ss · HTTP · ping.
 
 명령은 주입받은 실행기로 돌려 시험에서 가짜로 바꾼다. ROS를 import하지 않는다.
 상태를 읽는 명령이 실패하면 "꺼짐"이 아니라 "확인 불가"로 본다.
@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import json
-import socket
 import subprocess
 import sys
 import time
@@ -79,7 +78,7 @@ READ_TIMEOUT_S = 10
 DB_TIMEOUT_S = 120
 BRIDGE_TIMEOUT_S = 900
 HTTP_TIMEOUT_S = 2.0
-TCP_TIMEOUT_S = 1.0
+PING_TIMEOUT_S = 1.0
 DETAIL_LINES = 20
 SNAPSHOT_URL = f"http://127.0.0.1:{BRIDGE_PORT}/api/snapshot?view=admin"
 NO_OBJECT = "no such object"   # docker 판마다 "Error: No such object" · "error: no such object"
@@ -170,13 +169,21 @@ def _http_json(url: str, timeout: float) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
-def _tcp_ok(addr: str, timeout: float) -> bool:
-    host, _, port = addr.rpartition(":")
-    try:
-        with socket.create_connection((host, int(port)), timeout=timeout):
-            return True
-    except (OSError, ValueError):
+def _host_ok(addr: str, timeout: float) -> bool:
+    """서버 PC가 닿는가(ping 한 번). 디스커버리 서버는 UDP로만 들어 TCP 접속으로는 알 수 없다.
+
+    서버 프로그램이 실제로 도는지는 운영 화면이 알 수 없다. 망 검사는 빈 노드 목록을 막지 않으므로
+    사용 안내 5-1의 손 확인에 맡긴다(LAN 설계 R-9, v0.5).
+    """
+    host, sep, _ = addr.rpartition(":")
+    if not sep or not host or host.startswith("-"):
         return False
+    try:
+        r = subprocess.run(["ping", "-c", "1", "-W", str(max(1, round(timeout))), host],
+                           capture_output=True, timeout=timeout + 2)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
 
 
 def _tail(text: str, n: int) -> str:
@@ -193,13 +200,13 @@ class OpsProbe:
 
     def __init__(self, repo: Path, run: Runner = default_runner, proc_root: Path = Path("/proc"),
                  http_get: Callable[[str, float], dict | None] = _http_json,
-                 tcp_ok: Callable[[str, float], bool] = _tcp_ok, home: Path | None = None,
+                 host_ok: Callable[[str, float], bool] = _host_ok, home: Path | None = None,
                  exec_cmd: Exec | None = None):
         self.repo = repo
         self.run = run
         self.proc_root = proc_root
         self.http_get = http_get
-        self.tcp_ok = tcp_ok
+        self.host_ok = host_ok
         self.home = home if home is not None else Path.home()
         self.exec_cmd = exec_cmd or self._default_exec
         self.clock = time.time
@@ -238,7 +245,7 @@ class OpsProbe:
         return OpsState(
             db=self._db(), bridge=bridge, fleet=fleet,
             ds_addr=ds_addr,
-            ds_ok=self.tcp_ok(ds_addr, TCP_TIMEOUT_S) if ds_addr else None,
+            ds_ok=self.host_ok(ds_addr, PING_TIMEOUT_S) if ds_addr else None,
             read_at=self.clock(), central=central, ds_locked=ds_locked,
             estop_port_busy=self._estop_port_busy(fleet))
 
@@ -263,7 +270,7 @@ class OpsProbe:
             return None
 
     def server_ok(self, addr: str) -> bool:
-        return self.tcp_ok(addr, TCP_TIMEOUT_S)
+        return self.host_ok(addr, PING_TIMEOUT_S)
 
     def _db(self) -> DbState:
         r = self._read([*self.compose, "ps", "--all", "--format", "json"])

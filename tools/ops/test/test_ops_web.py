@@ -252,7 +252,7 @@ def test_real_server_unreachable_blocked(hist):
     p = FakeProbe()
     p.server_up = False
     r = post(client(p, hist), {"target": "central", "verb": "start", "net": "real", "server": "10.0.0.5:11811"})
-    assert r.json() == {"blocked": ["디스커버리 서버(10.0.0.5:11811)가 응답하지 않습니다"]}
+    assert r.json() == {"blocked": ["디스커버리 서버 PC(10.0.0.5:11811)가 응답하지 않습니다"]}
     assert p.server_calls == ["10.0.0.5:11811"] and p.net_calls == [] and p.actions == []
 
 

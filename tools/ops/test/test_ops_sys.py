@@ -6,6 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import ops_sys
+import pytest
 from fleet_launcher_core import ALWAYS_NODES, Choice, default_server
 from fleet_launcher_sys import NET_ERROR
 from ops_core import (
@@ -82,7 +84,7 @@ class Http:
         return self.answer
 
 
-class Tcp:
+class Host:
     def __init__(self, ok=True):
         self.ok, self.addrs = ok, []
 
@@ -91,7 +93,7 @@ class Tcp:
         return self.ok
 
 
-def make(tmp_path, overrides=None, tree=(), http=None, tcp=None, exec_answers=None, repo=REPO):
+def make(tmp_path, overrides=None, tree=(), http=None, host=None, exec_answers=None, repo=REPO):
     root = tmp_path / "proc"
     root.mkdir()
     for pid, ppid, argv in tree:
@@ -101,7 +103,7 @@ def make(tmp_path, overrides=None, tree=(), http=None, tcp=None, exec_answers=No
     base = {k: v for k, v in BASE.items() if not any(k[:len(o)] == o for o in overrides)}
     run = FakeRun({**base, **overrides})
     ex = FakeExec(exec_answers or {})
-    p = OpsProbe(repo, run, proc_root=root, http_get=http or Http(), tcp_ok=tcp or Tcp(),
+    p = OpsProbe(repo, run, proc_root=root, http_get=http or Http(), host_ok=host or Host(),
                  home=tmp_path / "home", exec_cmd=ex)
     p.clock = lambda: 100.0
     return p, run, ex
@@ -309,24 +311,24 @@ def test_ds_default_from_repo(tmp_path):
     repo = tmp_path / "repo"
     (repo / "tools/net").mkdir(parents=True)
     (repo / "tools/net/net_ds.sh").write_text("DS_FLEET=192.168.0.252:11811\n")
-    tcp = Tcp(False)
-    s = make(tmp_path, tcp=tcp, repo=repo)[0].read_state(ENV)
-    assert (s.ds_addr, s.ds_ok, tcp.addrs) == ("192.168.0.252:11811", False, ["192.168.0.252:11811"])
+    host = Host(False)
+    s = make(tmp_path, host=host, repo=repo)[0].read_state(ENV)
+    assert (s.ds_addr, s.ds_ok, host.addrs) == ("192.168.0.252:11811", False, ["192.168.0.252:11811"])
 
 
-def test_ds_uses_saved_server_for_tcp_check(tmp_path):
+def test_ds_uses_saved_server_for_host_check(tmp_path):
     path = tmp_path / "home/.config/iponic/fleet_launcher.json"
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps({"server": "10.0.0.5:11811"}))
-    tcp = Tcp(True)
-    s = make(tmp_path, tcp=tcp)[0].read_state(ENV)
-    assert (s.ds_addr, s.ds_ok, tcp.addrs) == ("10.0.0.5:11811", True, ["10.0.0.5:11811"])
+    host = Host(True)
+    s = make(tmp_path, host=host)[0].read_state(ENV)
+    assert (s.ds_addr, s.ds_ok, host.addrs) == ("10.0.0.5:11811", True, ["10.0.0.5:11811"])
 
 
 def test_ds_unknown_address(tmp_path):
-    tcp = Tcp(True)
-    s = make(tmp_path, tcp=tcp)[0].read_state(ENV)   # /r 에는 net_ds.sh가 없음
-    assert (s.ds_addr, s.ds_ok, tcp.addrs) == ("", None, [])
+    host = Host(True)
+    s = make(tmp_path, host=host)[0].read_state(ENV)   # /r 에는 net_ds.sh가 없음
+    assert (s.ds_addr, s.ds_ok, host.addrs) == ("", None, [])
 
 
 def test_real_warning_matches_script_defaults(tmp_path):
@@ -648,7 +650,7 @@ def test_estop_port_busy_by_container_is_not_blocking(tmp_path):
 def test_ds_locked_by_running_real_bridge(tmp_path):
     out = f"running|IPONIC_NET=real\nIPONIC_FLEET_DS={SERVER}\n"
     p, _, _ = make(tmp_path, {("docker", "inspect", "-f", "{{.State.Status}}|{{range .Config.Env}}{{println .}}{{end}}"):
-                              (0, out, "")}, tcp=Tcp(True))
+                              (0, out, "")}, host=Host(True))
     s = p.read_state(ENV)
     assert (s.ds_addr, s.ds_locked, s.ds_ok) == (SERVER, True, True)
 
@@ -680,10 +682,58 @@ def test_ds_ignores_shell_fleet_ds(tmp_path):
     assert s.ds_addr == ""   # 주소는 화면 칸 · 저장값이 정함(셸 값은 명령에 덮어씀)
 
 
+def test_host_ok_pings_host_only(monkeypatch):
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, b"", b"")
+    monkeypatch.setattr(ops_sys.subprocess, "run", fake_run)
+    assert ops_sys._host_ok("192.168.2.252:11811", 1.0) is True
+    assert calls == [["ping", "-c", "1", "-W", "1", "192.168.2.252"]]   # 포트는 쓰지 않음(서버는 UDP)
+
+
+def test_host_ok_no_answer(monkeypatch):
+    monkeypatch.setattr(ops_sys.subprocess, "run",
+                        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, b"", b""))
+    assert ops_sys._host_ok("10.0.0.5:11811", 1.0) is False
+
+
+def test_host_ok_no_ping_program(monkeypatch):
+    def missing(cmd, **kw):
+        raise FileNotFoundError("ping")
+    monkeypatch.setattr(ops_sys.subprocess, "run", missing)
+    assert ops_sys._host_ok("10.0.0.5:11811", 1.0) is False
+
+
+def test_host_ok_outer_timeout(monkeypatch):
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen.update(kw)
+        return subprocess.CompletedProcess(cmd, 0, b"", b"")
+    monkeypatch.setattr(ops_sys.subprocess, "run", fake_run)
+    ops_sys._host_ok("10.0.0.5:11811", 1.0)
+    assert seen["timeout"] == 3.0   # ping -W 1 위에 겹친 바깥 제한
+
+
+def test_host_ok_timeout(monkeypatch):
+    def slow(cmd, **kw):
+        raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
+    monkeypatch.setattr(ops_sys.subprocess, "run", slow)
+    assert ops_sys._host_ok("10.0.0.5:11811", 1.0) is False
+
+
+@pytest.mark.parametrize("addr", ["", "11811", ":11811", "-c:11811"])
+def test_host_ok_bad_addr_no_ping(monkeypatch, addr):
+    monkeypatch.setattr(ops_sys.subprocess, "run", lambda *a, **k: pytest.fail("ping을 부르면 안 됨"))
+    assert ops_sys._host_ok(addr, 1.0) is False
+
+
 def test_server_ok(tmp_path):
-    tcp = Tcp(True)
-    p, _, _ = make(tmp_path, tcp=tcp)
-    assert p.server_ok(SERVER) is True and tcp.addrs == [SERVER]
+    host = Host(True)
+    p, _, _ = make(tmp_path, host=host)
+    assert p.server_ok(SERVER) is True and host.addrs == [SERVER]
 
 
 # ---- 망 검사 ----

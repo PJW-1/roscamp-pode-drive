@@ -43,7 +43,7 @@ HISTORY_SHOWN = 20
 LOG_TARGETS = ("db", "bridge", "fleet", "central")
 BUSY = "처리 중입니다"
 PORT_BUSY = f"포트 {OPS_PORT}을 다른 프로그램이 쓰고 있습니다"
-SERVER_DOWN = "디스커버리 서버({addr})가 응답하지 않습니다"
+SERVER_DOWN = "디스커버리 서버 PC({addr})가 응답하지 않습니다"
 SECRET_WORDS = ("DSN", "PASSWORD", "SECRET", "TOKEN")
 
 

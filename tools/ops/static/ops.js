@@ -100,7 +100,7 @@ function render(s) {
     ["다른 곳에서 실행", cs.external.length ? cs.external.join(", ") : null],
   ]);
 
-  const ds = setCard("card-ds", s.ds.ok === true ? "응답함" : s.ds.ok === false ? "응답 없음" : "주소 모름",
+  const ds = setCard("card-ds", s.ds.ok === true ? "서버 PC 응답함" : s.ds.ok === false ? "서버 PC 응답 없음" : "주소 모름",
     s.ds.ok === true ? "on" : "bad");
   setDetail(ds, []);
   syncDs(s.ds);
