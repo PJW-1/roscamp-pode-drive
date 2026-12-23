@@ -1,0 +1,314 @@
+{
+ "1223_c1_pode1": {
+  "run": "1223_c1",
+  "robot": "pode1",
+  "scans": 846,
+  "tf_miss": 60,
+  "hits": 0,
+  "episodes": 0,
+  "fwd_s": 0.0,
+  "cmd_msgs": 0,
+  "odom_move_s": 0,
+  "bag_s": 85.5,
+  "stops": 0,
+  "justified_stops": 0,
+  "unjustified_stops": 0,
+  "unjustified_stop_s": 0,
+  "dodge_candidates": 0,
+  "unjustified_dodges": 0,
+  "peers_known": [
+   "pode2"
+  ],
+  "persons_known": false,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 1.0
+ },
+ "1223_c1_pode2": {
+  "run": "1223_c1",
+  "robot": "pode2",
+  "scans": 1243,
+  "tf_miss": 28,
+  "hits": 1,
+  "episodes": 1,
+  "fwd_s": 0.0,
+  "cmd_msgs": 0,
+  "odom_move_s": 0,
+  "bag_s": 126.1,
+  "stops": 0,
+  "justified_stops": 0,
+  "unjustified_stops": 0,
+  "unjustified_stop_s": 0,
+  "dodge_candidates": 0,
+  "unjustified_dodges": 0,
+  "peers_known": [
+   "pode1"
+  ],
+  "persons_known": false,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 1.0
+ },
+ "1223_c1b_pode1": {
+  "run": "1223_c1b",
+  "robot": "pode1",
+  "scans": 5190,
+  "tf_miss": 57,
+  "hits": 192,
+  "episodes": 38,
+  "fwd_s": 120.1,
+  "cmd_msgs": 4621,
+  "odom_move_s": 110.0,
+  "bag_s": 519.9,
+  "stops": 31,
+  "justified_stops": 3,
+  "unjustified_stops": 28,
+  "unjustified_stop_s": 23.02,
+  "dodge_candidates": 1,
+  "unjustified_dodges": 1,
+  "peers_known": [
+   "pode2"
+  ],
+  "persons_known": true,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 0.95
+ },
+ "1223_c1b_pode2": {
+  "run": "1223_c1b",
+  "robot": "pode2",
+  "scans": 5565,
+  "tf_miss": 35,
+  "hits": 166,
+  "episodes": 29,
+  "fwd_s": 124.8,
+  "cmd_msgs": 4922,
+  "odom_move_s": 128.7,
+  "bag_s": 558.1,
+  "stops": 22,
+  "justified_stops": 0,
+  "unjustified_stops": 22,
+  "unjustified_stop_s": 20.1,
+  "dodge_candidates": 1,
+  "unjustified_dodges": 0,
+  "peers_known": [
+   "pode1"
+  ],
+  "persons_known": true,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 0.992
+ },
+ "1223_c2_pode1": {
+  "run": "1223_c2",
+  "robot": "pode1",
+  "scans": 1714,
+  "tf_miss": 50,
+  "hits": 0,
+  "episodes": 0,
+  "fwd_s": 0.0,
+  "cmd_msgs": 0,
+  "odom_move_s": 0,
+  "bag_s": 172.1,
+  "stops": 0,
+  "justified_stops": 0,
+  "unjustified_stops": 0,
+  "unjustified_stop_s": 0,
+  "dodge_candidates": 0,
+  "unjustified_dodges": 0,
+  "peers_known": [
+   "pode2",
+   "pode3"
+  ],
+  "persons_known": false,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 0.99
+ },
+ "1223_c2_pode2": {
+  "run": "1223_c2",
+  "robot": "pode2",
+  "scans": 2118,
+  "tf_miss": 38,
+  "hits": 0,
+  "episodes": 0,
+  "fwd_s": 0.0,
+  "cmd_msgs": 0,
+  "odom_move_s": 0,
+  "bag_s": 213.6,
+  "stops": 0,
+  "justified_stops": 0,
+  "unjustified_stops": 0,
+  "unjustified_stop_s": 0,
+  "dodge_candidates": 0,
+  "unjustified_dodges": 0,
+  "peers_known": [
+   "pode1",
+   "pode3"
+  ],
+  "persons_known": false,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 0.997
+ },
+ "1223_c2_pode3": {
+  "run": "1223_c2",
+  "robot": "pode3",
+  "scans": 1165,
+  "tf_miss": 195,
+  "hits": 0,
+  "episodes": 0,
+  "fwd_s": 0.0,
+  "cmd_msgs": 0,
+  "odom_move_s": 0,
+  "bag_s": 117.1,
+  "stops": 0,
+  "justified_stops": 0,
+  "unjustified_stops": 0,
+  "unjustified_stop_s": 0,
+  "dodge_candidates": 0,
+  "unjustified_dodges": 0,
+  "peers_known": [
+   "pode1",
+   "pode2"
+  ],
+  "persons_known": false,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 0.969
+ },
+ "1223_c2b_pode2": {
+  "run": "1223_c2b",
+  "robot": "pode2",
+  "scans": 85,
+  "tf_miss": 46,
+  "hits": 0,
+  "episodes": 0,
+  "fwd_s": 0.0,
+  "cmd_msgs": 0,
+  "odom_move_s": 0,
+  "bag_s": 10.1,
+  "stops": 0,
+  "justified_stops": 0,
+  "unjustified_stops": 0,
+  "unjustified_stop_s": 0,
+  "dodge_candidates": 0,
+  "unjustified_dodges": 0,
+  "peers_known": [],
+  "persons_known": false,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 0.997
+ },
+ "1223_c2c_pode1": {
+  "run": "1223_c2c",
+  "robot": "pode1",
+  "scans": 7172,
+  "tf_miss": 50,
+  "hits": 255,
+  "episodes": 40,
+  "fwd_s": 103.4,
+  "cmd_msgs": 5365,
+  "odom_move_s": 94.1,
+  "bag_s": 718.9,
+  "stops": 29,
+  "justified_stops": 3,
+  "unjustified_stops": 26,
+  "unjustified_stop_s": 20.77,
+  "dodge_candidates": 4,
+  "unjustified_dodges": 4,
+  "peers_known": [
+   "pode2",
+   "pode3"
+  ],
+  "persons_known": true,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 0.939
+ },
+ "1223_c2c_pode2": {
+  "run": "1223_c2c",
+  "robot": "pode2",
+  "scans": 7519,
+  "tf_miss": 48,
+  "hits": 308,
+  "episodes": 60,
+  "fwd_s": 232.2,
+  "cmd_msgs": 7759,
+  "odom_move_s": 234.5,
+  "bag_s": 756.5,
+  "stops": 44,
+  "justified_stops": 4,
+  "unjustified_stops": 40,
+  "unjustified_stop_s": 27.57,
+  "dodge_candidates": 2,
+  "unjustified_dodges": 1,
+  "peers_known": [
+   "pode1",
+   "pode3"
+  ],
+  "persons_known": true,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 0.964
+ },
+ "1223_c2c_pode3": {
+  "run": "1223_c2c",
+  "robot": "pode3",
+  "scans": 6698,
+  "tf_miss": 149,
+  "hits": 257,
+  "episodes": 29,
+  "fwd_s": 107.6,
+  "cmd_msgs": 6162,
+  "odom_move_s": 98.8,
+  "bag_s": 669.3,
+  "stops": 23,
+  "justified_stops": 0,
+  "unjustified_stops": 23,
+  "unjustified_stop_s": 29.9,
+  "dodge_candidates": 2,
+  "unjustified_dodges": 0,
+  "peers_known": [
+   "pode1",
+   "pode2"
+  ],
+  "persons_known": true,
+  "lidar": [
+   -0.017,
+   0.0,
+   3.1416
+  ],
+  "map_fit": 0.956
+ }
+}
