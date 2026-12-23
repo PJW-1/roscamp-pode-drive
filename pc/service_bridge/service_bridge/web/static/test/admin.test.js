@@ -1,6 +1,6 @@
 // ---- admin/state.js 시험 ----
 import { test, eq, ok } from "./harness.js";
-import { initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
+import { resolveAdminPage, adminAlertBadge, resetLedgerRead, initialState, applyMessage, columns, robotCards, stockLine, centralBadge,
   startCommand, applyCommandReply, applyCommandCheck, commandView, commandRetry, commandsToCheck,
   runModeButton, runModeBadge, runModeRequest, applyRunModeReply, alertItems,
   tripButtons, holdButtons, reinstateBlockedByHold, remainingOf, markMissingForm, manualShipForm, canSend, confirmOf,
@@ -2195,4 +2195,106 @@ test("slow: 창의 요청 번호가 칸과 다르면 창 글 없음", () => {
   eq(dialogSlowText(s, "pode1", "R-1"), COMMAND_TEXT.slow);
   eq(dialogSlowText(s, "pode1", "R-2"), null);
   eq(dialogSlowText(s, "pode9", "R-1"), null);          // 칸이 없음
+});
+
+test("관리자 주소와 시험 접근", () => {
+  eq(resolveAdminPage("", "pending"), { page: "status", replaceHash: null });
+  eq(resolveAdminPage("#orders", "denied"), { page: "orders", replaceHash: null });
+  eq(resolveAdminPage("#robots", "denied"), { page: "robots", replaceHash: null });
+  eq(resolveAdminPage("#stock", "denied"), { page: "stock", replaceHash: null });
+  eq(resolveAdminPage("#test", "pending"), { page: "status", replaceHash: null });
+  eq(resolveAdminPage("#test", "allowed"), { page: "test", replaceHash: null });
+  eq(resolveAdminPage("#test", "denied"), { page: "status", replaceHash: "#status" });
+  eq(resolveAdminPage("#history", "allowed"), { page: "status", replaceHash: "#status" });
+  eq(resolveAdminPage("#unknown", "allowed"), { page: "status", replaceHash: "#status" });
+});
+test("열린 알림 수와 장애", () => {
+  eq(adminAlertBadge([]), { count: 0, hasError: false });
+  eq(adminAlertBadge([{ level: "WARN" }, { level: "ERROR" }]), { count: 2, hasError: true });
+});
+test("원장 읽기 무효화", () => {
+  const read = { productId: "7", seq: 4, items: [{ ledger_id: 17 }], nextBefore: 17,
+    loading: true, error: "" };
+  const reset = resetLedgerRead(read);
+  eq(reset, { productId: "7", seq: 5, items: [], nextBefore: null, loading: false, error: "" });
+  eq(ledgerReply(reset, 4, 200, { items: [{ ledger_id: 18 }], next_before: null }), reset);
+});
+
+import { syncKeyedChildren, syncActionButtons } from "../admin/render_list.js";
+import { currentCardAction } from "../admin/state.js";
+
+test("admin: 앞 행 제거 시 남은 버튼을 이동하지 않고 클릭 문맥 갱신", () => {
+  const parent = document.createElement("div");
+  let lastAction = null;
+  const draw = rows => syncKeyedChildren(parent, rows, row => row.id,
+    () => document.createElement("button"), (button, row) => {
+      button.textContent = row.label;
+      button.disabled = row.disabled;
+      button.onclick = () => { lastAction = row.label; };
+    });
+  const other = { id: "pode1", label: "다른 조치", disabled: false };
+  const action = { id: "pode2", label: "다시 투입", disabled: false };
+  draw([other, action]);
+  const button = parent.lastElementChild;
+  ok(button);
+  const changes = new MutationObserver(() => {});
+  changes.observe(parent, { childList: true });
+  draw([{ ...action, label: "다시 투입 · 빈 바구니" }]);
+  ok(parent.firstElementChild === button);
+  eq(changes.takeRecords().flatMap(record => [...record.addedNodes]).length, 0);
+  changes.disconnect();
+  button.click();
+  eq(lastAction, "다시 투입 · 빈 바구니");
+  draw([{ ...action, disabled: true }]);
+  ok(parent.firstElementChild === button && button.disabled);
+  button.click();
+  eq(lastAction, "다시 투입 · 빈 바구니");
+  draw([]);
+  eq(parent.childElementCount, 0);
+});
+
+const basketRobot = { robot_id: "pode3", kind: "POD", fsm_state: "IDLE", fault: "NONE", fault_reason: "BASKET_CHECK" };
+test("admin: 앞 카드 추가·제거와 상태 변경 뒤 다시 투입 두 버튼과 선택값 유지", () => {
+  const parent = document.createElement("div"), clicks = [];
+  const draw = robots => {
+    const s = applyMessage(initialState(), snap({ robots }));
+    syncKeyedChildren(parent, robots, r => r.robot_id, () => {
+      const card = document.createElement("div");
+      card.append(document.createElement("span"), document.createElement("div"));
+      return card;
+    }, (card, r) => {
+      card.firstChild.textContent = r.fsm_state;
+      const v = commandView(s, r.robot_id, "robot", r.fsm_state);
+      syncActionButtons(card.lastChild, v.buttons, v.enabled, b => clicks.push([r.fsm_state, b.kind]));
+    });
+  };
+  draw([basketRobot]);
+  const card = parent.lastChild;
+  ok(card);
+  const row = card.lastChild, buttons = [...row.children];
+  eq(buttons.length, 2);
+  const changed = { ...basketRobot, fsm_state: "WAITING" };
+  draw([{ ...basketRobot, robot_id: "pode1" }, changed]);
+  ok(parent.lastChild === card);
+  draw([changed]);
+  ok(parent.firstChild === card && card.lastChild === row);
+  buttons.forEach((button, i) => {
+    ok(row.children[i] === button);
+    button.click();
+  });
+  eq(clicks, [["WAITING", "reinstate_empty"], ["WAITING", "reinstate_none"]]);
+});
+
+test("admin: 최신 대상과 선택값으로 삭제·보류·바구니 확인 해제 판정", () => {
+  const s = applyMessage(initialState(), snap({ robots: [basketRobot] }));
+  for (const kind of ["reinstate_empty", "reinstate_none"]) {
+    const action = state => currentCardAction(state, "robot", "pode3", "reinstate", kind);
+    eq(action(s)?.kind, kind);
+    eq(action({ ...s, robots: [{ ...basketRobot, fault_reason: null }] }), null);
+    eq(action({ ...s, trips: reinstateState({}).trips }), null);
+  }
+  const held = heldState(heldTrip({ held_from: "TRANSPORTING" }, 2));
+  const trip = state => currentCardAction(state, "trip", "T-1", "force_ship", "force_ship");
+  ok(trip(held));
+  eq(trip({ ...held, trips: {} }), null);
 });
