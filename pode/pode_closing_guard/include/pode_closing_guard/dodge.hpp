@@ -31,7 +31,9 @@ struct DodgeParams
   double turn_w{1.0};       // 옆 후보의 제자리 회전 속도(rad/s)
   double margin_m{0.03};    // 지나는 자리마다 몸과 다른 물체 사이에 남길 거리(m)
   double keep_m{0.10};      // 끝 자리에서 같은 쪽으로 더 비어 있어야 할 거리: 벽 · 로봇 쪽으로 비키지 않는다(m)
-  double self_m{0.02};      // 몸 다각형에서 이만큼 안의 점은 자기 몸(트레이 기둥 등)으로 보고 뺀다(m)
+  // 몸 다각형에서 이만큼 안의 점은 자기 몸(트레이 기둥 등)으로 보고 뺀다(m). 12-23 실물 기록에서 pode1 기둥 점이
+  // 몸 뒤 테두리에서 최대 2.1 cm였다(results/2026-12-23/closing_guard/replay/summary.md 9절)
+  double self_m{0.03};
   double away_m{0.03};      // 끝 자리가 다가오는 것에서 적어도 이만큼은 더 멀어져야 한다(m)
 };
 
@@ -68,6 +70,7 @@ struct Candidate
 // 모양 도우미
 std::vector<Pt> place(const std::vector<Pt> & footprint, const Pose2 & pose);
 double polygon_distance(const std::vector<Pt> & polygon, const Pt & p);  // 안이면 0
+double signed_polygon_distance(const std::vector<Pt> & polygon, const Pt & p);  // 안이면 음수(테두리까지)
 double clearance(const std::vector<Pt> & footprint, const Pose2 & pose, const std::vector<Pt> & points);
 // 조각들을 따라 step_m · step_rad보다 촘촘히 자세를 뽑는다(첫 자세 = 원점 포함)
 std::vector<Pose2> trace(const std::vector<Segment> & segs, double step_m, double step_rad);

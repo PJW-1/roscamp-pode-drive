@@ -23,11 +23,17 @@ void GuardBoard::mark(const std::string & key, bool active, int64_t now_ns)
   std::lock_guard<std::mutex> lock(mutex_);
   Entry & e = entries_[key];
   if (active) {
-    if (!e.active && (!e.seen || now_ns - e.last_ns > kJoinNs || now_ns < e.last_ns)) {
+    // 새 막기: 처음이거나, 풀린 지 kJoinNs가 넘었거나, 막는 중 표시가 kJoinNs 넘게 끊겼다가(낡은 표시) 다시 왔을 때
+    const bool fresh_release = !e.active && now_ns - e.released_ns <= kJoinNs && now_ns >= e.released_ns;
+    const bool fresh_active = e.active && now_ns - e.last_ns <= kJoinNs && now_ns >= e.last_ns;
+    if (!e.seen || !(fresh_release || fresh_active)) {
       e.since_ns = now_ns;
     }
     e.last_ns = now_ns;
     e.seen = true;
+  }
+  if (!active && e.active) {
+    e.released_ns = now_ns;
   }
   e.active = active;
 }

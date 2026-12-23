@@ -208,3 +208,12 @@ TEST(Dodge, AnObjectNextToTheThreatStillBlocksATurn)
   EXPECT_EQ(why(report, DodgeKind::kSideLeft), "blocked");
   EXPECT_EQ(why(report, DodgeKind::kSideRight), "blocked");
 }
+
+// 몸 안으로 들어온 점: 더 깊이 들어가는 움직임은 막고, 빠져나오는 움직임은 둔다
+TEST(Dodge, StepSafeTreatsAPointInsideTheBody)
+{
+  const std::vector<Pt> inside{{-0.07, 0.0}};
+  EXPECT_LT(pode_closing_guard::signed_polygon_distance(kBody, inside[0]), 0.0);
+  EXPECT_FALSE(pode_closing_guard::step_safe(kBody, inside, -0.08, 0.0, 0.4, 0.015));
+  EXPECT_TRUE(pode_closing_guard::step_safe(kBody, inside, 0.08, 0.0, 0.4, 0.015));
+}

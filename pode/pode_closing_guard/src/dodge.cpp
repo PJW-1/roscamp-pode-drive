@@ -131,6 +131,18 @@ double polygon_distance(const std::vector<Pt> & polygon, const Pt & p)
   return best;
 }
 
+double signed_polygon_distance(const std::vector<Pt> & polygon, const Pt & p)
+{
+  if (polygon.size() < 3) {
+    return kInf;
+  }
+  double best = kInf;
+  for (size_t i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
+    best = std::min(best, seg_distance(polygon[j], polygon[i], p));
+  }
+  return inside(polygon, p) ? -best : best;
+}
+
 double clearance(const std::vector<Pt> & footprint, const Pose2 & pose, const std::vector<Pt> & points)
 {
   const auto poly = place(footprint, pose);
@@ -261,17 +273,18 @@ bool step_safe(
   const std::vector<Pt> & footprint, const std::vector<Pt> & points, double v, double w,
   double horizon_s, double margin_m)
 {
+  // 부호 있는 거리(몸 안이면 음수): 몸 안으로 들어온 점도 더 깊이 들어가는 움직임은 막는다
   const auto now = place(footprint, {0.0, 0.0, 0.0});
   std::vector<double> d0;
   d0.reserve(points.size());
   for (const auto & p : points) {
-    d0.push_back(polygon_distance(now, p));
+    d0.push_back(signed_polygon_distance(now, p));
   }
   const int n = std::max(1, static_cast<int>(std::ceil(horizon_s / 0.05)));
   for (int k = 1; k <= n; ++k) {
     const auto poly = place(footprint, advance({0.0, 0.0, 0.0}, v, w, horizon_s * k / n));
     for (size_t i = 0; i < points.size(); ++i) {
-      const double d1 = polygon_distance(poly, points[i]);
+      const double d1 = signed_polygon_distance(poly, points[i]);
       if (d1 < margin_m && d1 < d0[i] - 1e-4) {
         return false;
       }

@@ -66,6 +66,20 @@ class TestShim : public ClosingGuardShim
 public:
   std::shared_ptr<FakeInner> fake = std::make_shared<FakeInner>();
 
+  // 스캔 한 장(레이 하나)을 그때 라이다 자리와 함께 넣고, 지금 자세에서 본 점을 돌려준다
+  std::vector<pode_closing_guard::Pt> pointsFor(
+    int ray, float range, double lx, double ly, double yaw, const pode_closing_guard::Pose2 & here,
+    bool plan)
+  {
+    exec_rays_.assign(pode_closing_guard::kRays, static_cast<float>(pode_closing_guard::kRayFar));
+    exec_rays_[ray] = range;
+    have_exec_ = true;
+    scan_lx_ = lx;
+    scan_ly_ = ly;
+    scan_yaw_ = yaw;
+    return plan ? planPoints(here) : execPoints(here);
+  }
+
 protected:
   nav2_core::Controller::Ptr createInner(const std::string &) override {return fake;}
 };
@@ -240,7 +254,9 @@ protected:
       t_ += kDt;
       setTime();
       robot_ = mul(robot_, {v_ * kDt, 0.0, w_ * kDt});
-      tfSet("odom", "base", robot_, t_, false);
+      if (feed_tf_) {
+        tfSet("odom", "base", robot_, t_, false);
+      }
       if (i % 2 == 0 && feed_scans_) {
         shim.onScan(scan(robot_, sc, t_));
       }
@@ -288,6 +304,7 @@ protected:
   Pose robot_{0.0, 0.0, 0.0};
   double v_{0.0}, w_{0.0};
   bool feed_scans_{true};
+  bool feed_tf_{true};
 };
 
 // 폭 0.35 m 통로(y = +-0.175), x -1.5 ~ 2.5
@@ -629,5 +646,110 @@ TEST_F(ShimTest, ProgressCheckerCapSurvivesShortReleases)
   }
   EXPECT_FALSE(last);
   EXPECT_GE(c.cappedCount(), 1);
+  board.clear(key);
+}
+
+// 점은 스캔 뒤 움직인 만큼 옮긴다(계획 · 실행 모두). 라이다는 base 뒤 1.7 cm, 레이 180 = 정면
+TEST_F(ShimTest, PointsAreMovedByTheMotionSinceTheScan)
+{
+  auto shim = make("dodge");
+  const auto a = shim->pointsFor(180, 0.5f, -0.017, 0.0, 0.0, {0.1, 0.0, 0.0}, false);
+  ASSERT_EQ(a.size(), 1u);
+  EXPECT_NEAR(a[0].x, 0.383, 1e-6);
+  EXPECT_NEAR(a[0].y, 0.0, 1e-6);
+  const auto b = shim->pointsFor(180, 0.5f, -0.017, 0.0, 0.0, {0.0, 0.0, 0.5 * kPi}, true);
+  ASSERT_EQ(b.size(), 1u);
+  EXPECT_NEAR(b[0].x, 0.0, 1e-6);
+  EXPECT_NEAR(b[0].y, -0.483, 1e-6);
+}
+
+// 스캔 시각의 자세를 못 찾으면(odom TF가 멈춤) 그 스캔으로 비키지 않고, 앞 스캔이 낡으면 멈춘다
+TEST_F(ShimTest, DodgeStopsWhenTheScanPoseIsMissing)
+{
+  auto shim = make("dodge");
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  drive(*shim, sc, 600, [&](const Trace & run) {return run.phase.back() == Phase::kDodge;});
+  ASSERT_EQ(shim->phase(), Phase::kDodge);
+  feed_tf_ = false;
+  const double x0 = robot_.x;
+  const auto r = drive(*shim, sc, 40);
+  EXPECT_GE(shim->aborts(), 1);
+  EXPECT_NE(r.phase.back(), Phase::kDodge);
+  EXPECT_LT(x0 - robot_.x, 0.035);
+}
+
+// 낡은 스캔으로는 비키기를 계획하지 않는다(유지 시간이 길어 아직 걸린 채여도)
+TEST_F(ShimTest, DodgeDoesNotPlanOnAStaleScan)
+{
+  auto shim = make("dodge", 0.5, false, {rclcpp::Parameter("closing_hold_s", 3.0)});
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  shim->fake->v = 0.0;
+  drive(*shim, sc, 600, [&](const Trace & run) {return run.phase.back() == Phase::kStop;});
+  ASSERT_EQ(shim->phase(), Phase::kStop);
+  feed_scans_ = false;
+  drive(*shim, sc, 40);  // 2 s: 선 지 0.5 s가 넘었지만 스캔이 0.3 s보다 낡았다
+  EXPECT_EQ(shim->dodges(), 0);
+  EXPECT_EQ(shim->phase(), Phase::kStop);
+  feed_scans_ = true;
+  drive(*shim, sc, 60, [&](const Trace &) {return shim->dodges() > 0;});
+  EXPECT_EQ(shim->dodges(), 1);
+}
+
+// 비키는 도중 속도 제한이 낮아지면 바로 따른다
+TEST_F(ShimTest, DodgeFollowsASpeedLimitChangedMidway)
+{
+  auto shim = make("dodge");
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.16)};
+  drive(*shim, sc, 600, [&](const Trace & run) {return run.phase.back() == Phase::kDodge;});
+  ASSERT_EQ(shim->phase(), Phase::kDodge);
+  shim->setSpeedLimit(0.04, false);
+  const auto r = drive(*shim, sc, 200, [&](const Trace & run) {return run.phase.back() != Phase::kDodge;});
+  EXPECT_LE(dodgeSpeedMax(r), 0.04 + 1e-9);
+  EXPECT_GT(dodgeSpeedMax(r), 0.0);
+  EXPECT_EQ(shim->aborts(), 0);
+}
+
+// 계속 다가와 늘릴 때도 이번 일의 거리 상한을 넘지 않는다(지금 조각에 남은 길이까지 셈)
+TEST_F(ShimTest, DodgeExtensionStaysInsideTheDistanceCap)
+{
+  auto shim = make("dodge", 1.0, false, {rclcpp::Parameter("closing_dodge_max_total_m", 0.18)});
+  // 사람이 몸 앞 2 cm까지 계속 온다
+  const Scene sc{corridorWalls(), walker(1.6, 101.0, 0.10, 0.10)};
+  shim->fake->v = 0.0;
+  const double x0 = robot_.x;
+  const auto r = drive(*shim, sc, 800, [&](const Trace &) {return shim->dodges() > 0 &&
+        shim->phase() != Phase::kDodge;});
+  ASSERT_GE(shim->dodges(), 1);
+  EXPECT_LE(x0 - r.min_x, 0.18 + 0.005);
+}
+
+// 풀린 뒤 2 s 안에 다시 걸리면(마지막 막기에서 2 s가 넘어도) 같은 막기로 보고 상한을 이어서 잰다.
+// 오래 끊긴 낡은 표시 뒤에 다시 걸리면 새로 잰다
+TEST_F(ShimTest, ProgressCheckerJoinsFromTheReleaseAndRestartsAfterAStaleGap)
+{
+  node_->declare_parameter(
+    "progress_checker.closing_guard_inner_progress_checker", std::string("fake::Checker"));
+  node_->declare_parameter("progress_checker.closing_guard_excuse_s", 5.0);
+  node_->declare_parameter("progress_checker.closing_guard_grace_s", 2.0);
+  TestChecker c;
+  c.initialize(node_, "progress_checker");
+  auto & board = pode_closing_guard::GuardBoard::instance();
+  const std::string key = node_->get_fully_qualified_name();
+  geometry_msgs::msg::PoseStamped pose;
+  const auto at = [&](double t) {
+      t_ = t;
+      setTime();
+      return static_cast<int64_t>(t * 1e9);
+    };
+  board.mark(key, true, at(600.0));
+  board.mark(key, false, at(600.1));
+  for (double t = 602.05; t <= 605.6; t += 0.05) {
+    board.mark(key, true, at(t));
+  }
+  EXPECT_FALSE(c.check(pose));
+  EXPECT_EQ(c.cappedCount(), 1);
+  // 20 s 끊겼다가 다시 걸림: 새 막기
+  board.mark(key, true, at(626.0));
+  EXPECT_TRUE(c.check(pose));
   board.clear(key);
 }

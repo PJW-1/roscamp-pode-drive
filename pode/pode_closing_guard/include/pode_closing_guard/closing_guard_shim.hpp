@@ -67,12 +67,13 @@ protected:
   void feedGuard(const rclcpp::Time & now);
   bool lidarPose(const std::string & frame);
   // 계획할 때: 자기 몸 여유 안의 레이를 자기 반환으로 적어 두고(self_mask_) 나머지 점을 base 틀로 준다
-  std::vector<Pt> planPoints();
+  std::vector<Pt> planPoints(const Pose2 & here);
   // 비키는 중: 스캔 뒤 움직인 만큼 옮긴 점. 계획 때 자기 반환으로 적은 레이가 같은 거리일 때만 뺀다
   std::vector<Pt> execPoints(const Pose2 & here) const;
-  std::vector<Pt> threatPoints() const;
+  std::vector<Pt> threatPoints(const Pose2 & here) const;
+  Pt movedPoint(size_t k, double r, const Pose2 & here) const;
   double scanAge(const rclcpp::Time & now) const;
-  double dodgeSpeed() const;
+  double speedScale() const;
   void maybeDodge(const rclcpp::Time & now, const Pose2 & here, double v_meas);
   bool stepDodge(const rclcpp::Time & now, const Pose2 & here, Twist2 & cmd);
   void startDodge(const rclcpp::Time & now, const Pose2 & here, const DodgePlan & plan);
@@ -80,7 +81,7 @@ protected:
   void endEpisode(const rclcpp::Time & now, const std::string & why);
   void publishState(const rclcpp::Time & now);
   void summary(const rclcpp::Time & now);
-  double segDeadline(const Segment & s) const;
+  double segDeadline(const Segment & s, double scale) const;
 
   std::string plugin_name_;
   std::string key_;
@@ -121,9 +122,11 @@ protected:
   bool pending_{false};
   std::vector<float> rays_;
   int tf_misses_{0};
-  bool scan_pose_ok_{false};  // rays_를 찍은 때의 라이다 자리(odom)를 찾았는지
-  double scan_lx_{0.0}, scan_ly_{0.0}, scan_yaw_{0.0};  // 그때 라이다 자리와 base 방향(odom)
+  double scan_lx_{0.0}, scan_ly_{0.0}, scan_yaw_{0.0};  // exec_rays_를 찍은 때 라이다 자리와 base 방향(odom)
   std::vector<float> self_mask_;  // 레이마다 자기 반환 거리, 아니면 NaN
+  std::vector<float> exec_rays_;  // 자세를 찾은 마지막 스캔(비키기 계획 · 실행은 이것만 쓴다)
+  bool have_exec_{false};
+  rclcpp::Time exec_stamp_{0, 0, RCL_ROS_TIME};
 
   // ---- 상태 ----
   std::mutex state_mutex_;
@@ -146,6 +149,7 @@ protected:
   Pose2 prev_{0.0, 0.0, 0.0};
   Pose2 dodge_from_{0.0, 0.0, 0.0};
   bool extended_{false};
+  double deadline_scale_{1.0};  // 지금 조각의 시간 상한을 잡을 때 쓴 속도 비율
   std::optional<DodgeKind> last_kind_;
 
   // ---- 알림 ----
