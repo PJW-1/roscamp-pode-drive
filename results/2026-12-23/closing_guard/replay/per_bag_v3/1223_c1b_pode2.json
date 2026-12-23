@@ -1,0 +1,267 @@
+{
+ "run": "1223_c1b",
+ "robot": "pode2",
+ "scans": 5565,
+ "tf_miss": 35,
+ "hits": 18,
+ "episodes": 6,
+ "fwd_s": 124.8,
+ "cmd_msgs": 4922,
+ "odom_move_s": 128.7,
+ "bag_s": 558.1,
+ "stops": 4,
+ "justified_stops": 0,
+ "unjustified_stops": 4,
+ "unjustified_stop_s": 1.8,
+ "dodge_candidates": 1,
+ "unjustified_dodges": 0,
+ "peers_known": [
+  "pode1"
+ ],
+ "persons_known": true,
+ "lidar": [
+  -0.017,
+  0.0,
+  3.1416
+ ],
+ "events": [
+  {
+   "t0": 253.81,
+   "dur": 0.5,
+   "n_hits": 2,
+   "stop": true,
+   "dodge": false,
+   "stand_overlap": 0.05,
+   "justified": null,
+   "bearings": [
+    -6,
+    -5
+   ],
+   "ranges": [
+    0.243,
+    0.245
+   ],
+   "v": 0.003,
+   "w": 1.045,
+   "cmd_v": 0.05,
+   "state": "MOVING",
+   "peer": [
+    "pode1",
+    0.65,
+    -110.6
+   ],
+   "map_dist": 0.042,
+   "foot_dist": 0.185,
+   "max_gap": 0.105,
+   "cause": "turn_in_place",
+   "still": [
+    0.495,
+    0.495
+   ],
+   "revealed": 0.0,
+   "old_view": "saw_past",
+   "peer_in_cone": false
+  },
+  {
+   "t0": 266.39,
+   "dur": 0.3,
+   "n_hits": 1,
+   "stop": true,
+   "dodge": false,
+   "stand_overlap": 0.1,
+   "justified": null,
+   "bearings": [
+    29,
+    30
+   ],
+   "ranges": [
+    0.117,
+    0.116
+   ],
+   "v": 0.022,
+   "w": 0.026,
+   "cmd_v": 0.0,
+   "state": "IDLE",
+   "peer": [
+    "pode1",
+    1.322,
+    -8.4
+   ],
+   "map_dist": 0.05,
+   "foot_dist": 0.044,
+   "max_gap": 0.112,
+   "cause": "wall_shelf",
+   "still": [
+    0.562,
+    0.546
+   ],
+   "revealed": 1.0,
+   "old_view": "no_return",
+   "peer_in_cone": false
+  },
+  {
+   "t0": 355.52,
+   "dur": 0.6,
+   "n_hits": 2,
+   "stop": true,
+   "dodge": false,
+   "stand_overlap": 0.11,
+   "justified": null,
+   "bearings": [
+    -25,
+    -24,
+    -22
+   ],
+   "ranges": [
+    0.118,
+    0.115,
+    0.103
+   ],
+   "v": -0.001,
+   "w": 0.917,
+   "cmd_v": 0.05,
+   "state": "MOVING",
+   "peer": [
+    "pode1",
+    1.21,
+    23.2
+   ],
+   "map_dist": 0.022,
+   "foot_dist": 0.038,
+   "max_gap": 0.103,
+   "cause": "turn_in_place",
+   "still": [
+    0.498,
+    0.498,
+    0.502
+   ],
+   "revealed": 0.33,
+   "old_view": "saw_past",
+   "peer_in_cone": false
+  },
+  {
+   "t0": 357.81,
+   "dur": 0.6,
+   "n_hits": 3,
+   "stop": false,
+   "dodge": false,
+   "stand_overlap": 0.6,
+   "justified": null,
+   "bearings": [
+    16,
+    17,
+    18
+   ],
+   "ranges": [
+    0.173,
+    0.171,
+    0.18
+   ],
+   "v": 0.0,
+   "w": 0.673,
+   "cmd_v": 0.0,
+   "state": "MOVING",
+   "peer": [
+    "pode1",
+    1.117,
+    12.1
+   ],
+   "map_dist": 0.01,
+   "foot_dist": 0.107,
+   "max_gap": 0.103,
+   "cause": "turn_in_place",
+   "still": [
+    1.186,
+    1.186,
+    1.313
+   ],
+   "revealed": 1.0,
+   "old_view": "saw_past",
+   "peer_in_cone": false
+  },
+  {
+   "t0": 359.21,
+   "dur": 0.4,
+   "n_hits": 2,
+   "stop": true,
+   "dodge": false,
+   "stand_overlap": 0.0,
+   "justified": null,
+   "bearings": [
+    -29,
+    -28
+   ],
+   "ranges": [
+    0.141,
+    0.133
+   ],
+   "v": 0.079,
+   "w": 0.49,
+   "cmd_v": 0.08,
+   "state": "MOVING",
+   "peer": [
+    "pode1",
+    1.091,
+    -51.5
+   ],
+   "map_dist": 0.022,
+   "foot_dist": 0.061,
+   "max_gap": 0.105,
+   "cause": "turn_in_place",
+   "still": [
+    1.151,
+    1.151
+   ],
+   "revealed": 1.0,
+   "old_view": "no_return",
+   "peer_in_cone": false
+  },
+  {
+   "t0": 370.7,
+   "dur": 1.3,
+   "n_hits": 8,
+   "stop": false,
+   "dodge": true,
+   "stand_overlap": 1.3,
+   "justified": "robot pode1 d=0.19 brg=38 closer=0.08",
+   "bearings": [
+    35,
+    36
+   ],
+   "ranges": [
+    0.139,
+    0.131
+   ],
+   "v": 0.0,
+   "w": 0.0,
+   "cmd_v": null,
+   "state": "RECOVERING",
+   "peer": [
+    "pode1",
+    0.163,
+    33.9
+   ],
+   "map_dist": 0.14,
+   "foot_dist": 0.053,
+   "max_gap": 0.103,
+   "cause": "other",
+   "still": [
+    0.381,
+    0.388
+   ],
+   "revealed": 0.0,
+   "old_view": "saw_past",
+   "peer_in_cone": true
+  }
+ ],
+ "map_fit": 0.992,
+ "self_returns": {
+  "scans": 5565,
+  "moving_scans": 814,
+  "cells": [],
+  "frac_all": 0.0,
+  "frac_moving": 0.0,
+  "bearing_deg": null,
+  "dist_m": null
+ }
+}

@@ -1,0 +1,7 @@
+# 1223_c2c_pode1: scans 7172 (tf miss 50), hits 51, episodes 4, forward 103.4 s of 718.9 s (cmd_vel msgs 5365, odom moving 94.1 s)
+stops 0 (justified 0, unjustified 0, 0 s), dodge candidates 4 (unjustified 4), peers ['pode2', 'pode3'], persons True, map fit 0.939
+t0	dur	hits	stop	dodge	stand	justified	cause	bearings	ranges	v	w	cmd_v	state	peer	map_d	foot_d	max_gap	revealed	old_view	peer_in_cone	still
+214.55	1.81	15	0	1	1.81	-	other	[15, 16, 19]	[0.258, 0.253, 0.215]	0.0	0.0	None	IDLE	('pode2', 0.228, 2.8)	0.199	0.147	0.205	1.0	saw_past	1	[0.932, 0.936, 0.948]
+620.19	1.1	9	0	1	1.1	-	other	[2, 3]	[0.241, 0.254]	0.0	0.0	None	IDLE	('pode3', 0.258, -63.1)	0.251	0.184	0.105	1.0	saw_past	0	[0.913, 0.913]
+692.72	2.2	18	0	1	2.2	-	other	[14, 16, 17, 18]	[0.257, 0.239, 0.255, 0.255]	0.0	0.0	None	IDLE	('pode3', 0.236, -79.1)	0.228	0.173	0.111	1.0	saw_past	0	[0.92, 0.921, 0.924, 0.926]
+698.12	1.1	9	0	1	1.1	-	other	[0, 1, 2]	[0.255, 0.237, 0.248]	0.0	0.0	None	IDLE	('pode3', 0.231, -79.7)	0.251	0.18	0.104	1.0	saw_past	0	[0.915, 0.915, 0.915]
