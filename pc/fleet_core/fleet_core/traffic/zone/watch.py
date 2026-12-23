@@ -98,6 +98,8 @@ class Watch:
             if holder == m.name or self._gap(m, node) >= near:
                 continue
             if self.grants.force(m.name, zones, [node]):
+                if m.name in self._cleaners:
+                    self._cleaners[m.name].entered.add(node)  # 다음 보고에서 이미 벗어났어도 놓게
                 self._event("INFO", "LOCAL_YIELD", f"holds {node} where it stands", m.name)
             elif node not in (ep.noted or ()):
                 ep.noted = (*(ep.noted or ()), node)

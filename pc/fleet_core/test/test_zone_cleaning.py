@@ -265,14 +265,16 @@ def test_local_yield_is_not_counted():
     assert w.events("CLEAN_DETOUR")
 
 
-def test_a_dodging_cleaner_does_not_keep_a_node_at_the_edge_of_its_reach():
-    """clean_reach_m(0.18) 과 node_clear_m(0.20) 사이에서 쥔 지점은 청소의 놓기가 보지 않는다: 쥐지 않는다."""
+@pytest.mark.parametrize("gap", [0.17, 0.19])
+def test_a_dodging_cleaner_does_not_keep_a_node_at_the_edge_of_its_reach(gap):
+    """청소의 놓기는 clean_reach_m(0.18) 안에 들었던 지점만 본다. 그 밖(node_clear_m 0.20 안)에서는 쥐지 않고, 안에서 쥐고
+    다음 보고에 이미 벗어났어도 놓는다."""
     w = World(params=replace(load_params(), yield_takes_nodes=True))
     k, a, b, line = w.to_line()
     grants, me = w.t.grants, CLEANER_NAME
     node = next(n for n in w.site.nodes_in("HALL") if not grants.node_holder(n) and math.dist(w.site.node_pose(n)[:2], a) > 0.4)
     x, y = w.site.node_pose(node)[:2]
-    w.t.on_robot_state(me, x + 0.19, y, 0.0, "RECOVERING", local_yield="backup")
+    w.t.on_robot_state(me, x + gap, y, 0.0, "RECOVERING", local_yield="backup")
     w.pos[me] = w.at(a, b, 0.1)
     for _ in range(10):
         w.step()
