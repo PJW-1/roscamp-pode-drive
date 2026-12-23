@@ -52,6 +52,7 @@ def near_robot(dx):
     ({"sees_people": False}, "camera"),
     ({"people": (dict(person(1.3, 0.5), valid=True),)}, "person"),
     ({"people": (dict(person(1.9, 0.24, vx=-0.4), valid=True),)}, "person"),  # 2 s 뒤에 곁에 온다
+    ({"people": (dict(person(1.1, 0.4, valid=False), age_s=0.2),)}, "person"),  # 막 발견해 아직 확정되지 않은 추적
     ({"others": (near_robot(-0.4),)}, "pode2"),
     ({"near": None}, "unknown"),
     ({"lost": True}, "pose"),
@@ -65,8 +66,8 @@ def test_the_rules_refuse_it(change, why):
     assert snapshot(tight(**change))["rl_escape"]["fits_now"] is False
 
 
-def test_a_far_or_unsure_person_does_not_stop_it():
-    assert asked(tight(people=(person(1.8, 0.24), person(1.1, 0.4, valid=False)))).ok
+def test_a_far_person_or_an_old_track_does_not_stop_it():
+    assert asked(tight(people=(person(1.8, 0.24), dict(person(1.1, 0.4, valid=False), age_s=9.0)))).ok
 
 
 def test_a_robot_with_room_around_it_does_not_need_it():
@@ -100,6 +101,18 @@ def test_the_way_never_starts_behind_a_shelf():
                 ahead=(((x0 + x1) / 2 + 0.6, y0 - 0.2),))
     points = escape.way(g)
     assert points and all(p[1] < y0 for p in points[:3])
+
+
+def test_the_way_from_the_robot_to_the_start_stays_in_held_zones_and_out_of_keepouts():
+    f = tight()
+    near, far = (WIDE[0], WIDE[1] + 0.05), (WIDE[0], WIDE[1] + 0.12)
+    assert escape.open_line(f, near) and escape.open_line(f, far)
+    x0, y0, x1, y1 = f.site.zones["EXPRESS"].rects[0]
+    lane = ((x0 + x1) / 2 + 0.5, y0 - 0.02)  # 급행 금지 구역 가장자리 안
+    out = replace(f, pose=(lane[0], y0 - 0.10, 0.0), scene=f.scene)
+    assert in_keepout(f.site, *lane) and not in_keepout(f.site, *out.pose[:2])
+    assert not escape.open_line(out, lane)  # 밖에 있으면 들어가지 않는다
+    assert not escape.open_line(replace(f, held=("EXPRESS",)), near)
 
 
 # ---- 관제 안에서 ----
@@ -145,6 +158,24 @@ def test_once_free_the_goal_is_canceled_and_the_fleet_checks_its_own_route():
     look(world)
     traffic._agent_acting(m, ep, world.now)
     assert canceled(traffic, goal) and ep.phase in ("placing", "verifying") and ep.tries == 0
+
+
+def test_a_person_who_comes_as_it_gets_free_still_ends_in_the_rules():
+    world, traffic, m, ep = escaping()
+    stand(world, (WIDE[0] - 0.12, WIDE[1], 0.0))
+    look(world, person(1.1, 0.5))
+    traffic._agent_acting(m, ep, world.now)
+    assert "person" in ep.tried[0]["result"] and ep.tries >= traffic.params.agent_max_tries
+
+
+@pytest.mark.parametrize("free", [True, False])
+def test_the_end_of_the_path_counts_only_if_the_robot_is_free(free):
+    world, traffic, m, ep = escaping()
+    if free:
+        stand(world, (WIDE[0] - 0.12, WIDE[1], 0.0))
+        look(world)
+    assert traffic._agent_result("pode1", ep.goal_id, True, "")
+    assert (ep.tries == 0) is free and (free or "still tight" in ep.tried[0]["result"])
 
 
 @pytest.mark.parametrize("what, why", [("late", "still tight"), ("person", "person"), ("blind", "camera"),

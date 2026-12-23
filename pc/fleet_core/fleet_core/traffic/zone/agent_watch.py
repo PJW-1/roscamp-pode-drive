@@ -575,18 +575,19 @@ class AgentWatch:
         self._agent_goal(m, ep.goal_id, FOLLOW_PATH)
         ep.until = now + escape.LIMIT_S
 
-    def _agent_escaping(self, m, ep: Episode, now: float) -> None:
+    def _agent_escaping(self, m, ep: Episode, now: float, ended: bool = False) -> None:
         """빠져나왔으면 거두고 원래 길로. 사람 · 로봇이 오거나, 둘레를 모르거나, 쥔 구역을 나가거나, 시간이 넘으면 세우고
         룰 복구에 넘긴다(다시 묻지 않는다)."""
         from fleet_core.agent_recovery import escape
         frame = self._agent_frame(m, ep, now)
-        if frame.near is not None and escape.free(self.site, frame.near) and not self._agent_cannot_turn(m, now):
+        why = (escape.company(frame) or ("the robot's local costmap stopped coming" if frame.near is None else "")
+               or ("" if inside_held(self.site, frame.held, frame.xy, frame.xy) else "it leaves the zones it holds"))
+        if not why and escape.free(self.site, frame.near) and not self._agent_cannot_turn(m, now):
             self._cancel_goal(m)
             self._agent_verify(m, ep, now)
             return
-        why = (escape.company(frame) or ("the robot's local costmap stopped coming" if frame.near is None else "")
-               or ("" if inside_held(self.site, frame.held, frame.xy, frame.xy) else "it leaves the zones it holds")
-               or (f"still tight after {escape.LIMIT_S:g} s" if now >= ep.until else ""))
+        if not why and (ended or now >= ep.until):
+            why = "still tight " + ("at the end of the path" if ended else f"after {escape.LIMIT_S:g} s")
         if why:
             self._agent_failed_try(m, ep, now, f"{C.RL_ESCAPE} stopped: {why}")
 
@@ -660,7 +661,9 @@ class AgentWatch:
         if m.goal is not None and m.goal.kind == AGENT_GOAL:
             self._clear_goal(m)
         ep.road = ()
-        if success and ep.legs:
+        if success and ep.action.tool == C.RL_ESCAPE:
+            self._agent_escaping(m, ep, now, ended=True)
+        elif success and ep.legs:
             ep.goal_id, ep.leg_done = 0, now
         elif success:
             self._agent_verify(m, ep, now)

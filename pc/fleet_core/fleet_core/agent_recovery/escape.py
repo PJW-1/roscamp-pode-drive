@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import heapq
 import math
+from itertools import pairwise
 
 import numpy as np
 
@@ -14,9 +15,11 @@ from fleet_core.fleet_map.keepout import in_keepout, keepout_openings, keepout_r
 
 from .contract import UNKNOWN_NEAR
 from .local_map import BODY, _signed_gap
+from .view import inside_held
 
 LIMIT_S = 5.0  # 이만큼만 맡긴다. Isaac에서 빠져나온 시간의 가운데값은 0.95 s, 90 %는 2.2 s 안이었다
 FREE_M = 0.05
+UNSURE_S = 2.0  # 아직 확정되지 않은 추적도 이만큼 안에 본 것이면 사람이 있는 것으로 본다
 PERSON_M = 0.6  # 5 s 동안 로봇이 갈 수 있는 거리(0.12 m/s)
 ROBOT_M = 0.5
 CELL_M = 0.025
@@ -42,7 +45,7 @@ def company(f) -> str:
         return "no fresh camera tracks, so a person nearby would not be seen"
     for p in f.people:
         spots = ((p["x"], p["y"]), (p["x2"], p["y2"]))
-        if p["valid"] and min(math.dist(f.pose[:2], q) for q in spots) < PERSON_M:
+        if (p["valid"] or p["age_s"] <= UNSURE_S) and min(math.dist(f.pose[:2], q) for q in spots) < PERSON_M:
             return f"a {p['kind']} is within {PERSON_M:g} m"
     for o in f.others:
         if math.dist(f.pose[:2], (o.x, o.y)) < ROBOT_M:
@@ -77,7 +80,7 @@ def way(f) -> tuple:
         if not cells:
             continue
         points = [(float(xs[i]), float(ys[j])) for i, j in cells]
-        if sum(math.dist(a, b) for a, b in zip(points, points[1:], strict=False)) >= MIN_WAY_M:
+        if sum(math.dist(a, b) for a, b in pairwise(points)) >= MIN_WAY_M:
             return tuple(points)
     return ()
 
@@ -133,17 +136,26 @@ def _start(f, xs, ys, cost) -> list:
         if gap <= ATTACH_M:
             found.append((gap, (int(i), int(j)), p))
     seen = np.array(_seen(f.near)).reshape(-1, 2)
-    return [cell for _, cell, p in sorted(found) if _open_line(f.site, seen, f.near.cell_m, (x, y), p)]
+    return [cell for _, cell, p in sorted(found) if open_line(f, p, seen)]
 
 
-def _open_line(site, seen, cell_m, a, b) -> bool:
+def open_line(f, b, seen=None) -> bool:
+    """로봇에서 길의 첫 칸까지 곧게 갈 수 있나: 진열대 · 보이는 것이 사이에 없고, 쥔 구역 안이고, 금지 구역에 새로 들지 않는다
+    (금지 구역 안에서 시작했으면 나가는 것만 된다)."""
+    site, a = f.site, f.pose[:2]
+    seen = np.array(_seen(f.near)).reshape(-1, 2) if seen is None else seen
+    if not inside_held(site, f.held, a, b):
+        return False
     n = max(1, math.ceil(math.dist(a, b) / 0.01))
     line = np.array([(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1)])
+    shut = [in_keepout(site, *p) for p in line.tolist()]
+    if any(late and not early for early, late in pairwise(shut)):
+        return False
     for x0, y0, x1, y1 in site.shelves:
         if ((line[:, 0] > x0) & (line[:, 0] < x1) & (line[:, 1] > y0) & (line[:, 1] < y1)).any():
             return False
     return not len(seen) or float(np.hypot(line[:, None, 0] - seen[None, :, 0],
-                                           line[:, None, 1] - seen[None, :, 1]).min()) > cell_m
+                                           line[:, None, 1] - seen[None, :, 1]).min()) > f.near.cell_m
 
 
 def _search(cost, starts: list, goal: tuple) -> list:
