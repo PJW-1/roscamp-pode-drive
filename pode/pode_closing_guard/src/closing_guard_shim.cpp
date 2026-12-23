@@ -439,6 +439,7 @@ geometry_msgs::msg::TwistStamped ClosingGuardShim::computeVelocityCommands(
         episode_since_ = now;
         stand_since_.reset();
         no_room_logged_ = false;
+        unseen_logged_ = false;
         ++stops_;
         ++sum_stops_;
         const auto threat = threatPoints(here);
@@ -579,6 +580,17 @@ void ClosingGuardShim::maybeDodge(const rclcpp::Time & now, const Pose2 & here, 
   last_plan_try_ = now;
   const auto pts = planPoints(here);
   const auto threat = threatPoints(here);
+  // 걸린 레이가 가장 새 스캔에서 모두 반환이 없으면 위협이 어디 있는지 모른다. 빈 위협은 plan_dodge가 정면으로 가정하므로
+  // 보이지 않는 위협 쪽으로 비킬 수 있다: 비키지 않고 선 채로 다음 스캔에서 다시 잰다(비킬 곳이 없을 때처럼 선다)
+  if (threat.empty() && !guard_.caught().empty()) {
+    if (!unseen_logged_) {
+      unseen_logged_ = true;
+      RCLCPP_WARN(
+        logger_, "CLOSING_THREAT_UNSEEN id=%s caught=%zu: the caught rays have no return now, standing",
+        plugin_name_.c_str(), guard_.caught().size());
+    }
+    return;
+  }
   std::function<bool(const Pose2 &)> pose_ok;
   std::unique_ptr<std::unique_lock<nav2_costmap_2d::Costmap2D::mutex_t>> costmap_lock;
   nav2_costmap_2d::Costmap2D * costmap = use_costmap_ ? costmap_ros_->getCostmap() : nullptr;
@@ -646,6 +658,7 @@ void ClosingGuardShim::startDodge(const rclcpp::Time & now, const Pose2 & here, 
   seg_deadline_ = now + rclcpp::Duration::from_seconds(segDeadline(plan_.segs[0], deadline_scale_));
   stand_since_.reset();
   no_room_logged_ = false;
+  unseen_logged_ = false;
   ++dodges_;
   ++dodges_total_;
   ++sum_dodges_;
@@ -751,6 +764,7 @@ void ClosingGuardShim::endEpisode(const rclcpp::Time & now, const std::string & 
   total_m_ = 0.0;
   stand_since_.reset();
   no_room_logged_ = false;
+  unseen_logged_ = false;
   publishState(now);
 }
 

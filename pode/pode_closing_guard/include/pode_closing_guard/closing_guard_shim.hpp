@@ -147,6 +147,7 @@ protected:
   std::optional<rclcpp::Time> stand_since_;
   rclcpp::Time last_plan_try_{0, 0, RCL_ROS_TIME};
   bool no_room_logged_{false};
+  bool unseen_logged_{false};  // 이번 일에 CLOSING_THREAT_UNSEEN을 이미 적었는지
   int dodges_{0};  // 이번 일에서 비킨 횟수
   double total_m_{0.0};  // 이번 일에서 비키며 간 거리
   bool have_last_call_{false};

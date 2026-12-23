@@ -102,6 +102,21 @@ public:
     return threatPoints({0.0, 0.0, 0.0});
   }
 
+  // threatsAfter와 같이 판정을 걸리게 하고 가장 새 스캔을 latest로 둔 채, 오래 서 있던 막기에서 비키기를 한 번 재 본다
+  bool dodgesWith(const std::vector<float> & latest)
+  {
+    threatsAfter(latest);
+    const rclcpp::Time now = clock_->now();
+    exec_stamp_ = now;
+    phase_ = Phase::kStop;
+    stand_since_ = now - rclcpp::Duration::from_seconds(5.0);
+    last_plan_try_ = rclcpp::Time(0, 0, now.get_clock_type());
+    dodges_ = 0;
+    total_m_ = 0.0;
+    maybeDodge(now, {0.0, 0.0, 0.0}, 0.0);
+    return phase_ == Phase::kDodge;
+  }
+
 protected:
   nav2_core::Controller::Ptr createInner(const std::string &) override {return fake;}
 };
@@ -1004,6 +1019,20 @@ TEST_F(ShimTest, ThreatPointsSkipRaysWithoutAReturnInTheLatestScan)
     EXPECT_TRUE(std::isfinite(q.x) && std::isfinite(q.y));
     EXPECT_LT(std::hypot(q.x, q.y), 0.30);
   }
+}
+
+// 걸린 레이가 가장 새 스캔에서 모두 반환 없음이면 위협이 어디 있는지 모르니 비키지 않고 선 채 다음 스캔을 기다린다
+// (빈 위협을 정면으로 가정하면 보이지 않는 위협 쪽으로 비킬 수 있다). 위협이 보이면 그대로 비킨다
+TEST_F(ShimTest, DoesNotDodgeWhileTheThreatIsUnseen)
+{
+  auto shim = make("dodge");
+  std::vector<float> seen(pode_closing_guard::kRays, 1.0f);
+  std::fill(seen.begin() + 172, seen.begin() + 189, 0.20f);
+  EXPECT_TRUE(shim->dodgesWith(seen));
+  std::vector<float> unseen(pode_closing_guard::kRays, 1.0f);
+  std::fill(unseen.begin() + 172, unseen.begin() + 189, std::nanf(""));
+  EXPECT_FALSE(shim->dodgesWith(unseen));
+  EXPECT_EQ(shim->phase(), Phase::kStop);
 }
 
 // 아주 낮은 속도 제한도 비키는 속도에 그대로 걸린다
