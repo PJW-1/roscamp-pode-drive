@@ -18,6 +18,15 @@ POLICY = "store_arena_escape_E1"
 AHEAD = ((1.63, 0.24),)
 
 
+SHIPPED_KINDS = escape.KINDS
+
+
+@pytest.fixture(autouse=True)
+def _every_kind(monkeypatch):
+    """길 · 검사 · 실행의 시험은 막힘 종류와 상관없다. 상자 앞 장면을 그대로 쓰려고 세 종류를 모두 연다."""
+    monkeypatch.setattr(escape, "KINDS", ("shelf", "box", "keepout"))
+
+
 def tight(gap=0.015, **kw):
     """앞에 상자를 두고 끼어 선 로봇. 목표는 상자 너머에 있다."""
     base = dict(rl_policy=POLICY, sees_people=True, ahead=AHEAD)
@@ -151,8 +160,10 @@ def test_it_tells_a_box_from_a_shelf_and_a_keepout():
     assert escape.tight_against(hall(pose=lane, with_site=True)) == "keepout"
 
 
-def test_a_kind_that_was_not_shown_to_work_is_refused(monkeypatch):
-    monkeypatch.setattr(escape, "KINDS", ("shelf",))
+def test_only_the_kinds_that_passed_in_gazebo_are_offered(monkeypatch):
+    """12-23 Gazebo 60자세: 진열대 17/20 · 금지 구역 17/20은 되고 상자 13/20은 안 됐다(results/2026-12-23/rl_escape_gz 6절)."""
+    assert SHIPPED_KINDS == ("shelf", "keepout")
+    monkeypatch.setattr(escape, "KINDS", SHIPPED_KINDS)
     result = asked(tight())
     assert result.status == C.REJECTED and "box" in result.detail
 

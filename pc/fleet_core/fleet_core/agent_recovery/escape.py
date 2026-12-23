@@ -27,7 +27,7 @@ INSCRIBED_M, INFLATION_M, SCALING = 0.07, 0.15, 15.0
 ATTACH_M, MIN_WAY_M = 0.30, 0.5
 CLOSED, INSCRIBED = 254.0, 253.0
 SHELF, BOX, KEEPOUT = "shelf", "box", "keepout"
-KINDS = (SHELF, BOX, KEEPOUT)  # 내주는 막힘 종류(학습의 세 종류). Gazebo에서 되는 것만 남긴다(results/2026-12-23/rl_escape_gz)
+KINDS = (SHELF, KEEPOUT)  # 내주는 막힘 종류. 12-23 Gazebo에서 상자는 20번 가운데 7번 닿아 뺐다(results/2026-12-23/rl_escape_gz 6절)
 ON_MAP_M = 0.04  # 보이는 칸이 지도의 진열대 · 벽에서 이 안이면 그 진열대 · 벽이다(위치 오차 + 칸 크기)
 
 
