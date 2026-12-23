@@ -357,6 +357,12 @@ for v in -1 x 5s; do
 done
 go nonew START_SETTLE_S=5
 check "원본에 start_settle_s 키가 없으면 거절" "$(refused nonew && grep -q 'start_settle_s 키가 없다' <<< "$O" && echo 0 || echo 1)"
+go plain
+check "ESTOP_STUB가 없으면 비상정지 대역을 넘기지 않고 estop 노드가 필요하다고 알린다(rc $rc)" "$(started && ! grep -q estop_stub <<< "$A" && grep -q 'estop_node' <<< "$O" && echo 0 || echo 1)"
+go plain ESTOP_STUB=1
+check "ESTOP_STUB=1이면 비상정지 대역을 함께 띄운다(rc $rc)" "$(started && has estop_stub:=true && echo 0 || echo 1)"
+go plain ESTOP_STUB=yes
+check "ESTOP_STUB=yes 거절" "$(refused plain && echo 0 || echo 1)"
 go plain JOIN_GAP_S=1.5
 check "JOIN_GAP_S=1.5 거절" "$(refused plain && echo 0 || echo 1)"
 go nonew CLEAN_CLOSE_MARGIN_M=0.03

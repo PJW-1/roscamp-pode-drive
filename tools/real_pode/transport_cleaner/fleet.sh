@@ -26,6 +26,7 @@ cleaner=${CLEANER:-pode2}
 [[ " $names " == *" $cleaner "* ]] || die "CLEANER($cleaner)가 로봇 목록($names)에 없다"
 [[ ${JOIN_GAP_S:-0} =~ ^[0-9]+$ ]] || die "bad JOIN_GAP_S: $JOIN_GAP_S (0 이상의 정수, 초)"
 case ${VISION_LINK:-} in ''|0|1) ;; *) die "bad VISION_LINK: $VISION_LINK (0|1)" ;; esac
+case ${ESTOP_STUB:-} in ''|0|1) ;; *) die "bad ESTOP_STUB: $ESTOP_STUB (0|1)" ;; esac
 [ "${VISION_LINK:-}" != 1 ] || [[ ${VISION_TRACKS:-} =~ ^[01]?$ ]] || die "bad VISION_TRACKS: $VISION_TRACKS (0|1)"
 src="$REPO/pc/fleet_core/fleet_core/data/fleet_params.yaml"
 params="$runs/fleet_params_$TAG.yaml"
@@ -57,7 +58,15 @@ PY
 mv -f "$tmp" "$params" || { rm -f "$tmp" "$runs/fleet_$TAG.jsonl"; die "params 옮기기 실패: $params"; }
 arms=()
 [ -n "$ARMS_ARG" ] && arms=(fake_arms:="$ARMS_ARG")
+# 관제는 /safety/estop 값을 받기 전에는 로봇에 goal을 보내지 않는다. 진짜 estop 노드를 안 띄우는 판은 ESTOP_STUB=1로 대역을 함께 띄운다
+estop=()
+[ "${ESTOP_STUB:-}" = 1 ] && estop=(estop_stub:=true)
 say "== $TAG 관제 시작 (commit $(git -C "$REPO" rev-parse --short HEAD), 로봇 $names, 청소 $cleaner, params $params, domain $ROS_DOMAIN_ID, $PARAM_NOTE)"
+if [ "${ESTOP_STUB:-}" = 1 ]; then
+  say "비상정지 대역을 띄운다(ESTOP_STUB=1): 관제 화면의 비상정지는 이 판에서 듣지 않는다. 멈출 때는 robots.sh stop"
+else
+  say "비상정지 노드(estop_node)가 떠 있어야 로봇이 출발한다. 안 띄우는 판이면 ESTOP_STUB=1"
+fi
 if [ "${VISION_LINK:-}" = 1 ]; then
   say "검출 노드도 띄운다: $runs/vision_$TAG.log (로봇마다 camera_tx.sh 송출이 켜져 있어야 한다)"
   WATCH_PID=$$ setsid "$here/vision.sh" run $names > "$runs/vision_$TAG.log" 2>&1 < /dev/null &
@@ -66,4 +75,4 @@ fi
 exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \
   robots:="$names" cleaners:="$cleaner" map_file:=v7 scenario:=real_three_orders monitor:=false \
   "$DOCK_ARG":="$names" params_file:="$params" record:="$runs/fleet_$TAG.jsonl" \
-  result_dir:="$runs/result_$TAG" "${arms[@]}"
+  result_dir:="$runs/result_$TAG" "${arms[@]}" "${estop[@]}"
