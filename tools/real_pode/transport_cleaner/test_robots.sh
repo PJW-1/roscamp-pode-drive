@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u AMCL_REFRESH -u AMCL_ALPHA -u NAV_PROGRESS_S -u MPPI_REGEN -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u CLOSING_GUARD -u AMCL_REFRESH -u AMCL_ALPHA -u NAV_PROGRESS_S -u MPPI_REGEN -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${KEEPOUT_ESCAPE-unset}" > logs/escape; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "${IMU_REC-unset}" > logs/imu; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${EARLY_YIELD-unset}" > logs/earlyyield; echo "${AMCL_REFRESH-unset}" > logs/amclrefresh; echo "${VISION_LINK-unset}" > logs/vision; echo "${AMCL_ALPHA-unset} ${EKF-unset}" > logs/loc; echo "${SCAN_DESKEW-unset}" > logs/deskew; echo "${NAV_PROGRESS_S-unset} ${MPPI_REGEN-unset}" > logs/mppistuck; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${KEEPOUT_ESCAPE-unset}" > logs/escape; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "${IMU_REC-unset}" > logs/imu; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${EARLY_YIELD-unset}" > logs/earlyyield; echo "${CLOSING_GUARD-unset}" > logs/closingguard; echo "${AMCL_REFRESH-unset}" > logs/amclrefresh; echo "${VISION_LINK-unset}" > logs/vision; echo "${AMCL_ALPHA-unset} ${EKF-unset}" > logs/loc; echo "${SCAN_DESKEW-unset}" > logs/deskew; echo "${NAV_PROGRESS_S-unset} ${MPPI_REGEN-unset}" > logs/mppistuck; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; echo "${BAG_IMU-unset}" > logs/bag_imu; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -1054,7 +1054,7 @@ git -C "$repo" cat-file -e "$rev:pode/pode_turn_band" 2>/dev/null \
   && git -C "$repo" archive "$rev" pode/pode_turn_band | tar -x -C "$h/nav2fleet_ws/src"    # deploy.sh처럼(12-13 15:40)
 git -C "$repo" cat-file -e "$rev:pode/pode_aisle_first" 2>/dev/null \
   && git -C "$repo" archive "$rev" pode/pode_aisle_first | tar -x -C "$h/nav2fleet_ws/src"  # deploy.sh처럼(12-15 판)
-for p in pode/pode_pose_relay pode/pode_cmd_watchdog pode/pode_rpp_center pode/pode_gyro_fix pode/pode_scan_deskew; do  # deploy.sh처럼
+for p in pode/pode_pose_relay pode/pode_cmd_watchdog pode/pode_rpp_center pode/pode_gyro_fix pode/pode_scan_deskew pode/pode_closing_guard; do  # deploy.sh처럼
   git -C "$repo" cat-file -e "$rev:$p" 2>/dev/null && git -C "$repo" archive "$rev" "$p" | tar -x -C "$h/nav2fleet_ws/src"
 done
 git -C "$repo" archive "$rev" tools/real_pode | tar -x -C "$root/x" && cp -a "$root/x/tools/real_pode/." "$h/nav2fleet_real/"
@@ -1115,6 +1115,29 @@ check "틀린 EARLY_YIELD는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ]
 setup; sed -i 's/EARLY_YIELD/EARLY_X/g' "$k1/start.sh"
 EARLY_YIELD=1 run start t70c > "$root/out" 2>&1; rc=$?
 check "start.sh가 EARLY_YIELD를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 EARLY_YIELD를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+
+# 78. CLOSING_GUARD(12-23): stop · dodge면 세 대 모두(청소 로봇 포함)의 start.sh에 그 값을 붙인다. 비움 · 0 · off는 안 붙임
+setup; run start t71 > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "CLOSING_GUARD가 없으면 로봇에 넘기지 않는다(rc $rc, $(lean closingguard))" \
+  "$([ $rc = 0 ] && [ "$(lean closingguard)" = "unset|unset|unset|" ] && grep -q '다가오면 멈춤 off(모든 로봇)' "$root/out" && echo 0 || echo 1)"
+for v in 0 off; do
+  setup; CLOSING_GUARD=$v run start t71o > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+  check "CLOSING_GUARD=$v는 로봇에 넘기지 않는다(rc $rc, $(lean closingguard))" "$([ $rc = 0 ] && [ "$(lean closingguard)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+done
+for v in stop dodge; do
+  setup; CLOSING_GUARD=$v run start t71$v > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+  check "CLOSING_GUARD=$v는 세 대 모두에 넘긴다(rc $rc, $(lean closingguard))" \
+    "$([ $rc = 0 ] && [ "$(lean closingguard)" = "$v|$v|$v|" ] && grep -q "다가오면 멈춤 $v(모든 로봇)" "$root/out" && echo 0 || echo 1)"
+done
+for v in 1 on STOP "stop;x"; do
+  setup; CLOSING_GUARD=$v run start t71b > "$root/out" 2>&1; rc=$?
+  check "틀린 CLOSING_GUARD($v)는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad CLOSING_GUARD' "$root/out" && echo 0 || echo 1)"
+done
+setup; sed -i 's/CLOSING_GUARD/CLOSING_X/g' "$k1/start.sh"
+CLOSING_GUARD=stop run start t71c > "$root/out" 2>&1; rc=$?
+check "start.sh가 CLOSING_GUARD를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 CLOSING_GUARD를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+check "실물 판 프로필 두 개는 CLOSING_GUARD를 켜지 않는다(기본 끔)" \
+  "$(grep -qE '^[^#]*CLOSING_GUARD' "$here/real_1217.conf" "$here/demo_1214.conf" && echo 1 || echo 0)"
 
 echo "실패 $fails"
 exit $((fails > 0))

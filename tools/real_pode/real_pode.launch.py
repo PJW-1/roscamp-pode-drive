@@ -48,13 +48,14 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
              "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
              "aisle_first", "pose_relay", "nav_lean", "plan_keep_timed",
-             "rpp_center", "keepout_escape")
+             "rpp_center", "keepout_escape", "closing_guard")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
 FIXED = {"use_sim_time": "false", "use_composition": "true",
          "through_controller_id": "FollowPathThrough"}
 FOLLOW_WALL = "FollowWall"  # 청소 로봇의 다섯째 controller(pode_follow_wall)
+CLOSING_TOPIC = "closing_guard/state"  # pode_closing_guard가 내는 상태 글(로봇 namespace 안)
 
 
 def _fsm(context):
@@ -72,6 +73,9 @@ def _fsm(context):
     # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 아래 스위치는 선언하지 않은 launch에서는 끔
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
+    # 다가오면 멈춤을 켜면 FSM이 그 상태 글을 받아 막는 동안 정체 규칙을 쉰다(값 검사는 nav2.launch.py)
+    closing = context.launch_configurations.get("closing_guard", "off").strip().lower()
+    given["closing_guard_topic"] = CLOSING_TOPIC if closing in ("stop", "dodge") else ""
     for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "early_yield", "vision_link",
                  "estop_required", "amcl_refresh"):
         given[name] = context.launch_configurations.get(name, "false")
@@ -237,6 +241,10 @@ def generate_launch_description():
         DeclareLaunchArgument("rpp_center", default_value="false",
                               description="true면 고정 경로 RPP가 좁은 통로에서 라이다로 잰 양쪽"
                                           " 벽 가운데로 달린다(pode_rpp_center가 깔려 있어야)"),
+        DeclareLaunchArgument("closing_guard", default_value="off",
+                              description="off(기본) · stop · dodge. 켜면 앞으로 가는 controller를"
+                                          " 다가오면 멈춤으로 감싸고 pode_fsm이 그 상태를 받는다"
+                                          "(pode_closing_guard가 깔려 있어야)"),
         DeclareLaunchArgument("keepout_escape", default_value="false",
                               description="true면 keepout 안에 선 로봇이 빠져나올 길을 Nav2가 만든다"),
         DeclareLaunchArgument("pose_relay", default_value="false",
