@@ -1,0 +1,28 @@
+# 사람 앞에서의 네 방식 비교 (docs/rl_person_fusion_2026-12-23.md 4절). 좌표는 map 틀 (v7 경기장)
+world: arena
+robot: pode1
+seed: 41
+arms: [stop3, table, predict]  # policy는 학습 뒤에 더한다
+nav_controller: FollowPathMPPI_G_settle_A3_e_f_g  # 실물의 NAV_CTL=a3g
+repeats: 10
+leg_timeout_s: 62.5  # Isaac 판과 같은 한도
+settle_s: 2.0
+start: {x: 0.49, y: 0.625, yaw_deg: 110}  # O_IN
+goal: {x: 1.645, y: 0.55, yaw_deg: 0}  # M_E
+start_tol_m: 0.03
+start_tol_deg: 5.0
+park: {x: 5.0, y: 5.0}
+arrive_m: 0.10
+collision_m: 0.005  # 몸과 사람 · 벽 사이가 이 이하면 닿음
+min_free_mb: 3000  # 판을 시작하기 전에 이보다 적으면 Gazebo를 새로 띄운다
+
+scenes:
+  carry_cross: {person: cross}  # 운반 로봇, 틈에서 나와 통로를 오가는 사람
+  clean_cross:  # 청소 로봇의 줄 (동쪽으로 가는 줄, 서쪽으로 오는 줄)
+    person: cross
+    lanes: [[[0.46, 0.513], [1.608, 0.513]], [[1.61, 0.588], [0.41, 0.588]]]
+  carry_along: {person: along}  # 마주 걸어오는 사람 (기록만)
+  clean_along:
+    person: along
+    lanes: [[[0.46, 0.513], [1.608, 0.513]], [[1.61, 0.588], [0.41, 0.588]]]
+  carry_none: {person: none}  # 사람 없음: 배선 확인

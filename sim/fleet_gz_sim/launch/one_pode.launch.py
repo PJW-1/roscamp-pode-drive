@@ -29,6 +29,8 @@ ARGS = {
     "keepout": ("true", "false면 global costmap keepout 필터를 띄우지 않는다(비교용)"),
     "keepout_mask_file": ("", "시뮬 시험. 경기장의 keepout 마스크 대신 쓸 마스크 yaml(map_server 형식)."
                               " 비면 경기장의 마스크"),
+    "cmd_from": ("cmd_vel", "로봇이 받는 속도 명령 토픽(비교용). cmd_vel_gated면 tools/person_pilot의"
+                            " 관문 노드가 Nav2의 cmd_vel을 보고 고른 명령을 받는다"),
     "still_pode": ("", "x,y,yaw: 서 있기만 하는 둘째 Pode(pode_still)를 놓는다. 비면 없음"),
     "nav_overrides": ("", "Nav2 설정 위에 덮을 yaml 파일(시뮬 전용, 비교용). 비면 없음"),
     "obstacles": ("", "상자를 놓았다 치우는 일정(fleet_gz_sim/obstacles의 이름이나 파일)"),
@@ -137,7 +139,7 @@ def _start(context):
     if obstacles_file:
         load_schedule(obstacles_file, site)  # 틀린 일정이면 Gazebo를 띄우기 전에 멈춘다
     actions = [*launch_parts.world(on["gui"], arena.world),
-               launch_parts.bridge([ns]),
+               launch_parts.bridge([ns], value("cmd_from").strip() or "cmd_vel"),
                *launch_parts.pode(ns, x, y, yaw, nav_map=arena.nav_map,
                                    nav_map_fine=arena.nav_map_fine,
                                    keepout_mask=((mask_file or arena.keepout_mask)

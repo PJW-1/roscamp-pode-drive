@@ -38,14 +38,14 @@ def share(package: str) -> Path:
     return Path(get_package_share_directory(package))
 
 
-def bridge_args(ns: str) -> tuple[list[str], list[tuple[str, str]]]:
-    """gz 토픽 /model/<ns>/... ↔ ROS 토픽 /<ns>/... (/clock은 bridge()가 한 번만 넣는다)."""
+def bridge_args(ns: str, cmd: str = "cmd_vel") -> tuple[list[str], list[tuple[str, str]]]:
+    """gz 토픽 /model/<ns>/... ↔ ROS 토픽 /<ns>/... (/clock은 bridge()가 한 번만 넣는다). cmd: 로봇이 받는 속도 명령 토픽."""
     pairs = [
         ("scan", "scan", "sensor_msgs/msg/LaserScan", "[", "gz.msgs.LaserScan"),
         ("odom", "odom", "nav_msgs/msg/Odometry", "[", "gz.msgs.Odometry"),
         ("tf", "tf", "tf2_msgs/msg/TFMessage", "[", "gz.msgs.Pose_V"),
         ("joint_states", "joint_states", "sensor_msgs/msg/JointState", "[", "gz.msgs.Model"),
-        ("cmd_vel", "cmd_vel", "geometry_msgs/msg/Twist", "]", "gz.msgs.Twist"),
+        ("cmd_vel", cmd, "geometry_msgs/msg/Twist", "]", "gz.msgs.Twist"),
         ("truth", "sim/truth", "nav_msgs/msg/Odometry", "[", "gz.msgs.Odometry"),
     ]
     args, remaps = [], []
@@ -76,11 +76,11 @@ def world(gui: bool, world_file: str) -> list:
     return actions
 
 
-def bridge(robots) -> Node:
+def bridge(robots, cmd: str = "cmd_vel") -> Node:
     """Gazebo 시계와 모든 로봇의 토픽을 잇는 브리지 프로세스 하나. /clock은 한 번만 넣는다."""
     args, remaps = ["/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"], []
     for ns in robots:
-        robot_args, robot_remaps = bridge_args(ns)
+        robot_args, robot_remaps = bridge_args(ns, cmd)
         args += robot_args
         remaps += robot_remaps
     return Node(package="ros_gz_bridge", executable="parameter_bridge", name="gz_bridge",
