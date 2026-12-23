@@ -26,8 +26,8 @@ CELL_M = 0.025
 INSCRIBED_M, INFLATION_M, SCALING = 0.07, 0.15, 15.0
 ATTACH_M, MIN_WAY_M = 0.30, 0.5
 CLOSED, INSCRIBED = 254.0, 253.0
-SHELF, BOX, KEEPOUT = "shelf", "box", "keepout"
-KINDS = (SHELF, BOX, KEEPOUT)  # 내주는 막힘 종류(학습의 세 종류). Gazebo에서 되는 것만 남긴다(results/2026-12-23/rl_escape_gz)
+SHELF, WALL, BOX, KEEPOUT = "shelf", "wall", "box", "keepout"
+KINDS = (SHELF, KEEPOUT)  # 내주는 막힘 종류. 상자는 12-23 Gazebo에서 20번 가운데 7번 닿아 뺐고, 벽은 배운 적도 잰 적도 없다(results/2026-12-23/rl_escape_gz 6절)
 ON_MAP_M = 0.04  # 보이는 칸이 지도의 진열대 · 벽에서 이 안이면 그 진열대 · 벽이다(위치 오차 + 칸 크기)
 
 
@@ -43,16 +43,18 @@ def free(site, near) -> bool:
 
 
 def tight_against(f) -> str:
-    """무엇에 끼었나: 금지 구역 안이면 keepout, 아니면 몸에서 가장 가까운 것이 지도에 있으면 shelf(벽도), 없으면 box."""
+    """무엇에 끼었나: 금지 구역 안이면 keepout, 아니면 몸에서 가장 가까운 것이 지도에 있으면 shelf나 wall(더 가까운 쪽), 없으면 box."""
     if in_keepout(f.site, *f.near.pose[:2]):
         return KEEPOUT
     if not len(f.near.cells):
         return ""
     x, y = _seen(f.near)[int(_signed_gap(f.near.cells, BODY).argmin())]
     x0, y0, x1, y1 = f.site.bounds()
-    gaps = [x - x0, x1 - x, y - y0, y1 - y]
-    gaps += [math.hypot(max(a - x, x - c, 0.0), max(b - y, y - d, 0.0)) for a, b, c, d in f.site.shelves]
-    return SHELF if min(gaps) <= ON_MAP_M else BOX
+    wall = min(x - x0, x1 - x, y - y0, y1 - y)
+    shelf = min((math.hypot(max(a - x, x - c, 0.0), max(b - y, y - d, 0.0)) for a, b, c, d in f.site.shelves), default=math.inf)
+    if min(wall, shelf) > ON_MAP_M:
+        return BOX
+    return WALL if wall <= shelf else SHELF
 
 
 # ---- 가까운 사람 · 로봇. 없으면 빈 글 ----
