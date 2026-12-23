@@ -35,7 +35,9 @@ import social_reward as sr  # noqa: E402
 import task_spec as ts  # noqa: E402
 import torch  # noqa: E402
 import vision_sim as vsim  # noqa: E402
+import clean_routes  # noqa: E402
 import person_band as pb  # noqa: E402
+import person_pilot  # noqa: E402
 import person_memory as pmem  # noqa: E402
 import person_rule as pr  # noqa: E402
 import person_velocity_torch as pvt  # noqa: E402
@@ -167,7 +169,7 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         add_arena(cfg.scene, self.boxes)
         static = np.array([(b.x0, b.y0, b.x1, b.y1) for b in self.boxes])
         site = arena.load_site(a)
-        self.routes = r = rs.build_routes(a, site, static)
+        self.routes = r = clean_routes.build(a, site) if a.ego_cleaner else rs.build_routes(a, site, static)
         self.routes_bounds = site.bounds()
         for k, side in enumerate(r.obstacle_sizes):
             setattr(cfg.scene, f"obstacle_{k}", obstacle_cfg(k, side, a.obstacle_height_m))
@@ -409,6 +411,7 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             self.vision_out = torch.zeros(n, ts.VISION_DIM, **f32)
         # 사람 속도 블록 (person_vel_obs): 비전 탐지로 계산, 난수를 쓰지 않음
         self.person_vel = None
+        self.person_meter = None  # 채점 전용 (person_pilot.PersonMeter)
         self.person_fit = None  # 띠 규칙의 사람 위치 · 속도 (set_person_band vision)
         if s.person_vel_obs:
             self.person_vel = pvt.PersonVelocityBatch(n, self.step_dt, self.vision.slots, dev)
@@ -418,6 +421,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             self.person_mem = pmem.PersonMemory(n, self.step_dt, self.vision.slots, dev)
             self.person_mem_out = torch.zeros(n, ts.PERSON_MEM_DIM, **f32)
         self._vision_due = True
+        if s.fusion_obs:  # 관측만: 표의 답은 적기만 하고 로봇은 정책대로 간다
+            self.person_table = person_pilot.PersonPilot(self, "track", person_pilot.pt.TableCfg(), int(self.cfg.seed or 0), act=False)
         self._stuck_init(site, static)  # 막힘 시작 (escape_env): stuck_start_prob 0 이면 끔
         self._routes_ready = True
 
@@ -542,6 +547,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
                 b = self.person_band
                 row = torch.cat((b.state.float(), b.held_s[:, None], b.left[:, None]), -1)
                 self.last_ep_band[env_ids] = row[env_ids]
+            if self.person_meter is not None:
+                self.person_meter.reset(env_ids)
             self.last_ep_handover[env_ids] = self.handover_start[env_ids]
             self.last_ep_scen[env_ids] = self.scen_pick[env_ids]
             self.last_ep_ghost_kind[env_ids] = self.ghost_kind[env_ids]
@@ -960,6 +967,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
 
     def splus_remaining(self) -> torch.Tensor:
         """(n,) 로봇의 경로상 진행점에서 S+ 틈 점까지 남은 호장 (S+ 아니면 의미 없음)."""
+        if self.arena.ego_cleaner:
+            return (self.mover_legs[0]["a"] - self.robot_pose()[0]).norm(dim=-1)
         rows = torch.arange(self.num_envs, device=self.device)
         return self.splus["s_gap"][self.route] - self.r_cum[self.route, self.prog[rows]]
 
@@ -1066,6 +1075,10 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             flipped, self.cmd_sign = ts.flip_step(self.cmd[:, 1], self.cmd_sign, s.flip_deadband)
             self.cmd_flips += flipped.float()
             xy, _ = self.robot_pose()
+            if self.person_meter is not None:
+                pos, _, vel, on = self.mover_state()[0]
+                now = self.episode_length_buf * self.step_dt
+                self.person_meter.step(now, xy, pos, vel, on, self.cmd[:, 0], self.v_cap)
             for i, (shape, legs) in enumerate(zip(ms.MOVERS, self.mover_legs, strict=True)):
                 t, self.mover_wait[i], _ = ms.yield_step(
                     legs,
@@ -1381,6 +1394,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         xy, yaw = self.robot_pose()
         if self.spec.intent_robots:
             intent, mask, prio = self.robot_intent(xy, yaw)
+        if self.person_table is not None and self.person_table.due:
+            self.person_table.look()
         ranges = self.obs_lidar_ranges()
         obs = ts.build_observation(
             ranges,
@@ -1398,6 +1413,7 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             # vision_block (위 인자, 왼쪽부터 평가) 이 이번 스텝의 사람 속도와 마지막으로 본 사람도 채움
             person_vel=self.person_vel_out if self.person_vel is not None else None,
             person_mem=self.person_mem_out if self.person_mem is not None else None,
+            fusion=self.person_table.features() if self.spec.fusion_obs else None,
         )
         out = {"policy": obs}
         if self.cfg.state_space:

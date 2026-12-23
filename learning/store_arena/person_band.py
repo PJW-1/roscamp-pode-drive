@@ -40,21 +40,22 @@ class BandSpec:
     blind_m: float = 0.0  # 출발한 뒤 띠 구간까지 이만큼도 안 남으면 다시 보지 않음 (가까이 서면 사람이 안 보임)
     confirm_s: float = 0.0  # 갈 수 있음이 이만큼 이어져야 출발
     need_turn: float = 0.0  # 1 = 걷는 사람이 돌아서는 반대쪽 끝을 아직 못 봤으면 가지 않음
-    from_seen: float = 0.0  # 돌아서는 자리를 아직 못 본 끝: 0 = 벽까지 간다고 봄, 1 = 한 번 돌아선 뒤에는 처음 본 자리부터 돌아설 수 있음,
-    # 2 = 처음 걸어 나올 때에도 언제든 돌아설 수 있음 (진열대 틈처럼 벽이 없는 쪽에서 돌아서는 사람)
-    speed_frac: float = 0.0  # 속력이 이 비율만큼 더 느리거나 빨라도 닿지 않아야 함
     pass_frac: float = 0.9  # 지나는 속도 = 최고 속도 x 이 값
     start_s: float = 0.1  # 서 있다가 출발할 때 더하는 시간
     move_mps: float = 0.03  # 이보다 느리면 멈춘 사람
     axis_s: float = 1.0  # 걷는 방향 (띠의 방향) 을 고르게 하는 시간
     speed_s: float = 1.0  # 걷는 속력을 고르게 하는 시간
-    slow_gain: float = 1.0  # 지금보다 느린 속력은 이 비율만큼만 반영 (돌아서는 동안의 느린 값이 섞여 실제보다 느리게 보는 것을 막음)
-    rest_once: float = 0.0  # 1 = 끝에서 쉬는 시간 rest_s 를 끝에 닿은 때부터 셈, 0 = 매번 지금부터
     still_s: float = 2.0
     memory_s: float = 6.0
     min_cross_deg: float = 30.0
     reach_m: float = 0.9  # 앞쪽 경로를 보는 길이
     step_m: float = 0.02
+    # 아래는 2026-12-24 에 더한 것 (person_table 이 켠다). 기본값은 전의 동작 그대로
+    from_seen: float = 0.0  # 돌아서는 자리를 아직 못 본 끝: 0 = 벽까지 간다고 봄, 1 = 한 번 돌아선 뒤에는 처음 본 자리부터 돌아설 수 있음,
+    # 2 = 처음 걸어 나올 때에도 언제든 돌아설 수 있음 (진열대 틈처럼 벽이 없는 쪽에서 돌아서는 사람)
+    speed_frac: float = 0.0  # 속력이 이 비율만큼 더 느리거나 빨라도 닿지 않아야 함
+    slow_gain: float = 1.0  # 지금보다 느린 속력은 이 비율만큼만 반영 (돌아서는 동안의 느린 값이 섞여 실제보다 느리게 보는 것을 막음)
+    rest_once: float = 0.0  # 1 = 끝에서 쉬는 시간 rest_s 를 끝에 닿은 때부터 셈, 0 = 매번 지금부터
 
 
 # 참 위치는 띠 바로 앞에서 정한다. 비전은 0.15 m 안과 좌우 약 30 도 밖을 못 봐서 사람이 오가는 양 끝이 보이는 곳에서 정한다
@@ -159,6 +160,7 @@ class BandRule:
         self.state = torch.zeros(n, len(STATE), dtype=torch.bool, device=device)
         self.held_s, self.left = torch.zeros(n, **f32), torch.full((n,), math.inf, **f32)
         self.crossing = torch.zeros(n, dtype=torch.bool, device=device)
+        self.ends = torch.zeros(n, 2, **f32)  # 걷는 직선에서 사람의 앞쪽 · 뒤쪽 끝까지 (기록: 정책의 관측)
         self.turn = torch.zeros(n, 2, 2, **f32)  # 되돌아선 자리 둘
         self.first = torch.zeros(n, 2, **f32)  # 걷는 것을 처음 본 자리
         self.extra = torch.zeros(n, 2, **f32)  # 실제로 돌아선 자리가 turn 보다 이만큼 더 밖일 수 있음 (못 본 동안)
@@ -279,6 +281,7 @@ class BandRule:
         crossing = self.crossing = cross >= math.sin(math.radians(sp.min_cross_deg))
         t = self.ahead[None] / (sp.pass_frac * v_cap)[:, None] + sp.start_s + self.unseen_s[:, None]
         near_end, far_end, back, seen_end = self._ends(fwd, back)
+        self.ends = torch.where(self.has[:, None], torch.stack((near_end, back), -1), 0.0)
         self.rested = torch.where(self.has & self.moving & (near_end <= 0.02), self.rested + self.dt, 0.0)
 
         c = segment_clearance(pos, ang, *self._reach(t, sp.slack_s, near_end, far_end, back))

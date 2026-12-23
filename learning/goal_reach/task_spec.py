@@ -120,6 +120,9 @@ class TaskSpec:
     # person_mem_obs 1: 마지막으로 본 사람 블록 (4칸, person_mem_block) 을 person_vel 뒤에. vision_obs 1 이 필요.
     # 비전 탐지로 계산: store_arena/person_memory.py, docs/rl_band_memory_2026-12-23.md
     person_mem_obs: int = 0
+    # fusion_obs 1: 카메라 + 라이다로 이어 추적한 사람과 다른 로봇의 자리 (16칸, fusion_block) 를 맨 뒤에.
+    # 계산: store_arena/person_pilot.py, docs/rl_person_fusion_2026-12-23.md 3절. 비전 블록이 없어도 된다
+    fusion_obs: int = 0
     # ---- 충돌: COLLISION_BODIES 의 최대 접촉력이 이를 넘으면 종료 ----
     collision_force: float = 1.0  # N; 로봇 무게 15 N, 벽 밀기 5-11 N
     # ---- 보상 가중치 (20 Hz 스텝당) ----
@@ -174,6 +177,7 @@ OVERRIDABLE = (
     "vision_obs",
     "person_vel_obs",
     "person_mem_obs",
+    "fusion_obs",
     "w_action_rate",
     "w_w_flip",
     "flip_deadband",
@@ -344,6 +348,47 @@ def person_mem_block(fwd: torch.Tensor, left: torch.Tensor, age: torch.Tensor, h
     return out * v[:, None]
 
 
+# ---- 융합 추적 블록 (docs/rl_person_fusion_2026-12-23.md) ----
+FUSION_ROBOTS = 2
+FUSION_NAMES = (
+    "track_valid", "track_fwd", "track_left", "track_vfwd", "track_vleft", "track_unseen",
+    "track_end_ahead", "track_end_behind", "strip_left", "strip_inside",
+    *(f"fleet{k}_{c}" for k in range(FUSION_ROBOTS) for c in ("present", "fwd", "left")),
+)
+FUSION_DIM = len(FUSION_NAMES)
+FUSION_SCALE_M = 0.5
+FUSION_SCALE_MPS = 0.12
+FUSION_SCALE_S = 3.0
+
+
+def fusion_block(valid, at, vel, unseen, ends, left, inside, robots, robots_on) -> torch.Tensor:
+    """추적과 다른 로봇을 (N, 16) 으로. 자리 · 속도는 지금 로봇 기준 (앞 +, 왼쪽 +).
+    valid (N,) 추적을 쓸 수 있음, at · vel (N, 2) m · m/s, unseen (N,) 카메라가 마지막으로 본 뒤 s, ends (N, 2) 사람이 걷는
+    직선에서 앞 · 뒤의 끝까지 m, left (N,) 그 직선이 경로와 만나는 띠까지 남은 경로 m (없으면 inf), inside (N,) 띠 안.
+    robots (N, M, 2) m, robots_on (N, M): 가까운 것부터. 추적이 없으면 앞 10칸, 로봇이 없으면 그 3칸이 0."""
+    v = valid.bool().to(at.dtype)[:, None]
+    m = FUSION_SCALE_M
+    left = torch.where(torch.isfinite(left), left, torch.full_like(left, 2 * m))
+    person = torch.cat(
+        (
+            torch.ones_like(v),
+            (at / m).clamp(-2.0, 2.0),
+            (vel / FUSION_SCALE_MPS).clamp(-2.0, 2.0),
+            (unseen[:, None] / FUSION_SCALE_S).clamp(0.0, 1.0),
+            (ends / m).clamp(0.0, 2.0),
+            (left[:, None] / m).clamp(0.0, 2.0),
+            inside.to(at.dtype)[:, None],
+        ),
+        -1,
+    )
+    n, k = len(at), min(robots.shape[1], FUSION_ROBOTS)
+    out = at.new_zeros(n, FUSION_ROBOTS, 3)
+    if k:
+        on = robots_on[:, :k].to(at.dtype)[..., None]
+        out[:, :k] = torch.cat((on, (robots[:, :k] / m).clamp(-2.0, 2.0) * on), -1)
+    return torch.cat((person * v, out.flatten(1)), -1)
+
+
 def obs_blocks(spec: TaskSpec = SPEC) -> list[str]:
     """기본 항목 뒤에 있는 선택 블록 이름 (정해진 순서)."""
     out = []
@@ -361,6 +406,8 @@ def obs_blocks(spec: TaskSpec = SPEC) -> list[str]:
         out.append("person_vel")
     if spec.person_mem_obs:
         out.append("person_mem")
+    if spec.fusion_obs:
+        out.append("fusion")
     return out
 
 
@@ -377,6 +424,7 @@ def obs_dim(spec: TaskSpec = SPEC) -> int:
         + VISION_DIM * int(spec.vision_obs > 0)
         + PERSON_VEL_DIM * int(spec.person_vel_obs > 0)
         + PERSON_MEM_DIM * int(spec.person_mem_obs > 0)
+        + FUSION_DIM * int(spec.fusion_obs > 0)
     )
 
 
@@ -402,6 +450,8 @@ def obs_names(spec: TaskSpec = SPEC) -> list[str]:
         names += list(PERSON_VEL_NAMES)
     if spec.person_mem_obs:
         names += list(PERSON_MEM_NAMES)
+    if spec.fusion_obs:
+        names += list(FUSION_NAMES)
     return names
 
 
@@ -428,6 +478,13 @@ def still_action(n: int, device=None, lim: ActionLimits = ACTION_LIMITS, v_cap=N
     out = torch.zeros(n, 2, device=device)
     out[:, 0] = a0
     return out
+
+
+def target_to_action(target: torch.Tensor, lim: ActionLimits = ACTION_LIMITS, v_cap: torch.Tensor | None = None):
+    """action_to_target 의 거꾸로: 목표 (v, w) (N, 2) 를 행동으로. 낼 수 없는 목표는 가장 가까운 행동."""
+    top = lim.v_max if v_cap is None else v_cap
+    v = 2.0 * (target[:, 0] - lim.v_min) / (top - lim.v_min) - 1.0
+    return torch.stack((v, target[:, 1] / lim.w_max), dim=-1).clamp(-1.0, 1.0)
 
 
 def capped_action(actions: torch.Tensor, v_cap: torch.Tensor, lim: ActionLimits = ACTION_LIMITS):
@@ -946,6 +1003,7 @@ def build_observation(
     vision: torch.Tensor | None = None,
     person_vel: torch.Tensor | None = None,
     person_mem: torch.Tensor | None = None,
+    fusion: torch.Tensor | None = None,
 ) -> torch.Tensor:
     """관측 벡터, 각 항목 대략 [-1, 1]:
     [라이다 섹터 / lidar_obs_max (36), 목표 거리 / goal_obs_max, sin, cos, v / v_max, w / w_max],
@@ -956,7 +1014,8 @@ def build_observation(
     입력이 없으면 각각 0, 현재 프레임, v_max 로 채움.
     vision_obs 면 intent 뒤에 vision (N, 8) (vision_block 결과), 없으면 0.
     person_vel_obs 면 그 뒤에 person_vel (N, 3) (person_vel_block 결과), 없으면 0.
-    person_mem_obs 면 그 뒤에 person_mem (N, 4) (person_mem_block 결과), 없으면 0."""
+    person_mem_obs 면 그 뒤에 person_mem (N, 4) (person_mem_block 결과), 없으면 0.
+    fusion_obs 면 맨 뒤에 fusion (N, 16) (fusion_block 결과), 없으면 0."""
     lid = lidar_sectors(lidar_ranges, spec) / spec.lidar_obs_max
     g = torch.stack(
         (
@@ -1002,6 +1061,8 @@ def build_observation(
         parts.append(
             lid.new_zeros(n, PERSON_MEM_DIM) if person_mem is None else person_mem.to(lid.dtype)
         )
+    if spec.fusion_obs:
+        parts.append(lid.new_zeros(n, FUSION_DIM) if fusion is None else fusion.to(lid.dtype))
     return torch.cat(parts, dim=-1)
 
 

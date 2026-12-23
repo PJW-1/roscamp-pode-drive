@@ -22,7 +22,7 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "goal_reach")]
 import arena_spec as arena  # noqa: E402
-import cleaner_spec as cln  # noqa: E402
+import clean_routes as cr  # noqa: E402
 import mover_spec as ms  # noqa: E402
 import person_sense  # noqa: E402
 import person_table as pt  # noqa: E402
@@ -34,18 +34,9 @@ import vision_sim as vsim  # noqa: E402
 
 DT = 0.05
 CAP = 0.12
-STEP_M = 0.025  # 경로점 간격
-CLEAN_LEG_M = 2.5
 FOLLOW_M = 0.10  # 원래 주행이 보는 앞 점
 LIMIT_S = 62.5
 NEAR_R = ms.MOVERS[0].size[0]
-
-
-def resample(p, step=STEP_M):
-    p = np.asarray(p, float)
-    s = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))))
-    q = np.linspace(0.0, s[-1], max(round(s[-1] / step), 1) + 1)
-    return np.column_stack([np.interp(q, s, p[:, i]) for i in (0, 1)])
 
 
 def carry_routes(npz):
@@ -56,13 +47,9 @@ def carry_routes(npz):
 
 
 def clean_routes(site):
-    """청소 바퀴를 0.1 m 마다 떼어 낸 2.5 m 토막들 (상자 없음)."""
-    lap = cln.clean_lap(site)
-    pts = resample(lap.pts)
-    k = round(CLEAN_LEG_M / STEP_M)
-    loop = np.concatenate((pts, pts[1:]))
-    legs = np.stack([loop[i : i + k + 1] for i in range(0, len(pts) - 1, 4)]).astype(np.float32)
-    return legs, np.full(len(legs), k + 1), np.full((len(legs), 3, 2), 1e3), np.array([0.1, 0.15, 0.2])
+    """청소 바퀴의 토막들 (clean_routes, 상자 없음)."""
+    legs = cr.legs(site).astype(np.float32)
+    return legs, np.full(len(legs), legs.shape[1]), np.full((len(legs), 3, 2), 1e3), np.array([0.1, 0.15, 0.2])
 
 
 class Lite:
@@ -146,8 +133,9 @@ class Lite:
         f = ((self.walk - ca) / (cb - ca).clamp(min=1e-6)).clamp(0, 1)
         u = (b - a) / (b - a).norm(dim=-1, keepdim=True).clamp(min=1e-6)
         pos = a + f[:, None] * (b - a) + self.off[:, None] * torch.stack((-u[:, 1], u[:, 0]), -1)
-        pos = torch.where((self.walk > 0)[:, None], pos, 1e3)
-        return pos, torch.where((self.walk > 0)[:, None], -self.legs["speed"][:, None] * u, 0.0)
+        here = (self.walk > -1.0)[:, None]  # 끝에 닿은 스텝까지는 있고, 다음 스텝에 사라진다 (그 스텝의 충돌도 센다)
+        pos = torch.where(here, pos, 1e3)
+        return pos, torch.where(here, -self.legs["speed"][:, None] * u, 0.0)
 
     def advance_person(self):
         if self.scene == "cross":
@@ -156,7 +144,7 @@ class Lite:
                 left = (self.legs["a"] - self.xy).norm(dim=-1)
             self.clock, self.wait = ms.splus_clock(self.clock + DT, self.wait, left, self.d)
         else:
-            self.walk = (self.walk - self.legs["speed"] * DT).clamp(min=0.0)
+            self.walk = torch.where(self.walk > 0, (self.walk - self.legs["speed"] * DT).clamp(min=0.0), -2.0)
 
     def rays(self, pos):
         c, s = torch.cos(self.yaw), torch.sin(self.yaw)

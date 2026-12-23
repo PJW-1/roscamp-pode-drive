@@ -48,6 +48,8 @@ def block_entries(spec) -> dict:
         raise ValueError("the intent block has no policy_spec entry yet")
     if "person_mem" in out["obs_blocks"]:  # 로봇의 추론 코드는 합격한 뒤에 바꾼다 (docs/rl_band_memory_2026-12-23.md)
         raise ValueError("the person_mem block has no policy_spec entry yet")
+    if "fusion" in out["obs_blocks"]:  # 로봇의 추론 코드는 합격한 뒤에 바꾼다 (docs/rl_person_fusion_2026-12-23.md)
+        raise ValueError("the fusion block has no policy_spec entry yet")
     if spec.prev_action_obs:
         out["prev_action"] = {"v_scale": lim.v_max, "w_scale": lim.w_max}
     if spec.lidar_frames > 1:

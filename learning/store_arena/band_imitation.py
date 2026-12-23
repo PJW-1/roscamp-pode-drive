@@ -7,6 +7,8 @@
   env.step 뒤의 env.front_blocked 가 그 스텝의 판단이다 (로봇은 세우지 않음).
 - 손실: 세우는 스텝과 나머지 스텝을 따로 평균해 같은 무게로 더함. 세우는 스텝은 드물다.
 - 크리틱은 학생이 모는 동안의 보상으로 값을 맞춘다. 뒤에 PPO 로 이을 때만 쓴다.
+선생이 대응표 (person_table.py) 면 (table=True, docs/rl_person_fusion_2026-12-23.md 3절): 표가 시작 체크포인트의 행동을
+원래 주행으로 보고 낸 (v, w) 가 답이고, 원래 주행과 다른 스텝이 "세우는 스텝" 이다. 추적은 정책의 관측과 같은 값이다.
 PPO 의 하위 클래스라 모델 파일 형식, play.py, ONNX 내보내기, --init 이 그대로 쓰인다. 행동 std 와 관측 정규화는 바꾸지 않는다.
 """
 
@@ -66,10 +68,12 @@ class BandImitation(PPO):
         super().__init__(actor, critic, storage, **kwargs)
         self.teacher = None
 
-    def start(self, env, iterations: int, huber: float = 0.0) -> None:
+    def start(self, env, iterations: int, huber: float = 0.0, table: bool = False) -> None:
         """시작 체크포인트를 불러온 뒤 한 번: 지금 정책을 선생의 "세우지 않을 때의 답" 으로 고정.
-        env 는 person_band "watch" 가 켜진 StoreArenaEnv. huber: imitation_loss."""
-        self.env, self.iterations, self.done_iterations, self.huber = env, iterations, 0, huber
+        env 는 person_band "watch" 가 켜진 StoreArenaEnv, table 이면 fusion_obs 로 표가 답만 적는 env. huber: imitation_loss."""
+        if table and (env.person_table is None or env.person_table.act):
+            raise ValueError("the table must only answer (fusion_obs=1), the policy drives")
+        self.env, self.iterations, self.done_iterations, self.huber, self.table = env, iterations, 0, huber, table
         self.log = []
         self.teacher = copy.deepcopy(self._raw_actor).eval().requires_grad_(False)
         self.first_lr = self.learning_rate
@@ -83,16 +87,22 @@ class BandImitation(PPO):
             raise RuntimeError("BandImitation.start() must run after the start checkpoint is loaded")
         t = self.storage.step
         self.answer[t] = self.teacher(obs)
-        cap = self.env.v_cap if self.env.cap_active else None
+        cap = self.cap = self.env.v_cap.clone() if self.env.cap_active else None  # env.step 이 끝난 env 의 상한을 새로 뽑기 전
+        if self.table:
+            self.env.person_table.base = ts.action_to_target(self.answer[t], v_cap=cap)
         n = self.answer.shape[1]
-        self.stop = ts.still_action(n, self.device, v_cap=cap).clone()  # env.step 이 끝난 env 의 상한을 새로 뽑기 전
+        self.stop = ts.still_action(n, self.device, v_cap=cap)
         return super().act(obs)
 
     def process_env_step(self, obs, rewards, dones, extras) -> None:
         t = self.storage.step
-        hold = self.env.front_blocked
+        if self.table:
+            base, out, _ = self.env.person_table.did
+            hold, held = ((out - base).abs() > 1e-6).any(-1), ts.target_to_action(out, v_cap=self.cap)
+        else:
+            hold, held = self.env.front_blocked, self.stop
         self.hold[t] = hold
-        self.answer[t] = torch.where(hold[:, None], self.stop, self.answer[t])
+        self.answer[t] = torch.where(hold[:, None], held, self.answer[t])
         super().process_env_step(obs, rewards, dones, extras)
 
     def update(self) -> dict[str, float]:

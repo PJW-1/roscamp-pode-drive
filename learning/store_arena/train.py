@@ -96,6 +96,12 @@ parser.add_argument(
     default=0.0,
     help="with --imitate_band: the squared error becomes linear above this action difference (band_imitation.imitation_loss); 0 = squared",
 )
+parser.add_argument(
+    "--imitate_table",
+    action="store_true",
+    help="like --imitate_band with the person table (person_table.py, fused camera and lidar track) as the teacher: "
+    "its answer on top of the --init policy. Needs --set fusion_obs=1",
+)
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -115,15 +121,21 @@ def main():
     if max(init_std) > 0 and (args_cli.resume or not args_cli.init):
         raise SystemExit("--init_std needs --init and no --resume (a resumed chunk keeps its std)")
     band = None
+    if args_cli.imitate_band or args_cli.imitate_table:
+        if args_cli.resume or not args_cli.init or max(init_std) > 0 or sym_settings or caps_settings:
+            raise SystemExit("--imitate_* needs --init and no --resume, --init_std, --symmetry or --caps_*")
+        if args_cli.imitate_band and args_cli.imitate_table:
+            raise SystemExit("--imitate_band and --imitate_table cannot be combined")
     if args_cli.imitate_band:
         import person_band
 
-        if args_cli.resume or not args_cli.init or max(init_std) > 0 or sym_settings or caps_settings:
-            raise SystemExit("--imitate_band needs --init and no --resume, --init_std, --symmetry or --caps_*")
         band = person_band.parse_band("watch," + args_cli.imitate_band)
-    if args_cli.imitate_huber < 0 or (args_cli.imitate_huber and not band):
-        raise SystemExit("--imitate_huber needs --imitate_band and a value >= 0")
+    if args_cli.imitate_huber < 0 or (args_cli.imitate_huber and not (band or args_cli.imitate_table)):
+        raise SystemExit("--imitate_huber needs --imitate_band or --imitate_table and a value >= 0")
     task_over, arena_over = arena.split_overrides(args_cli.set)
+    if args_cli.imitate_table and not task_over.get("fusion_obs"):
+        raise SystemExit("--imitate_table needs --set fusion_obs=1")
+    imitate = bool(band) or args_cli.imitate_table
     env_cfg = sae.StoreArenaEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
     env_cfg.seed = args_cli.seed
@@ -167,7 +179,7 @@ def main():
             # CAPS: 행동 평균의 매끄러움 손실을 더하는 PPO 하위 클래스 (계수가 0 이면 PPO 그대로)
             for key, value in caps_settings.items():
                 setattr(agent_cfg.algorithm, key, value)
-        if band:
+        if imitate:
             agent_cfg.algorithm.class_name = run_config.IMITATE_CLASS_NAME
             agent_cfg.algorithm.learning_rate = run_config.IMITATE_LR
         agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, check_rsl_rl_version())
@@ -189,6 +201,7 @@ def main():
             caps_sigma=caps[2],
             imitate_band=args_cli.imitate_band,
             imitate_huber=args_cli.imitate_huber,
+            imitate_table=args_cli.imitate_table,
             task_spec=arena.ts.make_spec(task_over),
             arena_spec=arena.make_arena_spec(arena_over),
             agent=agent_cfg.to_dict() if hasattr(agent_cfg, "to_dict") else dict(agent_cfg),
@@ -219,8 +232,8 @@ def main():
                 print(
                     f"[ARENA] action std reset {old_std} -> {dist.std_param.detach().cpu().tolist()}"
                 )
-        if band:
-            runner.alg.start(env.unwrapped, args_cli.max_iterations, args_cli.imitate_huber)
+        if imitate:
+            runner.alg.start(env.unwrapped, args_cli.max_iterations, args_cli.imitate_huber, args_cli.imitate_table)
         t1 = time.time()
         runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
         torch.cuda.synchronize()
@@ -238,7 +251,8 @@ def main():
             "caps": run_config.caps_record(*caps),
             "imitate_band": dataclasses.asdict(band[1]) if band else None,
             "imitate_huber": args_cli.imitate_huber,
-            "imitation_log": runner.alg.log if band else None,
+            "imitate_table": args_cli.imitate_table,
+            "imitation_log": runner.alg.log if imitate else None,
             "run_config_sha256": config_sha,
             "spec_overrides": task_over,
             "arena_overrides": arena_over,

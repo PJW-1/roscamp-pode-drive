@@ -182,8 +182,9 @@ class ScanFollow:
 
     def reset(self, env_ids) -> None:
         m = torch.zeros(self.n, dtype=torch.bool, device=self.device)
-        m = m.index_fill(0, torch.as_tensor(env_ids, device=self.device), True)
+        m = m.index_fill(0, torch.as_tensor(env_ids, device=self.device).long(), True)  # Isaac 은 int32 로 줌
         self._drop(m)
+        self.c_t = torch.where(m, -1e9, self.c_t)  # 지난 판의 움직이는 덩어리 후보를 잇지 않는다
         if self.still is not None:
             self.still.reset(m)
 

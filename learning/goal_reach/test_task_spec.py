@@ -1020,3 +1020,26 @@ def test_lidar_posts_take_one_ray_ranges_and_keep_a_negative_infinity():
 def test_own_body_overrides_reject_bad_groups(item):
     with pytest.raises(ValueError, match=item.split("=")[0]):
         ts.make_spec(ts.parse_overrides([item]))
+
+
+def test_target_to_action_is_the_way_back_and_takes_the_nearest_action_out_of_reach():
+    cap = torch.tensor([0.12, 0.08, 0.12, 0.08])
+    target = torch.tensor([[0.1, 0.5], [0.03, -1.0], [-0.10, 0.0], [0.2, 2.0]])
+    back = ts.action_to_target(ts.target_to_action(target, v_cap=cap), v_cap=cap)
+    assert torch.allclose(back, torch.tensor([[0.1, 0.5], [0.03, -1.0], [-0.05, 0.0], [0.08, 1.0]]), atol=1e-6)
+
+
+def test_the_fusion_block_is_empty_without_a_track_and_bounded_with_one():
+    n = 3
+    valid = torch.tensor([True, False, True])
+    at, vel = torch.tensor([[0.3, -0.2], [9.0, 9.0], [5.0, 0.0]]), torch.tensor([[0.0, 0.12], [1.0, 1.0], [-1.0, 0.0]])
+    robots, on = torch.tensor([[[0.5, 0.0]]] * n), torch.tensor([[True], [True], [False]])
+    left = torch.tensor([0.25, 0.1, float("inf")])
+    out = ts.fusion_block(valid, at, vel, torch.tensor([1.5, 0.0, 9.0]), torch.tensor([[0.1, 0.4]] * n), left,
+                          torch.tensor([False, True, False]), robots, on)
+    assert out.shape == (n, ts.FUSION_DIM) == (n, len(ts.FUSION_NAMES))
+    assert out[0].tolist() == pytest.approx([1, 0.6, -0.4, 0, 1, 0.5, 0.2, 0.8, 0.5, 0, 1, 1, 0, 0, 0, 0])
+    assert out[1, :10].abs().max() == 0 and out[1, 10] == 1
+    assert torch.isfinite(out).all() and out[2, :10].abs().max() == 2 and out[2, 10:].abs().max() == 0
+    spec = ts.make_spec({"fusion_obs": 1})
+    assert ts.obs_dim(spec) == ts.obs_dim() + ts.FUSION_DIM == len(ts.obs_names(spec))

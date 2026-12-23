@@ -138,6 +138,29 @@ def add_person_mem(ck: dict, spec) -> dict:
     return out
 
 
+def fusion_stats() -> tuple[torch.Tensor, torch.Tensor]:
+    """융합 추적 블록 16칸의 정규화 통계 (대략): 칸이 이미 [-2, 2] 라 표준편차 0.5, 있음 표시는 평균 0.5.
+    따라 배우기는 정규화를 바꾸지 않으므로 이 값이 끝까지 간다."""
+    m = torch.zeros(ts.FUSION_DIM)
+    on = [k for k, name in enumerate(ts.FUSION_NAMES) if name.endswith(("_valid", "_present"))]
+    m[on] = 0.5
+    return m, torch.full((ts.FUSION_DIM,), 0.25)
+
+
+def add_fusion(ck: dict, spec) -> dict:
+    """spec 에서 fusion_obs 만 빠진 배치로 학습한 ck 에 융합 추적 16칸을 더함 (두 출력이 그대로)."""
+    if not spec.fusion_obs:
+        raise ValueError("spec has no fusion block")
+    at = ts.obs_dim(dataclasses.replace(spec, fusion_obs=0))
+    if ck["actor_state_dict"]["mlp.0.weight"].shape[1] != at:
+        raise ValueError(f"checkpoint actor takes {ck['actor_state_dict']['mlp.0.weight'].shape[1]}, not {at}")
+    m, v = fusion_stats()
+    out = {k: x for k, x in ck.items() if k != "optimizer_state_dict"}
+    for key in ("actor_state_dict", "critic_state_dict"):
+        out[key] = insert_state(ck[key], at, m, v)
+    return out
+
+
 def add_vision(ck: dict, spec) -> dict:
     """vision 블록 없이 학습한 ck 에 비전 블록 V 를 더함 (계획 6-4). spec 에 person_vel_obs 가 있으면
     사람 속도 3칸도 V 뒤에 함께 더함.
@@ -146,6 +169,8 @@ def add_vision(ck: dict, spec) -> dict:
         raise ValueError("spec has no vision block")
     if spec.person_mem_obs:  # 이 블록은 비전과 속도 뒤: 먼저 그 둘을 더한 뒤 add_person_mem
         raise ValueError("add the person_mem block separately (--add_person_mem)")
+    if spec.fusion_obs:
+        raise ValueError("add the fusion block separately (--add_fusion)")
     base = dataclasses.replace(spec, vision_obs=0, person_vel_obs=0)
     at = ts.obs_dim(base)
     actor, critic = ck["actor_state_dict"], ck["critic_state_dict"]
@@ -189,6 +214,10 @@ def block_stats(sd: dict, spec) -> tuple[torch.Tensor, torch.Tensor]:
         vs.append(pv.to(var.dtype))
     if spec.person_mem_obs:
         pm, pv = person_mem_stats()
+        ms.append(pm.to(mean.dtype))
+        vs.append(pv.to(var.dtype))
+    if spec.fusion_obs:
+        pm, pv = fusion_stats()
         ms.append(pm.to(mean.dtype))
         vs.append(pv.to(var.dtype))
     if not ms:
@@ -254,13 +283,20 @@ def main():
         action="store_true",
         help="the checkpoint already has the --set layout without person_mem_obs: only insert the last-seen-person block",
     )
+    p.add_argument(
+        "--add_fusion",
+        action="store_true",
+        help="the checkpoint already has the --set layout without fusion_obs: only insert the fused track block",
+    )
     args = p.parse_args()
-    if args.add_intent + args.add_lidar_history + args.add_vision + args.add_person_mem > 1:
-        raise SystemExit("--add_intent, --add_lidar_history, --add_vision and --add_person_mem cannot be combined")
+    if args.add_intent + args.add_lidar_history + args.add_vision + args.add_person_mem + args.add_fusion > 1:
+        raise SystemExit("the --add_* options cannot be combined")
     spec = ts.make_spec(ts.parse_overrides(args.set))
     ck = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
     if args.add_vision:
         out = add_vision(ck, spec)
+    elif args.add_fusion:
+        out = add_fusion(ck, spec)
     elif args.add_person_mem:
         out = add_person_mem(ck, spec)
     elif args.add_intent:

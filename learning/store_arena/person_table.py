@@ -49,6 +49,8 @@ class TableCfg:
     ttc_s: float = 2.0
     touch_m: float = 0.03  # 표면 사이가 이 안이면 닿는 것으로 본다
     unsure_mps: float = 0.03  # 움직이기 전에는 사람 속도가 이만큼 틀릴 수 있다고 본다 (추적 속도 오차): 서는 것에만 쓴다
+    stay_m: float = 0.06  # 이 안에서만 맴돈 지 stay_s 가 지났거나, 알고 나서 아직 이만큼 움직이지 않은 사람은 서 있는 사람 (추적 잡음 1 ~ 2 cm)
+    stay_s: float = 2.5  # 가장 느린 사람 (0.05 m/s) 이 stay_m 을 걷는 1.2 s + 끝에서 쉬는 시간 1 s 보다 길게
     commit_m: float = 0.03  # 띠를 지나는 중에는, 그대로 지나가는 것보다 이만큼은 더 멀어질 때만 피한다 (앞뒤로 오가며 시간을 잃지 않게)
     back_v: float = 0.10  # m/s
     look_s: float = 2.0  # 후보를 굴려 보는 시간
@@ -87,13 +89,13 @@ def roll(v, w, t):
 
 
 def box_gap(px, py, x, y, yaw, c: TableCfg):
-    """자세 (x, y, yaw) 에 놓은 발자국에서 점 (px, py) 까지 거리 (모두 지금 로봇 틀, 서로 넓혀지는 모양)."""
+    """자세 (x, y, yaw) 에 놓은 발자국에서 점 (px, py) 까지 거리 (모두 지금 로봇 틀, 서로 넓혀지는 모양). 발자국 안쪽은 음수."""
     co, si = torch.cos(yaw), torch.sin(yaw)
     dx, dy = px - x, py - y
     lx, ly = co * dx + si * dy, -si * dx + co * dy
-    ex = torch.maximum(c.foot_x[0] - lx, lx - c.foot_x[1]).clamp(min=0.0)
-    ey = (ly.abs() - c.foot_y).clamp(min=0.0)
-    return torch.sqrt(ex * ex + ey * ey)
+    ex = torch.maximum(c.foot_x[0] - lx, lx - c.foot_x[1])
+    ey = ly.abs() - c.foot_y
+    return torch.hypot(ex.clamp(min=0.0), ey.clamp(min=0.0)) + torch.maximum(ex, ey).clamp(max=0.0)
 
 
 class PersonTable:
@@ -106,7 +108,8 @@ class PersonTable:
                            slow_gain=cfg.band_slow_gain, rest_once=float(cfg.band_rest_once))
         self.band = pb.BandRule(n, dt, device, walls, spec) if cfg.band else None
         self.n, self.dt, self.device, self.cfg = n, float(dt), device, cfg
-        vw = [(-cfg.back_v, 0.0)] + [(v, w) for v in cfg.side_v for w in cfg.side_w if (v, w) != (-cfg.back_v, 0.0)]
+        side = [max(v, -cfg.back_v) for v in cfg.side_v]  # 후진은 back_v 보다 빠르지 않게
+        vw = [(-cfg.back_v, 0.0)] + [(v, w) for v in side for w in cfg.side_w if (v, w) != (-cfg.back_v, 0.0)]
         self.cand = torch.tensor(vw, device=device)  # 0 번이 곧은 후진
         self.t = torch.arange(1, round(cfg.look_s / 0.1) + 1, device=device) * 0.1
         self.mode = torch.full((n,), GO, dtype=torch.long, device=device)
@@ -114,6 +117,9 @@ class PersonTable:
         self.clear = torch.zeros(n, device=device)
         self.last = torch.full((n,), -1, dtype=torch.long, device=device)  # 하던 회피 후보
         self.help = torch.zeros(n, dtype=torch.bool, device=device)
+        self.anchor = torch.full((n, 2), 1e6, device=device)  # 사람이 마지막으로 stay_m 넘게 옮긴 자리
+        self.stay = torch.zeros(n, device=device)  # 그 뒤 지난 시간
+        self.walks = torch.zeros(n, dtype=torch.bool, device=device)  # 걷는 것을 자리로 확인한 사람
 
     def reset(self, ids) -> None:
         m = torch.zeros(self.n, dtype=torch.bool, device=self.device)
@@ -121,8 +127,20 @@ class PersonTable:
         self.mode = torch.where(m, GO, self.mode)
         self.waited, self.clear = torch.where(m, 0.0, self.waited), torch.where(m, 0.0, self.clear)
         self.last, self.help = torch.where(m, -1, self.last), self.help & ~m
+        self.anchor, self.walks = torch.where(m[:, None], 1e6, self.anchor), self.walks & ~m
+        self.stay = torch.where(m, 0.0, self.stay)
         if self.band is not None:
             self.band.reset(ids)
+
+    def _walking(self, person, known) -> None:
+        """추적의 속도는 서 있는 사람에게도 0.03 m/s 를 넘나들어, 자리가 실제로 옮겨 갔는지로 가린다."""
+        c = self.cfg
+        gone = (person - self.anchor).norm(dim=-1)
+        fresh, moved = known & (self.anchor[:, 0] > 1e5), known & (gone > c.stay_m)
+        self.walks = torch.where(fresh, False, self.walks | moved)
+        self.stay = torch.where(moved, 0.0, self.stay + self.dt)
+        self.walks = self.walks & (self.stay < c.stay_s)
+        self.anchor = torch.where(moved[:, None], person, self.anchor)
 
     def _static(self, points, xy, yaw, person, known):
         """라이다 점 (n, R, 2) 을 로봇 틀로 옮기고 부채꼴마다 가장 가까운 점만 (n, P). 사람의 점은 뺀다."""
@@ -142,7 +160,8 @@ class PersonTable:
         known (n,) 추적을 쓸 수 있는지, points (n, R, 2) 마지막 스캔의 점 (env 틀)."""
         c, n = self.cfg, self.n
         path, cum, npts, prog = self._ahead(path, cum, npts, prog)
-        along, on = pr.ahead_on_path(path, cum, npts, prog, xy, person, c.side_m, c.stop_m)
+        self._walking(person, known)
+        _, on = pr.ahead_on_path(path, cum, npts, prog, xy, person, c.side_m, c.stop_m)
         on = on & known
         co, si = torch.cos(yaw), torch.sin(yaw)
 
@@ -167,7 +186,9 @@ class PersonTable:
             has, _, inside, going, _ = self.band.state.unbind(-1)
             along_me, head_on = self._head_on(path, npts, prog, xy, person, vel)
             cross = has & (torch.isfinite(self.band.left) | inside) & self.band.crossing & ~head_on
-            wait = torch.where(cross, hold, wait)
+            # 아직 걷는 것을 확인하지 못했거나 서 있는 사람: 띠 규칙이 서라고 하면 서지만, 가도 된다고 해도 표의 답 (길 위면 섬) 을 따른다
+            stands, cross = cross & ~self.walks, cross & self.walks
+            wait = torch.where(cross, hold, wait) | (stands & hold)
             coming = coming & ~(cross & (inside | going))
             on = torch.where(cross, hold, on)
             # 내 길과 나란히 걷는 사람 쪽으로 더 다가가 1 s 안에 닿을 만큼 가까워질 때는 지나가기를 고집하지 않는다 (모퉁이)
@@ -254,7 +275,8 @@ class PersonTable:
         better = score[rows, best] > stand + c.keep_m
         pick = torch.where(safe[:, 0], 0, torch.where(safe[rows, best] | better, best, -1))
         go = gap_go[ids].amin(-1)
-        on_through = through[ids] & (score.gather(1, pick.clamp(min=0)[:, None])[:, 0] <= go + c.commit_m)
+        other = torch.where(pick >= 0, score.gather(1, pick.clamp(min=0)[:, None])[:, 0], stand)  # 갈 곳이 없으면 서 있는 것과 견준다
+        on_through = through[ids] & (other <= go + c.commit_m)
         return torch.where(on_through, -2, pick), (pick < 0) & ~on_through  # -2: 그대로 지나간다
 
 

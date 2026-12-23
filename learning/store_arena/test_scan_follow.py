@@ -439,3 +439,10 @@ def test_the_camera_can_say_a_mover_is_not_a_person():
     for _ in range(4):
         labels(fol, 2.4, [(float(fol.x[0, 0]), y, False)])
     assert not bool(fol.has[0])
+
+
+def test_a_mover_candidate_does_not_outlive_the_episode():
+    fol = sf.ScanFollow(1, "cpu", sf.FollowParams(movers=1))
+    walk_by(fol, 0.02, n=6)
+    fol.reset(torch.tensor([0]))
+    assert fol.c_t[0] < 0

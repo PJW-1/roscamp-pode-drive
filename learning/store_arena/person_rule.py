@@ -37,23 +37,30 @@ def ahead_on_path(path, cum, npts, prog, xy, person, side_m: float, reach_m: flo
     return along, (off <= side_m) & (along <= reach_m)
 
 
-def parse_path_stop(text: str) -> tuple[float, float, float]:
-    """play.py --person_path_stop "RANGE_M,SIDE_M,CLEAR_S"."""
+def parse_path_stop(text: str) -> tuple[float, ...]:
+    """play.py --person_path_stop "RANGE_M,SIDE_M,CLEAR_S[,WAIT_S]"."""
     parts = text.split(",")
-    if len(parts) != 3:
-        raise ValueError(f"expected RANGE_M,SIDE_M,CLEAR_S, got {text!r}")
-    reach, side, clear = (float(p) for p in parts)
+    if len(parts) not in (3, 4):
+        raise ValueError(f"expected RANGE_M,SIDE_M,CLEAR_S[,WAIT_S], got {text!r}")
+    reach, side, clear = (float(p) for p in parts[:3])
+    if len(parts) == 4:
+        if not 0 < float(parts[3]) < math.inf:
+            raise ValueError(f"WAIT_S must be > 0, got {text!r}")
+        return (*parse_path_stop(",".join(parts[:3])), float(parts[3]))
     if not (0 < reach < math.inf and 0 < side < math.inf and 0 <= clear < math.inf):
         raise ValueError(f"RANGE_M and SIDE_M must be > 0 and CLEAR_S >= 0, got {text!r}")
     return reach, side, clear
 
 
 class PathStop:
-    """길 위 사람이 reach_m 안이면 서고 ((v, w) 목표 0), clear_s 동안 길 위에 없으면 정책대로 다시 감."""
+    """길 위 사람이 reach_m 안이면 서고 ((v, w) 목표 0), clear_s 동안 길 위에 없으면 정책대로 다시 감.
+    wait_s 를 주면 (person_moves 의 3 s) 한 번에 그만큼만 서고, 사람이 길에서 비켜 clear_s 가 지날 때까지는 다시 서지 않는다."""
 
-    def __init__(self, n: int, dt: float, device, reach_m: float, side_m: float, clear_s: float):
+    def __init__(self, n: int, dt: float, device, reach_m: float, side_m: float, clear_s: float, wait_s: float = math.inf):
         self.reach_m, self.side_m, self.clear_s = reach_m, side_m, clear_s
         self.clear_steps = round(clear_s / dt)
+        self.wait_steps = wait_s / dt
+        self.held = torch.zeros(n, device=device)  # 이번에 선 스텝 수
         self.since = torch.full((n,), self.clear_steps, dtype=torch.long, device=device)
 
     def reset(self, env_ids) -> None:
@@ -61,9 +68,14 @@ class PathStop:
         since = self.since.clone()
         since[env_ids] = self.clear_steps
         self.since = since
+        held = self.held.clone()
+        held[env_ids] = 0.0
+        self.held = held
 
     def step(self, target: torch.Tensor, on_path: torch.Tensor):
         """(목표 (n, 2), 막았는지 (n,)). on_path: 이 스텝에 길 위 사람이 reach_m 안에 있음."""
         self.since = torch.where(on_path, 0, self.since + 1)
         hold = on_path | (self.since < self.clear_steps)
+        self.held = torch.where(hold, self.held + 1, 0.0)
+        hold = hold & (self.held <= self.wait_steps)
         return torch.where(hold[:, None], torch.zeros_like(target), target), hold

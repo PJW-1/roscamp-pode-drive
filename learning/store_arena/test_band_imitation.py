@@ -176,3 +176,33 @@ def test_it_needs_a_start_and_a_plain_policy():
         alg.act(observe())
     with pytest.raises(ValueError):
         make(symmetry_cfg={"use_data_augmentation": True})
+
+
+def test_with_the_table_the_answer_is_its_command_on_top_of_the_start_policy():
+    alg, env = make(iterations=60)
+
+    class Table:  # 관측 첫 칸 > 0.8 이면 뒤로 물러나고 왼쪽으로 돈다
+        act, base, did = False, None, None
+
+        def step(self, hit):
+            out = torch.where(hit[:, None], torch.tensor([[-0.05, 0.5]]), self.base)
+            self.did, self.base = (self.base, out, hit.long()), None
+
+    env.person_table = Table()
+    alg.start(env, 60, table=True)
+    obs = observe()
+    with torch.inference_mode():
+        for t in range(T):
+            env.v_cap = torch.full((N,), CAP)
+            alg.act(obs)
+            want, hit = alg.teacher(obs), obs["policy"][:, 0] > 0.8
+            env.person_table.step(hit)
+            env.v_cap = torch.full((N,), 0.05)  # 끝난 env 는 상한을 새로 뽑음
+            alg.process_env_step(obs, torch.zeros(N), torch.zeros(N, dtype=torch.long), {})
+            assert torch.equal(alg.hold[t], hit) and torch.allclose(alg.answer[t][~hit], want[~hit])
+            v_w = ts.action_to_target(alg.answer[t][hit], v_cap=torch.full((int(hit.sum()),), CAP))
+            assert torch.allclose(v_w, torch.tensor([[-0.05, 0.5]]).expand_as(v_w), atol=1e-6)
+            obs = observe()
+    env.person_table.act = True  # 표가 로봇을 모는 env 에서는 배우지 않는다
+    with pytest.raises(ValueError):
+        alg.start(env, 60, table=True)

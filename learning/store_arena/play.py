@@ -78,7 +78,7 @@ parser.add_argument(
     "--person_path_stop",
     type=str,
     default="",
-    metavar="RANGE_M,SIDE_M,CLEAR_S",
+    metavar="RANGE_M,SIDE_M,CLEAR_S[,WAIT_S]",
     help="stop-and-wait rule of the real robot on top of the policy: (v, w) target 0 while the person is "
     "within SIDE_M of the route and at most RANGE_M ahead along it, and until CLEAR_S after that "
     "(person_rule.py; true person position, no detection lag: an upper bound; evaluation only)",
@@ -95,6 +95,15 @@ parser.add_argument(
     "person but never stop the robot, blocked_step_frac is then the share of steps it would stop; evaluation only",
 )
 parser.add_argument(
+    "--person_table",
+    type=str,
+    default="",
+    metavar="track|movers|true[,NAME=VALUE...]",
+    help="on top of the policy: the person table (person_table.py: slow, stop, back up, side step, hand over) fed by "
+    "camera detections followed on with the lidar (person_sense.py). movers = also moving lidar clusters the camera "
+    "never named, true = the true person instead of the tracking (diagnosis only)",
+)
+parser.add_argument(
     "--dump_obs",
     type=int,
     default=0,
@@ -103,11 +112,11 @@ parser.add_argument(
 )
 parser.add_argument(
     "--policy",
-    choices=("net", "rule_backoff"),
+    choices=("net", "rule_backoff", "track"),
     default="net",
     help="net: the checkpoint's actor; rule_backoff: the rule baseline of rule_backoff.py (straight "
     "reverse like Nav2 BackUp, turn to the lookahead point, follow it; --checkpoint is still "
-    "loaded but not used for actions). See ESCAPE.md",
+    "loaded but not used for actions). See ESCAPE.md; track: follow the route only, no lidar and no person",
 )
 add_launcher_args(parser)
 args_cli = parser.parse_args()
@@ -123,6 +132,7 @@ def main():
     import encounter as enc
     import escape_reward as esc
     import person_band
+    import person_pilot
     import person_rule
     import store_arena_env as sae
     import timeouts
@@ -133,6 +143,8 @@ def main():
     env_cfg = sae.StoreArenaEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
     env_cfg.seed = args_cli.seed
+    if args_cli.device:  # 배선 확인을 GPU 잠금 없이 CPU 에서 할 때
+        env_cfg.sim.device = args_cli.device
     env_cfg.spec_overrides = task_over
     env_cfg.arena_overrides = arena_over
     os.makedirs(args_cli.out, exist_ok=True)
@@ -186,17 +198,29 @@ def main():
                 target = rule.step(raw.lidar_ranges(), raw.la_ang, raw.robot_pose()[0], top)
                 return rule_mod.to_action(target, top, lim.v_min, lim.w_max)
 
-        # 평가 전용 막기 (넷 가운데 하나만): 정책의 전진 목표 v 를 0 으로 바꾸는 규칙
+        elif args_cli.policy == "track":  # 경로만 따라가는 원래 주행 (사람 규칙끼리 견줄 때의 바탕)
+            if args_cli.still or args_cli.capped or args_cli.dump_obs:
+                raise SystemExit("--policy track: no --still, --capped or --dump_obs")
+            import rule_backoff as rule_mod
+
+            lim = arena.ts.ACTION_LIMITS
+
+            def policy(_obs):
+                return rule_mod.to_action(person_pilot.track_target(raw), person_pilot.cap_of(raw), lim.v_min, lim.w_max)
+
+        raw.person_meter = person_pilot.PersonMeter(raw.num_envs, raw.device)
+        # 평가 전용 막기 (하나만): 정책의 전진 목표 v 를 0 으로 바꾸는 규칙
         stops = {
             "front_stop": args_cli.front_stop,
             "closing_stop": args_cli.closing_stop,
             "person_stop": args_cli.person_stop,
             "person_path_stop": args_cli.person_path_stop,
             "person_band": args_cli.person_band,
+            "person_table": args_cli.person_table,
         }
         stop_on = [k for k, v in stops.items() if v]
         if len(stop_on) > 1:
-            raise SystemExit("one of --front_stop, --closing_stop, --person_stop, --person_path_stop, --person_band at a time")
+            raise SystemExit("one of --front_stop, --closing_stop, --person_stop, --person_path_stop, --person_band, --person_table at a time")
         stop_kind = stop_on[0] if stop_on else None
         if args_cli.closing_tune and stop_kind != "closing_stop":
             raise SystemExit("--closing_tune changes --closing_stop: give that too")
@@ -205,9 +229,11 @@ def main():
             if args_cli.still:
                 raise SystemExit(f"--{stop_kind} guards the policy's forward target: no --still")
             try:
-                parse = {"person_path_stop": person_rule.parse_path_stop, "person_band": person_band.parse_band}.get(
-                    stop_kind, arena.ts.parse_front_stop
-                )
+                parse = {
+                    "person_path_stop": person_rule.parse_path_stop,
+                    "person_band": person_band.parse_band,
+                    "person_table": person_pilot.parse,
+                }.get(stop_kind, arena.ts.parse_front_stop)
                 stop_cfg = parse(stops[stop_kind])
             except ValueError as e:
                 raise SystemExit(f"--{stop_kind}: {e}") from e
@@ -221,6 +247,8 @@ def main():
                 raw.closing_guard = raw.make_closing_guard(*stop_cfg, **tune)
             elif stop_kind == "person_path_stop":
                 raw.path_stop = person_rule.PathStop(raw.num_envs, raw.step_dt, raw.device, *stop_cfg)
+            elif stop_kind == "person_table":
+                raw.person_table = person_pilot.PersonPilot(raw, *stop_cfg, seed=args_cli.seed)
             elif stop_kind == "person_band":
                 raw.set_person_band(*stop_cfg)
             else:
@@ -233,7 +261,7 @@ def main():
             if kind != stop_kind:
                 return None
             frac = round(blocked_steps / max(guarded_steps, 1), 5)
-            if kind == "person_band":
+            if kind in ("person_band", "person_table"):
                 return {"source": stop_cfg[0], **dataclasses.asdict(stop_cfg[1]), "blocked_step_frac": frac}
             second = "side_m" if kind == "person_path_stop" else "half_width_deg"
             out = {
@@ -255,7 +283,7 @@ def main():
             if kind == "person_stop":
                 out["min_speed_mps"] = arena.ts.MOVING_MIN_MPS
             if kind == "person_path_stop":
-                out["clear_s"] = stop_cfg[2]
+                out.update(clear_s=stop_cfg[2], wait_s=stop_cfg[3] if len(stop_cfg) > 3 else None)
             return out
 
         routes = raw.routes
@@ -303,6 +331,7 @@ def main():
         scene_hash = raw.scene_hashes()
         splus_eps = []  # 센 에피소드별 S+ 여부
         bands = []  # 띠 규칙의 에피소드 끝 상태 (person_band.STATE, 선 시간 합, 띠 구간까지 남은 경로)
+        meters, tables = [], []  # 반응 시간 (person_pilot.PersonMeter.last), 표의 상태별 시간과 넘김 (PersonPilot.last)
         splus_d, splus_wait = [], []  # 출발 거리 d, 사람이 끝까지 출발하지 않았는지
         route = raw.route.clone()
         first_pose = pose_now()
@@ -348,6 +377,9 @@ def main():
                 corners += raw.last_ep_corner[counted].tolist()
                 if raw.person_band is not None:
                     bands += raw.last_ep_band[counted].tolist()
+                meters += raw.person_meter.last[counted].tolist()
+                if raw.person_table is not None:
+                    tables += raw.person_table.last[counted].tolist()
                 handovers += raw.last_ep_handover[counted].tolist()
                 for k_ in enc_eps:
                     enc_eps[k_] += raw.last_ep_enc[k_][counted].tolist()
@@ -514,7 +546,21 @@ def main():
         # 막힘 시작 종류별 빠져나옴과 결과 (escape_reward.summary, ESCAPE.md)
         st_kind, st_esc = np.array(stuck_eps["kind"]), np.array(stuck_eps["esc_s"], dtype=float)
         st_row = np.array(stuck_eps["row"])
-        report["policy"] = args_cli.policy  # net 또는 rule_backoff
+        report["policy"] = args_cli.policy  # net, rule_backoff 또는 track
+        react = np.array(meters, dtype=float).reshape(-1, 2)
+        came = ~np.isnan(react[:, 0])  # 사람이 다가온 적이 있는 에피소드
+        slowed = np.isfinite(react[:, 0])
+        report["person_reaction"] = {
+            "approached": int(came.sum()),
+            "reacted": int(slowed.sum()),
+            "already_slow": int((react[:, 1] > 0).sum()),
+            "react_s_median": round(float(np.median(react[slowed, 0])), 2) if slowed.any() else None,
+            "react_s_p90": round(float(np.percentile(react[slowed, 0], 90)), 2) if slowed.any() else None,
+        }
+        if tables:
+            tab = np.array(tables)
+            names = (*person_pilot.pt.NAMES, "handed_over")
+            report["person_table_use"] = {k: round(float(v), 3) for k, v in zip(names, tab.mean(0), strict=True)}
         if raw.stuck is not None:
             import stuck_spec
 
@@ -547,6 +593,8 @@ def main():
             splus_d=np.array(splus_d, dtype=float),
             splus_waiting=np.array(splus_wait, dtype=bool),
             env_scene_hash=np.array(scene_hash),  # env 번호 순서, 첫 에피소드의 것
+            person_react=react,
+            person_table_use=np.array(tables, dtype=float),
             stuck_kind=st_kind,
             stuck_escape_s=st_esc,
             stuck_row=st_row,

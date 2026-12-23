@@ -33,6 +33,7 @@ class PersonSense:
         self.ranges = torch.full((n, tg.RAYS), float("inf"), **f32)  # 마지막 스캔 (잡음 포함, base 기준 각)
         self.points = torch.full((n, tg.RAYS, 2), 1e6, **f32)  # 그 점의 env 틀 자리 (편 것)
         self.turn = 0
+        self.origin = torch.zeros(n, 2, **f32)
         self.reset(torch.arange(n, device=device))
 
     def reset(self, ids) -> None:

@@ -300,3 +300,19 @@ def test_adding_intent_to_a_vision_checkpoint_is_refused():
     ck, _ = trained_recipe_checkpoint()
     with pytest.raises(ValueError, match="vision"):
         wc.add_intent(ck, spec)
+
+def test_the_fused_track_block_is_added_without_changing_the_outputs():
+    base = {"prev_action_obs": 1, "vision_obs": 1, "person_vel_obs": 1}
+    old, new = ts.make_spec(base), ts.make_spec({**base, "fusion_obs": 1})
+    at, k = ts.obs_dim(old), ts.FUSION_DIM
+    ck = fake_checkpoint(at)
+    ck["critic_state_dict"] = fake_checkpoint(at + 20, 1)["critic_state_dict"]
+    out = wc.add_fusion(ck, new)
+    x, add = torch.randn(32, at + 20), 5 * torch.randn(32, k)
+    wide = torch.cat((x[:, :at], add, x[:, at:]), 1)
+    for key, n, w in (("actor_state_dict", at, at + k), ("critic_state_dict", at + 20, at + 20 + k)):
+        assert torch.allclose(forward(out[key], wide[:, :w]), forward(ck[key], x[:, :n]), atol=1e-6)
+    with pytest.raises(ValueError):
+        wc.add_fusion(ck, old)
+    with pytest.raises(ValueError):
+        wc.add_vision(ck, new)

@@ -83,6 +83,7 @@ def build(
     caps_sigma: float = 0.0,
     imitate_band: str = "",
     imitate_huber: float = 0.0,
+    imitate_table: bool = False,
 ) -> dict:
     """run_config.json 내용. task_spec, arena_spec 은 dataclass, agent 는 dict."""
     return {
@@ -100,6 +101,7 @@ def build(
         "caps": caps_record(caps_temporal, caps_spatial, caps_sigma),
         "imitate_band": imitate_band,
         "imitate_huber": float(imitate_huber),
+        "imitate_table": bool(imitate_table),
         "task_spec": dataclasses.asdict(task_spec),
         "arena_spec": dataclasses.asdict(arena_spec),
         "agent": agent,
