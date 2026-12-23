@@ -47,6 +47,7 @@
 | 시험 | 결과 |
 |---|---|
 | `fleet_core` | 3,313 통과, 실패 0 |
+| `fleet_manager`(ROS) | 585 통과, 실패 0 |
 | `pode_vision` · `pode_nav_config` | 93 · 235 통과, 실패 0 |
 | `tools/ci` · `estop` · `tests/service_bridge/unit` | 17 · 71 · 34 통과, 실패 0 |
 | 실물 키트 `test_fleet.sh` · `test_robots.sh` | 실패 0 |
