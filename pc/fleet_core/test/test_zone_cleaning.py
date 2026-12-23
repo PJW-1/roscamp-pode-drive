@@ -281,6 +281,17 @@ def test_a_dodging_cleaner_does_not_keep_a_node_at_the_edge_of_its_reach(gap):
     assert node not in grants.nodes_of(me)
 
 
+def test_a_node_taken_on_a_route_leg_is_not_marked_as_entered():
+    """경로 다리의 지점은 _release_behind 가 놓는다. 청소의 들어감 기록에 남으면 나중 다리가 그 지점을 닿기 전에 놓는다."""
+    w = World(params=replace(load_params(), yield_takes_nodes=True, clean_route_legs=True))
+    k, a, b, line = w.to_line()
+    grants, me = w.t.grants, CLEANER_NAME
+    node = next(n for n in w.site.nodes_in("HALL") if not grants.node_holder(n) and math.dist(w.site.node_pose(n)[:2], a) > 0.4)
+    w.t._clean_routed = lambda robot: robot == me
+    w.t.on_robot_state(me, *w.site.node_pose(node)[:2], 0.0, "RECOVERING", local_yield="backup")
+    assert node in grants.nodes_of(me) and node not in w.job.entered
+
+
 @pytest.mark.parametrize("takes", [False, True])
 def test_a_dodging_cleaner_holds_the_node_it_stands_by_until_it_leaves(takes):
     w = World(params=replace(load_params(), yield_takes_nodes=takes))
