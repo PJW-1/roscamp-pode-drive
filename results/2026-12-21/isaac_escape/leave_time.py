@@ -28,11 +28,12 @@ def leave(d: str) -> dict:
         if code not in out:
             continue
         at, r = int(held[-1]), out[code]
-        far = np.linalg.norm(xy[at:end, e] - xy[at, e], axis=1) >= GO_M  # 끝난 스텝의 자세는 다음 에피소드의 것
+        far = np.linalg.norm(xy[at : end + 1, e] - xy[at, e], axis=1) >= GO_M - 1e-9  # 끝난 스텝도 옮기기 전 자세
         r["n"] += 1
         r["never"] += not far.any()
         r["go_s"] += [int(np.argmax(far)) * dt] if far.any() else []
-        r["v"].append(float(v[at + 1 : min(at + 1 + round(FIRST_S / dt), end + 1), e].mean()))
+        first = v[at + 1 : min(at + 1 + round(FIRST_S / dt), end), e]  # 끝난 스텝의 명령은 초기화된 값이라 뺌
+        r["v"] += [float(first.mean())] if len(first) else []
     return out
 
 
@@ -41,5 +42,5 @@ if __name__ == "__main__":
         for k, r in leave(d).items():
             if r["go_s"]:
                 print(f"{os.path.basename(os.path.normpath(d))} {k}: n {r['n']}, {GO_M} m after the last hold p10/50/90 "
-                      f"{np.round(np.percentile(r['go_s'], [10, 50, 90]), 2)} s, never {r['never']}, mean v in the first "
-                      f"{FIRST_S:.0f} s median {np.median(r['v']):.3f} m/s")
+                      f"{np.round(np.percentile(r['go_s'], [10, 50, 90]), 2)} s, never {r['never']}, mean commanded v in "
+                      f"the first {FIRST_S:.0f} s (or until the end) median {np.median(r['v']):.3f} m/s")
