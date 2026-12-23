@@ -169,6 +169,10 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: PYTHONPATH=tools/run python -m pytest tools/run/test -q
 
+      - name: 운영 화면 판단 (tools/ops/test)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: PYTHONPATH=tools/ops:tools/run python -m pytest tools/ops/test -q
+
       - name: 주문 DB (design/db/tests)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: python -m pytest design/db/tests -q

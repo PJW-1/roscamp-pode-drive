@@ -346,17 +346,17 @@ def test_real_start_asks_then_runs(): bridge start real → 200 {"confirm": REAL
 - Create: `tools/ops/static/index.html`, `tools/ops/static/ops.js`, `tools/ops/static/ops.css`, `tools/ops/README.md`
 - Modify: `.github/workflows/ci.yml`(pytest 작업, `주행 관제 실행 창 판단` 단계 다음), `docs/CI_안내.md` 단계 목록, `CLAUDE.md` · `AGENTS.md` 안내판 한 줄
 
-- [ ] **Step 1: 화면** — 칸 다섯(DB, 브리지, 주행 관제, central, 디스커버리 서버). 칸마다 상태 글과 색(켜짐 녹색, 꺼짐 회색, 외부 실행 파랑, 확인 불가 · 이상 빨강), 브리지 칸에 운영 모드(`system_mode`) · 서비스 실행(`run_mode`) · 실행 망을 따로. 버튼: DB [켜기] [끄기], 브리지 망 고르기(`local` · `real`) + [켜기] [끄기]. 주행 관제 칸은 버튼 없이 "켜고 끄기는 관제 PC의 주행 관제 실행 창(`python3 tools/run/fleet_launcher.py`)에서"와 마지막으로 고른 값(실행 중인 값과 다를 수 있음), 꺼져 있으면 "주행 관제가 꺼져 있는 동안 비상정지 장치도 꺼져, 관리자 화면에서 [작업 시작]이 막힙니다". 아래에 막힌 까닭 · 확인 질문(`confirm` → 확인 창 → `confirmed: true`로 다시 보냄), 진행 중 표시, 최근 이력 20줄, 칸마다 [로그] 버튼(누를 때만 `/api/logs`). 5초마다 `/api/state`. `fetch`는 같은 출처라 `Origin`이 자동으로 붙음.
-- [ ] **Step 2: README** — 띄우기: `cd <저장소 뿌리> && export IPONIC_DB_DSN=service=ifp_test IPONIC_DB_DSN_TEST=service=ifp_mode_test IPONIC_MY_DOMAIN=<개인 도메인> && ~/venv/iponic/bin/python tools/ops/ops_web.py`(tmux 세션 `iponic-ops` 권장). 다른 PC: `ssh -N -L 50001:127.0.0.1:50001 <계정>@<관제 PC>` 뒤 `http://127.0.0.1:50001`. 한계: 주행 관제 켜고 끄기 없음, LAN 직접 접속 없음. `real` 브리지는 확인 창을 거쳐 `--confirmed-real`로 켬(설계 5장 2-a · 2-b).
-- [ ] **Step 3: CI 단계**
+- [x] **Step 1: 화면**(12-23. central 칸 이름 · 상태 글은 관리자 화면 `common/words.js`와 같게 "주문 처리(central)" · 연결 중 · 주문판 갱신 중 · 실행 중 · 연결 안 됨. 켜는 중 · 끄는 중은 주황. 이력 없으면 "아직 없습니다", 로그는 열 때 최근 줄로 내림. 시험 2건 더함: 실제 화면 파일 제공, 보이는 글에 fleet · estop 없음. 브라우저로 열어 콘솔 오류 없음 · [로그] 확인) — 칸 다섯(DB, 브리지, 주행 관제, central, 디스커버리 서버). 칸마다 상태 글과 색(켜짐 녹색, 꺼짐 회색, 외부 실행 파랑, 확인 불가 · 이상 빨강), 브리지 칸에 운영 모드(`system_mode`) · 서비스 실행(`run_mode`) · 실행 망을 따로. 버튼: DB [켜기] [끄기], 브리지 망 고르기(`local` · `real`) + [켜기] [끄기]. 주행 관제 칸은 버튼 없이 "켜고 끄기는 관제 PC의 주행 관제 실행 창(`python3 tools/run/fleet_launcher.py`)에서"와 마지막으로 고른 값(실행 중인 값과 다를 수 있음), 꺼져 있으면 "주행 관제가 꺼져 있는 동안 비상정지 장치도 꺼져, 관리자 화면에서 [작업 시작]이 막힙니다". 아래에 막힌 까닭 · 확인 질문(`confirm` → 확인 창 → `confirmed: true`로 다시 보냄), 진행 중 표시, 최근 이력 20줄, 칸마다 [로그] 버튼(누를 때만 `/api/logs`). 5초마다 `/api/state`. `fetch`는 같은 출처라 `Origin`이 자동으로 붙음.
+- [x] **Step 2: README**(12-23, 한계 · 이력 가림 한계 포함, 안내판 CLAUDE.md · AGENTS.md 한 줄) — 띄우기: `cd <저장소 뿌리> && export IPONIC_DB_DSN=service=ifp_test IPONIC_DB_DSN_TEST=service=ifp_mode_test IPONIC_MY_DOMAIN=<개인 도메인> && ~/venv/iponic/bin/python tools/ops/ops_web.py`(tmux 세션 `iponic-ops` 권장). 다른 PC: `ssh -N -L 50001:127.0.0.1:50001 <계정>@<관제 PC>` 뒤 `http://127.0.0.1:50001`. 한계: 주행 관제 켜고 끄기 없음, LAN 직접 접속 없음. `real` 브리지는 확인 창을 거쳐 `--confirmed-real`로 켬(설계 5장 2-a · 2-b).
+- [x] **Step 3: CI 단계**(12-23, `docs/CI_안내.md` v1.3 9묶음 · 내 PC 명령 한 줄)
 
 ```yaml
       - name: 운영 화면 판단 (tools/ops/test)
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: PYTHONPATH=tools/ops:tools/run python -m pytest tools/ops/test -q
 ```
-- [ ] **Step 4: 확인** — Run: `ruff check tools/ops && env -i HOME=$HOME PATH=/usr/bin:/bin:$HOME/venv/iponic/bin bash -c 'PYTHONPATH=tools/ops:tools/run python -m pytest tools/ops/test -q'` Expected: ruff 깨끗, 시험 통과(ROS 없는 환경).
-- [ ] **Step 5: 손 확인(사용자와, 설계 5장 1-b 인수 기준)**
+- [x] **Step 4: 확인**(12-23: ruff 깨끗, ROS 없는 셸 134 통과, ci.yml YAML 읽힘) — Run: `ruff check tools/ops && env -i HOME=$HOME PATH=/usr/bin:/bin:$HOME/venv/iponic/bin bash -c 'PYTHONPATH=tools/ops:tools/run python -m pytest tools/ops/test -q'` Expected: ruff 깨끗, 시험 통과(ROS 없는 환경).
+- [x] **Step 5: 손 확인(사용자와, 설계 5장 1-b 인수 기준)**(12-23 사용자 확인: 1 이 PC · Windows PC에서 SSH 포트 전달로 열림, 2 다른 출처 POST 403, 3 DB 켜기 막힘 · 브리지 local 켜는 동안 처리 중 · DB 끄기 막힘, 4 시험 모드 주문 출고 완료, 5 RUN 동안 브리지 끄기 막힘 → 정지 뒤 끔 → DB 끔 · 볼륨 남음 · 다시 켬, 6 tmuxp 브리지 외부 실행 · 켜기 · 끄기 막힘. worktree에서 띄울 때 `design/db/secrets`를 메인 checkout으로 링크해야 DB 켜기가 됨 — 링크는 gitignore에 걸리지 않으니 커밋하지 않음)
   1. 관제 PC 브라우저에서 `http://127.0.0.1:50001` 열림, 다른 PC에서 SSH 포트 전달로 열림.
   2. `curl -X POST -H 'Origin: http://evil.example' -H 'Content-Type: application/json' -d '{"target":"db","verb":"stop"}' 127.0.0.1:50001/api/action` → 403.
   3. DB 켜기 → 브리지 `local` 켜기(첫 빌드 동안 [켜기]를 다시 눌러 "처리 중" 확인) → 브리지가 도는 동안 DB 끄기가 막힘.

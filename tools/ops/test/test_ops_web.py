@@ -3,6 +3,7 @@
 계획: docs/superpowers/plans/2026-12-22-ops-screen.md Task 6
 """
 import json
+import re
 import threading
 import time
 
@@ -232,6 +233,22 @@ def test_index_served(hist, tmp_path, monkeypatch):
     monkeypatch.setattr(ops_web, "STATIC_DIR", static)
     r = client(FakeProbe(), hist).get("/")
     assert r.status_code == 200 and "운영 화면" in r.text
+
+
+def test_real_static_files_served(hist):
+    c = client(FakeProbe(), hist)
+    page = c.get("/")
+    assert page.status_code == 200 and "/static/ops.js" in page.text and "/static/ops.css" in page.text
+    assert c.get("/static/ops.js").status_code == 200
+    assert c.get("/static/ops.css").status_code == 200
+
+
+def test_page_words_no_internal_names(hist):
+    html = client(FakeProbe(), hist).get("/").text
+    visible = re.sub(r"<[^>]*>", " ", html)      # 화면에 보이는 글만(id · 속성 값은 뺌)
+    assert "fleet_launcher.py" in visible        # 실행 명령은 그대로 보임
+    plain = visible.replace("fleet_launcher.py", "")
+    assert "fleet" not in plain.lower() and "estop" not in plain.lower()
 
 
 # ---- main ----
