@@ -198,6 +198,16 @@ DelayCompShim → MPPI)는 `ClosingGuardShim`이 되었으며, `FollowPathRevers
   `DodgeSurvivesAVanishingSpeedLimit` · `DeadlineMath.*`). 그만큼 느리면 서 있는 셈이라 진행 검사 봐주기 상한이 지나 Nav2가 goal을 끝낸다.
 - 3 → 비율 하락을 상대로 견준다(`scale_dropped`: f < ref × (1 − 1e-9)).
 
+빔 미반환 모름(A)을 넣으며 Codex 검토로 더 고친 것(시험 먼저):
+
+- 비키기 위협점은 걸린 스캔의 레이 번호를 가장 새 스캔에 쓴다. 그 사이 반환이 없어진 레이(모름이면 nan, 끄면 2 m)는 이제
+  위협점에서 뺀다(`threatPoints`, 시험 `ThreatPointsSkipRaysWithoutAReturnInTheLatestScan`). nan 점이 위협 중심을 망가뜨렸다.
+- 걸린 레이가 모두 반환이 없어 위협이 어디 있는지 모르면 비키지 않고 선 채로 다음 스캔에서 다시 잰다(로그
+  `CLOSING_THREAT_UNSEEN`, 시험 `DoesNotDodgeWhileTheThreatIsUnseen`). 전에는 빈 위협을 정면으로 가정해 보이지 않는 위협 쪽으로
+  비킬 수 있었다.
+- 걸린 뒤 레이가 빠지거나 모름이 되어도 유지가 마지막 걸림 + 0.3 s에서 끝나는지 시험을 더했다
+  (`HoldEndsOnTimeWhenRaysTurnMaskedOrUnknownAfterAHit`). 이 고침 뒤 플러그인 시험은 20 · 11 · 31 passed(끝 3d5b0a172).
+
 지키지 않은 지적: 막는 동안(Stop · Wait) 안쪽 controller의 후진 · 회전은 그대로 내보낸다(사용자 규칙 "후진, 회전, 도킹은
 막지 마"). 병합 뒤 고친 것: pode_fsm에서 goal을 다시 보낼 때 봐주기 구간이 새로 열리던 결함(두 번 고침, 지금은 구간을 연 로봇
 자리에서 5 cm), 막기가 한 번도 안 걸린 로봇이 상태 글을 하나도 내지 않아 Gazebo 판이 무효가 되던 결함(켤 때와 goal이
