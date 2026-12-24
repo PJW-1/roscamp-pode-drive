@@ -1,17 +1,27 @@
 # source 전용. 사람 회피 실물 시험(12-24)의 공통 값. 로봇과 PC 관제는 같은 커밋(REV)이다
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REV=1449a1cf31c850fa6a30ab6c12c6980977d7b874          # 팀 저장소 로컬 가지 test/it-2026-12-24-dodge
+REV=8401e46a16b6b642c6d4006cd2d113481ecd66c6          # 개인 저장소 가지 test/it-2026-12-25-dodge
 KIT=${KIT_DIR:-$HOME/ros2camp/wt/team-it-dodge}
 K=$KIT/tools/real_pode/transport_cleaner
 B=$HOME/ros2camp/build_dodge1224                       # PC 관제 빌드
 # 통합 시험 터미널에 남은 값이 섞이지 않게 지운다. 그 묶음의 ssh 감싸개(bin/ssh)도 PATH에서 뺀다
 unset HOSTS ROBOTS CLEANER OUT VISION_OFF LOC_TRUST DOCK_MODE DOCK_FRONT ALLOW_DOCK_NODE ESTOP_REQUIRED CLEAN_DELAY \
-  SWAP_TIMEOUT PARALLEL SUPER RSYNC_RSH FAKE_ARMS FASTRTPS_DEFAULT_PROFILES_FILE FASTDDS_DEFAULT_PROFILES_FILE
+  SWAP_TIMEOUT PARALLEL SUPER RSYNC_RSH FAKE_ARMS FASTRTPS_DEFAULT_PROFILES_FILE FASTDDS_DEFAULT_PROFILES_FILE \
+  PERSON_MOVERS PERSON_TURN LOC_WATCH PASS_MARGIN_M
 PATH=$(tr ':' '\n' <<< "$PATH" | grep -v '/it_[0-9]*/bin$' | paste -sd:); export PATH; hash -r
 export CONF=$HERE/hosts.conf PROFILE=$K/real_1217.conf
 export NAV2FLEET_WS_SETUP=$B/install/setup.bash IPONIC_REPO=$KIT
 # robots.sh와 fleet.sh가 같은 값을 받는다(명령행 환경 값이 프로필보다 앞선다). 팔 · 비상정지는 대역
 export PERSON_DODGE=1 VISION_LINK=1 IMU_REC=0 VISION_TRACKS=0 ESTOP_STUB=1 FSM_WATCH=0
+# 12-25에 더한 기능 넷은 기본 끔. up 앞에 ON="이름 이름"으로 적은 것만 켠다(로봇 쪽 스위치라 up만 쓴다)
+NEW="PERSON_MOVERS PERSON_TURN LOC_WATCH PASS_MARGIN_M"
+for v in ${ON:-}; do
+  case $v in
+    PASS_MARGIN_M) export PASS_MARGIN_M=0.04 ;;             # 선 로봇 둘레 4 cm, 청소 로봇만
+    PERSON_MOVERS|PERSON_TURN|LOC_WATCH) export "$v=1" ;;
+    *) echo "ON에 모르는 이름: $v (쓸 수 있는 것: $NEW)"; exit 2 ;;
+  esac
+done
 # 팀 통합 시험(도메인 6, 서버 11811)과 섞이지 않게 서버와 도메인을 따로 쓴다(사용자 결정 12-23)
 PC_IP=192.168.2.252
 export DISCOVERY_SERVER=$PC_IP:11812 NET_DOMAIN=16

@@ -2,13 +2,15 @@
 # 사람 회피 실물 시험(README.md). 로봇에 닿는 명령은 사용자가 시작하라고 한 뒤에만 친다
 #   run.sh check                    통합 시험 로봇 · 관제가 모두 내려갔는지 본다(읽기만)
 #   run.sh deploy [podeN...]        새 폴더 ifp_dodge1224에 복사 · 빌드 · md5_check (안 주면 세 대)
-#   TAG=1224_p1 run.sh up [podeN]   로봇을 켠다(카메라 송출까지). 이름을 주면 그 로봇만
+#   TAG=1225_p1 run.sh up [podeN]   로봇을 켠다(카메라 송출까지). 이름을 주면 그 로봇만
+#       앞에 ON="LOC_WATCH ..."을 적으면 12-25에 더한 기능 중 그것만 켠다(README "켤 스위치")
 #   run.sh person podeN...          모형 확인(up 뒤, 관제 없이). 못 알아본 로봇은 다음 up부터 VISION_OFF로 뺀다
 #   run.sh view | view-down         RViz
-#   TAG=1224_s1 run.sh fleet [podeN]   관제 시작 = 로봇이 출발한다. Ctrl+C로 끝
+#   TAG=1225_s1 run.sh fleet [podeN]   관제 시작 = 로봇이 출발한다. Ctrl+C로 끝
 #   run.sh stop                     바로 정지(닿음 등)
 #   TAG=... run.sh down             내리고 기록을 가져온다
 #   TAG=... run.sh judge --touch 0  판정표. 닿은 수는 눈으로 본 값
+#   TAG=... run.sh cpu              down 뒤, 로봇 CPU(위치 잃음 확인이 쓴 몫 포함)와 새 기능의 기록만
 #   TAG=... run.sh pack | push      bag 압축(90 MB씩) | 개인 저장소 가지에 올림
 #   run.sh end                      시험을 다 마친 뒤 RViz와 통신 서버를 내린다
 #   run.sh pc-build                 PC 관제 빌드(이미 해 둠)
@@ -24,11 +26,22 @@ cmd=${1:-}; [ $# -gt 0 ] && shift
 STOP_MARK=$RAW/stop_mark T0=$(date +%s)
 stopped() { [ "$(cat "$STOP_MARK" 2> /dev/null || echo 0)" -ge "$1" ]; }
 case $cmd in
-  up|fleet|down|judge|pack|push) [[ ${TAG:-} =~ ^12[0-9]{2}_[A-Za-z0-9_]+$ ]] || { echo "TAG=1224_... 가 필요하다"; exit 2; } ;;
+  up|fleet|down|judge|cpu|pack|push) [[ ${TAG:-} =~ ^12[0-9]{2}_[A-Za-z0-9_]+$ ]] || { echo "TAG=1225_... 가 필요하다"; exit 2; } ;;
 esac
 mkdir -p "$RAW" "$D/fleet" "$D/robot" "$D/person"
 since() { awk -v r="$1" '$1 == r {print $2}' "$D/fleet/up_$TAG.txt"; }   # 이 판을 켠 때(로봇 시계)
 known() { local r; for r; do [ -n "${ADDR[$r]:-}" ] || { echo "모르는 로봇: $r"; exit 2; }; done; }
+log_has() { on "$1" "for _ in \$(seq 20); do f=\$(find logs -name 'launch_*.log' -newermt @$(since "$1")); [ -n \"\$f\" ] && grep -q '$2' \$f && exit 0; sleep 1; done; exit 1"; }
+# 켜라고 한 새 기능이 로봇에서 정말 켜졌는지: 로봇 기록과 노드 값으로 본다
+new_on() {
+  local bad=0 got
+  if [ "${LOC_WATCH:-}" = 1 ]; then log_has "$1" 'pose watch thread [0-9]' && say "$1 위치 잃음 확인 켜짐" || { say "!! $1: 위치 잃음 확인이 켜졌다는 기록이 없다"; bad=1; }; fi
+  if [ -n "${PASS_MARGIN_M:-}" ] && [ "$1" = pode2 ]; then
+    got="$(timeout 15 ros2 param get /pode2/peer_obstacles pass_margin_m 2> /dev/null) $(timeout 15 ros2 param get /pode2/global_costmap/global_costmap peer_layer.observation_sources 2> /dev/null)"
+    [[ $got == *" $PASS_MARGIN_M "*" lane"* ]] && say "pode2 선 로봇 둘레 여유 $PASS_MARGIN_M m 켜짐" || { say "!! pode2: 선 로봇 둘레 여유가 켜지지 않았다('$got')"; bad=1; }
+  fi
+  return $bad
+}
 one() { [ $# -le 1 ] || { echo "한 대 이름만 주거나, 비우면 세 대"; exit 2; }; known "$@"; [ "${1:-}" != pode2 ] || { echo "한 대로 돌릴 때는 운반 로봇(pode1 · pode3)만"; exit 2; }; names=${1:-$ALL}; }
 case $cmd in
   check)
@@ -94,8 +107,8 @@ case $cmd in
       t=$(raw "$r" 'date +%s'); [[ $t =~ ^[0-9]+$ ]] || { say "$r 시각을 못 읽음: 시작하지 않음"; exit 1; }
       echo "$r $t 비전뺌=${VISION_OFF:-없음}"
     done > "$RAW/up.new" || exit 1
-    mv "$RAW/up.new" "$D/fleet/up_$TAG.txt"
-    say "== 켬 $TAG: $names (자리는 모두 북쪽: pode2 P-1, pode1 P-2, pode3 P-3). 회피를 뺀 로봇: ${VISION_OFF:-없음}"
+    mv "$RAW/up.new" "$D/fleet/up_$TAG.txt"; echo "${ON:-없음}" > "$D/fleet/on_$TAG.txt"
+    say "== 켬 $TAG: $names (자리는 모두 북쪽: pode2 P-1, pode1 P-2, pode3 P-3). 회피를 뺀 로봇: ${VISION_OFF:-없음}. 켠 새 기능: ${ON:-없음}"
     ! stopped "$T0" || { say "준비하는 사이에 정지를 불렀다: 시작하지 않음"; exit 1; }
     if [ "$names" = "$ALL" ]; then "$K/robots.sh" start "$TAG"; else
       code=$(python3 "$HERE/swap.py" robots "$K/robots.sh" "$names") || { echo "$code"; exit 1; }
@@ -107,10 +120,12 @@ case $cmd in
     for r in $names; do
       camera_up "$r" || { say "$r 카메라 송출 실패: $(tail -1 "$RAW/camera_$r.log")"; bad=1; }
       say "$r 상태 · 배터리: $(state "$r")"
+      new_on "$r" || bad=1
       [[ " $VISION_OFF " == *" $r "* ]] && continue
       # 스위치만 켜지고 지도를 못 받으면 회피가 돌지 않는다. 규칙이 실제로 켜졌는지 로봇 기록으로 본다
-      on "$r" "for _ in \$(seq 20); do f=\$(find logs -name 'launch_*.log' -newermt @$(since "$r")); [ -n \"\$f\" ] && grep -q 'person dodge on:' \$f && exit 0; sleep 1; done; exit 1" \
-        && say "$r 회피 규칙 켜짐" || { say "!! $r: 회피 규칙이 켜졌다는 기록이 없다"; bad=1; }
+      want="movers $([ "${PERSON_MOVERS:-}" = 1 ] && echo on || echo off), room to turn $([ "${PERSON_TURN:-}" = 1 ] && echo on || echo off)"
+      log_has "$r" "person dodge on: .*$want" \
+        && say "$r 회피 규칙 켜짐($want)" || { say "!! $r: 회피 규칙이 켜졌다는 기록이 없거나 스위치가 다르다(원한 것: $want)"; bad=1; }
     done
     ! stopped "$T0" || { say "켜는 사이에 정지를 불렀다"; bad=1; }
     [ $bad = 0 ] || { say "준비 실패: 켠 것을 내린다"; "$SELF" down; exit 1; }
@@ -169,6 +184,7 @@ case $cmd in
     [ -z "$lost" ] || { say "!! 못 가져온 기록:$lost (로봇에는 남아 있다)"; rc=1; }
     say "== 내림 $([ "$rc" = 0 ] && echo 끝 || echo '실패: 위 줄을 본다')"; exit "$rc" ;;
   judge) python3 "$HERE/judge.py" "$D" "$TAG" "$@"; exit $? ;;
+  cpu) python3 "$HERE/judge.py" "$D" "$TAG" --cpu; exit $? ;;
   pack) bad=0  # 합치기: cat X.mcap.zst.part_* > X.mcap.zst
     while IFS= read -r -d '' f; do
       zstd -q -f --rm -12 "$f" || { say "압축 실패 $f"; bad=1; continue; }; f=$f.zst
@@ -182,5 +198,5 @@ case $cmd in
     b=$(git branch --show-current); [ "$b" = test/real-dodge-2026-12-24 ] || { echo "가지가 다르다: $b"; exit 1; }
     git add -f -- . ':!*.pid' && git commit -q -m "data(real): 사람 회피 실물 시험 $TAG 기록(bag · 로그 · CPU · 관제)" || exit 1
     git push -u origin "$b" && say "push 끝: $(git rev-parse --short HEAD)" ;;
-  *) sed -n 2,16p "$SELF"; exit 2 ;;
+  *) sed -n 2,18p "$SELF"; exit 2 ;;
 esac
