@@ -97,8 +97,10 @@ def test_the_watch_is_off_by_default_and_a_wrong_pose_goes_unseen(harness):
     assert not wait_until(lambda: is_state(probe, RobotState.STATE_LOCALIZING), 6.0)
 
 
-def test_it_says_which_thread_it_runs_on(harness, monkeypatch):
-    """cpu_log.py는 스레드마다 CPU를 번호로 남긴다: 이 확인만의 CPU를 재려면 그 번호를 알아야 한다."""
+@pytest.mark.parametrize("measures", [True, False])
+def test_it_says_which_thread_it_runs_on_once_it_has_measured(harness, monkeypatch, measures):
+    """cpu_log.py는 스레드마다 CPU를 번호로 남긴다: 이 확인만의 CPU를 재려면 그 번호를 알아야 한다.
+    실물 시험은 이 줄로 기능이 켜졌는지도 본다: 지도나 스캔이 없어 못 재면 적지 않는다."""
     import threading
 
     from pode_fsm import loc_watch_ros
@@ -110,10 +112,12 @@ def test_it_says_which_thread_it_runs_on(harness, monkeypatch):
         look(self)
     monkeypatch.setattr(loc_watch_ros.LocWatchIO, "_look", spy)
     monkeypatch.setattr(loc_watch_ros.LocWatchIO, "_say", lambda self, text: said.append(text))
+    if not measures:
+        monkeypatch.setattr(loc_watch_ros.LocWatchIO, "_on_map", lambda self, msg: None)
     start(harness)
     assert wait_until(lambda: len(seen) > 0, 5.0) and not wait_until(lambda: False, 2.5)
     [tid] = seen
-    assert [t for t in said if "thread" in t] == [f"pose watch thread {tid}"]
+    assert [t for t in said if "thread" in t] == ([f"pose watch thread {tid}"] if measures else [])
 
 
 def test_without_scans_the_robot_is_not_stopped(harness):

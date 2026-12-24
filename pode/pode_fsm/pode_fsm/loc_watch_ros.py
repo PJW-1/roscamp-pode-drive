@@ -84,14 +84,14 @@ class LocWatchIO:
         return p.x, p.y, quaternion_yaw(q.x, q.y, q.z, q.w)
 
     def _look(self) -> None:
-        if not self._thread:
-            self._thread = threading.get_native_id()
-            self._say(f"pose watch thread {self._thread}")
         # 도킹은 다른 노드(pode_dock)가 마커를 보고 몬다: 끝날 때까지 새로 재지 않는다
         if not self._ready() or (self._docking and not self._driving() and not self.watch.lost):
             self._report(self.watch.lost, "")
             return
         seen, here = self._see()
+        if seen is not None and not self._thread:  # 처음 잰 뒤에 적는다: 지도 · 스캔이 없어 못 재면 이 줄이 없다
+            self._thread = threading.get_native_id()
+            self._say(f"pose watch thread {self._thread}")
         changed = self.watch.step(time.monotonic(), seen, here)
         self._report(self.watch.lost, self.watch.note if changed else "")
 
