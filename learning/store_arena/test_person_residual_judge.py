@@ -68,6 +68,11 @@ def test_a_few_runs_that_end_differently_both_ways_are_still_the_same():
     p["person"][-40:], p["success"][-40:] = 1.0, 0.0
     used = {c: {"steps": 9.0, "abs_v": 0.0, "abs_w": 0.0} for c in R.CELLS}
     assert R.zero_rows(d, used)[0][-1] and R.zero_rows(d, used)[0][2] < 0.97
+    # 비율은 그대로여도 판마다의 결과가 많이 뒤바뀌면 같은 것이 아니다
+    for k in ("person", "wall", "success", "timeout"):
+        p[k] = p[k][::-1].copy()
+    row = R.zero_rows(d, used)[0]
+    assert row[2] < 0.9 and not row[-1]
 
 
 def test_the_settings_of_a_run_are_checked(tmp_path):

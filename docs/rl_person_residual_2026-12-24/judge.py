@@ -19,6 +19,7 @@ import judge as J  # noqa: E402
 ROBOTS = ("carry", "clean")
 CELLS = ("carry_along", "clean_along", "carry_xcross", "clean_xcross")
 KEYS = (("person", "사람 충돌"), ("wall", "벽 · 상자 충돌"), ("timeout", "시간 초과"))
+SAME = 0.9  # 결과가 같은 판의 비율이 이보다 낮으면 반올림 탓으로 보지 않는다
 SAME_SE = 3  # 학습 전 보정과 규칙의 차이가 넘지 않아야 할 표준오차의 배수 (장면 넷 x 값 넷을 한꺼번에 봄)
 LAST = 499  # 본 학습의 마지막 체크포인트 (500회)
 TRAIN = {"num_envs": 4096, "max_iterations": LAST + 1, "init": "", "resume": "", "symmetry": "aug"}
@@ -91,7 +92,7 @@ def why_not(root, need):
 
 def zero_rows(data, used):
     """학습 전 보정과 규칙: [(장면, 더한 보정의 합, 결과가 같은 판의 비율, 가장 크게 벗어난 값의 글, 같음)].
-    used {장면: eval.json 의 person_residual}. 보정은 정확히 0 이어야 하고, 결과의 차이는 max(3 SE, 0.5 %p) 안이어야 한다."""
+    used {장면: eval.json 의 person_residual}. 보정은 정확히 0 이고, 결과가 같은 판이 90 % 이상이고, 결과의 차이는 max(3 SE, 0.5 %p) 안이어야 한다."""
     out = []
     for c in CELLS:
         a, b = data[c, "zero", 11], data[c, "table", 11]
@@ -101,7 +102,7 @@ def zero_rows(data, used):
         for k in ("person", "wall", "success", "timeout"):
             d, se = J.diff(a, b, k)
             far.append((abs(d) - max(SAME_SE * se, J.SLACK), f"{k} {100 * d:+.2f} %p (한도 {100 * max(SAME_SE * se, J.SLACK):.2f})"))
-        out.append((c, added, same, max(far)[1], used[c]["steps"] > 0 and added == 0 and max(far)[0] <= 0))
+        out.append((c, added, same, max(far)[1], used[c]["steps"] > 0 and added == 0 and same >= SAME and max(far)[0] <= 0))
     return out
 
 
