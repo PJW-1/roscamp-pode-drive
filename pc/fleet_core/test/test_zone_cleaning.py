@@ -242,8 +242,9 @@ def test_wait_ends_when_progress_moves_on():
     w = World()
     k, a, b, line = w.to_line()
     w.state[CLEANER_NAME] = "BLOCKED"
-    for i in range(30):
-        w.pos[CLEANER_NAME] = w.at(a, b, 0.1 + 0.01 * i)
+    n = round((w.params.clean_blocked_s + 1.0) / 0.1)
+    for i in range(n):
+        w.pos[CLEANER_NAME] = w.at(a, b, 0.1 + 0.3 * i / n)
         w.step()
     assert not [o for o in w.out if isinstance(o, CancelCmd)]
     assert not w.events("CLEAN_DETOUR")
