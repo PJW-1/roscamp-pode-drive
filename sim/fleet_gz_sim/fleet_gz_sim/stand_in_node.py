@@ -71,6 +71,8 @@ class SimStandIn(Node):
         self.declare_parameter("peer_lane_m", 0.0)
         self.declare_parameter("plan_keep_nodes", False)  # main()이 읽는다
         self.declare_parameter("plan_keep_skip", "")  # 길 유지 노드를 두지 않을 로봇(쉼표)
+        self.declare_parameter("plan_keep_timed", False)  # 길 유지의 시간 조건
+        self.declare_parameter("plan_keep_untimed", "")  # 시간 조건을 받지 않을 로봇(쉼표, 청소 로봇)
         # 비상정지 확인(contract 1.10): 켜면 /safety/estop의 active=false를 받기 전까지 도킹하지 않는다
         estop_required = bool(self.declare_parameter("estop_required", False).value)
         self._estop: bool | None = None if estop_required else False  # None은 아직 모름
@@ -326,10 +328,15 @@ def plan_keep_nodes(node) -> list:
     if not node.get_parameter("plan_keep_nodes").value:
         return []
     from pode_plan_keep.node import make_fleet
-    skip = set(filter(None, node.get_parameter("plan_keep_skip").value.split(",")))
+    def names(key):
+        return set(filter(None, node.get_parameter(key).value.split(",")))
+
+    skip, plain = names("plan_keep_skip"), names("plan_keep_untimed")
+    timed = node.get_parameter("plan_keep_timed").value
     robots = [r for r in node.get_parameter("robots").value if r not in skip]
-    return make_fleet(robots, True,
-                      node.get_parameter("use_sim_time").value, node.context)
+    return [keeper for r in robots
+            for keeper in make_fleet([r], True, node.get_parameter("use_sim_time").value, node.context,
+                                     timed=timed and r not in plain)]
 
 
 def main(args=None):

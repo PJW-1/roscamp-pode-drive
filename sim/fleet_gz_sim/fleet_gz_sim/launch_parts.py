@@ -206,12 +206,15 @@ def goal_controller_of(text: str) -> str:
 def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
                    max_speed: float | None = None, overrides: dict | None = None,
                    fixed_line_check: bool = True, avoidance: Path | None = None,
-                   auto_mppi: bool = True, goal_controller: str = "") -> Path:
+                   auto_mppi: bool = True, goal_controller: str = "", after: dict | None = None) -> Path:
     """base(실물 Nav2 설정)에 시뮬 값을 덮어 out에 쓴다. base는 바꾸지 않는다.
     덮는 것: FollowPathGoal(회피 파일), AMCL(amcl을 줄 때만, 비면 실물 블록 그대로), overrides, controller 충돌 검사(fixed_line_check가 거짓일 때만 고정 경로 셋을 끔), max_speed 속도 상한.
     auto_mppi: 거짓이면 FollowPathMPPI를 목록에 저절로 더하지 않는다(10 Hz MPPI 단계 묶음).
     goal_controller: 주면 nav_ctl_blocks.yaml의 같은 이름 블록을 controller_server에 더하고 controller_plugins 끝에 붙인다
       (실물 키트 make_params.py --nav-ctl과 같다). vx_max는 max_speed(None이면 블록 값). 없는 이름이거나 이미 있으면 멈춘다.
+    after: 블록을 모두 더한 뒤 맨 끝에 덮는다(실물 NAV_PROGRESS_S · MPPI_REGEN · NAV_PLANNER, results/2026-12-18/mppi_stuck,
+      results/2026-12-23/closing_guard/gz/order). controller_server의 progress_checker와 이미 있는 controller 블록은 깊이 덮고,
+      planner_server의 이미 있는 계획기 블록은 통째로 바꾼다(없는 블록 이름은 멈춘다).
     """
     data = yaml.safe_load(base.read_text(encoding="utf-8"))
     if GOAL_CONTROLLER not in data["controller_server"]["ros__parameters"] and avoidance:
@@ -264,6 +267,24 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
             if "time_steps" in mppi:
                 capped["time_steps"] = round(int(mppi["time_steps"]) * own / capped["vx_max"])
             controllers[MPPI_CONTROLLER] = capped
+    if after:
+        if (not set(after) or not set(after) <= {"controller_server", "planner_server"}
+                or any(set(after[k]) != {"ros__parameters"} for k in after)):
+            raise ValueError("after may only touch controller_server.ros__parameters and "
+                             f"planner_server.ros__parameters: {sorted(after)}")
+        mine = (after.get("controller_server") or {}).get("ros__parameters", {})
+        missing = [name for name in mine
+                   if name != "progress_checker" and not isinstance(controllers.get(name), dict)]
+        planners = data["planner_server"]["ros__parameters"]
+        theirs = (after.get("planner_server") or {}).get("ros__parameters", {})
+        missing += [f"planner {name}" for name, block in theirs.items()
+                    if not isinstance(planners.get(name), dict) or not isinstance(block, dict)]
+        if missing:
+            raise ValueError(f"after names blocks that are not there: {', '.join(missing)}")
+        if mine:
+            merge(data, copy.deepcopy({"controller_server": after["controller_server"]}))
+        # 계획기 블록은 통째로 바꾼다(NavFn 키가 Smac 2D 블록에 남지 않게, make_params.py --planner와 같다)
+        planners.update(copy.deepcopy(theirs))
     out.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return out
 
@@ -306,10 +327,10 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
           navigation_delay_s: float = 0.0, bt_after_plan_keep: bool = True,
           plan_keep_delay_s: float = 0.0, wheel_shape: str = pode_model.REAL,
           auto_mppi: bool = True, follow_wall: bool = False, aisle_first: bool = False,
-          rpp_center: bool = False,
+          rpp_center: bool = False, plan_keep_timed: bool = False, keepout_escape: bool = False,
           fsm_extra: dict | None = None,
           amcl_offset: tuple[float, float, float] | None = None,
-          sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "") -> list:
+          sim_amcl: str = SIM_AMCL_REAL, goal_controller: str = "", nav_after: dict | None = None) -> list:
     """Pode 한 대: 모델, Nav2, pode_fsm, RViz. 브리지는 bridge()에 이 로봇 이름을 넣는다.
     nav_map, nav_map_fine: 배치의 5 cm, 1 cm 지도. keepout_mask: 비면 keepout 없음. dock_aside: dock 서버를 /<ns>/dock_fsm으로 비킴.
     nav_max_speed: controller 최고 속도(m/s), None이면 nav_speed_mps(). fixed_line_check: 거짓이면 고정 경로 셋의 충돌 검사를 끈다.
@@ -355,6 +376,8 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                 "follow_wall": "true" if follow_wall else "false",
                 "aisle_first": "true" if aisle_first else "false",
                 "rpp_center": "true" if rpp_center else "false",
+                "plan_keep_timed": "true" if plan_keep_timed else "false",
+                "keepout_escape": "true" if keepout_escape else "false",
                 "use_composition": "true" if nav_composition else "false",
                 "navigation_delay_s": str(float(navigation_delay_s)),
                 "bt_after_plan_keep": "true" if bt_after_plan_keep else "false",
@@ -367,7 +390,7 @@ def pode(ns: str, x, y, yaw, *, nav_map: str, nav_map_fine: str, keepout_mask: s
                     max_speed=nav_max_speed, overrides=nav_overrides,
                     fixed_line_check=fixed_line_check,
                     avoidance=avoidance_file(avoidance_package), auto_mppi=auto_mppi,
-                    goal_controller=goal_controller)),
+                    goal_controller=goal_controller, after=nav_after)),
             }.items()),
     ]
     if fsm:
