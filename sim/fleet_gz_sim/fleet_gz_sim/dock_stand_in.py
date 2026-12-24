@@ -1,5 +1,7 @@
 """시뮬 전용 도크 대역(sim_dock_stub)의 판정과 켜도 되는지 검사. ROS 없이 돈다.
-스테이션 도크: 로봇은 움직이지 않고, 도크 지점에 놓인 실제 위치를 재서
+스테이션 측면 도킹(지도 dock_markers에 ID 1로 있을 때): 앞 자리에서 실물 도킹 노드 순서대로
+마커로 다가가고, 벽을 보고, 벽 앞까지 가고, 왼쪽으로 돌아 도크 자리에 선다(side_plan, side_step).
+그 밖의 스테이션 도크: 로봇은 움직이지 않고, 도크 지점에 놓인 실제 위치를 재서
 APPROACH, ALIGN, DONE 피드백과 결과를 낸다.
 주차 칸 마커 도킹(지도에 dock_markers가 있을 때): 앞 자리에서 실물 도킹 노드 순서대로
 마커 쪽으로 다가가고, 제자리에서 돌고, 후진해 칸에 선다(park_plan, park_step).
@@ -19,7 +21,10 @@ from fleet_core.fleet_map.geometry import point_rect_distance, wall_gap
 from fleet_gz_sim.isolation import problems as isolation_problems
 
 REACH_M = 0.15  # 성공 결과의 위치 기준(R4)과 같다
+SIDE_MARKER = 1  # 측면 도킹 마커 ID(fleet_map markers.SIDE)
 PARK_MARKER = 2  # 주차 마커 ID(fleet_map markers.PARK)
+VIEW_RAD = math.radians(31.0)  # 카메라 가운데에서 이 안에 마커가 있어야 보인다(실물 camera_hfov_deg 62의 절반)
+AIM_RAD = math.radians(10.0)  # 마커 쪽과 이보다 틀어져 있으면 제자리에서 먼저 돈다
 PARK_SPEED_MPS = 0.05  # 주차 도킹 직진 상한
 PARK_MIN_MPS = 0.01
 PARK_TURN_RADPS = 0.6  # 주차 도킹 회전 상한
@@ -51,6 +56,30 @@ def park_plan(site, dock_id: str) -> ParkPlan | None:
     return ParkPlan(turn=turn, end=(ex, ey), face=front.yaw, end_yaw=end_yaw)
 
 
+@dataclass(frozen=True)
+class SidePlan:
+    marker: tuple[float, float]
+    camera_m: float  # 카메라가 회전 중심보다 앞선 거리
+    start_m: float   # 다가가기가 끝나는 회전 중심~마커 거리
+    wall_yaw: float  # 벽을 정면으로 보는 방향
+    end: tuple[float, float]  # 도크 자리
+    end_yaw: float
+
+
+def side_plan(site, node: str) -> SidePlan | None:
+    """스테이션 도크 자리(node)의 ID 1 측면 도킹 자리들. 스테이션이 아니거나 ID 1 마커가 없으면 None."""
+    front = getattr(site, "fronts", {}).get(node)
+    if front is None or node in site.parking or front.marker != SIDE_MARKER:
+        return None
+    table = yaml.safe_load(site.source_text)["dock_markers"]
+    camera_m = float(table["camera_m"])
+    end_yaw = site.nodes[node].yaw
+    return SidePlan(marker=front.marker_xy, camera_m=camera_m,
+                    start_m=camera_m + float(table["side"]["approach_m"]),
+                    wall_yaw=math.remainder(end_yaw - math.pi / 2, math.tau),  # 끝에서 왼쪽으로 90도 돈다
+                    end=site.node_pose(node), end_yaw=end_yaw)
+
+
 def _clamp(value: float, top: float) -> float:
     return max(-top, min(top, value))
 
@@ -70,6 +99,58 @@ def _track(pose, goal, heading: float, forward: bool) -> tuple[float, float, flo
     return (speed if forward else -speed), w, along
 
 
+def _turn(pose, yaw: float) -> float | None:
+    """제자리에서 yaw로 도는 속도. 다 돌았으면 None."""
+    err = math.remainder(yaw - pose[2], math.tau)
+    if abs(err) <= PARK_YAW_RAD:
+        return None
+    return math.copysign(min(PARK_TURN_RADPS, max(PARK_MIN_RADPS, _K_TURN * abs(err))), err)
+
+
+# 실물이 실패로 끝내는 경우: 마커가 안 보임, 벽 쪽으로 더 갈 거리가 없음(후진하지 않는다)
+SIDE_FAILED = {"hidden": "the marker is out of the camera view", "too_close": "closer to the wall than the dock"}
+
+
+def side_step(plan: SidePlan, phase: str, pose) -> tuple[str, float, float]:
+    """한 주기 명령. phase: approach -> face -> wall -> side -> step -> done, 또는 SIDE_FAILED. (다음 phase, v, w)
+
+    속도는 주차 도킹과 같은 상한을 쓴다. 실물(0.03 m/s, 0.15 rad/s)보다 빠르므로 걸린 시간은 실물 값이 아니다."""
+    if phase == "approach":
+        dx, dy = plan.marker[0] - pose[0], plan.marker[1] - pose[1]
+        cx, cy = dx - plan.camera_m * math.cos(pose[2]), dy - plan.camera_m * math.sin(pose[2])
+        if abs(math.remainder(math.atan2(cy, cx) - pose[2], math.tau)) > VIEW_RAD:
+            return "hidden", 0.0, 0.0
+        left, err = math.hypot(dx, dy) - plan.start_m, math.remainder(math.atan2(dy, dx) - pose[2], math.tau)
+        if left > PARK_AT_M:
+            v = 0.0 if abs(err) > AIM_RAD else min(PARK_SPEED_MPS, max(PARK_MIN_MPS, _K_V * left))
+            return phase, v, _clamp(_K_YAW * err, PARK_TURN_RADPS)
+        phase = "face"
+    if phase == "face":
+        w = _turn(pose, plan.wall_yaw)
+        if w is not None:
+            return phase, 0.0, w
+        phase = "wall"
+    if phase == "wall":
+        ux, uy = math.cos(plan.wall_yaw), math.sin(plan.wall_yaw)
+        left = (plan.end[0] - pose[0]) * ux + (plan.end[1] - pose[1]) * uy
+        if left < -PARK_AT_M:
+            return "too_close", 0.0, 0.0
+        if left > PARK_AT_M:
+            v, w, _ = _track(pose, (pose[0] + left * ux, pose[1] + left * uy), plan.wall_yaw, True)
+            return phase, v, w
+        phase = "side"
+    if phase == "side":
+        w = _turn(pose, plan.end_yaw)
+        if w is not None:
+            return phase, 0.0, w
+        phase = "step"
+    if phase == "step":
+        v, w, left = _track(pose, plan.end, plan.end_yaw, True)
+        if left > PARK_AT_M:
+            return phase, v, w
+    return "done", 0.0, 0.0
+
+
 def park_step(plan: ParkPlan, phase: str, pose) -> tuple[str, float, float]:
     """한 주기 명령. phase: approach -> turn -> reverse -> done. (다음 phase, v m/s, w rad/s)"""
     if phase == "approach":
@@ -78,10 +159,9 @@ def park_step(plan: ParkPlan, phase: str, pose) -> tuple[str, float, float]:
             return phase, v, w
         phase = "turn"
     if phase == "turn":
-        err = math.remainder(plan.end_yaw - pose[2], math.tau)
-        if abs(err) > PARK_YAW_RAD:
-            rate = min(PARK_TURN_RADPS, max(PARK_MIN_RADPS, _K_TURN * abs(err)))
-            return phase, 0.0, math.copysign(rate, err)
+        w = _turn(pose, plan.end_yaw)
+        if w is not None:
+            return phase, 0.0, w
         phase = "reverse"
     if phase == "reverse":
         v, w, left = _track(pose, plan.end, plan.end_yaw, False)
@@ -100,7 +180,7 @@ def body_gaps(site, xy) -> tuple[float, float]:
 
 
 def park_feedback(phase: str) -> str:
-    """주차 도킹 단계를 스테이션 도크와 같은 피드백 단계로."""
+    """움직이는 도킹(주차, 측면)의 단계를 스테이션 도크와 같은 피드백 단계로."""
     return {"approach": "APPROACH", "done": "DONE"}.get(phase, "ALIGN")
 
 
