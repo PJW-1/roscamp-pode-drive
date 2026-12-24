@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery.geometry import Scene
-from fleet_core.agent_recovery.view import TURN_ROOM_M
+from fleet_core.agent_recovery.view import TURN_ROOM_M, turn_room
 from fleet_core.common.commands import SetPoseCmd
 from fleet_core.fleet_map.model import NAV_GOAL
 from fleet_core.fleet_map.model import RETREAT as RETREAT_MODE
@@ -201,7 +201,7 @@ class AgentPlace:
         if off <= FACING_RAD:
             return ""
         near = None if backs else self._agent_near(m, now)
-        room = None if near is None else near.turn_room()
+        room = turn_room(self.site, near)
         if room is not None and room >= TURN_ROOM_M:
             return ""
         return f"the route was not sent: it faces {math.degrees(off):.0f} deg away from the way and cannot turn there"

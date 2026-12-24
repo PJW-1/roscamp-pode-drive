@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from . import drive
 from .contract import FROM_RULE, NO_ACTION, Decision
-from .view import TURN_ROOM_M, inside_held
+from .view import TURN_ROOM_M, inside_held, turn_room
 
 BETTER_M = 0.005  # 돌 자리가 안 나는 움직임은 도는 여유가 이만큼은 늘어야 고른다
 
@@ -39,7 +39,7 @@ def pick(frame, tried=()) -> str:
     """고른 움직임(없으면 빈 글). tried는 이 막힘에서 이미 해 본 단계 글들."""
     if frame.near is None:
         return ""
-    best, most = "", (frame.near.turn_room() or 0.0) + BETTER_M
+    best, most = "", (turn_room(frame.site, frame.near) or 0.0) + BETTER_M
     for text in MOVES:
         legs = drive.parse(text)
         if drive.write(legs) in tried or drive.check(frame, legs, inside_held):
@@ -47,7 +47,7 @@ def pick(frame, tried=()) -> str:
         end = frame.pose
         for leg in legs:
             end = drive.place(end, drive.road(leg)[-1])
-        room = drive.standing(frame, end).near.turn_room()
+        room = turn_room(frame.site, drive.standing(frame, end).near)
         if room is None:
             continue
         if room >= TURN_ROOM_M:

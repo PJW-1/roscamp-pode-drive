@@ -48,6 +48,7 @@ from fleet_core.agent_recovery.view import (
     refusal,
     snapshot,
     tracks_fresh,
+    turn_room,
 )
 from fleet_core.common.commands import MoveCmd, RelocalizeCmd, RetreatCmd
 from fleet_core.fleet_map.fleet_map import BODY_RADIUS_M
@@ -775,7 +776,7 @@ class AgentWatch:
         if lane and in_keepout(self.site, m.x, m.y):
             return ""
         near = self._agent_near(m, now)
-        room = None if near is None else near.turn_room()
+        room = turn_room(self.site, near)
         if room is None:
             return "the route was not sent: the surroundings are unknown (the robot's local costmap is missing or old)"
         return "" if room >= TURN_ROOM_M else (

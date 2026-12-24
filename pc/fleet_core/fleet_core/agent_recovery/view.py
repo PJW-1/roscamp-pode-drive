@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.fleet_map.model import SHARED
 
-from . import drive
+from . import drive, known_map
 from .contract import (
     ACCEPTED,
     BACK_UP,
@@ -33,6 +33,7 @@ from .contract import (
     ActionResult,
 )
 from .geometry import Scene, clearance, free_points, keepout_exit
+from .local_map import NEARER_M, TOUCH_M
 
 INSIDE_TOL_M = 0.01  # 쥔 구역 밖 허용(머리 없는 세계의 불변식과 같다)
 SAMPLE_M = 0.02
@@ -153,8 +154,14 @@ def turn_in_place(f: Frame) -> dict:
 
 
 def can_turn(f: Frame) -> bool | None:
-    room = None if f.near is None else f.near.turn_room()
+    room = turn_room(f.site, f.near)
     return None if room is None else room >= TURN_ROOM_M
+
+
+def turn_room(site, near) -> float | None:
+    """제자리에서 한 바퀴 돌 때 몸 둘레에 남는 거리: 보이는 것과 지도의 진열대 · 벽 가운데 좁은 쪽. 둘레를 모르면 None."""
+    room = None if near is None else near.turn_room()
+    return None if room is None else min(room, known_map.turn_room(site, near.pose[:2]))
 
 
 def blockers(f: Frame) -> list:
@@ -378,6 +385,13 @@ def move_mode(f: Frame, x: float, y: float) -> str:
     return "follow_path"
 
 
+def turning(pose, heading: float) -> list:
+    """제자리에서 heading까지 가까운 쪽으로 도는 동안의 자세들."""
+    turn = math.remainder(heading - pose[2], math.tau)
+    n = max(1, math.ceil(abs(turn) / drive.SAMPLE_RAD))
+    return [(pose[0], pose[1], pose[2] + turn * k / n) for k in range(n + 1)]
+
+
 def _check_move(f: Frame, x: float, y: float) -> ActionResult | None:
     gap = math.dist(f.xy, (x, y))
     if not (math.isfinite(x) and math.isfinite(y)) or gap > MOVE_TO_MAX_M:
@@ -397,6 +411,8 @@ def _check_move(f: Frame, x: float, y: float) -> ActionResult | None:
     if not f.scene.sweep_ok(f.xy, (x, y)):
         return ActionResult(REJECTED, "the body would touch something beside the straight line")
     trouble = UNKNOWN_NEAR if f.near is None else f.near.go(x, y)
+    if not trouble and known_map.comes_closer(f.site, f.pose, turning(f.pose, heading), TOUCH_M, NEARER_M):
+        trouble = "a corner of the body would touch a shelf or a wall while it turns there"
     if trouble:
         return ActionResult(REJECTED, f"the straight line to that point: {trouble}")
     return None

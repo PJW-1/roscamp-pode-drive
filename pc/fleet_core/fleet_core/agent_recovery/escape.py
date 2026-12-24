@@ -13,6 +13,7 @@ import numpy as np
 
 from fleet_core.fleet_map.keepout import in_keepout, keepout_openings, keepout_rects
 
+from . import known_map
 from .contract import UNKNOWN_NEAR
 from .local_map import BODY, _signed_gap
 from .view import inside_held
@@ -26,7 +27,7 @@ CELL_M = 0.025
 INSCRIBED_M, INFLATION_M, SCALING = 0.07, 0.15, 15.0
 ATTACH_M, MIN_WAY_M = 0.30, 0.5
 CLOSED, INSCRIBED = 254.0, 253.0
-SHELF, WALL, BOX, KEEPOUT = "shelf", "wall", "box", "keepout"
+SHELF, WALL, BOX, KEEPOUT = known_map.SHELF, known_map.WALL, "box", "keepout"
 KINDS = (SHELF, KEEPOUT)  # 내주는 막힘 종류. 상자는 12-23 Gazebo에서 20번 가운데 7번 닿아 뺐고, 벽은 배운 적도 잰 적도 없다(results/2026-12-23/rl_escape_gz 6절)
 ON_MAP_M = 0.04  # 보이는 칸이 지도의 진열대 · 벽에서 이 안이면 그 진열대 · 벽이다(위치 오차 + 칸 크기)
 
@@ -39,15 +40,18 @@ def body_gap(near) -> float:
 
 
 def free(site, near) -> bool:
-    return body_gap(near) >= FREE_M and not in_keepout(site, *near.pose[:2])
+    return (min(body_gap(near), known_map.gap(site, near.pose)) >= FREE_M  # 곁의 진열대는 costmap에 없을 수 있다
+            and not in_keepout(site, *near.pose[:2]))
 
 
 def tight_against(f) -> str:
-    """무엇에 끼었나: 금지 구역 안이면 keepout, 아니면 몸에서 가장 가까운 것이 지도에 있으면 shelf나 wall(더 가까운 쪽), 없으면 box."""
+    """무엇에 끼었나: 금지 구역 안이면 keepout, 아니면 몸에서 가장 가까운 것이 지도에 있으면 shelf나 wall(더 가까운 쪽), 없으면 box.
+    보이는 것보다 지도의 진열대 · 벽이 더 가까우면 그것이다."""
     if in_keepout(f.site, *f.near.pose[:2]):
         return KEEPOUT
-    if not len(f.near.cells):
-        return ""
+    known, kind = known_map.nearest(f.site, f.near.pose)
+    if known <= body_gap(f.near):
+        return kind
     x, y = _seen(f.near)[int(_signed_gap(f.near.cells, BODY).argmin())]
     x0, y0, x1, y1 = f.site.bounds()
     wall = min(x - x0, x1 - x, y - y0, y1 - y)
