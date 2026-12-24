@@ -35,6 +35,8 @@
 # 묶음이 로봇 홈이 아닌 폴더에 깔려 있으면 주소 뒤에 붙인다: pode3=pinky@<주소>:ifp_1217 (그 로봇의 모든 명령이 ~/ifp_1217을 홈으로 쓴다)
 # 폴더를 HOSTS에 적는 까닭: stop은 프로필을 읽지 않으므로, 따로 적으면 정지가 다른 사람의 묶음으로 갈 수 있다
 # 시작 자리(v7, 북쪽): 청소 로봇 CLEANER(기본 pode2)는 집 P-1, 나머지 둘은 HOSTS에 적은 순서대로 P-2 · P-3
+# CLEANER=none이면 모두 운반 로봇이고 HOSTS 순서대로 P-1 · P-2 · P-3. 이때만 STARTS로 다른 자리를 줄 수 있다(x m, y m, 방향 도):
+#   CLEANER=none STARTS="pode1=1.130,0.695,0 pode2=0.600,0.600,0"   (HOSTS의 로봇을 빠짐없이 적는다. results/2026-12-24/two_pode)
 # 한 대라도 실패하면(ssh 포함) 0이 아닌 값으로 끝난다. 시험: test_robots.sh
 set -uo pipefail
 T0=$(date +%s%N)   # 부른 때(PC 시계, ns). start · stop의 순서는 이것으로 정한다
@@ -63,12 +65,30 @@ done
 CLEANER=${CLEANER:-pode2}
 # 시작 자리는 start만 쓴다. stop · status는 CLEANER가 틀려도 세 대에 닿아야 한다
 place() {
-  [[ $CLEANER =~ ^pode[0-9]+$ && -n ${HOST[$CLEANER]:-} ]] \
+  [ "$CLEANER" = none ] || [[ $CLEANER =~ ^pode[0-9]+$ && -n ${HOST[$CLEANER]:-} ]] \
     || { echo "CLEANER($CLEANER)가 HOSTS 안에 있어야 한다"; exit 2; }
   local spots=("0.38 0.10 1.5708" "0.64 0.10 1.5708") i=0 ns
+  [ "$CLEANER" != none ] || spots=("0.12 0.10 1.5708" "${spots[@]}")
   for ns in "${NAMES[@]}"; do
     if [ "$ns" = "$CLEANER" ]; then POSE[$ns]="0.12 0.10 1.5708"; else POSE[$ns]=${spots[$i]}; i=$((i + 1)); fi
   done
+  [ -z "${STARTS:-}" ] || place_starts
+}
+# STARTS의 자리로 바꾼다. 자리는 v7 경기장 안(가로 1.98 m, 세로 0.98 m)이어야 한다
+place_starts() {
+  local e ns x y deg n='-?[0-9]+(\.[0-9]+)?' seen=" "
+  [ "$CLEANER" = none ] || { echo "STARTS는 CLEANER=none일 때만 받는다(청소 로봇은 집 P-1에서 시작한다)"; exit 2; }
+  for e in $STARTS; do
+    ns=${e%%=*}
+    [[ $e =~ ^pode[0-9]+=($n),($n),($n)$ && -n ${HOST[$ns]:-} && $seen != *" $ns "* ]] \
+      || { echo "bad STARTS entry (이름=x,y,방향(도), HOSTS의 로봇을 한 번씩): $e"; exit 2; }
+    IFS=, read -r x y deg <<< "${e#*=}"
+    awk -v x="$x" -v y="$y" -v d="$deg" 'BEGIN { exit !(x > 0 && x < 1.98 && y > 0 && y < 0.98 && d >= -180 && d <= 180) }' \
+      || { echo "bad STARTS entry (경기장 밖이거나 방향이 -180 ~ 180도가 아님): $e"; exit 2; }
+    POSE[$ns]="$x $y $(awk -v d="$deg" 'BEGIN { printf "%.4f", d * atan2(0, -1) / 180 }')"; seen+="$ns "
+  done
+  for ns in "${NAMES[@]}"; do [[ $seen == *" $ns "* ]] || { echo "STARTS에 $ns의 자리가 없다"; exit 2; }; done
+  echo "시작 자리: $STARTS (x m, y m, 방향 도)"
 }
 PEERS=$(IFS=,; echo "${NAMES[*]}")
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5)
@@ -236,7 +256,8 @@ stop_seen() {
 # 한 대씩 켠다. 앞 로봇이 IDLE이 된 뒤에 다음을 켜고, 시간 안에 IDLE이 안 되거나 그 사이 stop이 다녀가면 거기서 멈춘다.
 # 다음 로봇 전에는 이미 켠 로봇을 모두 본다(정지가 일부 로봇에만 닿았어도 남은 로봇을 켜지 않게)
 start_seq() {
-  local ns st t0 done_ns started=() order=("$CLEANER")
+  local ns st t0 done_ns started=() order=()
+  [ "$CLEANER" = none ] || order=("$CLEANER")
   for ns in "${NAMES[@]}"; do [ "$ns" = "$CLEANER" ] || order+=("$ns"); done
   for ns in "${order[@]}"; do
     for done_ns in "${started[@]}"; do

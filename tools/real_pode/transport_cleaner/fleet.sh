@@ -2,7 +2,8 @@
 # 운반 2 + 청소 1 실물 판의 PC 관제(안내: README.md): v7, 가짜 central · 팔(real_three_orders 주문 4건),
 # 도킹은 PC 대역이 세 대 모두 받는다(로봇은 모두 DOCK_STUB=1. 청소 로봇도 도킹 서버가 보여야 관제가 보고를 받는다)
 #   TAG=1204_tc_1 fleet.sh      # robots.sh start로 로봇 셋이 뜬 뒤. Ctrl+C로 끝낸다
-# 설정(conf.sh가 읽는다): HOSTS 또는 ROBOTS(로봇 셋 또는 둘), CLEANER(기본 pode2), CLEAN_MAX_LAPS(기본 1), OUT, NAV2FLEET_WS_SETUP
+# 설정(conf.sh가 읽는다): HOSTS 또는 ROBOTS(로봇 셋 또는 둘), CLEANER(기본 pode2, none이면 모두 운반 로봇), CLEAN_MAX_LAPS(기본 1), OUT, NAV2FLEET_WS_SETUP
+#   SCENARIO=<파일>이면 주문을 그 시나리오 파일에서 읽는다(저장소 맨 위에서의 경로 또는 절대 경로. 비면 real_three_orders)
 #   VISION_LINK=1이면 로봇마다 카메라 받기 + 검출 노드도 띄운다(vision.sh, 기록 vision_<TAG>.log). 관제가 끝나면 같이 끝난다
 #   시연 스위치(비면 지금 동작, 뜻은 fleet_params.sh): DOCK_FRONT, DOCK_MODE, ALLOW_DOCK_NODE, CLEAN_CORNER_R, FAKE_ARMS
 set -o pipefail
@@ -25,7 +26,13 @@ names=$(echo $names)
 cleaner=${CLEANER:-pode2}
 [[ $names =~ ^pode[0-9]+\ pode[0-9]+(\ pode[0-9]+)?$ ]] || die "로봇 둘 또는 셋이 필요하다(HOSTS 또는 ROBOTS): '$names'"
 [ "$(tr ' ' '\n' <<< "$names" | sort -u | wc -l)" = "$(wc -w <<< "$names")" ] || die "같은 로봇 이름이 두 번 있다: '$names'"
-[[ " $names " == *" $cleaner "* ]] || die "CLEANER($cleaner)가 로봇 목록($names)에 없다"
+[ "$cleaner" = none ] || [[ " $names " == *" $cleaner "* ]] || die "CLEANER($cleaner)가 로봇 목록($names)에 없다"
+cleaners=(); [ "$cleaner" = none ] || cleaners=(cleaners:="$cleaner")   # ros2 launch는 값이 빈 인자를 받지 않는다
+scenario=real_three_orders
+if [ -n "${SCENARIO:-}" ]; then
+  case $SCENARIO in /*) scenario=$SCENARIO ;; *) scenario=$REPO/$SCENARIO ;; esac
+  [ -f "$scenario" ] || die "SCENARIO 파일이 없다: $scenario"
+fi
 case ${VISION_LINK:-} in ''|0|1) ;; *) die "bad VISION_LINK: $VISION_LINK (0|1)" ;; esac
 src="$REPO/pc/fleet_core/fleet_core/data/fleet_params.yaml"
 params="$runs/fleet_params_$TAG.yaml"
@@ -64,6 +71,6 @@ if [ "${VISION_LINK:-}" = 1 ]; then
   WATCH_PID=$$ setsid "$here/vision.sh" run $names > "$runs/vision_$TAG.log" 2>&1 < /dev/null &
 fi
 exec ros2 launch iponic_bringup pc.launch.py use_fake:=true use_sim_clock:=false fake_robots:=none \
-  robots:="$names" cleaners:="$cleaner" map_file:=v7 scenario:=real_three_orders monitor:=false \
+  robots:="$names" "${cleaners[@]}" map_file:=v7 scenario:="$scenario" monitor:=false \
   "$DOCK_ARG":="$names" params_file:="$params" record:="$runs/fleet_$TAG.jsonl" \
   result_dir:="$runs/result_$TAG" "${arms[@]}"

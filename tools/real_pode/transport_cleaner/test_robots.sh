@@ -1163,5 +1163,34 @@ setup; sed -i 's/EARLY_YIELD/EARLY_X/g' "$k1/start.sh"
 EARLY_YIELD=1 run start t70c > "$root/out" 2>&1; rc=$?
 check "start.sh가 EARLY_YIELD를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 EARLY_YIELD를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
 
+# 78. CLEANER=none · STARTS(운반 두 대만 정한 자리에서 시작, results/2026-12-24/two_pode)
+PAIR="pode1=pinky@robot-a pode2=pinky@robot-b"
+Z="pode1=1.130,0.695,0 pode2=0.600,0.600,-90"
+setup
+CLEANER=none STARTS="$Z" AISLE_FIRST=1 FAKE_HOSTS=$PAIR run start t78 > "$root/out" 2>&1; rc=$?
+CLEANER=none STARTS="$Z" FAKE_HOSTS=$PAIR run stop > /dev/null 2>&1; trc=$?
+check "청소 로봇 없이 정한 자리에서 HOSTS 순서로 켠다(rc $rc/$trc, $(args robot-a) / $(args robot-b))" "$([ $rc = 0 ] && [ $trc = 0 ] \
+  && [ "$(args robot-a)" = "pode1 1.130 0.695 0.0000 pode1,pode2 1" ] && [ "$(args robot-b)" = "pode2 0.600 0.600 -1.5708 pode1,pode2 1" ] \
+  && [ "$(cat "$root/order")" = "$(printf 'start pode1\nidle pode1\nstart pode2\nidle pode2')" ] \
+  && grep -q '시작 자리: pode1=1.130,0.695,0' "$root/out" && echo 0 || echo 1)"
+check "둘 다 운반 로봇의 스위치를 받고 PLAN_KEEP=0은 없다" "$([ "$(cat "$root"/robot-[ab]/nav2fleet_real/logs/aisle | tr '\n' ,)" = "1,1," ] \
+  && [ "$(cat "$root"/robot-[ab]/nav2fleet_real/logs/plan_keep | tr '\n' ,)" = "unset,unset," ] && echo 0 || echo 1)"
+setup
+CLEANER=none FAKE_HOSTS=$PAIR run start t78a > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "STARTS가 없으면 P-1 · P-2에서 시작한다(rc $rc)" "$([ $rc = 0 ] && [ "$(args robot-a)" = "pode1 0.12 0.10 1.5708 pode1,pode2 1" ] \
+  && [ "$(args robot-b)" = "pode2 0.38 0.10 1.5708 pode1,pode2 1" ] && echo 0 || echo 1)"
+for bad in "pode1=1.13,0.695,0" "$Z pode3=1,0.5,0" "$Z pode1=1,0.5,0" "pode1=1.13,0.695 pode2=0.6,0.6,0" "pode1=2.10,0.695,0 pode2=0.6,0.6,0" \
+    "pode1=1.13,1.0,0 pode2=0.6,0.6,0" "pode1=1.13,0.695,200 pode2=0.6,0.6,0" "pode1=1.13,0.695,x pode2=0.6,0.6,0" "pode1=1.13;id,0.695,0 pode2=0.6,0.6,0"; do
+  setup
+  CLEANER=none STARTS="$bad" FAKE_HOSTS=$PAIR run start t78b > "$root/out" 2>&1; rc=$?
+  check "틀린 STARTS를 거절한다(rc $rc: $bad)" "$([ $rc = 2 ] && none_started && grep -q STARTS "$root/out" && echo 0 || echo 1)"
+done
+setup
+STARTS="$Z" FAKE_HOSTS=$PAIR run start t78c > "$root/out" 2>&1; rc=$?
+check "청소 로봇이 있으면 STARTS를 거절한다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'CLEANER=none' "$root/out" && echo 0 || echo 1)"
+setup
+STARTS=x CLEANER=none FAKE_HOSTS=$PAIR run stop > /dev/null 2>&1; rc=$?
+check "틀린 STARTS여도 정지는 닿는다(rc $rc)" "$([ $rc = 0 ] && [ "$(called)" = 2 ] && echo 0 || echo 1)"
+
 echo "실패 $fails"
 exit $((fails > 0))

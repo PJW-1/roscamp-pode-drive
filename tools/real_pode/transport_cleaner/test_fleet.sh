@@ -120,7 +120,7 @@ go() {
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
   O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u AGENT_RECOVERY -u AGENT_TOUCH -u AGENT_FAKE -u AGENT_MEMORY -u AGENT_RUN_ID -u AGENT_ENV_DIR -u ANTHROPIC_API_KEY \
-    -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER AGENT_VENV="$root/venv_ok" PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
+    -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER -u SCENARIO AGENT_VENV="$root/venv_ok" PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
     bash "$root/$r/tools/real_pode/transport_cleaner/fleet.sh" 2>&1); rc=$?
@@ -528,6 +528,20 @@ for r in "pode2" "pode1 pode2 pode3 pode4" "pode2 pode2" "pode1 pode1 pode2"; do
   go plain ROBOTS="$r"
   check "거절: 로봇 '$r'" "$(refused plain && echo 0 || echo 1)"
 done
+
+# 11b. CLEANER=none · SCENARIO(운반 두 대와 주문 한 건, results/2026-12-24/two_pode)
+go plain ROBOTS="pode1 pode2" CLEANER=none
+check "CLEANER=none은 cleaners를 넘기지 않는다(rc $rc)" "$(started && ! grep -q '^cleaners' <<< "$A" && has 'robots:=pode1 pode2' && has 'dock_wait_robots:=pode1 pode2' && has 'scenario:=real_three_orders' && echo 0 || echo 1)"
+echo 'map: v7' > "$root/plain/one order.yaml"
+for v in "one order.yaml" "$root/plain/one order.yaml"; do
+  go plain SCENARIO="$v"
+  check "SCENARIO='$v'는 그 파일을 넘긴다(rc $rc)" "$(started && has "scenario:=$root/plain/one order.yaml" && has 'cleaners:=pode2' && echo 0 || echo 1)"
+done
+go plain SCENARIO=none.yaml
+check "없는 SCENARIO 파일은 거절" "$(refused plain && grep -q 'SCENARIO' <<< "$O" && echo 0 || echo 1)"
+printf 'CLEANER=none\nSCENARIO="one order.yaml"\n' > "$root/two.prof"
+go plain PROFILE="$root/two.prof" SCENARIO=
+check "프로필의 값을 쓰고 명령행의 빈 값이 앞선다(rc $rc)" "$(started && has 'scenario:=real_three_orders' && ! grep -q '^cleaners' <<< "$A" && echo 0 || echo 1)"
 
 # 12. VISION_LINK: 없거나 0이면 검출을 띄우지 않고, 1이면 로봇마다 하나 띄웠다가 관제가 끝나면 끝낸다
 V=$root/argv.vision
