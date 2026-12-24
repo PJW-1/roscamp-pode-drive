@@ -42,10 +42,27 @@ void TouchBackUp::onConfigure()
   std::string topic = "local_costmap/costmap_raw";
   node->get_parameter("local_costmap_topic", topic);
   costmap_ = std::make_unique<nav2_costmap_2d::CostmapSubscriber>(node_, topic);
+  nav2_util::declare_parameter_if_not_declared(
+    node, n + "stale_s", rclcpp::ParameterValue(stale_s_));
+  stale_s_ = node->get_parameter(n + "stale_s").as_double();
+  const auto heard = [this](const std::string & frame) {
+      std::lock_guard<std::mutex> lock(heard_mutex_);
+      heard_frame_ = frame;
+      heard_ = clock_->now();
+    };
+  const auto qos = rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable();
+  whole_ = node->create_subscription<nav2_msgs::msg::Costmap>(
+    topic, qos,
+    [heard](const nav2_msgs::msg::Costmap::SharedPtr m) {heard(m->header.frame_id);});
+  part_ = node->create_subscription<nav2_msgs::msg::CostmapUpdate>(
+    topic + "_updates", qos,
+    [heard](const nav2_msgs::msg::CostmapUpdate::SharedPtr m) {heard(m->header.frame_id);});
 }
 
 void TouchBackUp::onCleanup()
 {
+  whole_.reset();
+  part_.reset();
   costmap_.reset();
   touch_.reset();
 }
@@ -63,6 +80,15 @@ ResultStatus TouchBackUp::onRun(const std::shared_ptr<const Goal> command)
 
 std::string TouchBackUp::trouble(const geometry_msgs::msg::PoseStamped & pose, double left_m)
 {
+  {
+    std::lock_guard<std::mutex> lock(heard_mutex_);
+    if (!heard_ || (clock_->now() - *heard_).seconds() > stale_s_) {
+      return "the local costmap stopped coming";
+    }
+    if (heard_frame_ != local_frame_) {
+      return "the local costmap is in " + heard_frame_ + ", not in " + local_frame_;
+    }
+  }
   std::shared_ptr<nav2_costmap_2d::Costmap2D> costmap;
   try {
     costmap = costmap_->getCostmap();

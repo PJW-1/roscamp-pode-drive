@@ -100,6 +100,30 @@ TEST(Touch, something_that_sticks_out_of_the_shelf_is_not_taken_for_the_shelf)
   }
 }
 
+TEST(Touch, another_thing_past_the_end_of_the_shelf_on_the_same_line_is_new)
+{
+  for (const auto & v : views()) {
+    Map m(v.yaw, v.shift);
+    m.add({-0.10, 0.056 + kGap, 0.45, 0.056 + kGap + 0.04});
+    m.add({-0.30, 0.054, -0.20, 0.094});  // 10 cm 떨어져 있고 진열대 앞면보다 5 mm만 앞이다: 20 cm 물러나면 닿는다
+    EXPECT_NE(first(m, m.to(-0.20, 0.0)), "") << v.yaw << ' ' << v.shift;
+    EXPECT_EQ(first(m, m.to(-0.10, 0.0)), "") << v.yaw << ' ' << v.shift;
+  }
+}
+
+TEST(Touch, a_shelf_that_goes_on_out_of_the_first_view_stays_the_same_shelf)
+{
+  for (const auto & v : views()) {
+    Map m(v.yaw, v.shift);
+    m.add({-0.85, 0.056 + kGap, 0.45, 0.056 + kGap + 0.04});
+    Touch t(scene::body());
+    for (double x = 0.0; x > -0.35; x -= 0.01) {  // 에이전트의 한 단계는 뒤로 0.15 m까지다
+      ASSERT_EQ(t.check(m.grid(), m.at(x, 0), {m.at(x - 0.05, 0), m.at(x - 0.10, 0)}), "")
+        << v.yaw << ' ' << v.shift << ' ' << x;
+    }
+  }
+}
+
 TEST(Touch, something_that_appears_on_the_way_is_refused)
 {
   Map m(0.3, 0.004);

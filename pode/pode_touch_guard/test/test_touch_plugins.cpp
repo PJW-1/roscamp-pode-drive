@@ -226,7 +226,7 @@ TEST_F(Plugins, both_plugins_load_by_name)
 // ---- TouchBackUp: 지도를 토픽으로 받고 속도를 cmd_vel로 낸다 ----
 struct Back
 {
-  explicit Back(const std::string & tag, const std::string & body = kBody)
+  explicit Back(const std::string & tag, const std::string & body = kBody, double stale_s = 2.0)
   {
     node = std::make_shared<nav2_util::LifecycleNode>("touch_back" + tag);
     node->declare_parameter("cycle_frequency", 10.0);
@@ -238,6 +238,7 @@ struct Back
     node->declare_parameter("local_costmap_topic", "costmap_raw" + tag);
     node->declare_parameter("B.footprint", body);
     node->declare_parameter("B.patience_s", 0.3);
+    node->declare_parameter("B.stale_s", stale_s);
     tf = std::make_shared<tf2_ros::Buffer>(node->get_clock());
     tf->setUsingDedicatedThread(true);
     at(0.0, 0.0);
@@ -252,10 +253,10 @@ struct Back
 
   void at(double x, double y) {tfSet(*tf, "odom", "base", x, y);}
 
-  void show(const Map & m)
+  void show(const Map & m, const std::string & frame = "odom")
   {
     nav2_msgs::msg::Costmap msg;
-    msg.header.frame_id = "odom";
+    msg.header.frame_id = frame;
     msg.metadata.resolution = scene::kRes;
     msg.metadata.size_x = msg.metadata.size_y = scene::kSide;
     msg.metadata.origin.position.x = msg.metadata.origin.position.y = m.origin;
@@ -337,6 +338,20 @@ TEST_F(Plugins, the_back_up_waits_standing_and_goes_on_when_the_map_clears)
   EXPECT_EQ(b.back.onCycleUpdate().status, Status::RUNNING);  // 아직 기다린다
   b.show(clear);
   EXPECT_EQ(b.settle(), Status::RUNNING);
+}
+
+TEST_F(Plugins, the_back_up_stops_when_the_map_goes_silent_or_comes_in_another_frame)
+{
+  Back b(tag(), kBody, 0.6);
+  b.show(Map());
+  ASSERT_EQ(b.start(0.10), Status::SUCCEEDED);
+  EXPECT_EQ(b.back.onCycleUpdate().status, Status::RUNNING);
+  EXPECT_FALSE(b.back.waits());
+  std::this_thread::sleep_for(std::chrono::milliseconds(600));
+  EXPECT_EQ(b.settle(), Status::FAILED);  // 0.6 s 넘게 새 지도가 없다
+  b.show(Map(), "map");
+  ASSERT_EQ(b.start(0.10), Status::SUCCEEDED);
+  EXPECT_EQ(b.settle(), Status::FAILED);
 }
 
 TEST_F(Plugins, the_back_up_does_not_move_without_a_map_or_a_footprint)

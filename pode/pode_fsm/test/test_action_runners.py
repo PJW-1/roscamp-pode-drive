@@ -1,5 +1,6 @@
 """세 Nav2 액션 실행기(FollowPath, NavigateToPose, BackUp)의 거절, 취소, 결과 처리를 가짜 ActionClient와 future로 본다."""
 import importlib
+import math
 from types import SimpleNamespace
 
 import pytest
@@ -425,6 +426,32 @@ def test_a_guarded_path_always_goes_to_the_guarded_controller(final, free, monke
     assert (goal.controller_id, goal.goal_checker_id) == ("GuardedReverse", "back")
     assert runner.send(7, path, final, True, free)
     assert runner._client.goals[-1].controller_id == "Reverse"
+
+
+def test_an_agents_path_is_sent_in_the_odom_frame_as_it_lies_when_it_is_sent(monkeypatch):
+    """가는 중에 AMCL이 map -> odom을 고쳐도 길이 몸에서 옆으로 옮겨지지 않게 한다. 다른 길과 RL 탈출은 map 그대로."""
+    _patch_client(monkeypatch, "pode_fsm.follow_ros")
+    from pode_fsm.follow_ros import FollowPathRunner
+    tf = [(1.0, 2.0, math.pi / 2)]  # odom에서 본 map 자세
+    runner = FollowPathRunner(
+        FakeNode(), "follow_path", "map", ("FollowPath", "goal", "progress"), "Through",
+        ("Reverse", "back"), "free", lambda s: None, lambda s, o, c, lost: None, lambda s: None,
+        guarded_id="Guarded", escape_id="Escape", guarded_reverse_id="GuardedReverse",
+        agent_frame="odom", agent_tf=lambda: tf[0])
+    path = [(0.0, 0.0, 0.0), (0.3, 0.1, 0.0)]
+    for seq, reverse in ((1, False), (2, True)):
+        assert runner.send(seq, path, True, reverse, guarded=True)
+        sent = runner._client.goals[-1].path
+        end = sent.poses[-1].pose
+        assert {sent.header.frame_id, sent.poses[-1].header.frame_id} == {"odom"}
+        assert (end.position.x, end.position.y) == pytest.approx((0.9, 2.3))
+        assert 2 * math.atan2(end.orientation.z, end.orientation.w) == pytest.approx(math.pi / 2)
+    for seq, kw in ((3, {}), (4, {"guarded": True, "escape": True})):
+        assert runner.send(seq, path, True, False, **kw)
+        sent = runner._client.goals[-1].path
+        assert sent.header.frame_id == "map" and sent.poses[-1].pose.position.x == 0.3
+    tf[0] = None  # 변환을 모르면 보내지 않는다
+    assert runner.send(5, path, True, False, guarded=True) is False and len(runner._client.goals) == 4
 
 
 # ---- 명령 유실 감지용: 수락 알림과 seq마다 첫 피드백 ----

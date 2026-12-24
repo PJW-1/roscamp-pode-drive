@@ -9,6 +9,7 @@ from nav2_msgs.action import FollowPath
 from nav_msgs.msg import Path
 
 from pode_fsm.action_client import GoalRunner
+from pode_fsm.costmap import to_frame
 from pode_fsm.geometry import yaw_quaternion
 
 # ---- 콜백 형식 ----
@@ -29,7 +30,9 @@ class FollowPathRunner(GoalRunner):
                  on_result: OnResult, on_cancel_accepted: OnCancelAccepted,
                  callback_group=None, client_node=None,
                  on_accepted: OnSeq | None = None, on_feedback: OnSeq | None = None,
-                 guarded_id: str = "", escape_id: str = "", guarded_reverse_id: str = ""):
+                 guarded_id: str = "", escape_id: str = "", guarded_reverse_id: str = "",
+                 agent_frame: str = "",
+                 agent_tf: Callable[[], tuple[float, float, float] | None] | None = None):
         # on_feedback은 seq마다 첫 피드백에만 부른다(20 Hz 피드백이 잠금을 잡지 않게)
         super().__init__(node, FollowPath, action_name, callback_group, client_node)
         self._on_accepted, self._on_feedback = on_accepted, on_feedback
@@ -41,6 +44,9 @@ class FollowPathRunner(GoalRunner):
         self._guarded_id = guarded_id  # 충돌 검사를 켠 controller. 비면 guarded 경로를 보내지 않는다
         self._escape_id = escape_id  # RL 탈출 controller. 비면 escape 경로를 보내지 않는다
         self._guarded_reverse_id = guarded_reverse_id  # 그 검사를 하는 후진 controller
+        # 주면 에이전트의 길(guarded)을 보내는 때의 변환으로 이 틀(odom)에 옮겨 보낸다: 가는 중에 AMCL이 자리를
+        # 고쳐도 길이 몸에서 옆으로 옮겨지지 않는다. RL 탈출은 학습 때처럼 map 틀 그대로다
+        self._agent_frame, self._agent_tf = agent_frame, agent_tf
         self._reverse_id = reverse_id
         self._on_rejected, self._on_result = on_rejected, on_result
         self._on_cancel_accepted = on_cancel_accepted
@@ -52,8 +58,15 @@ class FollowPathRunner(GoalRunner):
                     else self._guarded_id)
         if not self._client.server_is_ready() or ((guarded or escape) and not agent_id):
             return False
+        frame = self._frame
+        if guarded and not escape and self._agent_frame:
+            tf = self._agent_tf()
+            if tf is None:
+                return False
+            spots = to_frame([p[:2] for p in poses], tf)
+            frame, poses = self._agent_frame, [(*q, p[2] + tf[2]) for q, p in zip(spots, poses, strict=True)]
         path = Path()
-        path.header.frame_id, path.header.stamp = self._frame, self._node.get_clock().now().to_msg()
+        path.header.frame_id, path.header.stamp = frame, self._node.get_clock().now().to_msg()
         for x, y, yaw in poses:
             ps = PoseStamped()
             ps.header = path.header

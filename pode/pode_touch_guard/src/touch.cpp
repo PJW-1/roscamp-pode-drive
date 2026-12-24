@@ -15,6 +15,7 @@ constexpr double kNear = 0.25;  // 면을 찾을 때 보는 둘레 (m)
 constexpr double kBand = 1.0;  // 면을 맞출 때 선에서 이만큼(칸) 안의 칸을 쓴다
 constexpr double kGap = 3.0;  // 면을 맞출 때 이보다 떨어진 칸(칸 수)은 다른 물체다
 constexpr double kShort = 5.0;  // 이보다 짧은 줄(칸 수)은 면으로 보지 않는다
+constexpr double kEnd = 1.5;  // 면의 끝에서 이만큼(칸) 안까지 그 면이다(모서리의 칸)
 constexpr double kDeep = 1.0;  // 처음부터 이보다 깊이(칸 수) 들어와 있으면 붙어 선 것이 아니다
 
 double cross(const Point & o, const Point & a, const Point & b)
@@ -124,7 +125,7 @@ Touch::Touch(const std::vector<Point> & footprint, double noise)
     const Point & a = hull_[i], & b = hull_[(i + 1) % hull_.size()];
     const double len = std::hypot(b.x - a.x, b.y - a.y);
     const double nx = (b.y - a.y) / len, ny = -(b.x - a.x) / len;
-    hull_edges_.push_back({nx, ny, nx * a.x + ny * a.y, 0.0});
+    hull_edges_.push_back({nx, ny, nx * a.x + ny * a.y, 0.0, 0.0, 0.0});
     reach_ = std::max(reach_, std::hypot(a.x, a.y));
   }
 }
@@ -147,11 +148,36 @@ double Touch::depthOf(double nx, double ny, double c, const Pose & at) const
 }
 
 // 칸의 가까운 모서리가 면에서 로봇 쪽으로 잡음보다 멀리 나와 있지 않으면 그 면의 칸이다. 면 뒤의 칸도 그렇다
-// (몸이 면보다 깊이 들어가지 않는 것은 깊이로 따로 본다)
+// (몸이 면보다 깊이 들어가지 않는 것은 깊이로 따로 본다). 면의 끝을 넘어선 칸은 같은 선 위에 있어도 다른 물체다
 bool Touch::ofFace(const Face & f, const Point & p, double res) const
 {
+  const double along = -f.ny * p.x + f.nx * p.y;
+  if (along < f.lo - kEnd * res || along > f.hi + kEnd * res) {
+    return false;
+  }
   const double half = 0.5 * res * (std::abs(f.nx) + std::abs(f.ny));
   return f.nx * p.x + f.ny * p.y - f.c + half >= -noise_;
+}
+
+// 가면서 새로 보이는 만큼 면의 끝을 늘린다: 같은 선 위에서 kGap 넘게 비지 않고 이어진 칸까지만
+void Touch::follow(const Grid & grid, const Pose & now)
+{
+  for (auto & f : faces_) {
+    std::vector<double> on;
+    lethalAround(
+      grid, now.x, now.y, kNear, [&](const Point & p) {
+        if (std::abs(f.nx * p.x + f.ny * p.y - f.c) <= kBand * grid.res) {
+          on.push_back(-f.ny * p.x + f.nx * p.y);
+        }
+      });
+    std::sort(on.begin(), on.end());
+    for (const double a : on) {
+      if (a > f.hi && a - f.hi <= kGap * grid.res) {f.hi = a;}
+    }
+    for (auto a = on.rbegin(); a != on.rend(); ++a) {
+      if (*a < f.lo && f.lo - *a <= kGap * grid.res) {f.lo = *a;}
+    }
+  }
 }
 
 // ---- 처음 자리: 겹쳐 보이는 것을 곧은 면과 낱칸으로 적는다 ----
@@ -182,6 +208,7 @@ bool Touch::findFace(
     }
   }
   double length = 0.0;
+  Point first{}, last{};
   for (int round = 0; round < 3; ++round) {
     // 겹친 칸에서 이어진 줄만 남긴다: 같은 선 위의 떨어진 물체는 넣지 않는다
     std::vector<std::pair<double, Point>> on;
@@ -202,6 +229,8 @@ bool Touch::findFace(
       return false;
     }
     length = on[b].first - on[a].first;
+    first = on[a].second;
+    last = on[b].second;
     double mx = 0.0, my = 0.0, xx = 0.0, xy = 0.0, yy = 0.0;
     const double n = static_cast<double>(b - a + 1);
     for (std::size_t i = a; i <= b; ++i) {
@@ -227,7 +256,8 @@ bool Touch::findFace(
     ny = -ny;
     c = -c;
   }
-  out = {nx, ny, c, depthOf(nx, ny, c, now)};
+  const double p = -ny * first.x + nx * first.y, q = -ny * last.x + nx * last.y;
+  out = {nx, ny, c, depthOf(nx, ny, c, now), std::min(p, q), std::max(p, q)};
   return out.depth <= kDeep * res;
 }
 
@@ -313,6 +343,7 @@ std::string Touch::check(const Grid & grid, const Pose & now, const std::vector<
   if (!started_) {
     begin(grid, now);
   }
+  follow(grid, now);
   std::string why = look(grid, now);
   for (std::size_t i = 0; why.empty() && i < ahead.size(); ++i) {
     why = look(grid, ahead[i]);

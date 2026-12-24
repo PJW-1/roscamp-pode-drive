@@ -132,6 +132,7 @@ class PodeFsmNode(Node):
         # 하나라도 비면 그 후진을 거절한다(기본)
         declare("guarded_backup_action", "")
         declare("guarded_reverse_controller_id", "")
+        declare("odom_frame", "odom")  # 그 둘을 다 주면 에이전트의 길은 이 틀로 보낸다(follow_ros.py)
         declare("goal_checker_id", "general_goal_checker")
         declare("reverse_goal_checker_id", "retreat_goal_checker")
         declare("free_heading_goal_checker_id", "free_heading_goal_checker")
@@ -385,7 +386,9 @@ class PodeFsmNode(Node):
             on_accepted=self._on_follow_accepted, on_feedback=self._on_follow_feedback,
             guarded_id=get("guarded_controller_id").value,
             escape_id=get("escape_controller_id").value,
-            guarded_reverse_id=get("guarded_reverse_controller_id").value)
+            guarded_reverse_id=get("guarded_reverse_controller_id").value,
+            agent_frame=get("odom_frame").value if self._fsm.p.agent_back else "",
+            agent_tf=lambda: self._costmap_tf(get("odom_frame").value))
         self._backup = BackUpRunner(self, name("backup_action"), self._on_backup_result,
                                     client_node=side)
         if get("guarded_backup_action").value:

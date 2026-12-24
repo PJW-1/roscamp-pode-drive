@@ -15,6 +15,10 @@ from pode_fsm.results import CANCELED, ESTOP, NAV_ABORTED, NAV_UNAVAILABLE, TIME
 RETREAT_REASONS = (OBSTACLE_BEHIND, TIMEOUT, CANCELED, FAILED, ESTOP)
 
 
+# 에이전트의 후진: 검사한 길이 지금 로봇에서 이보다 떨어져 시작하거나 틀어져 있으면 움직이지 않는다
+AGENT_BACK_OFF_M, AGENT_BACK_OFF_RAD = 0.05, math.radians(10)
+
+
 @dataclass
 class Retreat:
     goal_id: Hashable
@@ -64,11 +68,12 @@ class RetreatMoves:
     def agent_back(self, goal_id: Hashable, now: float, path: Sequence[Sequence[float]],
                    pose: Sequence[float]) -> list:
         """두 점이면 그 길이만큼 곧은 후진(odom 틀이라 가는 중 AMCL이 고쳐져도 휘지 않는다), 더 많으면 그 길을 따라 뒤로.
-        검사하는 동작이 없거나 local costmap이 낡았거나 길이 뒤쪽이 아니면 움직이지 않는다."""
+        검사하는 동작이 없거나 local costmap이 낡았거나 길이 지금 자리에서 똑바로 뒤로 시작하지 않으면 움직이지 않는다."""
         points = [(float(q[0]), float(q[1])) for q in path]
-        back = len(points) >= 2 and (
-            (points[1][0] - points[0][0]) * math.cos(pose[2])
-            + (points[1][1] - points[0][1]) * math.sin(pose[2])) < 0.0
+        back = len(points) >= 2 and points[0] != points[1] and (
+            math.dist(points[0], pose[:2]) <= AGENT_BACK_OFF_M
+            and abs(math.remainder(math.atan2(points[0][1] - points[1][1], points[0][0] - points[1][0])
+                                   - pose[2], math.tau)) <= AGENT_BACK_OFF_RAD)
         if not self.p.agent_back or self._costmap_stale(now) or not back:
             why = NAV_ABORTED if self.p.agent_back else NAV_UNAVAILABLE
             return self._end_active(CANCELED, stop=True) + [Finish(goal_id, False, why)]

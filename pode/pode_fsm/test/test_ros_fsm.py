@@ -657,7 +657,7 @@ def test_an_agent_line_drives_with_the_guarded_controller_only(harness):
     assert set(fake.controller_ids) == {GUARDED}
     fake.controller_ids.clear()
     assert probe.result(probe.send(lane_goal(["P-4", "P-5"]))).result.success is True
-    assert GUARDED not in fake.controller_ids
+    assert GUARDED not in fake.controller_ids and set(fake.path_frames) == {"map"}
 
 
 def test_an_agent_line_without_the_guarded_controller_never_reaches_nav2(harness):
@@ -699,6 +699,7 @@ def test_an_agent_back_uses_its_own_back_up_action_and_reverse_controller(harnes
     curve = [(0.0, 0.0), (0.05, 0.002), (0.10, 0.01), (0.15, 0.03)]
     assert probe.result(probe.send(back_goal(fake, *curve))).result.success is True
     assert fake.controller_ids == ["ReverseGuarded"] and len(fake.backups) == 1
+    assert fake.path_frames == ["odom"]
 
 
 @pytest.mark.parametrize("more", [{}, {"guarded_backup_action": "backup"}, {"guarded_reverse_controller_id": "ReverseGuarded"}])

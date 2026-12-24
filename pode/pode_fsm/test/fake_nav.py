@@ -39,6 +39,7 @@ class FakeNav(Node):
         self.v = 0.0
         self.goals = []  # (시각, 점 수)
         self.controller_ids = []  # 받은 goal마다 FollowPath controller_id
+        self.path_frames = []  # 받은 goal마다 경로의 틀
         self.goal_checker_ids = []  # 받은 goal마다 FollowPath goal_checker_id
         self.reversing = False  # 지금 목표가 후진 controller다
         self.navigating = False  # 지금 목표가 NavigateToPose다(막혀도 실패로 끝내지 않는다)
@@ -135,6 +136,7 @@ class FakeNav(Node):
             self.index = 0
             self.goals.append((time.monotonic(), len(self.path)))
             self.controller_ids.append(handle.request.controller_id)
+            self.path_frames.append(handle.request.path.header.frame_id)
             self.goal_checker_ids.append(handle.request.goal_checker_id)
             self.reversing = handle.request.controller_id == REVERSE_CONTROLLER
             self.navigating = False

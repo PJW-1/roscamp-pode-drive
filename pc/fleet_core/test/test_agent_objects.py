@@ -3,6 +3,7 @@
 import math
 import random
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -19,6 +20,7 @@ from fleet_core.agent_recovery.view import (
     snapshot,
 )
 from fleet_core.fleet_map import load_fleet_map
+from fleet_core.traffic.zone.controller import ZoneTraffic
 from test_agent_local_map import frame
 
 V7 = load_fleet_map("v7")
@@ -205,3 +207,74 @@ def test_slight_and_two_part_bends_are_offered(odom):
     split = [m for m in moves if m.count("back") == 2 and m.count("left") == 2]
     assert slight and split, moves
     assert all(asked(f, m).ok for m in moves)
+
+
+# ---- 면의 칸이 몇 개 비어 있어도 진열대는 이어진 물체다(12-24 녹화: 몸 옆의 칸이 비면 진열대가 4 mm쯤 멀어 보였다) ----
+def with_hole(f, x0, x1):
+    """북쪽 진열대 앞면에서 x0 ~ x1의 칸을 지운 같은 장면(odom이 map과 같은 때만)."""
+    lmap = f.near.local.lmap
+    xy = {c: (lmap.ox + (c % lmap.width + 0.5) * lmap.res, lmap.oy + (c // lmap.width + 0.5) * lmap.res) for c in lmap.cells}
+    left = frozenset(c for c, (x, y) in xy.items() if not (x0 < x < x1 and abs(y - FACE_Y) < 0.05))
+    assert len(left) < len(lmap.cells)
+    return replace(f, near=NearView(replace(f.near.local, lmap=replace(lmap, cells=left)), f.pose, V7))
+
+
+@pytest.mark.parametrize("ahead", [0.0, 0.02, 0.05])
+def test_a_few_missing_cells_beside_the_body_do_not_make_the_shelf_look_farther(ahead):
+    whole = beside(0.003)
+    f = with_hole(whole, MID_X - ahead - 0.045, MID_X - ahead + 0.045)
+    assert f.near.beside()[4] == pytest.approx(whole.near.beside()[4], abs=0.002)
+    assert f.near.back(0.10) == "" and f.near.sweep(drive.road(drive.parse("back 0.10")[0]), 0.01) == ""
+    assert f.near.sweep([(0.0, 0.01 * k / 4, 0.0) for k in range(5)], 0.01)  # 빈 곳 쪽으로 1 cm 다가가기
+
+
+# ---- 가는 동안의 검사(agent_touch): 보고 자세가 떨리거나 AMCL이 고쳐진 것은 다가가는 것이 아니다 ----
+def on_the_way(now, start, steps, touch=True):
+    """start에서 떠난 단계의 길 위에서 now를 본다."""
+    leg, = drive.parse(steps)
+    me = SimpleNamespace(_agent_near=lambda m, t: now.near, params=SimpleNamespace(agent_touch=touch))
+    ep = SimpleNamespace(road=tuple(drive.place(start.pose, q) for q in drive.shape(leg)), beside=start.near.beside())
+    x, y, yaw = now.pose
+    return ZoneTraffic._agent_watch_road(me, SimpleNamespace(x=x, y=y, yaw=yaw), ep, 0.0)
+
+
+SHAKES = [(0.0, 0.010), (0.0, 0.018), (0.003, 0.014), (0.0, 0.0), (-0.004, 0.028)]  # 처음 믿은 어긋남은 (0, 0.014)
+
+
+@pytest.mark.parametrize("gone", [0.0, 0.03, 0.07, 0.12])
+def test_a_shaking_pose_does_not_stop_a_back_along_the_shelf(gone):
+    start = beside(0.003, believed=(0.0, 0.014))
+    seen = [beside(0.003, believed=b, x=MID_X - gone) for b in SHAKES]
+    assert [on_the_way(f, start, "back 0.15") for f in seen] == [""] * len(SHAKES)
+    assert any(on_the_way(f, start, "back 0.15", touch=False) for f in seen)  # 스위치를 끄면 전과 같다
+
+
+def test_what_really_gets_closer_is_still_stopped_on_the_way():
+    """몸이 이미 옆으로 밀려 다가선 것은 로봇의 검사(pode_touch_guard)가 세운다. 여기서는 남은 길이 다가가는가를 본다."""
+    start = beside(0.012, believed=(0.0, 0.014))
+    there = MID_X - 0.05
+    assert on_the_way(beside(0.012, believed=(0.0, 0.014), x=there), start, "back 0.15") == ""
+    assert on_the_way(beside(0.012, believed=(0.0, 0.014), x=there, deg=-6), start, "back 0.15")  # 꼬리가 진열대로 간다
+    tail = there - 0.076
+    for off in (0.0, -0.05):  # 뒤에 새로 온 상자(몸 가운데 뒤, 옆으로 비낀 것)
+        new = box(tail - 0.03 - 0.065, FACE_Y - SIDE_M - 0.012 + off)
+        assert on_the_way(beside(0.012, believed=(0.0, 0.014), x=there, boxes=(new,)), start, "back 0.15")
+
+
+def test_a_new_thing_on_the_road_as_laid_on_the_map_still_counts():
+    """몸이 길에서 옆으로 2 cm 밀려난 때: 지금 몸 기준의 남은 길만 보면 비켜 가지만, 길로 돌아가면 닿는 상자."""
+    start = beside(0.15)
+    y = start.pose[1]
+    new = box(MID_X - 0.05 - 0.076 - 0.03 - 0.065, y + SIDE_M + 0.011 + 0.05, ly=0.10)
+    now = beside(0.17, x=MID_X - 0.05, boxes=(new,))
+    assert now.near.sweep([(-0.01 * k, 0.0, 0.0) for k in range(11)], 0.01) == ""
+    assert on_the_way(now, start, "back 0.15")
+
+
+def test_a_road_that_leaves_the_shelf_and_comes_back_is_compared_with_the_start_of_the_step():
+    """진열대 끝을 지나며 도는 길: 가운데에서는 멀어졌다가 조금 다가간다. 떠날 때보다 가깝지는 않다."""
+    start, away = beside(0.004), beside(0.016)
+    back_in = [(0.0, 0.001 * k, 0.0) for k in range(8)]  # 지금보다 7 mm 다가간다(떠날 때보다는 5 mm 멀다)
+    assert away.near.sweep(back_in, 0.01)
+    assert away.near.sweep(back_in, 0.01, was=start.near.beside()) == ""
+    assert away.near.sweep([(0.0, 0.001 * k, 0.0) for k in range(17)], 0.01, was=start.near.beside())

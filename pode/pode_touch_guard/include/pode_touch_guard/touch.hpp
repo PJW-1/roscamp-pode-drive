@@ -41,7 +41,8 @@ public:
   int loose() const {return static_cast<int>(loose_.size());}
 
 private:
-  struct Face {double nx, ny, c, depth;};  // 곧은 면: 로봇에서 면 쪽을 보는 법선, 자리, 처음 깊이
+  // 곧은 면: 로봇에서 면 쪽을 보는 법선, 자리, 처음 깊이, 면을 따라 칸이 이어진 두 끝
+  struct Face {double nx, ny, c, depth, lo, hi;};
   struct Loose {double x, y, inside;};  // 면으로 묶이지 않은 칸: 가운데와 처음의 몸까지 거리(안이면 음수)
   struct Body;  // 한 자리에 놓은 몸
 
@@ -52,6 +53,7 @@ private:
     Face & out) const;
   double depthOf(double nx, double ny, double c, const Pose & at) const;
   bool ofFace(const Face & f, const Point & p, double res) const;
+  void follow(const Grid & grid, const Pose & now);
 
   std::vector<Point> hull_;  // 몸의 볼록 껍질(반시계)
   std::vector<Face> hull_edges_;  // 껍질 변의 바깥 법선(nx, ny)과 자리(c)

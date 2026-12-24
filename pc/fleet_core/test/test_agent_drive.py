@@ -318,8 +318,9 @@ def test_a_box_that_came_meanwhile_stops_the_next_step():
     assert not sent(traffic, MoveCmd) and ep.tries == 1 and "stopped before" in ep.tried[0]["result"]
 
 
-def test_a_box_put_behind_on_the_way_stops_a_bend_backward():
-    world, traffic, m, ep = driving("back 0.15 left 40")
+@pytest.mark.parametrize("touch", [False, True])
+def test_a_box_put_behind_on_the_way_stops_a_bend_backward(touch):
+    world, traffic, m, ep = driving("back 0.15 left 40", agent_touch=touch)
     half = ep.road[len(ep.road) // 2]
     stand(world, half)
     traffic._agent_acting(m, ep, world.now)
@@ -341,9 +342,10 @@ def map_with(local, points):
     return replace(local, lmap=replace(lmap, cells=frozenset(lmap.cells | cells)))
 
 
-def test_something_that_comes_into_a_turn_stops_it():
+@pytest.mark.parametrize("touch", [False, True])
+def test_something_that_comes_into_a_turn_stops_it(touch):
     """지금 각도와 다 돈 각도에서는 비어 있고 그 사이에서만 닿는 자리."""
-    world, traffic, m, ep = driving("turn left 90; forward 0.25", box=False)
+    world, traffic, m, ep = driving("turn left 90; forward 0.25", box=False, agent_touch=touch)
     traffic._agent_acting(m, ep, world.now)
     assert ep.tries == 0
     r, a = 0.093, math.radians(180 - 36.4 + 45)  # 뒤 왼쪽 모서리가 45도 돌았을 때의 자리

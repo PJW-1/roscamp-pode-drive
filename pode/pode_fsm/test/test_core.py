@@ -1845,7 +1845,10 @@ def test_other_retreats_are_not_guarded():
 @pytest.mark.parametrize("fsm, way, why", [
     (ready(), STRAIGHT, NAV_UNAVAILABLE), (ready(), CURVED, NAV_UNAVAILABLE),
     (backing(costmap_at=None), STRAIGHT, NAV_ABORTED), (backing(), STRAIGHT[:1], NAV_ABORTED),
-    (backing(), [P3, P4], NAV_ABORTED)])  # 마지막: 길이 앞쪽이다
+    (backing(), [P3, P4], NAV_ABORTED),  # 길이 앞쪽이다
+    (backing(), back_way((0.0, 0.06), (0.10, 0.06)), NAV_ABORTED),  # 길이 6 cm 옆에서 시작한다
+    (backing(), back_way((0, 0), (0.10, 0.02)), NAV_ABORTED),  # 11도 틀어진 길: 곧은 후진은 그쪽으로 가지 않는다
+    (backing(), back_way((0, 0), (0, 0)), NAV_ABORTED)])
 def test_an_agent_back_that_cannot_be_checked_does_not_move(fsm, way, why):
     if why == NAV_UNAVAILABLE:
         fsm.see_costmap(1.0)

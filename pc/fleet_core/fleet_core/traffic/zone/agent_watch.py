@@ -115,6 +115,7 @@ class Episode:
     until: float = 0.0
     legs: tuple = ()  # 아직 안 보낸 단계(drive)
     road: tuple = ()  # 지금 가는 단계에서 몸이 지날 지도 자세(drive). 제자리에서 도는 동안도 든다
+    beside: dict = field(default_factory=dict)  # 그 단계를 시작한 때 진열대 · 벽마다 몸까지의 거리(agent_touch)
     leg_done: float | None = None  # 앞 단계가 끝난 시각(이어서 갈 단계가 있을 때만)
     other: str = ""
     other_at: tuple | None = None
@@ -690,6 +691,8 @@ class AgentWatch:
         leg, ep.legs, ep.leg_done = ep.legs[0], ep.legs[1:], None
         at = (m.x, m.y, m.yaw)
         ep.road = tuple(drive.place(at, q) for q in drive.shape(leg))
+        near = self._agent_near(m, now) if self.params.agent_touch else None
+        ep.beside = near.beside() if near is not None else {}
         way = [drive.place(at, q) for q in drive.road(leg)]
         path = tuple(way[:-1:2] + way[-1:]) if leg.bend else (way[0], way[-1])
         if leg.way < 0:
@@ -721,7 +724,14 @@ class AgentWatch:
             return "the robot's local costmap stopped coming"
         k = min(range(len(ep.road)), key=lambda i: math.dist(ep.road[i][:2], at[:2])
                 + BODY_RADIUS_M * abs(math.remainder(ep.road[i][2] - at[2], math.tau)))
-        return near.sweep([(0.0, 0.0, 0.0), *(drive.body_frame(at, q) for q in ep.road[k:])], STOP_GAP_M)
+        rest = [(0.0, 0.0, 0.0), *(drive.body_frame(at, q) for q in ep.road[k:])]
+        if not self.params.agent_touch:
+            return near.sweep(rest, STOP_GAP_M)
+        # 로봇은 이 길을 odom 틀로 간다(pode_fsm). 그래서 앞으로의 움직임은 지금 몸에 길의 남은 모양을 붙인 것이다. 지도에 놓인 길과
+        # 지금 보고 자세를 견주면, 자세가 1 ~ 2 mm 떨리거나 AMCL이 옮겨진 것이 붙어 선 진열대에 다가가는 것으로 잡힌다(12-24 녹화에서
+        # 본 수의 1할). 진열대 · 벽은 물을 때의 검사처럼 단계를 시작한 때의 거리와 견준다. 가까이 있지 않은 것은 지도에 놓인 길로도 본다
+        ahead = [drive.body_frame(ep.road[k], q) for q in ep.road[k:]]
+        return near.sweep(ahead, STOP_GAP_M, was=ep.beside) or near.sweep(rest, STOP_GAP_M, far_only=True, was=ep.beside)
 
     def _agent_detour(self, m, ep: Episode, now: float) -> None:
         """룰 복구의 막힘 표시 · 다른 길 찾기(_mark_blocked)를 지금 쓴다. 물러나기가 따르면 확인 단계에서 달린다."""
