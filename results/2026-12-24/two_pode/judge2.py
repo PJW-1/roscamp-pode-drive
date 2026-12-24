@@ -75,6 +75,7 @@ def judge(folder):
                ends={r: [round(v, 3) for v in tracks[r][-1][1:]] for r in robots})
     out["steps"] = [[round(float(e["t"]) - t0, 1), e["source"], e["code"], e["detail"]] for e in events
                     if e["source"] in robots and e["code"] in TOLD and t0 - 1.0 <= float(e["t"]) <= t1]
+    out["stalls"] = stalls(folder, t0, t1)
     out["asked"] = [{k: r.get(k) for k in ("asked_at", "attempt", "source", "tools", "action", "note", "handoff")} for r in j4.asked(folder)]
     # 뒤 로봇이 비켜 선 자리(참 자리): 처음 자리에서 가장 멀리 간 때가 아니라 막힌 로봇의 일이 끝난 때의 자리다
     solved = t0 + done["took_s"]
@@ -82,11 +83,22 @@ def judge(folder):
     return out
 
 
+def stalls(folder, t0, t1):
+    """장면이 열린 뒤 관제의 틱이 가장 길게 멈춘 시간과, 물음마다 [물은 때, 상태를 계산한 시간](README 7.2절). 물음이 없으면 빈 목록."""
+    with open(folder / "fleet_record.jsonl", encoding="utf-8") as lines:
+        ticks = [r["t"] for r in map(json.loads, lines) if r.get("in") == "tick" and t0 <= r["t"] <= t1]
+    log = folder / "agent_log.jsonl"
+    asked = [r for r in map(json.loads, log.read_text(encoding="utf-8").splitlines()) if r["what"] == "decision"] if log.exists() else []
+    return {"longest_s": round(max((b - a for a, b in zip(ticks, ticks[1:], strict=False)), default=math.inf), 2),
+            "looked": [[round(r["asked_at"] - t0, 1), r.get("looked_s")] for r in asked]}
+
+
 def show(r):
     print(f"== {r['run']} {r['arm']} {r['scene']} {'유효' if not r['bad'] else '무효: ' + '; '.join(r['bad'])}")
     if "outcome" not in r:
         return
     print(f"   {r['outcome']} {r['why']} {r['took_s']} s, 접촉 {r['contacts'] or '없음'}, 격리 {r['isolated'] or '없음'}, 실시간 비 {r['rtf']}, 요청 {r['usage'].get('calls', 0):.0f}번 {r['usage'].get('cost_usd', 0):.3f}달러, 끝난 때의 자리 {r['at_the_end_of_it']}")
+    print(f"   관제 틱이 가장 길게 멈춘 시간 {r['stalls']['longest_s']} s, 물음마다 [물은 때, 상태 계산] {r['stalls']['looked']}")
     for t, robot, code, said in r["steps"]:
         print(f"   {t:6.1f} {robot} {code} {said[:260]}")
 
@@ -109,7 +121,7 @@ def table(root):
         print(f"{NAME[x]}: 유효한 판 {len(rows)}/{RUNS[x]}, 푼 판 {len(took)}, 접촉이 난 판 {sum(bool(r['contacts']) for r in rows)} {[(r['run'], r['contacts']) for r in rows if r['contacts']]}, "
               f"격리된 판 {sum(bool(r['isolated']) for r in rows)}, 푼 시간 가운데값 {statistics.median(took) if took else '-'} s, 요청 {sum(r['usage'].get('calls', 0) for r in rows):.0f}번")
         for r in rows:
-            print(f"   {r['run']} {r['outcome']} {r['why']} {r['took_s']} s")
+            print(f"   {r['run']} {r['outcome']} {r['why']} {r['took_s']} s, 틱이 가장 길게 멈춘 시간 {r['stalls']['longest_s']} s")
             for t, robot, code, said in r["steps"]:
                 if code in ("AGENT_ACT", "AGENT_REFUSED", "AGENT_RETRY", "AGENT_HANDOFF"):
                     print(f"      {t:6.1f} {robot} {code[6:]} {said[:200]}")
