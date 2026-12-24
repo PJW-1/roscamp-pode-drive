@@ -5,7 +5,7 @@
 #   그 로봇에 ~/ifp_*가 있는데 폴더를 안 붙이면 거절한다(홈에 깔려면 INTO_HOME=1)
 # 빌드와 실행은 하지 않는다. 지우기는 각 패키지 폴더 안에서만 한다(logs, params는 남는다).
 # RL controller도 보내려면 WITH_RL=1 deploy.sh ROBOT_HOST: 로봇의 onnxruntime_vendor와 RotationShim을 먼저 확인하고,
-# pode_rl_controller와 시뮬 RL 설정 파일을 보낸 뒤 그 패키지만 로봇에서 빌드한다.
+# pode_rl_controller와 시뮬 RL 설정 파일을 보낸 뒤 그 패키지와 그것이 기대는 패키지를 로봇에서 빌드한다(새 폴더에는 기대는 것이 아직 없다).
 set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: deploy.sh ROBOT_HOST[:FOLDER]"; exit 2; }
 host=${1%%:*} dir=
@@ -87,13 +87,13 @@ for pkg in "${packages[@]}"; do
 done
 rsync -a "$tmp/$kit/" "$host:$base/nav2fleet_real/"
 
-# ---- RL(선택): 패키지와 설정 파일을 보내고 그 패키지만 빌드한다 ----
+# ---- RL(선택): 패키지와 설정 파일을 보내고 그 패키지까지 빌드한다 ----
 if [ -n "$with_rl" ]; then
   ssh "$host" "mkdir -p $base/nav2fleet_ws/src/$(dirname "$rl_yaml")"
   rsync -a --no-times --checksum --delete "$tmp/$rl_pkg/" "$host:$base/nav2fleet_ws/src/$rl_pkg/"
   rsync -a --no-times --checksum "$tmp/$rl_yaml" "$host:$base/nav2fleet_ws/src/$rl_yaml"
-  echo "RL: 로봇에서 pode_rl_controller만 빌드한다(gtest 없이, -j1)"
-  ssh "$host" "cd $base/nav2fleet_ws && source /opt/ros/jazzy/setup.bash && MAKEFLAGS=-j1 colcon build --packages-select pode_rl_controller --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF"
+  echo "RL: 로봇에서 pode_rl_controller까지 빌드한다(gtest 없이, -j1)"
+  ssh "$host" "cd $base/nav2fleet_ws && source /opt/ros/jazzy/setup.bash && MAKEFLAGS=-j1 colcon build --packages-up-to pode_rl_controller --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF"
   echo "RL: 시작은 로봇에서 RL_POLICY=<정책 이름> $base/nav2fleet_real/start.sh ..."
 fi
 

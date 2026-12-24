@@ -16,7 +16,7 @@ START_ENV="RL_POLICY=$POLICY AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0"
 # 배포한 코드가 바뀌었는지 보는 폴더
 CODE=(interfaces/fleet_interfaces pode tools/real_pode sim/fleet_gz_sim/nav_overrides/follow_path_rl.yaml)
 # 로봇에서 빌드할 것(이 판에 쓰는 것만)
-PKGS="fleet_interfaces pode_fsm pode_nav_config pode_avoidance pode_peer_obstacles pode_scan_filter pode_dock pode_plan_keep pode_aisle_first"
+PKGS="fleet_interfaces pode_fsm pode_nav_config pode_avoidance pode_peer_obstacles pode_scan_filter pode_dock pode_plan_keep pode_aisle_first pode_rpp_center"
 # 팀 통합 시험(서버 11811, 도메인 6)과 섞이지 않게 서버와 도메인을 따로 쓴다
 export DISCOVERY_SERVER=${RLV_SERVER:-192.168.2.252:11812} NET_DOMAIN=${RLV_DOMAIN:-16}   # RLV_*는 PC 안 시험용
 NETENV="DISCOVERY_SERVER=$DISCOVERY_SERVER NET_DOMAIN=$NET_DOMAIN"

@@ -537,7 +537,8 @@ def test_deploy_rl_ships_and_builds_the_package(tmp_path):
     assert any(c.endswith("pinky@robot:~/nav2fleet_ws/src/sim/fleet_gz_sim/nav_overrides/"
                           "follow_path_rl.yaml") for c in rsyncs)
     build = [c for c in calls if "colcon build" in c]
-    assert len(build) == 1 and "--packages-select pode_rl_controller" in build[0]
+    # 새 폴더에는 기대는 패키지가 없어 up-to여야 한다(12-24)
+    assert len(build) == 1 and "--packages-up-to pode_rl_controller" in build[0]
 
 
 @needs_bash
