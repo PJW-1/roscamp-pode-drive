@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import threading
 import time
 from collections import deque
 
@@ -40,6 +41,7 @@ class LocWatchIO:
         self.watch = LocWatch(params)
         self._ready, self._driving, self._report = ready, driving, report
         self._docking = False
+        self._thread = 0  # 이 확인이 도는 스레드 번호(cpu_log.py의 tid)
         self._scans: deque = deque(maxlen=4)
         self._grid: WallGrid | None = None
         self._mount = None
@@ -53,8 +55,11 @@ class LocWatchIO:
         side.create_subscription(GoalStatusArray, f"{dock}/_action/status", self._on_dock,
                                  STATUS_QOS, event_callbacks=quiet)
         side.create_timer(LOOK_PERIOD_S, self._look, clock=Clock(clock_type=ClockType.STEADY_TIME))
-        node.get_logger().info(f"pose watch on: stops when {params.lost_ratio:.2f} or more of the beams go through"
-                               f" the map walls for {params.hold_s:.1f} s")
+        self._say(f"pose watch on: stops when {params.lost_ratio:.2f} or more of the beams go through"
+                  f" the map walls for {params.hold_s:.1f} s")
+
+    def _say(self, text: str) -> None:
+        self._node.get_logger().info(text)
 
     def _on_scan(self, msg) -> None:
         self._scans.append(msg)
@@ -79,6 +84,9 @@ class LocWatchIO:
         return p.x, p.y, quaternion_yaw(q.x, q.y, q.z, q.w)
 
     def _look(self) -> None:
+        if not self._thread:
+            self._thread = threading.get_native_id()
+            self._say(f"pose watch thread {self._thread}")
         # 도킹은 다른 노드(pode_dock)가 마커를 보고 몬다: 끝날 때까지 새로 재지 않는다
         if not self._ready() or (self._docking and not self._driving() and not self.watch.lost):
             self._report(self.watch.lost, "")

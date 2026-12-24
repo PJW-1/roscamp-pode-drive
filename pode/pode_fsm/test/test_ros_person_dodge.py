@@ -16,6 +16,7 @@ from fleet_interfaces.action import MoveTo  # noqa: E402
 from fleet_interfaces.msg import RobotState  # noqa: E402
 from geometry_msgs.msg import Pose, Pose2D, PoseStamped, TransformStamped, Twist  # noqa: E402
 from nav_msgs.msg import OccupancyGrid, Path  # noqa: E402
+from pode_fsm.person_table import TURN_M  # noqa: E402
 from probe import Probe  # noqa: E402
 from rclpy.duration import Duration  # noqa: E402
 from rclpy.node import Node  # noqa: E402
@@ -183,11 +184,19 @@ def test_a_person_the_camera_misses_is_avoided_only_with_movers(harness, movers)
     assert wait_until(lambda: bool(world.cmds), 8.0) is movers
 
 
-def test_movers_need_the_dodge(rclpy_session, harness):
+@pytest.mark.parametrize("name", ["person_dodge_movers", "person_dodge_turn_room"])
+def test_movers_and_the_turn_room_need_the_dodge(rclpy_session, harness, name):
     from pode_fsm.node import PodeFsmNode
-    with pytest.raises(ValueError, match="person_dodge_movers needs person_dodge"):
+    with pytest.raises(ValueError, match=f"{name} needs person_dodge"):
         PodeFsmNode(parameter_overrides=harness.params(
-            robot_id="pode1", contract_file=str(CONTRACT), vision_link=True, person_dodge_movers=True))
+            robot_id="pode1", contract_file=str(CONTRACT), vision_link=True, **{name: True}))
+
+
+@pytest.mark.parametrize("given, want", [({}, 0.0), ({"person_dodge_turn_room": True}, TURN_M)])
+def test_room_to_turn_is_kept_only_when_asked(harness, given, want):
+    _, fsm, _, _ = start(harness, **given)
+    assert wait_until(lambda: fsm._fsm.pilot is not None, 10.0)
+    assert fsm._fsm.pilot.table.cfg.turn_m == want
 
 
 def test_scans_taken_long_ago_leave_the_old_wait_in_charge(harness):

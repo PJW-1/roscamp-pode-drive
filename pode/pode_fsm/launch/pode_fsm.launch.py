@@ -76,6 +76,8 @@ def _fsm_node(namespace):
             "person_dodge": ParameterValue(LaunchConfiguration("person_dodge"), value_type=bool),
             "person_dodge_movers": ParameterValue(LaunchConfiguration("person_dodge_movers"),
                                                   value_type=bool),
+            "person_dodge_turn_room": ParameterValue(LaunchConfiguration("person_dodge_turn_room"),
+                                                     value_type=bool),
             "amcl_refresh": ParameterValue(LaunchConfiguration("amcl_refresh"),
                                            value_type=bool),
             "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
@@ -210,6 +212,9 @@ def generate_launch_description():
         DeclareLaunchArgument("person_dodge_movers", default_value="false",
                               description="true면 카메라가 못 봤어도 라이다에서 움직이는 물체를 사람처럼"
                                           " 피한다. person_dodge와 함께만"),
+        DeclareLaunchArgument("person_dodge_turn_room", default_value="false",
+                              description="true면 사람을 피한 자리에 제자리로 돌 간격(벽 · 상자까지"
+                                          " 0.10 m)을 남긴다. person_dodge와 함께만"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"

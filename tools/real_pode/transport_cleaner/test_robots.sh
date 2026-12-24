@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u DISCOVERY_SERVER -u NET_DOMAIN -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u AMCL_REFRESH -u AMCL_ALPHA -u NAV_PROGRESS_S -u MPPI_REGEN -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF -u FSM_WATCH -u PERSON_DODGE -u PERSON_MOVERS bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u DISCOVERY_SERVER -u NET_DOMAIN -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u AMCL_REFRESH -u AMCL_ALPHA -u NAV_PROGRESS_S -u MPPI_REGEN -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF -u FSM_WATCH -u PERSON_DODGE -u PERSON_MOVERS -u PERSON_TURN -u LOC_WATCH -u PASS_MARGIN_M bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "${FSM_WATCH-unset}" > logs/fsmwatch; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${KEEPOUT_ESCAPE-unset}" > logs/escape; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "${IMU_REC-unset}" > logs/imu; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${EARLY_YIELD-unset}" > logs/earlyyield; echo "${AMCL_REFRESH-unset}" > logs/amclrefresh; echo "${VISION_LINK-unset}" > logs/vision; echo "${PERSON_DODGE-unset}" > logs/dodge; echo "${PERSON_MOVERS-unset}" > logs/movers; echo "${AMCL_ALPHA-unset} ${EKF-unset}" > logs/loc; echo "${SCAN_DESKEW-unset}" > logs/deskew; echo "${TRAY_FILTER-unset}" > logs/tray; echo "${NAV_PROGRESS_S-unset} ${MPPI_REGEN-unset}" > logs/mppistuck; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "${FSM_WATCH-unset}" > logs/fsmwatch; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${KEEPOUT_ESCAPE-unset}" > logs/escape; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "${IMU_REC-unset}" > logs/imu; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${EARLY_YIELD-unset}" > logs/earlyyield; echo "${AMCL_REFRESH-unset}" > logs/amclrefresh; echo "${VISION_LINK-unset}" > logs/vision; echo "${PERSON_DODGE-unset}" > logs/dodge; echo "${PERSON_MOVERS-unset}" > logs/movers; echo "${PERSON_TURN-unset}" > logs/turn; echo "${LOC_WATCH-unset}" > logs/locwatch; echo "${PASS_MARGIN_M-unset}" > logs/margin; echo "${AMCL_ALPHA-unset} ${EKF-unset}" > logs/loc; echo "${SCAN_DESKEW-unset}" > logs/deskew; echo "${TRAY_FILTER-unset}" > logs/tray; echo "${NAV_PROGRESS_S-unset} ${MPPI_REGEN-unset}" > logs/mppistuck; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; echo "${BAG_IMU-unset}" > logs/bag_imu; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -953,6 +953,45 @@ check "PERSON_MOVERS=1은 PERSON_DODGE와 같은 로봇에 넘긴다(rc $rc, $(l
   "$([ $rc = 0 ] && [ "$(lean movers)" = "$(lean dodge)" ] && [ "$(lean movers | grep -o 1 | wc -l)" = 2 ] && grep -q '사람으로 보기 1' "$root/out" && echo 0 || echo 1)"
 setup; VISION_LINK=1 PERSON_MOVERS=1 run start t75d > "$root/out" 2>&1; rc=$?
 check "PERSON_DODGE 없는 PERSON_MOVERS=1은 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'PERSON_MOVERS=1 needs PERSON_DODGE=1' "$root/out" && echo 0 || echo 1)"
+# 73-4. PERSON_TURN: PERSON_MOVERS와 같다(PERSON_DODGE=1과 함께만, 같은 로봇). 기본은 안 붙임
+setup; VISION_LINK=1 PERSON_DODGE=1 run start t80 > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "PERSON_TURN이 없으면 로봇에 넘기지 않는다(rc $rc, $(lean turn))" \
+  "$([ $rc = 0 ] && [ "$(lean turn)" = "unset|unset|unset|" ] && grep -q '돌 간격 남기기 0' "$root/out" && echo 0 || echo 1)"
+setup; VISION_LINK=1 PERSON_DODGE=1 PERSON_TURN=1 VISION_OFF="pode3" run start t80a > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "PERSON_TURN=1은 PERSON_DODGE와 같은 로봇에 넘긴다(rc $rc, $(lean turn))" \
+  "$([ $rc = 0 ] && [ "$(lean turn)" = "$(lean dodge)" ] && [ "$(lean turn | grep -o 1 | wc -l)" = 2 ] && grep -q '돌 간격 남기기 1' "$root/out" && echo 0 || echo 1)"
+setup; VISION_LINK=1 PERSON_TURN=1 run start t80b > "$root/out" 2>&1; rc=$?
+check "PERSON_DODGE 없는 PERSON_TURN=1은 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'PERSON_TURN=1 needs PERSON_DODGE=1' "$root/out" && echo 0 || echo 1)"
+# 73-5. LOC_WATCH: 1이면 세 대 모두의 start.sh에 붙는다. 기본은 안 붙임
+setup; run start t81 > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "LOC_WATCH가 없으면 로봇에 넘기지 않는다(rc $rc, $(lean locwatch))" \
+  "$([ $rc = 0 ] && [ "$(lean locwatch)" = "unset|unset|unset|" ] && grep -q 'LOC_WATCH=0' "$root/out" && echo 0 || echo 1)"
+setup; LOC_WATCH=1 VISION_OFF="pode3" run start t81a > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "LOC_WATCH=1은 세 대 모두에 넘긴다(rc $rc, $(lean locwatch))" \
+  "$([ $rc = 0 ] && [ "$(lean locwatch)" = "1|1|1|" ] && grep -q 'LOC_WATCH=1' "$root/out" && echo 0 || echo 1)"
+setup; LOC_WATCH=yes run start t81b > "$root/out" 2>&1; rc=$?
+check "틀린 LOC_WATCH는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad LOC_WATCH' "$root/out" && echo 0 || echo 1)"
+# 73-6. PASS_MARGIN_M: 청소 로봇에게만 넘긴다. 기본은 안 붙임. 범위 밖이면 아무 로봇도 안 켬
+setup; run start t82 > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "PASS_MARGIN_M이 없으면 로봇에 넘기지 않는다(rc $rc, $(lean margin))" \
+  "$([ $rc = 0 ] && [ "$(lean margin)" = "unset|unset|unset|" ] && grep -q '선 로봇 둘레 여유 0 m' "$root/out" && echo 0 || echo 1)"
+setup; PASS_MARGIN_M=0.04 run start t82a > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "PASS_MARGIN_M=0.04는 청소 로봇에게만 넘긴다(rc $rc, $(lean margin))" \
+  "$([ $rc = 0 ] && [ "$(lean margin)" = "unset|0.04|unset|" ] && grep -q '선 로봇 둘레 여유 0.04 m' "$root/out" && echo 0 || echo 1)"
+for bad in 4 0.11 -0.01 4cm .04; do
+  setup; PASS_MARGIN_M=$bad run start t82b > "$root/out" 2>&1; rc=$?
+  check "PASS_MARGIN_M=$bad는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad PASS_MARGIN_M' "$root/out" && echo 0 || echo 1)"
+done
+for v in PERSON_TURN=1 LOC_WATCH=1 PASS_MARGIN_M=0.04; do
+  setup; sed -i "s/${v%=*}/OLD_X/g" "$k1/start.sh" "$k2/start.sh"
+  env VISION_LINK=1 PERSON_DODGE=1 "$v" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 bash "$target" start t83 > "$root/out" 2>&1; rc=$?
+  check "start.sh가 ${v%=*}를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q "start.sh는 ${v%=*}를 쓰지 않는다" "$root/out" && echo 0 || echo 1)"
+done
+run stop > /dev/null 2>&1
+printf 'LOC_WATCH=1\nPASS_MARGIN_M=0.04\nPERSON_TURN=1\n' > "$root/new.prof"
+setup; LOC_WATCH=0 PASS_MARGIN_M='' PERSON_TURN=0 PROFILE="$root/new.prof" run start t84 > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "명령행의 끔이 프로필보다 앞선다(rc $rc, $(lean locwatch) $(lean margin) $(lean turn))" \
+  "$([ $rc = 0 ] && [ "$(lean locwatch)$(lean margin)$(lean turn)" = "unset|unset|unset|unset|unset|unset|unset|unset|unset|" ] && echo 0 || echo 1)"
 # 73. AMCL_REFRESH: POSE_HOLD와 같다. 1이면 청소 로봇까지 세 대 모두의 start.sh에 붙는다. 기본은 안 붙임
 setup; run start t73 > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
 check "AMCL_REFRESH가 없으면 로봇에 넘기지 않는다(rc $rc, $(lean amclrefresh))" \

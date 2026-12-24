@@ -26,6 +26,7 @@ LEAD_M = 0.05  # 길을 로봇보다 이만큼 뒤에서부터 준다
 class DodgeParams:
     enabled: bool = False
     movers: bool = False  # 카메라가 말하지 않은 움직이는 덩어리도 사람으로 본다(person_follow)
+    turn_room: bool = False  # 피한 자리에 제자리로 돌 간격을 남긴다(person_table의 turn_m)
     release_s: float = 0.5  # 끼어들 까닭이 이만큼 없으면 Nav2로 돌려준다
     handover_s: float = 0.3  # 넘김이 이만큼 이어지면 관제에 알린다
     stale_s: float = 0.5  # 스캔이나 자세가 이만큼 끊기면 규칙을 쓰지 않는다

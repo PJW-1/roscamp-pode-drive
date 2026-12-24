@@ -28,6 +28,9 @@
 #                         # FSM_WATCH=1(pode_fsm 교착 감시 · 복구, 기본 끔)도 모든 로봇 start.sh에 붙인다
 #                         # PERSON_DODGE=1(사람 대응표로 피하기, 기본 끔, VISION_LINK=1이 있어야)도 모든 로봇에 붙인다. VISION_OFF에 적은 로봇은 뺀다
 #                         # PERSON_MOVERS=1(카메라가 못 본 움직이는 물체도 피하기, 기본 끔, PERSON_DODGE=1이 있어야)도 같은 로봇에 붙인다
+#                         # PERSON_TURN=1(피한 자리에서 돌 간격 남기기, 기본 끔, PERSON_DODGE=1이 있어야)도 같은 로봇에 붙인다
+#                         # LOC_WATCH=1(달리는 중 위치 잃음 확인, 기본 끔)도 모든 로봇 start.sh에 붙인다
+#                         # PASS_MARGIN_M=0.04(선 로봇 둘레 여유 m, 0 ~ 0.10, 기본 0)는 청소 로봇에게만 붙인다
 #                         # BAG_COSTMAP=1이면 로봇마다 bag에 전역 · 지역 costmap을 더한다(로봇 bag_record.sh의 스위치)
 #   robots.sh imu-check   # 판 전에 로봇마다 한 번: IMU 노드가 깔렸는지, imu_raw가 나오는지와 주기(로봇 imu_check.sh). 스택이 내려가 있을 때만
 #   robots.sh stop        # 세 대를 동시에 내린다(정지 기록 → start.sh가 띄운 것 → bag → cpu_log). 비상 정지에도 쓴다
@@ -108,7 +111,7 @@ each() {
 # 시작은 로봇의 시작 잠금(logs/start.gate)을 쥔 채 하고, 잠금을 잡은 뒤 · bag 뒤 · start.sh 뒤에 기록을 본다.
 # 정지는 기록을 먼저 남기고 바로 내린 뒤 이 잠금을 기다려 한 번 더 내린다. 그래서 stop이 돌아오면 그때 닿아 있던 시작은 모두 내려가 있다
 # 청소 로봇까지 모든 로봇의 start.sh에 1일 때만 붙이는 스위치
-ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN IMU_REC POSE_HOLD EARLY_YIELD EKF SCAN_DESKEW VISION_LINK AMCL_REFRESH FSM_WATCH PERSON_DODGE PERSON_MOVERS"
+ALL_SW="NO_JSP NO_JOINT_STATES POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN IMU_REC POSE_HOLD EARLY_YIELD EKF SCAN_DESKEW VISION_LINK AMCL_REFRESH FSM_WATCH PERSON_DODGE PERSON_MOVERS PERSON_TURN LOC_WATCH"
 # 로봇 start.sh 앞에 붙일 주행 스위치(NV)와 그 이름(NVK). 운반 로봇만 받고, 청소 로봇은 CLEANER_NAV=1일 때만 받는다.
 # 값은 start에서 [a-z0-9,.]만 남게 확인했으므로 ssh 명령줄에 그대로 넣어도 된다
 nav_env() {
@@ -121,6 +124,7 @@ nav_env() {
   [ "$1" != "$CLEANER" ] && [ "${RPP_CENTER:-}" = 1 ] && { NV+="RPP_CENTER=1 "; NVK+=" RPP_CENTER"; }
   [ "$1" != "$CLEANER" ] && [ -n "${NAV_PROGRESS_S:-}" ] && { NV+="NAV_PROGRESS_S=$NAV_PROGRESS_S "; NVK+=" NAV_PROGRESS_S"; }
   [ "$1" != "$CLEANER" ] && [ "${MPPI_REGEN:-}" = 1 ] && { NV+="MPPI_REGEN=1 "; NVK+=" MPPI_REGEN"; }
+  [ "$1" = "$CLEANER" ] && [[ ${PASS_MARGIN_M:-} =~ [1-9] ]] && { NV+="PASS_MARGIN_M=$PASS_MARGIN_M "; NVK+=" PASS_MARGIN_M"; }
   for v in $ALL_SW; do
     # 사람을 못 알아보는 로봇에는 사람 회피도 붙이지 않는다(그 로봇은 지금 동작 그대로)
     [[ $v == VISION_LINK || $v == PERSON_* ]] && [[ " ${VISION_OFF:-} " == *" $1 "* ]] && continue
@@ -332,6 +336,10 @@ PY
     [ "${EKF:-}" != 1 ] || [ "${NO_JSP:-}" = 1 ] || { echo "EKF=1 needs NO_JSP=1"; exit 2; }
     [ "${PERSON_DODGE:-}" != 1 ] || [ "${VISION_LINK:-}" = 1 ] || { echo "PERSON_DODGE=1 needs VISION_LINK=1"; exit 2; }
     [ "${PERSON_MOVERS:-}" != 1 ] || [ "${PERSON_DODGE:-}" = 1 ] || { echo "PERSON_MOVERS=1 needs PERSON_DODGE=1"; exit 2; }
+    [ "${PERSON_TURN:-}" != 1 ] || [ "${PERSON_DODGE:-}" = 1 ] || { echo "PERSON_TURN=1 needs PERSON_DODGE=1"; exit 2; }
+    # PASS_MARGIN_M: 로봇 start.sh와 같은 범위
+    [[ ${PASS_MARGIN_M:-0} =~ ^0(\.[0-9]+)?$ ]] && awk -v m="${PASS_MARGIN_M:-0}" 'BEGIN { exit !(m <= 0.10) }' \
+      || { echo "bad PASS_MARGIN_M: use 0 ~ 0.10 (m, or unset)"; exit 2; }
     # AMCL_ALPHA: 범위는 로봇 make_params.py와 같은 함수로 본다
     [ -z "${AMCL_ALPHA-}" ] || python3 - "$here/.." "$AMCL_ALPHA" <<'PY' \
       || { echo "bad AMCL_ALPHA: use a number within 0.05 ~ 0.4 (or unset)"; exit 2; }
@@ -393,9 +401,9 @@ PY
     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1, NAV_PLANNER는 빼고)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
       "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), 진행 검사 ${NAV_PROGRESS_S:-파일 값 10} s · MPPI 잡음 매 주기 ${MPPI_REGEN:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
-      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 닿기 전 양보 ${EARLY_YIELD:-0}(모든 로봇), 비전 연결 ${VISION_LINK:-0}(${VISION_OFF:+$VISION_OFF 빼고 }모든 로봇), 사람 대응표로 피하기 ${PERSON_DODGE:-0}(비전 연결과 같은 로봇), 라이다의 움직임도 사람으로 보기 ${PERSON_MOVERS:-0}(같은 로봇), 교착 감시 ${FSM_WATCH:-0}(모든 로봇)"
+      "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 닿기 전 양보 ${EARLY_YIELD:-0}(모든 로봇), 비전 연결 ${VISION_LINK:-0}(${VISION_OFF:+$VISION_OFF 빼고 }모든 로봇), 사람 대응표로 피하기 ${PERSON_DODGE:-0}(비전 연결과 같은 로봇), 라이다의 움직임도 사람으로 보기 ${PERSON_MOVERS:-0}(같은 로봇), 피한 자리에 돌 간격 남기기 ${PERSON_TURN:-0}(같은 로봇), 선 로봇 둘레 여유 ${PASS_MARGIN_M:-0} m(청소 로봇만), 교착 감시 ${FSM_WATCH:-0}(모든 로봇)"
     [ "${IMU_REC:-}" != 1 ] || echo "IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)"
-    echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0} AMCL_REFRESH=${AMCL_REFRESH:-0}, 트레이 기둥 지우기 ${TRAY_FILTER:-1}"
+    echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0} AMCL_REFRESH=${AMCL_REFRESH:-0} LOC_WATCH=${LOC_WATCH:-0}, 트레이 기둥 지우기 ${TRAY_FILTER:-1}"
     [ -z "${KEEP_TIMED-}" ] || echo "길 유지 시간 조건: KEEP_TIMED=1(운반 로봇. 청소 로봇은 CLEANER_NAV=1 · CLEANER_PLAN_KEEP=1일 때만)"
     each nav_pre_one || { echo "사전 확인 실패(스위치가 없는 묶음, 라이다를 쓰는 다른 묶음, 또는 ssh 실패. 위 줄): 아무 로봇도 켜지 않음"; exit 1; }
     if [ "${PARALLEL:-}" = 1 ]; then

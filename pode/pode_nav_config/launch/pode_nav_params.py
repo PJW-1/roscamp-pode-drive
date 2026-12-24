@@ -9,7 +9,9 @@ GOAL_CONTROLLER = "FollowPathGoal"
 VISION_SOURCE = "vision"
 COSTMAPS = ("local_costmap", "global_costmap")
 PEER_LANE = "lane"  # peer_layer 안의 관측원 이름
+LANE_TOPIC = "<robot_namespace>/peer_lane"
 LANE_COSTMAP = "global_costmap"
+PASS_MARGIN_MAX_M = 0.10  # 선 로봇 둘레에 둘 수 있는 여유의 끝 (m). 넘으면 단위를 잘못 적은 것으로 본다
 INFLATION_LAYER = "inflation_layer"
 
 
@@ -58,7 +60,18 @@ def with_avoidance(data: dict, avoidance: dict, vision: bool = False) -> dict:
     return data
 
 
-def with_peers(data: dict, overlay: dict) -> dict:
+def pass_margin(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = -1.0
+    if not 0.0 <= value <= PASS_MARGIN_MAX_M:
+        raise ValueError(f"peer_pass_margin_m must be 0 to {PASS_MARGIN_MAX_M} m, got {text!r}")
+    return value
+
+
+def with_peers(data: dict, overlay: dict, margin: bool = False) -> dict:
+    """margin: 선 로봇 둘레의 여유(peer_lane)를 켰는지. 켜면 회피 파일에 띠 관측원이 없어도 몸(peers)과 같은 값으로 더한다."""
     if PEER_LAYER not in overlay:
         raise ValueError(f"peer_obstacles:=true needs {PEER_LAYER} in the avoidance params file")
     for name in COSTMAPS:
@@ -70,6 +83,8 @@ def with_peers(data: dict, overlay: dict) -> dict:
         layer = copy.deepcopy(overlay[PEER_LAYER])
         # 선 로봇에서 늘인 띠는 계획(global costmap)만 본다: local costmap에 넣으면 그 앞에서 선다
         lane = layer.pop(PEER_LANE, None)
+        if lane is None and margin:
+            lane = {**layer["peers"], "topic": LANE_TOPIC}
         if lane is not None and name == LANE_COSTMAP:
             layer[PEER_LANE] = lane
             layer["observation_sources"] = f"{layer['observation_sources']} {PEER_LANE}"

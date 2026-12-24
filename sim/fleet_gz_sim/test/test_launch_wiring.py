@@ -891,7 +891,11 @@ def test_the_pose_watch_and_the_pass_margin_reach_the_nodes_and_are_off_by_defau
     [stand_in] = nodes(actions, "sim_stand_in")
     assert params(stand_in)["peer_pass_margin_m"] == 0.0
     assert all("loc_watch" not in args for args in _fsm_args(actions).values())
+    navs = {launch_args(i)["namespace"]: launch_args(i) for i in includes(actions, "nav2.launch.py")}
+    assert {r: float(navs[r]["peer_pass_margin_m"]) for r in ROBOTS} == dict.fromkeys(ROBOTS, 0.0)
     actions = run(made, layout="d2", cleaners="pode3", fsm_loc_watch="true", peer_pass_margin_m="0.04")
+    navs = {launch_args(i)["namespace"]: launch_args(i) for i in includes(actions, "nav2.launch.py")}
+    assert {r: float(navs[r]["peer_pass_margin_m"]) for r in ROBOTS} == {"pode1": 0.0, "pode2": 0.0, "pode3": 0.04}
     [stand_in] = nodes(actions, "sim_stand_in")
     assert params(stand_in)["peer_pass_margin_m"] == 0.04
     assert params(stand_in)["peer_lane_robots"] == "pode3"

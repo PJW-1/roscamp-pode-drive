@@ -628,6 +628,22 @@ def test_the_peer_layer_can_be_taken_from_the_whole_avoidance_file():
         assert _costmap(seen, costmap)["peer_layer"] == _peer_layer(AVOIDANCE, costmap)
 
 
+def test_the_margin_adds_the_lane_source_to_the_global_costmap_only():
+    """회피 담당 파일에 띠 관측원이 없어도, 여유를 켜면 계획(global)만 그 토픽을 본다. 몸(peers)과 같은 값으로 읽는다."""
+    bare = copy.deepcopy(PEERS)
+    bare["peer_layer"].pop("lane", None)
+    seen = owners.with_peers(copy.deepcopy(PARAMS), bare, margin=True)
+    assert "lane" not in _costmap(seen, "local_costmap")["peer_layer"]
+    assert _costmap(seen, "local_costmap")["peer_layer"]["observation_sources"] == "peers sweep"
+    layer = _costmap(seen, "global_costmap")["peer_layer"]
+    assert layer["observation_sources"] == "peers sweep lane"
+    assert layer["lane"] == {**layer["peers"], "topic": "<robot_namespace>/peer_lane"}
+    own = copy.deepcopy(bare)  # 파일에 있으면 그 값을 쓴다
+    own["peer_layer"]["lane"] = {**layer["lane"], "obstacle_max_range": 3.0}
+    seen = owners.with_peers(copy.deepcopy(PARAMS), own, margin=True)
+    assert _costmap(seen, "global_costmap")["peer_layer"]["lane"]["obstacle_max_range"] == 3.0
+
+
 def test_the_peer_layer_is_added_once():
     seen = owners.with_peers(owners.with_peers(copy.deepcopy(PARAMS), PEERS), PEERS)
     for costmap in ("local_costmap", "global_costmap"):

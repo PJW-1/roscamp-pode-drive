@@ -26,14 +26,16 @@ WAIT_S = 0.15  # 찍은 때의 자세가 아직 안 왔으면 이만큼까지 �
 def declare_dodge(node, vision_link: bool) -> DodgeParams:
     on = bool(node.declare_parameter("person_dodge", False).value)
     movers = bool(node.declare_parameter("person_dodge_movers", False).value)  # 카메라가 못 봐도 움직이면 사람으로 본다
+    turn_room = bool(node.declare_parameter("person_dodge_turn_room", False).value)  # 피한 자리에 돌 간격을 남긴다
     node.declare_parameter("person_dodge_scan_topic", "scan")
     node.declare_parameter("person_dodge_map_topic", "map_fine")  # AMCL이 읽는 지도
     node.declare_parameter("odom_frame", "odom")
     if on and not vision_link:
         raise ValueError("person_dodge needs vision_link: the camera tells which object is a person")
-    if movers and not on:
-        raise ValueError("person_dodge_movers needs person_dodge")
-    return DodgeParams(enabled=on, movers=movers)
+    for name, given in (("person_dodge_movers", movers), ("person_dodge_turn_room", turn_room)):
+        if given and not on:
+            raise ValueError(f"{name} needs person_dodge")
+    return DodgeParams(enabled=on, movers=movers, turn_room=turn_room)
 
 
 def seconds(stamp) -> float:
@@ -82,11 +84,11 @@ class DodgeIO:
             if not len(boxes):
                 self._node.get_logger().error("person dodge: the map has no occupied cell")
                 return
-            movers = self._fsm.dp.movers
-            self._fsm.pilot = PersonPilot(boxes, self._dt, self._fsm.p.horizon_cap_mps, TableCfg(wheels=WHEELS, turn_m=TURN_M),
-                                          movers=movers, still_s=STILL_S)
+            movers, turn_room = self._fsm.dp.movers, self._fsm.dp.turn_room
+            table = TableCfg(wheels=WHEELS, turn_m=TURN_M if turn_room else 0.0)
+            self._fsm.pilot = PersonPilot(boxes, self._dt, self._fsm.p.horizon_cap_mps, table, movers=movers, still_s=STILL_S)
             self._node.get_logger().info(f"person dodge on: {len(boxes)} map boxes, cap {self._fsm.pilot.cap:.2f} m/s,"
-                                         f" movers {'on' if movers else 'off'}")
+                                         f" movers {'on' if movers else 'off'}, room to turn {'on' if turn_room else 'off'}")
         pilot = self._fsm.pilot
         if pilot is None:
             return

@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pode_nav_params import (  # noqa: E402
     MPPI,
     merge,
+    pass_margin,
     tree_with_goal_controller,
     with_aisle_first,
     with_avoidance,
@@ -81,6 +82,15 @@ class Flag(Substitution):
         if text not in ("true", "false"):
             raise ValueError(f"{self._name} must be true or false, got {text!r}")
         return text
+
+
+class PassMargin(Substitution):
+    def __init__(self, value):
+        super().__init__()
+        self._value = normalize_to_list_of_substitutions(value)
+
+    def perform(self, context) -> str:
+        return str(pass_margin(perform_substitutions(context, self._value)))
 
 
 class BtXml(Substitution):
@@ -131,8 +141,9 @@ class AvoidanceFile(Substitution):
 
 class WithOverlays(Substitution):
     def __init__(self, source, avoidance, mask, vision, strips, peers, follow_wall, mppi, goal,
-                 aisle_first, center, escape, tray):
+                 aisle_first, center, escape, tray, margin):
         super().__init__()
+        self._margin = margin
         self._goal = normalize_to_list_of_substitutions(goal)
         self._source = normalize_to_list_of_substitutions(source)
         self._avoidance = normalize_to_list_of_substitutions(avoidance)
@@ -164,7 +175,7 @@ class WithOverlays(Substitution):
         if perform_substitutions(context, self._strips).strip():
             merge(data, _read(SHARE / "params" / "scan_filter.yaml"))
         if perform_substitutions(context, self._peers) == "true":
-            with_peers(data, avoidance)
+            with_peers(data, avoidance, margin=float(self._margin.perform(context)) > 0.0)
         if perform_substitutions(context, self._follow_wall) == "true":
             share = Path(get_package_share_directory("pode_follow_wall"))
             with_follow_wall(data, _read(share / FOLLOW_WALL_PARAMS))
@@ -201,6 +212,7 @@ def generate_launch_description():
     relay_on = Flag("pose_relay", arg("pose_relay"))
     tray_on = Flag("tray_filter", arg("tray_filter"))
     lean_on = Flag("nav_lean", arg("nav_lean"))
+    margin = PassMargin(arg("peer_pass_margin_m"))
     stand_in = Flag("vision_stand_in", arg("vision_stand_in"))
     vision = OrSubstitution(Flag("vision_obstacles", arg("vision_obstacles")), stand_in)
     avoidance_file = AvoidanceFile(arg("avoidance_params_file"), arg("avoidance_package"))
@@ -210,7 +222,8 @@ def generate_launch_description():
                                                            arg("narrow_strips"), peers_on,
                                                            wall_on, mppi_on,
                                                            arg("goal_controller"), aisle_on,
-                                                           center_on, escape_on, tray_on),
+                                                           center_on, escape_on, tray_on,
+                                                           margin),
                                   replacements={"<robot_namespace>": ("/", namespace)}),
         root_key=namespace, param_rewrites={}, convert_types=True), allow_substs=True)
     log = ["--ros-args", "--log-level", arg("log_level")]
@@ -396,6 +409,7 @@ def generate_launch_description():
             "namespace": namespace, "use_sim_time": arg("use_sim_time"),
             "log_level": arg("log_level"), "peer_obstacles": peers_on,
             "peer_node": Flag("peer_node", arg("peer_node")), "peer_robots": arg("peer_robots"),
+            "peer_pass_margin_m": margin,
             "vision_obstacles": vision, "vision_stand_in": stand_in,
         }.items())
     use_composition = arg("use_composition")
@@ -486,6 +500,9 @@ def generate_launch_description():
         DeclareLaunchArgument("peer_robots", default_value="",
                               description="peer_obstacles:=true일 때 로봇 이름들"
                                           "(pode1,pode2,pode3). 나를 뺀 로봇의 몸을 찍는다"),
+        DeclareLaunchArgument("peer_pass_margin_m", default_value="0.0",
+                              description="선(IDLE) 로봇 둘레에 계획(global costmap)만 피해 갈 여유"
+                                          "(m, 0 ~ 0.10). 0이면 두지 않는다"),
         DeclareLaunchArgument("plan_keep", default_value="true",
                               description="true(기본)면 Nav2 goal을 다시 계획할 때"
                                           " 길이가 비슷한 다른 길로 바꾸지 않고 지금 길을 지킨다:"

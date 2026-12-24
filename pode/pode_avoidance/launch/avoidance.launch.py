@@ -15,6 +15,7 @@ ARGS = {
     "peer_obstacles": "false",
     "peer_node": "true",
     "peer_robots": "",
+    "peer_pass_margin_m": "0.0",
     "vision_obstacles": "false",
     "vision_stand_in": "false",
 }
@@ -60,7 +61,8 @@ def generate_launch_description():
         output="screen", arguments=log, condition=IfCondition(peer_node),
         parameters=[{"robot_id": ParameterValue(namespace, value_type=str),
                      "robots": ParameterValue(PeerRobots(peer_node, arg("peer_robots")),
-                                              value_type=str)}])
+                                              value_type=str),
+                     "pass_margin_m": ParameterValue(arg("peer_pass_margin_m"), value_type=float)}])
     vision_stand_in = Node(
         package="pode_avoidance", executable="vision_stand_in", name="vision_stand_in",
         output="screen", arguments=log,

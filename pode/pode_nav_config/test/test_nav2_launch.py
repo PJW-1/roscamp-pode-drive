@@ -453,6 +453,30 @@ def test_the_lane_of_a_standing_robot_is_a_source_of_the_global_costmap_only():
     assert lane["topic"] == "/pode1/peer_lane" and lane["marking"] and not lane["clearing"]
 
 
+def _peer_margin(found) -> str:
+    [peer] = [n for n, _ in found if n.node_name == "/pode1/peer_obstacles"]
+    return "".join(Path(path).read_text(encoding="utf-8")
+                   for path, is_file in peer._Node__expanded_parameter_arguments if is_file)
+
+
+def test_the_pass_margin_reaches_the_node_and_the_global_costmap():
+    given = {"peer_obstacles": "true", "peer_robots": "pode1,pode2,pode3"}
+    _, found = _expand("false", **given)
+    assert "pass_margin_m: 0.0\n" in _peer_margin(found)
+    _, found = _expand("false", **given, peer_pass_margin_m="0.04")
+    assert "pass_margin_m: 0.04\n" in _peer_margin(found)
+    costmaps = _costmaps(found)
+    assert costmaps["local"]["peer_layer"]["observation_sources"] == "peers sweep"
+    assert costmaps["global"]["peer_layer"]["observation_sources"] == "peers sweep lane"
+    assert costmaps["global"]["peer_layer"]["lane"]["topic"] == "/pode1/peer_lane"
+
+
+@pytest.mark.parametrize("bad", ["-0.01", "4", "nan", "wide"])
+def test_a_wrong_pass_margin_stops_the_launch(bad):
+    with pytest.raises(Exception, match="peer_pass_margin_m"):
+        _expand("false", peer_obstacles="true", peer_robots="pode1,pode2", peer_pass_margin_m=bad)
+
+
 def test_the_composed_container_carries_the_peer_layer_for_the_costmap_sub_nodes():
     _, found = _expand("true", peer_obstacles="true", peer_robots="pode1,pode2")
     container = found[0][0]

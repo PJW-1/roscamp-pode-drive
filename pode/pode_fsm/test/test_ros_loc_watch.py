@@ -97,6 +97,25 @@ def test_the_watch_is_off_by_default_and_a_wrong_pose_goes_unseen(harness):
     assert not wait_until(lambda: is_state(probe, RobotState.STATE_LOCALIZING), 6.0)
 
 
+def test_it_says_which_thread_it_runs_on(harness, monkeypatch):
+    """cpu_log.py는 스레드마다 CPU를 번호로 남긴다: 이 확인만의 CPU를 재려면 그 번호를 알아야 한다."""
+    import threading
+
+    from pode_fsm import loc_watch_ros
+    said, seen = [], set()
+    look = loc_watch_ros.LocWatchIO._look
+
+    def spy(self):
+        seen.add(threading.get_native_id())
+        look(self)
+    monkeypatch.setattr(loc_watch_ros.LocWatchIO, "_look", spy)
+    monkeypatch.setattr(loc_watch_ros.LocWatchIO, "_say", lambda self, text: said.append(text))
+    start(harness)
+    assert wait_until(lambda: len(seen) > 0, 5.0) and not wait_until(lambda: False, 2.5)
+    [tid] = seen
+    assert [t for t in said if "thread" in t] == [f"pose watch thread {tid}"]
+
+
 def test_without_scans_the_robot_is_not_stopped(harness):
     """라이다가 끊기면 모르는 것이지 잃은 것이 아니다."""
     fake, world, probe = start(harness)

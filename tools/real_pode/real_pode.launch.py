@@ -48,7 +48,7 @@ NAV2_ARGS = ("namespace", "use_sim_time", "map", "map_fine", "keepout_mask", "pa
              "peer_obstacles", "peer_robots", "log_level", "use_composition", "plan_keep",
              "follow_wall", "mppi_timed", "bt_after_plan_keep", "goal_controller",
              "aisle_first", "pose_relay", "nav_lean", "plan_keep_timed",
-             "rpp_center", "keepout_escape", "tray_filter")
+             "rpp_center", "keepout_escape", "tray_filter", "peer_pass_margin_m")
 # pode_fsm.launch.py에 넘기는 인자
 FSM_ARGS = ("namespace", "use_sim_time", "heartbeat_timeout_s", "through_controller_id",
             "horizon_cap_mps", "battery_topic", "battery_type", "loc_trust")
@@ -73,7 +73,8 @@ def _fsm(context):
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
     for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "early_yield", "vision_link", "person_dodge",
-                 "person_dodge_movers", "estop_required", "amcl_refresh", "fsm_watch"):
+                 "person_dodge_movers", "person_dodge_turn_room", "loc_watch", "estop_required", "amcl_refresh",
+                 "fsm_watch"):
         given[name] = context.launch_configurations.get(name, "false")
     given["fsm_hang_dir"] = context.launch_configurations.get("fsm_hang_dir", "")
     wall = value("follow_wall").strip().lower() == "true"
@@ -218,6 +219,8 @@ def generate_launch_description():
                               description="두 대 이상이면 true와 peer_robots"),
         DeclareLaunchArgument("peer_robots", default_value="",
                               description="예: pode1,pode2"),
+        DeclareLaunchArgument("peer_pass_margin_m", default_value="0.0",
+                              description="선 로봇 둘레에 계획만 피해 갈 여유(m, 0 ~ 0.10)"),
         DeclareLaunchArgument("horizon_cap_mps", default_value="",
                               description="비면 params_file의 FollowPath 속도"),
         DeclareLaunchArgument("heartbeat_timeout_s", default_value="1.5",
@@ -288,6 +291,12 @@ def generate_launch_description():
         DeclareLaunchArgument("person_dodge_movers", default_value="false",
                               description="true면 pode_fsm이 카메라가 못 봤어도 라이다에서 움직이는 물체를"
                                           " 사람처럼 피한다(person_dodge와 함께만)"),
+        DeclareLaunchArgument("person_dodge_turn_room", default_value="false",
+                              description="true면 pode_fsm이 사람을 피한 자리에 제자리로 돌 간격을 남긴다"
+                                          "(person_dodge와 함께만)"),
+        DeclareLaunchArgument("loc_watch", default_value="false",
+                              description="true면 pode_fsm이 달리는 중에도 라이다가 지도와 맞는지 1 s마다"
+                                          " 보고, 위치를 잃으면 선다"),
         DeclareLaunchArgument("amcl_refresh", default_value="false",
                               description="true면 pode_fsm이 서 있는 동안 AMCL에 움직임 없는"
                                           " 갱신을 2 s마다 부른다(선 로봇의 낡은 위치 오차를 줄인다)"),
