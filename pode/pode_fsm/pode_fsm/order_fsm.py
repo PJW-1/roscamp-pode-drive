@@ -115,10 +115,17 @@ class OrderFsm(PodeFsm):
         closed = self._close(NAV_ABORTED) if on and not self._fault else []
         return closed + self._own(super().fault(on, now), now, self._pose)
 
+    # ---- 위치 잃음: 열린 주문도 끝낸다 ----
+    def set_pose_lost(self, lost: bool, now: float) -> list:
+        was = self._pose_lost
+        cmds = super().set_pose_lost(lost, now)
+        closed = self._close(NAV_ABORTED) if self._pose_lost and not was else []
+        return closed + self._own(cmds, now, self._pose)
+
     # ---- 강제 이동 실패: 새 이동이 출발할 수 있을 때만 세고, 움직이지 않고 끝낸다 ----
     def _forced_to_fail(self, pose, moves: bool) -> bool:
         return (moves and pose is not None and self._nav_ready is not False
-                and not self._start_hold and self._take_nav_fail())
+                and not self._untrusted() and self._take_nav_fail())
 
     def _fail_new_move(self, goal_id: Hashable, now: float, pose) -> list:
         return (self._close(CANCELED) + self._own(self._end_active(CANCELED, stop=True), now, pose)

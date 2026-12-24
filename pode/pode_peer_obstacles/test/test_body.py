@@ -10,12 +10,14 @@ from pode_peer_obstacles.body import (
     FOOTPRINT,
     LANE_KEEP_M,
     MARGIN_M,
+    PASS_KEEP_M,
     RADIUS_M,
     body_points,
     footprint_points,
     lane_points,
     lane_span,
     others,
+    pass_points,
 )
 
 
@@ -177,3 +179,50 @@ def test_the_lane_points_fill_a_strip_as_wide_as_the_body():
             q = (1.024 + 0.01 * i, 0.2035 + 0.01 * j)
             assert min(math.dist(q, p) for p in points) <= 0.01 * math.sqrt(0.5) + 1e-9
     assert lane_points(POSE, (1.40, 0.11), 0.30, half_m=0.058, step_m=0.02) == []
+
+
+# ---- 선 몸 둘레의 여유(pass_points) ----
+def _to_body(q):
+    """점에서 발자국(원점, 방향 0)까지의 거리. 안이면 0."""
+    if _inside(q, FOOTPRINT):
+        return 0.0
+    best = math.inf
+    for (x0, y0), (x1, y1) in zip(FOOTPRINT, [*FOOTPRINT[1:], FOOTPRINT[0]], strict=True):
+        ex, ey = x1 - x0, y1 - y0
+        t = min(1.0, max(0.0, ((q[0] - x0) * ex + (q[1] - y0) * ey) / (ex * ex + ey * ey)))
+        best = min(best, math.dist(q, (x0 + t * ex, y0 + t * ey)))
+    return best
+
+
+@pytest.mark.parametrize("margin", [0.02, 0.04, 0.06])
+def test_the_pass_ring_runs_the_margin_away_from_the_body_without_a_gap(margin):
+    ring = pass_points((0.0, 0.0, 0.0), (5.0, 0.0), margin, step_m=0.02)
+    # 발자국의 얕은 오목한 데(7도 아래)에서만 1 mm 안쪽으로 가까워질 수 있다
+    assert all(margin - 0.001 <= _to_body(q) <= margin + 1e-9 for q in ring)
+    # 둘레 어디에서도 1 cm 칸이 비지 않는다: 방향마다 점이 있고 이웃한 점은 1 cm 안이다
+    around = sorted(ring, key=lambda q: math.atan2(q[1], q[0] + 0.018))
+    gaps = [math.dist(a, b) for a, b in zip(around, [*around[1:], around[0]], strict=True)]
+    assert max(gaps) <= 0.0101
+
+
+def test_the_pass_ring_leaves_out_what_is_near_the_robot_that_plans():
+    """이미 여유 안에 들어와 선 로봇: 자기 둘레의 점은 빠져 거기서 나가는 길이 막히지 않고, 먼 쪽 여유는 남는다."""
+    viewer = (-0.01, 0.10)  # 몸 옆면에서 4.4 cm
+    ring = pass_points((0.0, 0.0, 0.0), viewer, 0.04, step_m=0.02)
+    assert min(math.dist(q, viewer) for q in ring) >= PASS_KEEP_M
+    assert any(q[1] < -0.09 for q in ring) and any(q[0] > 0.07 for q in ring)
+    # 밖으로 곧게 나가는 길에 계획용 반폭 6.6 cm(발자국 5.6 + padding 1) 안의 점이 없다
+    assert all(math.dist(q, (viewer[0], viewer[1] + 0.005 * k)) > 0.066 for k in range(40) for q in ring)
+
+
+def test_the_pass_ring_turns_and_moves_with_the_pose():
+    base = pass_points((0.0, 0.0, 0.0), (5.0, 0.0), 0.04, step_m=0.02)
+    here = pass_points((1.0, 0.5, 2.0), (6.0, 0.5), 0.04, step_m=0.02)
+    c, s = math.cos(2.0), math.sin(2.0)
+    assert all(math.dist(a, (1.0 + c * x - s * y, 0.5 + s * x + c * y)) < 1e-9
+               for a, (x, y) in zip(here, base, strict=True))
+
+
+def test_no_pass_ring_without_a_margin_or_a_known_own_pose():
+    assert pass_points((0.0, 0.0, 0.0), (5.0, 0.0), 0.0, step_m=0.02) == []
+    assert pass_points((0.0, 0.0, 0.0), None, 0.04, step_m=0.02) == []

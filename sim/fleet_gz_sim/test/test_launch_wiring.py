@@ -948,3 +948,15 @@ def test_the_real_profile_switches_are_off_by_default(made):
     fsm = _fsm_args(run(made, layout="d2", cleaners="pode3"))
     for robot in ROBOTS:
         assert not {"hold_last_pose", "early_yield", "amcl_refresh", "plan_fail_retry"} & set(fsm[robot])
+
+
+def test_the_pose_watch_and_the_pass_margin_reach_the_nodes_and_are_off_by_default(made):
+    actions = run(made, layout="d2", cleaners="pode3")
+    [stand_in] = nodes(actions, "sim_stand_in")
+    assert params(stand_in)["peer_pass_margin_m"] == 0.0
+    assert all("loc_watch" not in args for args in _fsm_args(actions).values())
+    actions = run(made, layout="d2", cleaners="pode3", fsm_loc_watch="true", peer_pass_margin_m="0.04")
+    [stand_in] = nodes(actions, "sim_stand_in")
+    assert params(stand_in)["peer_pass_margin_m"] == 0.04
+    assert params(stand_in)["peer_lane_robots"] == "pode3"
+    assert all(args["loc_watch"] == "true" for args in _fsm_args(actions).values())

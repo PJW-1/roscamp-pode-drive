@@ -26,6 +26,18 @@ def test_a_start_pose_suspect_note_raises_an_operator_alert():
                  f"{SUSPECT}; no goals until it is placed right", "pode1")]
 
 
+def test_a_lost_pose_while_driving_raises_an_operator_alert_and_the_return_a_warning():
+    """달리는 중 위치 잃음(pode_fsm loc_watch): 로봇이 서서 LOCALIZING과 이 글을 알린다."""
+    core = _core()
+    lost = "POSE_SUSPECT through=0.34 fit=0.20 at (0.64, 0.10, 120 deg)"
+    core.on_robot_note("pode1", lost)
+    assert _events(core.tick(), "POSE_SUSPECT") == [
+        EventOut("ERROR", "POSE_SUSPECT", f"{lost}; stopped, no goals until its scan fits the map again", "pode1")]
+    found = "POSE_RECOVERED through=0.03 fit=0.90 at (0.62, 0.12, 95 deg)"
+    core.on_robot_note("pode1", found)
+    assert _events(core.tick(), "POSE_RECOVERED") == [EventOut("WARN", "POSE_RECOVERED", found, "pode1")]
+
+
 def test_a_recovered_note_is_a_warning():
     core = _core()
     core.on_robot_note("pode1", "START_POSE_RECOVERED score=0.95 at (0.38, 0.10, 90 deg)")

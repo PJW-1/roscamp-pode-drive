@@ -212,8 +212,8 @@ def movers(text, robot, person_at, robots_at, sim=float):
 
 
 # ---- 뜬 값 ----
-def live_problems(text, dodge, movers=None, carriers=("pode1", "pode2"), cleaner="pode3"):
-    """로봇마다 켠 값이 실제로 떴는지(live_params.txt). 틀린 것 목록(비면 맞음). movers: None이면 보지 않는다."""
+def live_problems(text, dodge, movers=None, loc_watch=None, margin=None, carriers=("pode1", "pode2"), cleaner="pode3"):
+    """로봇마다 켠 값이 실제로 떴는지(live_params.txt). 틀린 것 목록(비면 맞음). None인 스위치는 보지 않는다(그 스위치가 생기기 전의 판)."""
     got = {}
     for line in text.splitlines():
         parts = line.split(" ", 2)
@@ -225,8 +225,12 @@ def live_problems(text, dodge, movers=None, carriers=("pode1", "pode2"), cleaner
     bad = []
     for r in (*carriers, cleaner):
         want = {"vision_link": "True", "person_dodge": str(bool(dodge))}
-        if movers is not None:  # 이 스위치가 생기기 전의 판에는 묻지 않았다
+        if movers is not None:
             want["person_dodge_movers"] = str(bool(movers))
+        if loc_watch is not None:
+            want["loc_watch"] = str(loc_watch == "1")
+        if margin is not None:  # 선 로봇 둘레 여유는 청소 로봇이 계획할 때만
+            want["pass_margin_m"] = str(float(margin) if r == cleaner else 0.0)
         if r in carriers:
             want.update({"progress_checker.plugin": "nav2_controller::PoseProgressChecker",
                          "progress_checker.movement_time_allowance": "3.0", "GridBased.plugin": "nav2_smac_planner::SmacPlanner2D"})

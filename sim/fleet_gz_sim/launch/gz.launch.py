@@ -38,6 +38,7 @@ ARGS = {
     "fsm_follow_resend_max": ("", "pode_fsm follow_resend_max(다시 보내기 상한). 비면 pode_fsm 기본"),
     "fsm_loc_trust": ("", "pode_fsm loc_trust(시작 자리 확인 G11). 비면 pode_fsm 기본(true, 켬)"),
     "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
+    "fsm_loc_watch": ("", "pode_fsm loc_watch(달리는 중 위치 잃음 확인: 서서 LOCALIZING). 모든 로봇. 비면 pode_fsm 기본(끔)"),
     "fsm_plan_fail_retry": ("", "pode_fsm plan_fail_retry(실물 PLAN_FAIL_RETRY). 운반 로봇만. 비면 pode_fsm 기본"),
     "fsm_hold_last_pose": ("", "pode_fsm hold_last_pose(실물 POSE_HOLD). 모든 로봇. 비면 pode_fsm 기본"),
     "fsm_early_yield": ("", "pode_fsm early_yield(실물 EARLY_YIELD). 모든 로봇. 비면 pode_fsm 기본"),
@@ -137,6 +138,8 @@ ARGS = {
     "peer_lane_m": ("", "선 청소 로봇(cleaners)의 몸에서 보는 로봇 쪽으로 global costmap에만 늘여 찍는 띠 길이(m)."
                         " 계획이 옆줄로 일찍 옮겨 몸 옆을 통로와 나란히 지난다. 0이면 없음."
                         " 비면 cleaners가 있을 때 0.30, 없으면 0"),
+    "peer_pass_margin_m": ("0.0", "청소 로봇(cleaners)이 계획할 때만 선 로봇 둘레에 더 두는 여유(m, global costmap에만)."
+                                  " 두 로봇의 위치 오차로 닿지 않게 한다. 0이면 없음"),
     "wheel_shape": ("", "바퀴 충돌 모양: real은 실물 폭(바퀴 바깥면 y ±0.056 m, 바닥은 원판만 닿는다),"
                         " sphere는 제조사 모델(반지름 0.028 m 구라 몸 옆으로 2 cm 넓다), disc는 구동 바퀴"
                         " 간격 자리의 얇은 원판(몸 안쪽). 비면 real"),
@@ -484,7 +487,7 @@ def _start(context):
     battery = has_low_battery(data, scenario_seed)
     fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover",
                  "hold_last_pose", "early_yield", "amcl_refresh", "vision_link", "person_dodge",
-                 "person_dodge_movers")
+                 "person_dodge_movers", "loc_watch")
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
                  if value(f"fsm_{name}").strip()}
     estop_stub = flag(value("estop_stub"), "estop_stub")
@@ -543,6 +546,7 @@ def _start(context):
                                      "peer_standing_shape": passing("peer_standing_shape"),
                                      "peer_lane_robots": ",".join(value("cleaners").split()),
                                      "peer_lane_m": float(passing("peer_lane_m")),
+                                     "peer_pass_margin_m": float(value("peer_pass_margin_m")),
                                      "plan_keep_nodes": keep,
                                      "plan_keep_skip": ",".join(r for r in robots if r in unkept),
                                      "plan_keep_timed": timed,

@@ -19,6 +19,8 @@ from fleet_core.common.commands import (
     REJECT_ORDER_STATE,
     REJECT_UNKNOWN_TARGET,
     RESULT_ESTOP,
+    POSE_RECOVERED,
+    POSE_SUSPECT,
     START_POSE_RECOVERED,
     START_POSE_SUSPECT,
     SWAP,
@@ -193,7 +195,7 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
             self._pump()
 
     # ---- 로봇이 알린 명령 유실(H1 · H2)과 시작 자리 의심(G11): 사건만 남기고 주행은 그대로 ----
-    # 시작 자리 의심 로봇은 LOCALIZING을 보고하므로 교통 층이 goal을 주지 않는다
+    # 시작 자리 의심 · 달리는 중 위치를 잃은 로봇은 LOCALIZING을 보고하므로 교통 층이 goal을 주지 않는다
     def on_robot_note(self, robot, detail) -> None:
         self._input("on_robot_note", robot, detail)
         if self._robot_refused("robot note", robot):
@@ -207,6 +209,11 @@ class FleetManager(ManagerRoute, ManagerViews, ManagerRecord):
                                       f"{detail}; no goals until it is placed right", robot))
         elif detail.startswith(START_POSE_RECOVERED):
             self._out.append(EventOut("WARN", START_POSE_RECOVERED, detail, robot))
+        elif detail.startswith(POSE_SUSPECT):
+            self._out.append(EventOut("ERROR", POSE_SUSPECT, f"{detail}; stopped, no goals until its scan fits"
+                                      " the map again", robot))
+        elif detail.startswith(POSE_RECOVERED):
+            self._out.append(EventOut("WARN", POSE_RECOVERED, detail, robot))
 
     def on_move_feedback(self, robot, goal_id, last_done_seq, waiting_at_base_end,
                          horizon_warning="", distance_remaining=None) -> None:

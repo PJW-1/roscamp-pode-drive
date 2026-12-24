@@ -133,6 +133,15 @@ def test_live_params_must_show_what_the_run_asked_for():
     assert ps.live_problems(live(), True, True) == [] and len(ps.live_problems(live(movers="False"), True, True)) == 3
 
 
+def test_the_new_switches_are_checked_only_when_the_run_wrote_them():
+    new = "\n".join(f"{r} pode_fsm:loc_watch Boolean value is: True\n{r} peer_obstacles:pass_margin_m Double value is: "
+                    f"{0.04 if r == 'pode3' else 0.0}" for r in jd.ROBOTS)
+    assert ps.live_problems(live(), True, True) == []  # 스위치가 생기기 전의 판
+    assert ps.live_problems(f"{live()}\n{new}", True, True, loc_watch="1", margin="0.04") == []
+    assert len(ps.live_problems(f"{live()}\n{new}", True, True, loc_watch="0", margin="0")) == 4
+    assert len(ps.live_problems(live(), True, True, loc_watch="1", margin="0.04")) == 6
+
+
 def folder_of(tmp_path, last_person):
     (tmp_path / "meta.txt").write_text("a layout 1 person_dodge 1 gui false built x\n", encoding="utf-8")
     (tmp_path / "live_params.txt").write_text(live(), encoding="utf-8")

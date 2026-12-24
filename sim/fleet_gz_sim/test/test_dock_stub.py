@@ -586,6 +586,21 @@ def test_the_stand_in_hosts_a_peer_node_for_every_robot_when_asked(ros):
             each.destroy_node()
 
 
+def test_only_the_cleaner_plans_with_the_pass_margin(ros):
+    """선 로봇 둘레의 여유는 청소 로봇(peer_lane_robots)이 볼 때만 두고, 기본은 없다."""
+    pytest.importorskip("pode_peer_obstacles")
+    from fleet_gz_sim.stand_in_node import peer_nodes
+    for margin, want in ((None, 0.0), (0.04, 0.04)):
+        node = stand_in(ros, use_sim_time=True, peer_obstacles=True, peer_lane_robots="pode3",
+                        **({} if margin is None else {"peer_pass_margin_m": margin}))
+        peers = peer_nodes(node)
+        try:
+            assert {p.robot_id: p.pass_margin_m for p in peers} == {"pode1": 0.0, "pode2": 0.0, "pode3": want}
+        finally:
+            for each in (node, *peers):
+                each.destroy_node()
+
+
 def test_the_stand_in_hosts_no_plan_keep_nodes_unless_asked(ros):
     from fleet_gz_sim.stand_in_node import plan_keep_nodes
     node = stand_in(ros, use_sim_time=True)

@@ -7,6 +7,8 @@ from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Time
 from fleet_core.common.cancel_skip import NAV_CMD_LOST
 from fleet_core.common.commands import (
+    POSE_RECOVERED,
+    POSE_SUSPECT,
     START_POSE_RECOVERED,
     START_POSE_SUSPECT,
     OpenTripIn,
@@ -197,8 +199,8 @@ def robot_error_detail(msg) -> str:
 def robot_lost_note(msg) -> str:
     detail = msg.detail
     # 명령 유실(H1 · H2)과 시작 자리 확인(G11) 글만 넘긴다
-    return detail if detail.startswith((NAV_CMD_LOST, START_POSE_SUSPECT,
-                                        START_POSE_RECOVERED)) else ""
+    return detail if detail.startswith((NAV_CMD_LOST, START_POSE_SUSPECT, START_POSE_RECOVERED,
+                                        POSE_SUSPECT, POSE_RECOVERED)) else ""
 
 
 # ---- CheckClear 요청과 답, 액션 결과와 feedback 변환 ----

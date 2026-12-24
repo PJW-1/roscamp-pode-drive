@@ -190,11 +190,12 @@ def test_the_end_of_the_way_is_left_to_nav2(mode):
 
 # ---- 목표가 끝나거나 바뀜 ----
 @pytest.mark.parametrize("mode", LEGS)
-@pytest.mark.parametrize("end", ["cancel", "estop", "fault", "lost pose", "heartbeat"])
+@pytest.mark.parametrize("end", ["cancel", "estop", "fault", "lost pose", "wrong pose", "heartbeat"])
 def test_the_wheels_are_stopped_when_the_goal_ends(mode, end):
     f = driving(mode, "back", fsm={"heartbeat_timeout_s": 2.0} if end == "heartbeat" else None)
     run(f, 0.55, 0.8)
     out = {"cancel": lambda: f.cancel("g", 0.9), "estop": lambda: f.estop(True, 0.9), "fault": lambda: f.fault(True, 0.9),
+           "wrong pose": lambda: f.set_pose_lost(True, 0.9),
            "lost pose": lambda: f.tick(0.9, None, DRIVING, clear), "heartbeat": lambda: f.tick(3.0, POSE, DRIVING, clear)}[end]()
     assert Drive(0.0, 0.0) in out and len(kinds(out, Finish)) == 1
     assert not kinds(run(f, 3.1, 3.3), Drive) and f.local_yield_step() == ""

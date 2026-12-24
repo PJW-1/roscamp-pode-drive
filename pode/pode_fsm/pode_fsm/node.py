@@ -49,6 +49,7 @@ from pode_fsm.geometry import pose_here, quaternion_yaw
 from pode_fsm.local_yield import peers_from
 from pode_fsm.loc_trust import START_RECOVERED, Log
 from pode_fsm.loc_trust_ros import StartWatch, declare_loc_trust
+from pode_fsm.loc_watch_ros import LocWatchIO, declare_loc_watch
 from pode_fsm.no_motion import (
     BACKUP,
     DOCK,
@@ -170,13 +171,14 @@ class PodeFsmNode(Node):
         person_params = declare_person_params(self)
         dodge_params = declare_dodge(self, person_params.enabled)
         start_cfg = declare_loc_trust(self)
+        watch_cfg = declare_loc_watch(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보 · 닿기 전 양보)는 끈다
             fsm_params = dataclasses.replace(fsm_params, local_yield=False,
                                              plan_fail_retry=False, early_yield=False)
             person_params = dataclasses.replace(person_params, enabled=False)
             dodge_params = dataclasses.replace(dodge_params, enabled=False)
-            start_cfg = None  # 라이다 · AMCL이 없어 시작 자리 확인도 끈다
+            start_cfg = watch_cfg = None  # 라이다 · AMCL이 없어 자리 확인도 끈다
         # ---- 파라미터 읽기와 상태 기계, 주문 지도, 마커 만들기 ----
         get = self.get_parameter
         self.robot_id = get("robot_id").value
@@ -235,6 +237,7 @@ class PodeFsmNode(Node):
         self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
         self._detail = ("", -math.inf)
         self._start_note = ""  # 시작 자리 의심 중 detail에 계속 싣는 글
+        self._lost_note = ""  # 달리는 중 위치 잃음(loc_watch) 동안 싣는 글
         self._peer_xy: list[tuple[float, float]] = []
 
         # ---- TF, 발행자, 구독자 만들기 ----
@@ -344,6 +347,13 @@ class PodeFsmNode(Node):
                                    f" after {p.still_s:.1f} s standing")
         if self._actions is not None:
             self._actions.start()
+        # 위치 잃음 확인은 셈이 있어 자기 스레드에서 돈다
+        self._loc_watch: SideNode | None = None
+        if watch_cfg is not None:
+            self._loc_watch = SideNode(self, "loc_watch")
+            LocWatchIO(self, self._loc_watch.node, self._tf, (self._map_frame, self._base_frame), watch_cfg,
+                       lambda: self._nav_ready and not self._refresh_gate, self._on_loc_watch)
+            self._loc_watch.start()
         mode =" (NO MOTION: goals succeed after a wait, nothing drives)" if no_motion else ""
         self.get_logger().info(f"pode_fsm for {self.robot_id} ready{mode},"
                                f" estop_required={str(estop_required).lower()}")
@@ -497,6 +507,8 @@ class PodeFsmNode(Node):
 
     def destroy_node(self):
         self.stop()
+        if self._loc_watch is not None:
+            self._loc_watch.destroy()
         self._inputs.destroy()
         self._servers.destroy()
         # 보조 실행기를 먼저 멈춘 뒤 클라이언트를 없앤다
@@ -937,6 +949,23 @@ class PodeFsmNode(Node):
         if not hold:
             self._start_timer.cancel()
 
+    # ---- 달리는 중 위치 잃음(loc_watch, 보조 스레드에서 부른다): LOCALIZING을 먼저 알리고 하던 목표를 끝낸다 ----
+    def _on_loc_watch(self, lost: bool, note: str) -> None:
+        if note:
+            self.get_logger().warn(note)
+        with self._lock:
+            if not self._alive:
+                return
+            was = self._fsm.located()
+            cmds = self._fsm.set_pose_lost(lost, time.monotonic())
+            if lost and note:
+                self._lost_note = note
+            elif note:
+                self._detail = (note, time.monotonic() + DETAIL_S)
+            if was and not self._fsm.located():
+                self._publish_state()
+            self._run(cmds)
+
     # ---- 서 있는 동안 AMCL 다시 맞추기(amcl_refresh): odom을 받는 입력 스레드에서, 주 실행기를 깨우지 않는다 ----
     def _refresh_amcl(self, now: float, speed) -> None:
         with self._refresh_lock:
@@ -990,6 +1019,8 @@ class PodeFsmNode(Node):
             text, until = self._detail
             if time.monotonic() < until:
                 msg.detail = text
+            if self._fsm.pose_lost:  # 도킹 중이라 아직 서지 않았으면 싣지 않는다
+                msg.detail = self._lost_note
             if self._start_note:
                 msg.detail = self._start_note
             if state == RobotState.STATE_ERROR:

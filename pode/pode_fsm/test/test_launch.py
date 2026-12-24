@@ -105,3 +105,9 @@ def test_person_dodge_is_off_by_default_and_reaches_the_node():
 def test_vision_link_is_off_by_default_and_reaches_the_node():
     assert defaults()["vision_link"] == "false"
     assert '"vision_link": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
+
+
+def test_the_pose_watch_is_off_by_default_and_reaches_the_node():
+    assert defaults()["loc_watch"] == "false"
+    assert '"loc_watch": ParameterValue(LaunchConfiguration("loc_watch"), value_type=bool)' \
+        in LAUNCH.read_text(encoding="utf-8")

@@ -39,7 +39,7 @@ class RetreatMoves:
             return [Finish(goal_id, False, FAILED)]
         was_driving = self._driving(now)
         cmds = self._end_active(CANCELED, stop=True)
-        if self._nav_ready is False or self._start_hold:
+        if self._nav_ready is False or self._untrusted():
             return cmds + [Finish(goal_id, False, NAV_UNAVAILABLE)]
         route = None
         if path:

@@ -1,4 +1,4 @@
-"""다른 Pode의 몸 자리에 찍을 점을 계산한다(ROS 없음): 몸을 덮는 원, 몸 발자국, 선 몸에서 늘인 띠."""
+"""다른 Pode의 몸 자리에 찍을 점을 계산한다(ROS 없음): 몸을 덮는 원, 몸 발자국, 선 몸에서 늘인 띠, 선 몸 둘레의 여유."""
 import math
 
 # 몸을 덮는 원 반지름 (m): 몸 가운데에서 가장 먼 꼭짓점 + 2 mm
@@ -18,6 +18,8 @@ SHAPES = (DISC_SHAPE, FOOTPRINT_SHAPE)
 LANE_KEEP_M = 0.20
 # 보는 로봇이 선 로봇의 몸 방향 축에서 옆으로 이보다 멀면 띠를 내지 않는다 (m)
 LANE_SIDE_M = 0.30
+# 여유 둘레에서 보는 로봇 가운데와 이만큼 안의 점은 뺀다 (m): 이미 여유 안에 있어도 길을 낼 수 있게 한다
+PASS_KEEP_M = 0.10
 
 
 def others(names: str, me: str) -> list[str]:
@@ -121,3 +123,29 @@ def lane_points(pose, viewer, length_m: float, half_m: float, step_m: float,
             py = -half_m + 2.0 * half_m * j / m
             points.append((x + c * px - s * py, y + s * px + c * py))
     return points
+
+
+def pass_points(pose, viewer, margin_m: float, step_m: float, keep_m: float = PASS_KEEP_M,
+                footprint=FOOTPRINT) -> list[tuple[float, float]]:
+    """선 로봇 pose의 발자국에서 margin_m 떨어진 둘레의 점들(map 좌표). 보는 로봇 viewer 둘레 keep_m은 뺀다.
+
+    두 로봇의 위치 추정이 서로 반대로 틀어져도 몸이 닿지 않게, 계획이 이 둘레 밖으로 돌아가게 한다.
+    """
+    if margin_m <= 0.0 or viewer is None:
+        return []
+    fine = step_m / 2.0
+    edges = list(zip(footprint, [*footprint[1:], footprint[0]], strict=True))
+    normals = [math.atan2(x0 - x1, y1 - y0) for (x0, y0), (x1, y1) in edges]
+    local = []
+    for k, ((x0, y0), (x1, y1)) in enumerate(edges):
+        ox, oy = margin_m * math.cos(normals[k]), margin_m * math.sin(normals[k])
+        n = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / fine))
+        local += [(x0 + ox + (x1 - x0) * i / n, y0 + oy + (y1 - y0) * i / n) for i in range(n + 1)]
+        turn = math.remainder(normals[(k + 1) % len(edges)] - normals[k], math.tau)
+        m = math.ceil(margin_m * turn / fine)  # 볼록한 꼭짓점은 호로 잇는다
+        local += [(x1 + margin_m * math.cos(normals[k] + turn * i / m),
+                   y1 + margin_m * math.sin(normals[k] + turn * i / m)) for i in range(1, m)]
+    x, y, yaw = pose
+    c, s = math.cos(yaw), math.sin(yaw)
+    points = [(x + c * px - s * py, y + s * px + c * py) for px, py in local]
+    return [q for q in points if math.dist(q, viewer[:2]) >= keep_m]

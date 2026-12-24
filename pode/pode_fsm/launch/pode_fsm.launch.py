@@ -69,6 +69,9 @@ def generate_launch_description():
                               description="시작 자리 후보 '이름:x,y,도;...'(v7 P-1~P-3)"),
         DeclareLaunchArgument("loc_trust_threshold", default_value=str(TrustParams().threshold),
                               description="이 점수 이상이면 시작 자세를 믿는다(0~1)"),
+        DeclareLaunchArgument("loc_watch", default_value="false",
+                              description="true면 달리는 중에도 1 s마다 라이다를 지도와 맞대어, 자세가 틀린 것이"
+                                          " 3 s 이어지면 서서 LOCALIZING과 POSE_SUSPECT를 알린다"),
         DeclareLaunchArgument("pose_relay_topic", default_value="",
                               description="주면 /tf와 odom 대신 이 토픽(pode_pose_relay가 내는"
                                           " pose_relay)에서 자세와 속도를 받는다. 비면 끔"),
@@ -140,6 +143,7 @@ def generate_launch_description():
                 "loc_trust_recover": ParameterValue(LaunchConfiguration("loc_trust_recover"), value_type=bool),
                 "loc_trust_slots": ParameterValue(LaunchConfiguration("loc_trust_slots"), value_type=str),
                 "loc_trust_threshold": ParameterValue(LaunchConfiguration("loc_trust_threshold"), value_type=float),
+                "loc_watch": ParameterValue(LaunchConfiguration("loc_watch"), value_type=bool),
                 "pose_relay_topic": ParameterValue(
                     LaunchConfiguration("pose_relay_topic"), value_type=str),
                 "lean_timers": ParameterValue(LaunchConfiguration("lean_timers"), value_type=bool),

@@ -181,9 +181,11 @@ def test_robot_lost_note_passes_only_the_command_loss_code():
 
 
 def test_robot_note_also_passes_the_start_pose_codes():
-    """시작 자리 확인(G11)의 의심 · 복구 글도 코어에 넘긴다."""
+    """시작 자리 확인(G11)과 달리는 중 위치 잃음(loc_watch)의 의심 · 복구 글도 코어에 넘긴다."""
     for detail in ("START_POSE_SUSPECT score=0.31<0.60 at (0.12, 0.10, 90 deg)",
-                   "START_POSE_RECOVERED score=0.95 at (0.38, 0.10, 90 deg)"):
+                   "START_POSE_RECOVERED score=0.95 at (0.38, 0.10, 90 deg)",
+                   "POSE_SUSPECT through=0.34 fit=0.20 at (0.64, 0.10, 120 deg)",
+                   "POSE_RECOVERED through=0.03 fit=0.90 at (0.62, 0.12, 95 deg)"):
         assert adapters.robot_lost_note(RobotState(detail=detail)) == detail
 
 

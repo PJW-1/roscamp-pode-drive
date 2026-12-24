@@ -1,7 +1,8 @@
 """다른 Pode의 몸을 이 로봇의 costmap peer 층에 점구름으로 내는 노드(임시, 주행 시험용).
 
 - 입력: 다른 로봇마다 /<로봇>/state(map 좌표 자세). 위치를 모르는 보고는 쓰지 않고, 조용해진 로봇의 자리는 그대로 둔다.
-- 출력: peer_obstacles(PointCloud2, map 틀), peer_sweep(모든 빔 inf인 LaserScan, base_footprint 틀).
+- 출력: peer_obstacles(PointCloud2, map 틀), peer_sweep(모든 빔 inf인 LaserScan, base_footprint 틀),
+  peer_lane(PointCloud2, map 틀, 계획용 global costmap에만): 선 로봇에서 늘인 띠와 선 로봇 둘레의 여유.
 """
 import math
 
@@ -28,6 +29,7 @@ from .body import (
     footprint_points,
     lane_points,
     others,
+    pass_points,
 )
 
 STATE_QOS = QoSProfile(depth=5, reliability=ReliabilityPolicy.BEST_EFFORT)  # 계약의 STATE
@@ -50,6 +52,10 @@ class PeerObstacles(Node):
         # 선 채로 띠(peer_lane)를 늘이는 로봇 이름들과 띠 길이 (m). 0이면 내지 않는다
         self.lane_robots = others(declare("lane_robots", "").value, self.robot_id)
         self.lane_m = float(declare("lane_m", 0.0).value)
+        # 선 로봇 둘레에 계획만 피해 갈 여유 (m). 0이면 내지 않는다
+        self.pass_margin_m = float(declare("pass_margin_m", 0.0).value)
+        if not 0.0 <= self.pass_margin_m < math.inf:
+            raise ValueError(f"pass_margin_m must be 0 or more, got {self.pass_margin_m}")
         self.centre_m = float(declare("centre_m", CENTRE_M).value)
         self.step_m = float(declare("step_m", 0.02).value)
         self.map_frame = declare("map_frame", "map").value
@@ -60,7 +66,7 @@ class PeerObstacles(Node):
         self.poses = {}  # 로봇 이름 -> 마지막으로 보고한 (x, y, yaw)
         self.standing = set()  # 선 채로 보고한 로봇 이름
         self.me = None  # 이 로봇이 마지막으로 보고한 (x, y, yaw)
-        if self.lane_robots and self.lane_m > 0.0:
+        if (self.lane_robots and self.lane_m > 0.0) or self.pass_margin_m > 0.0:
             self.create_subscription(RobotState, f"/{self.robot_id}/state", self.on_me, STATE_QOS)
         for name in peers:
             self.create_subscription(RobotState, f"/{name}/state",
@@ -79,7 +85,7 @@ class PeerObstacles(Node):
         self.create_timer(1.0 / float(declare("rate_hz", 5.0).value), self.publish)
         self.get_logger().info(f"{self.robot_id}: bodies of {peers}, radius {self.radius_m} m, "
                                f"standing as {self.standing_shape}, lane {self.lane_m} m "
-                               f"of {sorted(self.lane_robots)}")
+                               f"of {sorted(self.lane_robots)}, pass margin {self.pass_margin_m} m")
 
     def on_state(self, name: str, msg: RobotState):
         pose = (msg.pose.x, msg.pose.y, msg.pose.theta)
@@ -114,6 +120,11 @@ class PeerObstacles(Node):
         return [point for name in self.lane_robots if name in self.standing and name in self.poses
                 for point in lane_points(self.poses[name], self.me, self.lane_m, half, self.step_m)]
 
+    def margin(self) -> list:
+        """선 로봇마다 발자국에서 pass_margin_m 떨어진 둘레의 점들."""
+        return [point for name in self.standing if name in self.poses
+                for point in pass_points(self.poses[name], self.me, self.pass_margin_m, self.step_m)]
+
     def publish(self):
         now = self.get_clock().now()
         stamp = now.to_msg()
@@ -121,7 +132,7 @@ class PeerObstacles(Node):
         points.append(FAR_POINT)
         header = Header(stamp=stamp, frame_id=self.map_frame)
         self.cloud_pub.publish(point_cloud2.create_cloud_xyz32(header, points))
-        lane = [(x, y, POINT_Z_M) for x, y in self.lane()]
+        lane = [(x, y, POINT_Z_M) for x, y in self.lane() + self.margin()]
         lane.append(FAR_POINT)
         self.lane_pub.publish(point_cloud2.create_cloud_xyz32(header, lane))
         if now.nanoseconds > SWEEP_DELAY.nanoseconds:  # 시뮬레이션 시계가 막 0에서 시작했을 때
@@ -132,14 +143,18 @@ class PeerObstacles(Node):
 
 
 def make_fleet(robots: str, use_sim_time: bool = False, context=None,
-               standing_shape: str = DISC_SHAPE, lane_robots: str = "", lane_m: float = 0.0) -> list:
-    """robots의 로봇마다 그 namespace 안에 PeerObstacles 노드 하나를 만든다."""
+               standing_shape: str = DISC_SHAPE, lane_robots: str = "", lane_m: float = 0.0,
+               pass_margin_m: float = 0.0, pass_for: str = "") -> list:
+    """robots의 로봇마다 그 namespace 안에 PeerObstacles 노드 하나를 만든다. 여유는 pass_for의 로봇이 볼 때만 둔다."""
+    roomy = others(pass_for, "")
     return [PeerObstacles(namespace=f"/{name}", context=context, use_global_arguments=False,
                           parameter_overrides=[Parameter("robot_id", value=name),
                                                Parameter("robots", value=robots),
                                                Parameter("standing_shape", value=standing_shape),
                                                Parameter("lane_robots", value=lane_robots),
                                                Parameter("lane_m", value=float(lane_m)),
+                                               Parameter("pass_margin_m",
+                                                         value=float(pass_margin_m) if name in roomy else 0.0),
                                                Parameter("use_sim_time", value=use_sim_time)])
             for name in others(robots, "")]
 

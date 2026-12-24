@@ -74,6 +74,7 @@ class SimStandIn(Node):
         self.declare_parameter("peer_standing_shape", "disc")
         self.declare_parameter("peer_lane_robots", "")
         self.declare_parameter("peer_lane_m", 0.0)
+        self.declare_parameter("peer_pass_margin_m", 0.0)  # peer_lane_robots(청소 로봇)가 볼 때만 둔다
         self.declare_parameter("plan_keep_nodes", False)  # main()이 읽는다
         self.declare_parameter("plan_keep_skip", "")  # 길 유지 노드를 두지 않을 로봇(쉼표)
         self.declare_parameter("plan_keep_timed", False)  # 길 유지의 시간 조건
@@ -336,7 +337,9 @@ def peer_nodes(node) -> list:
     return make_fleet(robots, node.get_parameter("use_sim_time").value, node.context,
                       standing_shape=node.get_parameter("peer_standing_shape").value,
                       lane_robots=node.get_parameter("peer_lane_robots").value,
-                      lane_m=float(node.get_parameter("peer_lane_m").value))
+                      lane_m=float(node.get_parameter("peer_lane_m").value),
+                      pass_margin_m=float(node.get_parameter("peer_pass_margin_m").value),
+                      pass_for=node.get_parameter("peer_lane_robots").value)
 
 
 def plan_keep_nodes(node) -> list:

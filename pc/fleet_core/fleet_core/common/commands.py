@@ -28,6 +28,9 @@ REJECT_LOCK_RELEASED = "LOCK_RELEASED"
 # 로봇이 RobotState.detail로 알리는 시작 자리 확인(G11) 결과. pode_fsm loc_trust.py와 같은 글
 START_POSE_SUSPECT = "START_POSE_SUSPECT"
 START_POSE_RECOVERED = "START_POSE_RECOVERED"
+# 달리는 중 위치를 잃음 · 되찾음. pode_fsm loc_watch.py와 같은 글
+POSE_SUSPECT = "POSE_SUSPECT"
+POSE_RECOVERED = "POSE_RECOVERED"
 
 
 @dataclass(frozen=True)

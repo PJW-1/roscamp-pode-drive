@@ -96,6 +96,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         self._nav_ready: bool | None = None
         # 시작 자리 확인(G11)이 아직 믿지 못함: LOCALIZING으로 두고 goal을 받지 않는다
         self._start_hold = False
+        self._pose_lost = False  # 달리는 중 자세가 지도와 맞지 않게 됨(loc_watch): 같은 방식으로 막는다
         self._estop = False  # 비상정지 중(값 모름 포함)
         self._fault = False  # 강제 ERROR 중
         self._pose: Sequence[float] | None = None
@@ -135,6 +136,20 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
     def set_start_hold(self, hold: bool) -> None:
         self._start_hold = bool(hold)
 
+    # ---- 달리는 중 위치 잃음: 하던 일을 끝내고 선다. 도킹은 마커를 보고 하므로 끝날 때까지 미룬다(부르는 쪽이 되풀이한다) ----
+    def set_pose_lost(self, lost: bool, now: float) -> list:
+        if bool(lost) == self._pose_lost or (lost and isinstance(self._active, Dock)):
+            return []
+        self._pose_lost = bool(lost)
+        return self._end_active(NAV_ABORTED, stop=True) if self._pose_lost else []
+
+    @property
+    def pose_lost(self) -> bool:
+        return self._pose_lost
+
+    def _untrusted(self) -> bool:
+        return self._start_hold or self._pose_lost
+
     # ---- 비상정지: 하던 일을 끝내고 선다. 풀려도 끝낸 일은 되살리지 않는다 ----
     def estop(self, on: bool, now: float) -> list:
         if bool(on) == self._estop:
@@ -151,7 +166,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
 
     # ---- 상태, 현재 목표, 남은 거리 조회와 하트비트 기록 ----
     def located(self) -> bool:
-        return self._localized and self._nav_ready is not False and not self._start_hold
+        return self._localized and self._nav_ready is not False and not self._untrusted()
 
     def state(self) -> str:
         if self._estop:
@@ -214,7 +229,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         if self._fault:
             return [Finish(goal_id, False, NAV_ABORTED)]
         self._priority = int(priority)
-        if self._nav_ready is False or self._start_hold:
+        if self._nav_ready is False or self._untrusted():
             return [Finish(goal_id, False, NAV_UNAVAILABLE)]
         if pose is None or mode not in MODES:
             return self._end_active(CANCELED, stop=True) + [Finish(goal_id, False, NAV_ABORTED)]
@@ -262,7 +277,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         if self._fault:
             return [Finish(goal_id, False, NAV_ABORTED)]
         cmds = self._end_active(CANCELED, stop=True)
-        if self._start_hold:
+        if self._untrusted():
             return cmds + [Finish(goal_id, False, NAV_UNAVAILABLE)]
         self._active = Dock(goal_id, dock_id)
         return cmds

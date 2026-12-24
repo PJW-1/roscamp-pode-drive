@@ -257,7 +257,8 @@ def person_part(folder, truth):
     meta = (folder / "meta.txt").read_text(encoding="utf-8")
     dodge, movers = (re.search(rf" {name} ([01]) ", meta) for name in ("person_dodge", "movers"))
     problems = ps.live_problems(live.read_text(encoding="utf-8") if live.exists() else "", dodge and dodge[1] == "1",
-                                movers and movers[1] == "1")
+                                movers and movers[1] == "1",
+                                *(m and m[1] for m in (re.search(r" loc_watch ([01]) ", meta), re.search(r" pass_margin (\S+) ", meta))))
     # 모니터가 판을 끝낸 때까지 사람과 검출이 이어졌는지(정리하며 끈 뒤의 빈 기록은 보지 않는다)
     done = ended(folder)
     # 로봇이 처음 움직이기 전부터 있어야 한다: 늦게 시작한 기록은 그전의 접촉을 놓친다
