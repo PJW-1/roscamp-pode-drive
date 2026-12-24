@@ -808,6 +808,7 @@ class AgentWatch:
         if not success:
             self._agent_failed_try(m, ep, now, f"{other.name} ended {reason or 'failed'}")
             return
+        ep.aside = False  # 다 비켜 섰다: 뒤에 무엇이 실패해도 놓지 않는다
         if not self._agent_cannot_turn(m, now):
             self._agent_verify(m, ep, now)
             return

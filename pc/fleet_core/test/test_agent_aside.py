@@ -271,7 +271,8 @@ def test_giving_up_also_waits_until_the_other_has_passed():
     m, o = t._robots["pode1"], t._robots["pode2"]
     t._agent_handoff(m, book.eps["pode1"], world.now, C.NO_ACTION, "test")
     assert "pode1" not in book.eps and t._agent_stands_aside(o)
-    m.available = False  # 격리되면 놓는다
+    t._agent_isolate(m, "test")  # 격리되면 놓는다
+    assert not m.available
     t._agent_let_pass(world.now)
     assert not t._agent_stands_aside(o)
 
