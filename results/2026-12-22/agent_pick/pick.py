@@ -87,6 +87,12 @@ class Picker(base.Injector):
 
     def try_case(self, f):
         case = self.cases[f["kind"]]
+        if f.get("undo"):  # 되돌려 알린 참 자리를 로봇이 보고할 때까지 세워 둔다
+            r, until = f["hold"]
+            if near_pose(self.said.get(r), f["told"]) or self.now() >= until:
+                f["hold"] = f["told"] = f["undo"] = None
+                self.freeze("")
+            return False
         held = self.agent.held()
         if held:  # 맡은 동안에 넣으면 그 접촉과 막힘이 앞의 복구와 섞인다(GA1b 171 s). 멈춰 세운 로봇도 놓아준다
             if f.get("hold"):
@@ -135,12 +141,14 @@ class Picker(base.Injector):
         return False
 
     def let_go(self, f):
-        """넣지 못하고 놓아준다. 새 자리를 이미 알렸으면 참 자리로 되돌려 알린다."""
+        """넣지 못하고 놓아준다. 새 자리를 이미 알렸으면 참 자리로 되돌려 알리고, 로봇이 그 자리를 보고한 뒤에 놓아준다."""
         r = f["hold"][0]
         if f.get("told"):
-            self.initialpose(r, *self.pose(r))
+            f["told"], f["hold"], f["undo"] = self.pose(r), (r, self.now() + TELL_S), True
+            self.initialpose(r, *f["told"])
             self.log({"what": "gave_up_after_telling", "robot": r})
-        f["hold"] = f["told"] = None
+            return
+        f["hold"] = None
         self.freeze("")
 
     @staticmethod

@@ -340,9 +340,10 @@ def test_an_ai_run_with_the_old_limit_is_not_counted(tmp_path):
     assert "agent_timeout_s is 7.0, not 12.0" in j.load(d)["bad"]
 
 
-def ask_rows(d, pose, doubt):
-    (d / "faults.jsonl").write_text("".join(json.dumps({"what": "injected", "fault": f"{k}-1", "detail": {"to": [1.13, 0.695, 0.0]}}) + "\n" for k in "FZ"), encoding="utf-8")
-    (d / "agent_log.jsonl").write_text(json.dumps({"what": "decision", "robot": "pode1", "asked_at": 9.0, "sent": {"pose": pose, "pose_doubt": doubt}}) + "\n", encoding="utf-8")
+def ask_rows(d, pose, doubts):
+    (d / "truth.csv").write_text("t,robot,x,y,yaw\n9.0,pode1,1.13,0.695,0.0\n", encoding="utf-8")
+    rows = [{"what": "decision", "robot": "pode1", "asked_at": 9.0 + k / 10, "sent": {"pose": pose, "pose_doubt": x}} for k, x in enumerate(doubts)]
+    (d / "agent_log.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
 
 
 @pytest.mark.parametrize(("rule", "hand", "x", "doubt", "ok"), [(0, 1, 1.14, False, 0), (1, 1, 1.14, False, 1), (0, 0, 1.14, False, 1), (0, 1, 1.14, True, 1), (0, 1, 1.18, True, 1), (0, 1, None, False, 1)])
@@ -351,7 +352,7 @@ def test_the_check_before_the_main_runs(tmp_path, capsys, rule, hand, x, doubt, 
         run(tmp_path, name, "rule", [("F", 0), ("Z", rule)])
     for name in ("H1", "H2"):
         d = run(tmp_path, name, "hand", [("F", 1), ("Z", hand)])
-        ask_rows(d, {"x": x or 0.0, "y": 0.695, "yaw_deg": 0.0}, doubt)
+        ask_rows(d, {"x": x or 0.0, "y": 0.695, "yaw_deg": 0.0}, [False, doubt])  # 둘째 물음에서 켜져도 어긋난 것이다
         if x is None:  # 판단 기록이 없으면 위치 의심을 확인하지 못한 것이다
             (d / "agent_log.jsonl").unlink()
     assert j.ready(tmp_path) == ok

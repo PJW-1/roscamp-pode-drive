@@ -12,6 +12,7 @@ judge4.py --nine <9판의 뿌리>        지금 규칙 · 탈출 RL만 · 10 cm 
 judge4.py --check <점검 판의 뿌리>   README 8절: 본 판 전 점검(손 답이 푸나 · 규칙은 못 푸나 · 위치가 맞을 때 의심이 꺼지나 · 적용된 값). 어긋나면 exit 1
 judge4.py --redo <6판의 뿌리>        README 8절: 지금 규칙과 10 cm 후진 뒤 AI가 고름의 표와 판정
 12-24 오후부터는 스캔 거르개를 끄고 시한 12 s인 판만 유효하다: 그 앞의 판은 그때 커밋(b260eddee)의 이 파일로 읽는다"""
+import csv
 import json
 import math
 import os
@@ -338,15 +339,18 @@ def asked(folder):
 
 
 def doubts(run):
-    """막힌 뒤 첫 물음마다 (고장, 보낸 자세가 참 자리에서 어긋난 cm, 도, 위치 의심). 로봇은 넣은 자리에 그대로 서 있다(점검의 H 칸은 먼저 물러나지 않는다)."""
-    put = {r["fault"]: r["detail"]["to"] for r in map(json.loads, (run["folder"] / "faults.jsonl").read_text(encoding="utf-8").splitlines()) if r["what"] == "injected"}
+    """고장마다 모든 물음의 (고장, 보낸 자세가 그때의 참 자세에서 어긋난 cm, 도, 위치 의심). 참 자세는 truth.csv의 것이다."""
+    true = {}
+    with (run["folder"] / "truth.csv").open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            true.setdefault(r["robot"], []).append(tuple(float(r[k]) for k in ("t", "x", "y", "yaw")))
     out = []
     for f in run["pick"]["faults"]:
-        first = next((r for r in asked(run["folder"]) if r["robot"] == f.get("robot") and f["injected"] <= r["asked_at"] <= f["cleared"]), None)
-        if first:
-            told, (x, y, yaw) = first["sent"]["pose"], put[f["id"]]
-            off = math.degrees(math.remainder(math.radians(told["yaw_deg"]) - yaw, math.tau))
-            out.append((f["id"], round(100 * math.dist((told["x"], told["y"]), (x, y)), 1), round(off, 1), first["sent"]["pose_doubt"]))
+        for r in asked(run["folder"]):
+            if r["robot"] == f.get("robot") and f["injected"] <= r["asked_at"] <= f["cleared"]:
+                told, (_, x, y, yaw) = r["sent"]["pose"], min(true[r["robot"]], key=lambda p: abs(p[0] - r["asked_at"]))
+                off = math.degrees(math.remainder(math.radians(told["yaw_deg"]) - yaw, math.tau))
+                out.append((f["id"], round(100 * math.dist((told["x"], told["y"]), (x, y)), 1), round(off, 1), r["sent"]["pose_doubt"]))
     return out
 
 

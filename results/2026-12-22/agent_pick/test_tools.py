@@ -314,9 +314,9 @@ class Stage:
 
 @pytest.mark.parametrize(("reports", "changes", "end"), [
     (True, None, [("place",)]),  # 로봇이 새 자리를 보고한 뒤에 옮긴다
-    (False, None, [("tell", 1.0, 0.6), ("gave_up_after_telling",), ("freeze", "")]),  # 끝내 보고하지 않으면 참 자리로 되돌려 알리고 놓아준다
-    (True, "leg", [("tell", 1.0, 0.6), ("gave_up_after_telling",), ("freeze", "")]),  # 그사이 구간이 바뀌었다
-    (True, "free", [("place",), ("tell", 1.0, 0.6), ("gave_up_after_telling",), ("freeze", "")])])  # 그사이 자리가 찼다
+    (False, None, [("tell", 1.0, 0.6), ("gave_up_after_telling",)]),  # 끝내 보고하지 않으면 참 자리로 되돌려 알리고 놓아준다
+    (True, "leg", [("tell", 1.0, 0.6), ("gave_up_after_telling",)]),  # 그사이 구간이 바뀌었다
+    (True, "free", [("place",), ("tell", 1.0, 0.6), ("gave_up_after_telling",)])])  # 그사이 자리가 찼다
 def test_the_robot_is_told_first_and_moved_when_it_says_so(reports, changes, end):
     pick = pytest.importorskip("pick")  # rclpy가 있는 곳에서만
     s, f = Stage(pick, {"pose": [1.13, 0.695, 0], "believed": [0.0, 0.014]}), {"kind": "Z"}
@@ -332,4 +332,10 @@ def test_the_robot_is_told_first_and_moved_when_it_says_so(reports, changes, end
         setattr(s, changes, False)
     s.t = 1.7 if reports else 3.2
     assert s.try_case(f) is (end == [("place",)])
-    assert s.did[2:] == end and not f["hold"] and not f["told"]
+    assert s.did[2:] == end
+    if end != [("place",)]:  # 되돌린 자리를 보고할 때까지는 세워 둔다
+        s.said["pode1"] = (1.131, 0.708, 0.01)
+        assert not s.try_case(f) and s.did[-1] == ("gave_up_after_telling",)
+        s.said["pode1"] = (1.0, 0.6, 0.3)
+        assert not s.try_case(f) and s.did[-1] == ("freeze", "")
+    assert not f["hold"] and not f["told"] and not f.get("undo")
