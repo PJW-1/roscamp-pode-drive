@@ -105,4 +105,4 @@ stop_group "$per"; for e in "${eyes[@]}"; do stop_group "$e"; done; stop_group "
 kill -INT -- "-$bag" 2>/dev/null; for _ in $(seq 300); do kill -0 $bag 2>/dev/null || break; sleep 1; done; stop_group $bag; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140
 python3 "$HERE/judge.py" "$OUT" > judge.txt 2>&1; tail -n 14 judge.txt
-for tool in items waste; do python3 "$HERE/$tool.py" "$OUT" > "$tool.txt" 2>&1 || { echo "$tool failed:"; tail -3 "$tool.txt"; }; done
+for tool in items waste pose_alarms; do python3 "$HERE/$tool.py" "$OUT" > "$tool.txt" 2>&1 || { echo "$tool failed:"; tail -3 "$tool.txt"; }; done

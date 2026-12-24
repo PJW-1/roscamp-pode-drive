@@ -7,11 +7,12 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(HERE.parents[2] / "pc/fleet_core")]
 import judge as jd  # noqa: E402
 import layout  # noqa: E402
 import person  # noqa: E402
 import person_sums as ps  # noqa: E402
+import pose_alarms as pa  # noqa: E402
 
 
 def test_boxes_and_the_person_path_stay_clear():
@@ -237,3 +238,19 @@ def test_a_run_stopped_by_a_limit_counts_only_after_every_order_shipped():
     assert jd.rerun(verdict(**stopped))["passed"]
     assert jd.rerun(verdict(**stopped, shipped_s={"R-001": 76.7})) == {"judged": False, "passed": False, "broke": ["주문"]}
     assert not jd.rerun(verdict(**stopped | {"why": ["no summary", "person track missing or stops"]}))["judged"]
+
+
+def test_a_pose_alarm_is_false_only_when_the_pose_was_right_just_before_it():
+    """pose_alarms.py: 울리기 전 4초 안에 5 cm나 10도를 넘은 적이 없으면 헛경보."""
+    fine = [(float(t), 0.03, 4.0) for t in range(100)]
+    turned = [e if e[0] < 40 else (e[0], 0.03, 67.0) for e in fine]
+    assert pa.sort_alarms([50.0], fine) == [(50.0, 3.0, 4.0, "헛경보")]
+    assert pa.sort_alarms([43.0], turned) == [(43.0, 3.0, 67.0, "맞음")]
+    assert pa.sort_alarms([500.0], fine)[0][-1] == "모름"
+
+
+def test_a_lost_robot_that_never_rings_is_counted_as_missed():
+    lost = [(float(t), 0.5 if 40 <= t <= 70 else 0.02, 3.0) for t in range(100)]
+    assert pa.missed(lost, []) == [(40.0, 30.0)] and pa.missed(lost, [43.0]) == []
+    assert pa.missed(lost, [90.0]) == [(40.0, 30.0)]  # 한참 뒤에 울린 것은 놓친 것이다
+    assert pa.missed([e for e in lost if e[0] < 48], []) == []  # 10초가 안 된다
