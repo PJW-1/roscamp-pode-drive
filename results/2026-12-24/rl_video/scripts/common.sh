@@ -1,6 +1,6 @@
 # RL 영상 촬영 공통 값(source 전용). 12-02 실물의 scripts/common.sh를 바탕으로 했다
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-BASE=$(dirname "$HERE")
+BASE=${RLV_DATA:-$(dirname "$HERE")}
 REPO=$(git -C "$HERE" rev-parse --show-toplevel)
 KIT=$REPO/tools/real_pode
 NS=pode2
