@@ -1,0 +1,2162 @@
+{
+ "valid": true,
+ "why": [],
+ "rtf": 0.99,
+ "contacts": [
+  "pode3:walls"
+ ],
+ "shipped": 6,
+ "all_shipped": true,
+ "isolated": 0,
+ "violations": [],
+ "laps": 2,
+ "lap_s": [
+  474.40000000000003,
+  799.404
+ ],
+ "shipped_s": {
+  "R-001": 93.308,
+  "R-002": 130.43200000000002,
+  "R-003": 205.216,
+  "R-004": 377.91200000000003,
+  "R-005": 416.108,
+  "R-006": 478.612
+ },
+ "monitor_failed": [],
+ "duration_s": 799.5,
+ "order_s": 233.6,
+ "plan_fail": 122,
+ "changed": 3,
+ "carrier_plan_fail": 0,
+ "cleaner_plan_fail": 122,
+ "lattice_called": 0,
+ "lattice_fail": 0,
+ "min_cm": {
+  "pode1:walls": 1.3,
+  "pode1:middle_1": 3.5,
+  "pode1:south": 1.8,
+  "pode1:yard": 3.3,
+  "pode2:walls": 0.4,
+  "pode2:middle_1": 1.6,
+  "pode2:south": 2.3,
+  "pode2:yard": 6.1,
+  "pode3:walls": 0.0,
+  "pode3:middle_1": 1.9,
+  "pode3:south": 1.5,
+  "pode3:yard": 1.9,
+  "pode1:pode2": 4.2,
+  "pode1:pode3": 7.6,
+  "pode2:pode3": 1.9
+ },
+ "fails": [
+  "접촉"
+ ],
+ "person_dodge": true,
+ "person_near": {
+  "pode1": {
+   "min_cm": 2.8,
+   "min_at_s": 134.2,
+   "touches": 0,
+   "touch_s": []
+  },
+  "pode2": {
+   "min_cm": 10.8,
+   "min_at_s": 188.1,
+   "touches": 0,
+   "touch_s": []
+  },
+  "pode3": {
+   "min_cm": 4.3,
+   "min_at_s": 774.4,
+   "touches": 0,
+   "touch_s": []
+  }
+ },
+ "person_pose_failed": 0,
+ "dodges": {
+  "pode1": {
+   "n": 11,
+   "modes": {
+    "stop": 16,
+    "slow": 1,
+    "help": 3,
+    "go": 11,
+    "back": 3
+   },
+   "handed": 3,
+   "drove_s": 15.4,
+   "ended": {
+    "nav2": 3,
+    "clear": 6
+   }
+  },
+  "pode2": {
+   "n": 13,
+   "modes": {
+    "stop": 14,
+    "back": 2,
+    "go": 8,
+    "help": 6
+   },
+   "handed": 6,
+   "drove_s": 10.2,
+   "ended": {
+    "clear": 5,
+    "nav2": 3
+   }
+  },
+  "pode3": {
+   "n": 165,
+   "modes": {
+    "stop": 176,
+    "help": 23,
+    "go": 65,
+    "slow": 5,
+    "side": 23,
+    "back": 9
+   },
+   "handed": 18,
+   "drove_s": 135.0,
+   "ended": {
+    "nav2": 122,
+    "clear": 25
+   }
+  }
+ },
+ "movers": {
+  "pode1": {
+   "found": {
+    "person": 12,
+    "robot": 0,
+    "still": 4,
+    "unknown": 0
+   },
+   "drove": {
+    "person": 5,
+    "robot": 0,
+    "still": 3,
+    "unknown": 0
+   },
+   "each": [
+    [
+     24.4,
+     "found",
+     1.15,
+     0.62,
+     "person"
+    ],
+    [
+     35.0,
+     "found",
+     1.15,
+     0.54,
+     "person"
+    ],
+    [
+     53.0,
+     "found",
+     1.15,
+     0.49,
+     "person"
+    ],
+    [
+     66.2,
+     "found",
+     0.43,
+     0.43,
+     "still"
+    ],
+    [
+     69.6,
+     "found",
+     0.33,
+     0.46,
+     "still"
+    ],
+    [
+     69.6,
+     "drove",
+     0.33,
+     0.46,
+     "still"
+    ],
+    [
+     69.7,
+     "drove",
+     0.3,
+     0.47,
+     "still"
+    ],
+    [
+     70.6,
+     "drove",
+     0.34,
+     0.47,
+     "still"
+    ],
+    [
+     117.9,
+     "found",
+     0.79,
+     0.48,
+     "still"
+    ],
+    [
+     127.3,
+     "found",
+     1.13,
+     0.53,
+     "person"
+    ],
+    [
+     127.3,
+     "drove",
+     1.13,
+     0.53,
+     "person"
+    ],
+    [
+     130.2,
+     "drove",
+     1.14,
+     0.36,
+     "person"
+    ],
+    [
+     143.4,
+     "found",
+     1.16,
+     0.29,
+     "person"
+    ],
+    [
+     148.5,
+     "found",
+     1.16,
+     0.62,
+     "person"
+    ],
+    [
+     166.7,
+     "found",
+     1.16,
+     0.4,
+     "person"
+    ],
+    [
+     179.8,
+     "found",
+     0.44,
+     0.44,
+     "still"
+    ],
+    [
+     277.1,
+     "found",
+     1.13,
+     0.52,
+     "person"
+    ],
+    [
+     277.1,
+     "drove",
+     1.13,
+     0.52,
+     "person"
+    ],
+    [
+     329.6,
+     "found",
+     1.13,
+     0.34,
+     "person"
+    ],
+    [
+     329.6,
+     "drove",
+     1.13,
+     0.34,
+     "person"
+    ],
+    [
+     332.1,
+     "drove",
+     1.13,
+     0.39,
+     "person"
+    ],
+    [
+     342.7,
+     "found",
+     1.14,
+     0.31,
+     "person"
+    ],
+    [
+     345.7,
+     "found",
+     1.16,
+     0.48,
+     "person"
+    ],
+    [
+     362.3,
+     "found",
+     1.15,
+     0.62,
+     "person"
+    ]
+   ]
+  },
+  "pode2": {
+   "found": {
+    "person": 15,
+    "robot": 0,
+    "still": 4,
+    "unknown": 0
+   },
+   "drove": {
+    "person": 6,
+    "robot": 0,
+    "still": 1,
+    "unknown": 0
+   },
+   "each": [
+    [
+     43.0,
+     "found",
+     1.13,
+     0.33,
+     "person"
+    ],
+    [
+     43.0,
+     "drove",
+     1.13,
+     0.33,
+     "person"
+    ],
+    [
+     55.9,
+     "found",
+     1.16,
+     0.33,
+     "person"
+    ],
+    [
+     59.2,
+     "found",
+     1.16,
+     0.47,
+     "person"
+    ],
+    [
+     75.4,
+     "found",
+     1.15,
+     0.63,
+     "person"
+    ],
+    [
+     157.6,
+     "found",
+     0.27,
+     0.47,
+     "still"
+    ],
+    [
+     182.3,
+     "found",
+     1.15,
+     0.41,
+     "person"
+    ],
+    [
+     182.3,
+     "drove",
+     1.15,
+     0.41,
+     "person"
+    ],
+    [
+     207.5,
+     "found",
+     1.12,
+     0.41,
+     "person"
+    ],
+    [
+     207.5,
+     "drove",
+     1.12,
+     0.41,
+     "person"
+    ],
+    [
+     221.1,
+     "found",
+     1.12,
+     0.49,
+     "person"
+    ],
+    [
+     236.7,
+     "found",
+     1.14,
+     0.66,
+     "person"
+    ],
+    [
+     236.7,
+     "drove",
+     1.14,
+     0.66,
+     "person"
+    ],
+    [
+     311.7,
+     "found",
+     1.14,
+     0.66,
+     "person"
+    ],
+    [
+     312.8,
+     "drove",
+     1.14,
+     0.6,
+     "person"
+    ],
+    [
+     321.9,
+     "found",
+     1.16,
+     0.53,
+     "person"
+    ],
+    [
+     339.1,
+     "found",
+     1.16,
+     0.54,
+     "person"
+    ],
+    [
+     352.2,
+     "found",
+     0.36,
+     0.44,
+     "still"
+    ],
+    [
+     407.3,
+     "found",
+     0.95,
+     0.25,
+     "still"
+    ],
+    [
+     407.3,
+     "drove",
+     0.95,
+     0.25,
+     "still"
+    ],
+    [
+     412.5,
+     "found",
+     1.14,
+     0.61,
+     "person"
+    ],
+    [
+     413.2,
+     "drove",
+     1.12,
+     0.56,
+     "person"
+    ],
+    [
+     416.2,
+     "found",
+     1.13,
+     0.38,
+     "person"
+    ],
+    [
+     420.9,
+     "found",
+     1.15,
+     0.49,
+     "person"
+    ],
+    [
+     437.6,
+     "found",
+     1.16,
+     0.6,
+     "person"
+    ],
+    [
+     452.0,
+     "found",
+     0.38,
+     0.44,
+     "still"
+    ]
+   ]
+  },
+  "pode3": {
+   "found": {
+    "person": 21,
+    "robot": 0,
+    "still": 3,
+    "unknown": 0
+   },
+   "drove": {
+    "person": 16,
+    "robot": 0,
+    "still": 1,
+    "unknown": 0
+   },
+   "each": [
+    [
+     34.5,
+     "found",
+     1.13,
+     0.5,
+     "person"
+    ],
+    [
+     80.1,
+     "found",
+     1.15,
+     0.34,
+     "person"
+    ],
+    [
+     80.1,
+     "drove",
+     1.15,
+     0.34,
+     "person"
+    ],
+    [
+     81.8,
+     "drove",
+     1.14,
+     0.32,
+     "person"
+    ],
+    [
+     83.0,
+     "drove",
+     1.14,
+     0.42,
+     "person"
+    ],
+    [
+     279.7,
+     "found",
+     1.15,
+     0.35,
+     "person"
+    ],
+    [
+     289.3,
+     "found",
+     1.15,
+     0.52,
+     "person"
+    ],
+    [
+     298.9,
+     "found",
+     0.93,
+     0.28,
+     "still"
+    ],
+    [
+     307.9,
+     "found",
+     1.14,
+     0.47,
+     "person"
+    ],
+    [
+     307.9,
+     "drove",
+     1.14,
+     0.47,
+     "person"
+    ],
+    [
+     370.2,
+     "found",
+     1.13,
+     0.44,
+     "person"
+    ],
+    [
+     370.6,
+     "drove",
+     1.14,
+     0.48,
+     "person"
+    ],
+    [
+     446.6,
+     "found",
+     1.11,
+     0.54,
+     "person"
+    ],
+    [
+     458.7,
+     "found",
+     0.26,
+     0.41,
+     "still"
+    ],
+    [
+     462.9,
+     "found",
+     1.13,
+     0.57,
+     "person"
+    ],
+    [
+     463.1,
+     "drove",
+     1.15,
+     0.56,
+     "person"
+    ],
+    [
+     465.7,
+     "drove",
+     1.14,
+     0.4,
+     "person"
+    ],
+    [
+     470.5,
+     "drove",
+     1.12,
+     0.45,
+     "person"
+    ],
+    [
+     472.2,
+     "found",
+     1.14,
+     0.57,
+     "person"
+    ],
+    [
+     473.1,
+     "drove",
+     1.14,
+     0.63,
+     "person"
+    ],
+    [
+     474.5,
+     "drove",
+     1.12,
+     0.65,
+     "person"
+    ],
+    [
+     516.5,
+     "found",
+     1.17,
+     0.36,
+     "person"
+    ],
+    [
+     516.5,
+     "drove",
+     1.17,
+     0.36,
+     "person"
+    ],
+    [
+     526.8,
+     "found",
+     1.15,
+     0.48,
+     "person"
+    ],
+    [
+     540.8,
+     "found",
+     1.15,
+     0.4,
+     "person"
+    ],
+    [
+     541.7,
+     "drove",
+     1.14,
+     0.34,
+     "person"
+    ],
+    [
+     553.0,
+     "found",
+     1.14,
+     0.41,
+     "person"
+    ],
+    [
+     565.7,
+     "found",
+     1.15,
+     0.4,
+     "person"
+    ],
+    [
+     565.7,
+     "drove",
+     1.15,
+     0.4,
+     "person"
+    ],
+    [
+     590.8,
+     "found",
+     1.16,
+     0.38,
+     "person"
+    ],
+    [
+     617.3,
+     "found",
+     1.16,
+     0.3,
+     "person"
+    ],
+    [
+     628.7,
+     "found",
+     1.15,
+     0.36,
+     "person"
+    ],
+    [
+     628.7,
+     "drove",
+     1.15,
+     0.36,
+     "person"
+    ],
+    [
+     649.9,
+     "found",
+     1.14,
+     0.57,
+     "person"
+    ],
+    [
+     662.2,
+     "found",
+     1.13,
+     0.57,
+     "person"
+    ],
+    [
+     662.2,
+     "drove",
+     1.13,
+     0.57,
+     "person"
+    ],
+    [
+     702.6,
+     "found",
+     1.17,
+     0.44,
+     "person"
+    ],
+    [
+     702.6,
+     "drove",
+     1.17,
+     0.44,
+     "person"
+    ],
+    [
+     708.3,
+     "found",
+     0.83,
+     0.22,
+     "still"
+    ],
+    [
+     708.3,
+     "drove",
+     0.83,
+     0.22,
+     "still"
+    ],
+    [
+     713.5,
+     "found",
+     1.13,
+     0.5,
+     "person"
+    ]
+   ]
+  }
+ },
+ "yields": {
+  "pode1": {
+   "n": 12,
+   "total_s": 26.0,
+   "spans": [
+    [
+     69.8,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     106.0,
+     3.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     123.9,
+     3.0,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     127.3,
+     0.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     130.3,
+     4.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     277.1,
+     1.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     283.7,
+     3.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     287.9,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     329.7,
+     2.2,
+     [
+      "wait",
+      "backup",
+      "retry"
+     ]
+    ],
+    [
+     332.1,
+     2.2,
+     [
+      "retry"
+     ]
+    ],
+    [
+     436.3,
+     1.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     439.1,
+     1.4,
+     [
+      "wait"
+     ]
+    ]
+   ]
+  },
+  "pode2": {
+   "n": 16,
+   "total_s": 25.9,
+   "spans": [
+    [
+     43.1,
+     5.0,
+     [
+      "wait",
+      "backup",
+      "retry"
+     ]
+    ],
+    [
+     159.9,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     182.5,
+     3.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     187.9,
+     0.4,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     200.8,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     207.6,
+     3.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     212.4,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     221.2,
+     0.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     236.7,
+     0.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     239.3,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     239.7,
+     3.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     244.5,
+     1.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     313.0,
+     1.2,
+     [
+      "retry"
+     ]
+    ],
+    [
+     393.6,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     407.3,
+     1.7,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     413.3,
+     0.6,
+     [
+      "retry"
+     ]
+    ]
+   ]
+  },
+  "pode3": {
+   "n": 119,
+   "total_s": 195.2,
+   "spans": [
+    [
+     48.8,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     53.1,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     54.5,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     56.9,
+     3.5,
+     [
+      "wait"
+     ]
+    ],
+    [
+     80.2,
+     1.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     87.1,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     90.7,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     91.1,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     91.5,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     92.5,
+     0.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     94.3,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     104.6,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     105.8,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     106.3,
+     0.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     115.5,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     115.9,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     117.7,
+     0.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     119.1,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     127.1,
+     1.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     128.9,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     129.3,
+     1.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     131.5,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     140.1,
+     1.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     142.3,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     142.8,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     143.8,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     152.0,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     153.0,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     153.4,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     154.8,
+     0.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     156.0,
+     0.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     165.2,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     166.3,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     166.7,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     167.5,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     167.9,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     169.1,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     177.7,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     178.3,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     178.7,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     179.1,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     179.9,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     181.1,
+     0.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     191.3,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     192.3,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     192.9,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     193.3,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     193.7,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     204.3,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     205.1,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     206.3,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     215.6,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     216.0,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     216.6,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     218.0,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     219.0,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     229.8,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     231.2,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     239.8,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     240.6,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     241.8,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     243.0,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     251.0,
+     2.0,
+     [
+      "retry"
+     ]
+    ],
+    [
+     267.4,
+     1.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     273.1,
+     0.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     274.7,
+     0.8,
+     [
+      "retry"
+     ]
+    ],
+    [
+     282.5,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     308.0,
+     2.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     316.0,
+     5.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     370.7,
+     1.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     371.9,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     374.7,
+     1.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     377.3,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     378.3,
+     4.0,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     396.3,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     426.7,
+     4.2,
+     [
+      "retry"
+     ]
+    ],
+    [
+     440.7,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     463.2,
+     0.6,
+     [
+      "retry"
+     ]
+    ],
+    [
+     465.8,
+     1.0,
+     [
+      "retry"
+     ]
+    ],
+    [
+     470.5,
+     2.2,
+     [
+      "retry"
+     ]
+    ],
+    [
+     473.3,
+     1.0,
+     [
+      "retry"
+     ]
+    ],
+    [
+     474.5,
+     5.5,
+     [
+      "retry"
+     ]
+    ],
+    [
+     496.8,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     502.6,
+     5.2,
+     [
+      "wait",
+      "backup",
+      "retry"
+     ]
+    ],
+    [
+     514.1,
+     1.6,
+     [
+      "retry",
+      "wait"
+     ]
+    ],
+    [
+     516.5,
+     3.2,
+     [
+      "backup",
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     521.7,
+     8.9,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     538.0,
+     2.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     541.8,
+     0.6,
+     [
+      "retry"
+     ]
+    ],
+    [
+     551.2,
+     1.7,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     562.9,
+     2.2,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     565.7,
+     6.4,
+     [
+      "retry",
+      "backup",
+      "wait"
+     ]
+    ],
+    [
+     572.9,
+     0.6,
+     [
+      "retry",
+      "wait"
+     ]
+    ],
+    [
+     575.2,
+     7.2,
+     [
+      "wait",
+      "backup",
+      "retry"
+     ]
+    ],
+    [
+     593.4,
+     1.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     594.9,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     597.2,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     603.5,
+     2.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     628.8,
+     2.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     632.4,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     636.0,
+     1.0,
+     [
+      "retry"
+     ]
+    ],
+    [
+     638.2,
+     4.6,
+     [
+      "wait",
+      "backup"
+     ]
+    ],
+    [
+     643.7,
+     10.8,
+     [
+      "retry",
+      "wait"
+     ]
+    ],
+    [
+     662.3,
+     10.4,
+     [
+      "wait",
+      "retry",
+      "backup"
+     ]
+    ],
+    [
+     673.1,
+     0.6,
+     [
+      "retry"
+     ]
+    ],
+    [
+     673.9,
+     4.4,
+     [
+      "wait",
+      "backup"
+     ]
+    ],
+    [
+     678.4,
+     1.6,
+     [
+      "backup",
+      "wait"
+     ]
+    ],
+    [
+     681.6,
+     5.6,
+     [
+      "retry",
+      "wait"
+     ]
+    ],
+    [
+     700.7,
+     1.2,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     702.7,
+     3.0,
+     [
+      "retry"
+     ]
+    ],
+    [
+     708.3,
+     0.2,
+     [
+      "retry"
+     ]
+    ],
+    [
+     727.7,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     729.2,
+     3.4,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     735.0,
+     3.8,
+     [
+      "retry",
+      "wait"
+     ]
+    ],
+    [
+     744.7,
+     3.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     754.3,
+     4.5,
+     [
+      "wait"
+     ]
+    ],
+    [
+     764.7,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     769.0,
+     3.9,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     773.8,
+     1.6,
+     [
+      "retry",
+      "wait"
+     ]
+    ]
+   ]
+  }
+ },
+ "handovers": {
+  "pode1": {
+   "reports": 8,
+   "first_s": 109.5,
+   "each": [
+    {
+     "t": 109.5,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.67
+    },
+    {
+     "t": 287.5,
+     "reports": 2,
+     "answer": null,
+     "answer_after_s": null
+    },
+    {
+     "t": 288.3,
+     "reports": 2,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.34
+    }
+   ]
+  },
+  "pode2": {
+   "reports": 24,
+   "first_s": 163.3,
+   "each": [
+    {
+     "t": 163.3,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.7
+    },
+    {
+     "t": 186.1,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.65
+    },
+    {
+     "t": 211.2,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.7
+    },
+    {
+     "t": 242.9,
+     "reports": 8,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 1.46
+    },
+    {
+     "t": 245.5,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.68
+    }
+   ]
+  },
+  "pode3": {
+   "reports": 73,
+   "first_s": 52.1,
+   "each": [
+    {
+     "t": 52.1,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.68
+    },
+    {
+     "t": 53.3,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.65
+    },
+    {
+     "t": 54.7,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.65
+    },
+    {
+     "t": 60.3,
+     "reports": 6,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.57
+    },
+    {
+     "t": 572.1,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.62
+    },
+    {
+     "t": 573.5,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.63
+    },
+    {
+     "t": 635.8,
+     "reports": 1,
+     "answer": null,
+     "answer_after_s": null
+    },
+    {
+     "t": 642.7,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.67
+    },
+    {
+     "t": 654.5,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.62
+    },
+    {
+     "t": 672.7,
+     "reports": 2,
+     "answer": null,
+     "answer_after_s": null
+    },
+    {
+     "t": 678.2,
+     "reports": 1,
+     "answer": null,
+     "answer_after_s": null
+    },
+    {
+     "t": 680.0,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.7
+    },
+    {
+     "t": 687.2,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.7
+    },
+    {
+     "t": 732.6,
+     "reports": 6,
+     "answer": "CLEAN_LINE_SKIPPED",
+     "answer_after_s": 0.65
+    },
+    {
+     "t": 738.7,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.71
+    },
+    {
+     "t": 748.3,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.66
+    },
+    {
+     "t": 758.7,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.68
+    },
+    {
+     "t": 768.1,
+     "reports": 4,
+     "answer": "CLEAN_LINE_SKIPPED",
+     "answer_after_s": 0.68
+    }
+   ]
+  }
+ },
+ "node_holds": {
+  "pode1": {
+   "held": 2,
+   "only_told": 0,
+   "each": [
+    [
+     124.0,
+     "holds O_IN where it stands"
+    ],
+    [
+     329.8,
+     "holds GAP_S where it stands"
+    ]
+   ]
+  },
+  "pode2": {
+   "held": 2,
+   "only_told": 0,
+   "each": [
+    [
+     43.2,
+     "holds GAP_S where it stands"
+    ],
+    [
+     313.0,
+     "holds GAP_S where it stands"
+    ]
+   ]
+  },
+  "pode3": {
+   "held": 6,
+   "only_told": 2,
+   "each": [
+    [
+     282.5,
+     "stands on Q2, which pode1 holds"
+    ],
+    [
+     308.0,
+     "holds M_E where it stands"
+    ],
+    [
+     308.0,
+     "holds W_F where it stands"
+    ],
+    [
+     440.8,
+     "holds O_IN where it stands"
+    ],
+    [
+     440.8,
+     "holds O_OUT where it stands"
+    ],
+    [
+     440.8,
+     "holds O_F where it stands"
+    ],
+    [
+     708.4,
+     "holds E-3 where it stands"
+    ],
+    [
+     708.4,
+     "stands on P-3, which pode2 holds"
+    ]
+   ]
+  }
+ },
+ "problems": [],
+ "contact_events": {
+  "pode3:walls": 1
+ },
+ "ended_by": "finished",
+ "rerun": {
+  "judged": true,
+  "passed": false,
+  "broke": [
+   "물건 · 로봇끼리 닿음"
+  ]
+ }
+}

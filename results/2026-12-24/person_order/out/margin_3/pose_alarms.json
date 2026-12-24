@@ -1,0 +1,24 @@
+{
+ "pode1": {
+  "alarms": [],
+  "recovered": [],
+  "missed": []
+ },
+ "pode2": {
+  "alarms": [
+   [
+    130.0,
+    4.0,
+    12.3,
+    "맞음"
+   ]
+  ],
+  "recovered": [],
+  "missed": []
+ },
+ "pode3": {
+  "alarms": [],
+  "recovered": [],
+  "missed": []
+ }
+}

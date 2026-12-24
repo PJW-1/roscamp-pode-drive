@@ -1,0 +1,982 @@
+{
+ "recover": {
+  "pode1": [
+   [
+    24.4,
+    1.08,
+    0.1
+   ],
+   [
+    197.0,
+    0.89,
+    0.1
+   ],
+   [
+    285.0,
+    0.95,
+    0.09
+   ],
+   [
+    372.0,
+    1.07,
+    0.1
+   ],
+   [
+    457.8,
+    0.87,
+    0.11
+   ]
+  ],
+  "pode2": [
+   [
+    32.6,
+    0.38,
+    0.11
+   ],
+   [
+    33.2,
+    0.38,
+    0.11
+   ],
+   [
+    37.5,
+    0.38,
+    0.11
+   ],
+   [
+    45.1,
+    0.38,
+    0.13
+   ],
+   [
+    45.5,
+    0.38,
+    0.15
+   ],
+   [
+    62.2,
+    0.38,
+    0.18
+   ],
+   [
+    87.8,
+    0.41,
+    0.29
+   ],
+   [
+    88.6,
+    0.45,
+    0.31
+   ],
+   [
+    91.9,
+    0.61,
+    0.56
+   ],
+   [
+    94.7,
+    0.88,
+    0.66
+   ],
+   [
+    96.9,
+    0.9,
+    0.67
+   ],
+   [
+    100.1,
+    1.01,
+    0.61
+   ],
+   [
+    110.4,
+    1.02,
+    0.6
+   ],
+   [
+    111.0,
+    1.02,
+    0.6
+   ],
+   [
+    122.4,
+    0.84,
+    0.72
+   ]
+  ],
+  "pode3": [
+   [
+    46.7,
+    0.79,
+    0.64
+   ],
+   [
+    55.4,
+    0.88,
+    0.63
+   ],
+   [
+    59.4,
+    0.88,
+    0.63
+   ],
+   [
+    61.9,
+    0.88,
+    0.62
+   ],
+   [
+    67.0,
+    0.87,
+    0.62
+   ],
+   [
+    71.2,
+    0.87,
+    0.62
+   ],
+   [
+    72.0,
+    0.87,
+    0.62
+   ],
+   [
+    87.6,
+    0.63,
+    0.27
+   ]
+  ]
+ },
+ "laps": [],
+ "sent": {
+  "clean_line_2": 1,
+  "clean_line_3": 1,
+  "clean_line_4": 1,
+  "clean_line_5": 1,
+  "clean_line_7": 1
+ },
+ "span": [
+  17.0,
+  1153.6
+ ],
+ "total": {
+  "비킴 · 집 · 시작 자리": {
+   "n": 9,
+   "s": 33.5,
+   "m": 1.36
+  },
+  "서 있음: 움직이는 로봇 기다림": {
+   "n": 1,
+   "s": 3.1,
+   "m": 0.0
+  },
+  "줄 청소(도중에 끊김)": {
+   "n": 3,
+   "s": 12.0,
+   "m": 0.46
+  },
+  "돌아가기": {
+   "n": 1,
+   "s": 10.6,
+   "m": 0.68
+  },
+  "줄 청소": {
+   "n": 2,
+   "s": 11.0,
+   "m": 0.82
+  },
+  "헛걸음": {
+   "n": 5,
+   "s": 26.5,
+   "m": 0.72
+  },
+  "서 있음: 그 밖": {
+   "n": 4,
+   "s": 1035.6,
+   "m": 0.16
+  },
+  "서 있음: 까닭 없음": {
+   "n": 2,
+   "s": 3.9,
+   "m": 0.01
+  }
+ },
+ "cleaner": [
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_start",
+   "t0": 17.0,
+   "s": 1.6,
+   "m": 0.14,
+   "turned_deg": 15,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 움직이는 로봇 기다림",
+   "name": "CLEAN_LINE_WAIT",
+   "t0": 18.6,
+   "s": 3.1,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "line 0: pode1 stands near"
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_2",
+   "t0": 21.7,
+   "s": 1.1,
+   "m": 0.12,
+   "turned_deg": 15,
+   "result": "replaced",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "돌아가기",
+   "name": "clean_detour_3",
+   "t0": 22.8,
+   "s": 10.6,
+   "m": 0.68,
+   "turned_deg": 261,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_3",
+   "t0": 33.4,
+   "s": 4.0,
+   "m": 0.41,
+   "turned_deg": 28,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소",
+   "name": "clean_line_4",
+   "t0": 37.4,
+   "s": 7.0,
+   "m": 0.41,
+   "turned_deg": 196,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_5",
+   "t0": 44.4,
+   "s": 9.7,
+   "m": 0.34,
+   "turned_deg": 25,
+   "result": "replaced",
+   "why": "",
+   "stood": [
+    [
+     50.5,
+     3.6,
+     [
+      0.874,
+      0.634
+     ]
+    ]
+   ]
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_6",
+   "t0": 54.1,
+   "s": 5.1,
+   "m": 0.01,
+   "turned_deg": 37,
+   "result": "replaced",
+   "why": "CLEAN_LINE_DEFERRED line 6 (1): a person stays on the way",
+   "stood": [
+    [
+     55.2,
+     4.0,
+     [
+      0.878,
+      0.631
+     ]
+    ]
+   ]
+  },
+  {
+   "kind": "줄 청소(도중에 끊김)",
+   "name": "clean_line_7",
+   "t0": 59.2,
+   "s": 1.2,
+   "m": 0.0,
+   "turned_deg": 1,
+   "result": "replaced",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_9",
+   "t0": 60.4,
+   "s": 2.7,
+   "m": 0.01,
+   "turned_deg": 62,
+   "result": "CANCELED",
+   "why": "CLEAN_YIELD stops for pode1: pode1 closes in (0.30 m)",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_YIELD",
+   "t0": 63.1,
+   "s": 2.5,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "stops for pode1: pode1 closes in (0.30 m)"
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_9",
+   "t0": 65.6,
+   "s": 5.2,
+   "m": 0.02,
+   "turned_deg": 54,
+   "result": "replaced",
+   "why": "CLEAN_LINE_DEFERRED line 9 (1): a person stays on the way",
+   "stood": [
+    [
+     67.2,
+     3.6,
+     [
+      0.87,
+      0.622
+     ]
+    ]
+   ]
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_12",
+   "t0": 70.8,
+   "s": 2.0,
+   "m": 0.0,
+   "turned_deg": 3,
+   "result": "replaced",
+   "why": "CLEAN_LINE_DEFERRED line 12 (1): a person stays on the way",
+   "stood": []
+  },
+  {
+   "kind": "헛걸음",
+   "name": "clean_detour_13",
+   "t0": 72.8,
+   "s": 11.5,
+   "m": 0.68,
+   "turned_deg": 325,
+   "result": "ok",
+   "why": "CLEAN_AVOID_STOP line 13: lethal ahead at (0.785, 0.235), not sent from (0.624, 0.258)",
+   "stood": []
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "to E-1",
+   "t0": 84.4,
+   "s": 10.7,
+   "m": 0.19,
+   "turned_deg": 187,
+   "result": "CANCELED",
+   "why": "",
+   "stood": [
+    [
+     89.6,
+     3.2,
+     [
+      0.623,
+      0.274
+     ]
+    ]
+   ]
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_yield",
+   "t0": 95.1,
+   "s": 4.6,
+   "m": 0.23,
+   "turned_deg": 131,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "to E-1",
+   "t0": 100.0,
+   "s": 0.9,
+   "m": 0.0,
+   "turned_deg": 30,
+   "result": "replaced",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_yield",
+   "t0": 100.9,
+   "s": 0.2,
+   "m": 0.0,
+   "turned_deg": 10,
+   "result": "CANCELED",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "BLOCK_CONFIRMED",
+   "t0": 101.1,
+   "s": 4.9,
+   "m": 0.03,
+   "parked_s": 0.0,
+   "why": "(1.13, 0.55) still blocked, tried again in 60 s"
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_yield",
+   "t0": 106.0,
+   "s": 4.3,
+   "m": 0.17,
+   "turned_deg": 143,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 까닭 없음",
+   "name": "",
+   "t0": 110.3,
+   "s": 0.7,
+   "m": 0.0,
+   "parked_s": 0.0,
+   "why": "까닭을 적은 사건 없음"
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_yield",
+   "t0": 111.0,
+   "s": 2.7,
+   "m": 0.08,
+   "turned_deg": 68,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_STUCK",
+   "t0": 113.7,
+   "s": 9.3,
+   "m": 0.02,
+   "parked_s": 0.0,
+   "why": "cannot go home to P-1 for 5 s, stands still (1 times)"
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "clean_yield",
+   "t0": 123.0,
+   "s": 1.6,
+   "m": 0.13,
+   "turned_deg": 21,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 까닭 없음",
+   "name": "",
+   "t0": 124.6,
+   "s": 3.2,
+   "m": 0.01,
+   "parked_s": 0.0,
+   "why": "까닭을 적은 사건 없음"
+  },
+  {
+   "kind": "비킴 · 집 · 시작 자리",
+   "name": "to E-1",
+   "t0": 127.8,
+   "s": 6.9,
+   "m": 0.42,
+   "turned_deg": 134,
+   "result": "ok",
+   "why": "",
+   "stood": []
+  },
+  {
+   "kind": "서 있음: 그 밖",
+   "name": "CLEAN_STUCK",
+   "t0": 134.7,
+   "s": 1018.9,
+   "m": 0.11,
+   "parked_s": 0.0,
+   "why": "cannot go home to P-1 for 5 s, stands still (2 times)"
+  }
+ ],
+ "carriers": [
+  {
+   "robot": "pode1",
+   "leg": "to Q2",
+   "t0": 16.8,
+   "s": 9.8,
+   "m": 0.82,
+   "straight_m": 0.68,
+   "turned_deg": 184,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q1",
+   "t0": 26.6,
+   "s": 1.6,
+   "m": 0.2,
+   "straight_m": 0.2,
+   "turned_deg": 3,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to W_F",
+   "t0": 28.2,
+   "s": 7.7,
+   "m": 0.52,
+   "straight_m": 0.4,
+   "turned_deg": 211,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 52.5,
+   "s": 11.7,
+   "m": 1.29,
+   "straight_m": 1.07,
+   "turned_deg": 98,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_F",
+   "t0": 64.2,
+   "s": 7.3,
+   "m": 0.6,
+   "straight_m": 0.57,
+   "turned_deg": 158,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_OUT",
+   "t0": 92.2,
+   "s": 3.9,
+   "m": 0.24,
+   "straight_m": 0.24,
+   "turned_deg": 101,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to E-2",
+   "t0": 96.1,
+   "s": 6.4,
+   "m": 0.5,
+   "straight_m": 0.42,
+   "turned_deg": 114,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q2",
+   "t0": 102.5,
+   "s": 10.5,
+   "m": 1.08,
+   "straight_m": 1.06,
+   "turned_deg": 93,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q1",
+   "t0": 113.0,
+   "s": 1.8,
+   "m": 0.2,
+   "straight_m": 0.2,
+   "turned_deg": 6,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to W_F",
+   "t0": 114.8,
+   "s": 8.0,
+   "m": 0.52,
+   "straight_m": 0.38,
+   "turned_deg": 217,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 138.3,
+   "s": 12.1,
+   "m": 1.3,
+   "straight_m": 1.09,
+   "turned_deg": 102,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_F",
+   "t0": 150.4,
+   "s": 7.1,
+   "m": 0.59,
+   "straight_m": 0.56,
+   "turned_deg": 150,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q2",
+   "t0": 178.4,
+   "s": 22.2,
+   "m": 1.72,
+   "straight_m": 1.33,
+   "turned_deg": 394,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q1",
+   "t0": 200.6,
+   "s": 2.0,
+   "m": 0.23,
+   "straight_m": 0.23,
+   "turned_deg": 3,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to W_F",
+   "t0": 202.6,
+   "s": 7.6,
+   "m": 0.52,
+   "straight_m": 0.41,
+   "turned_deg": 214,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 226.8,
+   "s": 11.6,
+   "m": 1.29,
+   "straight_m": 1.08,
+   "turned_deg": 96,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_F",
+   "t0": 238.4,
+   "s": 7.1,
+   "m": 0.55,
+   "straight_m": 0.53,
+   "turned_deg": 145,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q2",
+   "t0": 266.1,
+   "s": 23.1,
+   "m": 1.77,
+   "straight_m": 1.33,
+   "turned_deg": 403,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q1",
+   "t0": 289.2,
+   "s": 1.8,
+   "m": 0.19,
+   "straight_m": 0.19,
+   "turned_deg": 1,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to W_F",
+   "t0": 291.0,
+   "s": 7.8,
+   "m": 0.51,
+   "straight_m": 0.4,
+   "turned_deg": 211,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 313.4,
+   "s": 11.8,
+   "m": 1.28,
+   "straight_m": 1.08,
+   "turned_deg": 102,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_F",
+   "t0": 325.2,
+   "s": 7.3,
+   "m": 0.57,
+   "straight_m": 0.55,
+   "turned_deg": 144,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q2",
+   "t0": 352.5,
+   "s": 21.5,
+   "m": 1.72,
+   "straight_m": 1.33,
+   "turned_deg": 373,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q1",
+   "t0": 374.0,
+   "s": 2.0,
+   "m": 0.22,
+   "straight_m": 0.22,
+   "turned_deg": 7,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to W_F",
+   "t0": 376.0,
+   "s": 7.6,
+   "m": 0.54,
+   "straight_m": 0.41,
+   "turned_deg": 199,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 399.8,
+   "s": 12.4,
+   "m": 1.3,
+   "straight_m": 1.09,
+   "turned_deg": 108,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_F",
+   "t0": 412.2,
+   "s": 7.2,
+   "m": 0.62,
+   "straight_m": 0.58,
+   "turned_deg": 158,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q2",
+   "t0": 440.1,
+   "s": 22.7,
+   "m": 1.71,
+   "straight_m": 1.33,
+   "turned_deg": 394,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to Q1",
+   "t0": 462.8,
+   "s": 2.0,
+   "m": 0.22,
+   "straight_m": 0.22,
+   "turned_deg": 4,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to W_F",
+   "t0": 464.8,
+   "s": 7.4,
+   "m": 0.51,
+   "straight_m": 0.4,
+   "turned_deg": 210,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_X",
+   "t0": 488.0,
+   "s": 11.8,
+   "m": 1.29,
+   "straight_m": 1.09,
+   "turned_deg": 99,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to O_F",
+   "t0": 499.8,
+   "s": 8.0,
+   "m": 0.61,
+   "straight_m": 0.57,
+   "turned_deg": 167,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode1",
+   "leg": "to E-2",
+   "t0": 527.5,
+   "s": 17.9,
+   "m": 1.04,
+   "straight_m": 0.69,
+   "turned_deg": 446,
+   "result": "ok",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q2",
+   "t0": 32.4,
+   "s": 66.9,
+   "m": 0.99,
+   "straight_m": 0.81,
+   "turned_deg": 174,
+   "result": "replaced",
+   "stood": [
+    [
+     32.6,
+     12.1,
+     [
+      0.38,
+      0.107
+     ],
+     "LOCAL_YIELD wait"
+    ],
+    [
+     45.5,
+     5.3,
+     [
+      0.38,
+      0.149
+     ],
+     "LOCAL_YIELD wait"
+    ],
+    [
+     51.0,
+     10.9,
+     [
+      0.38,
+      0.16
+     ],
+     "LOCAL_YIELD ends MOVING after 16 s"
+    ],
+    [
+     62.2,
+     22.0,
+     [
+      0.38,
+      0.175
+     ],
+     "LOCAL_YIELD wait"
+    ]
+   ]
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q2",
+   "t0": 99.3,
+   "s": 1.7,
+   "m": 0.0,
+   "straight_m": 0.0,
+   "turned_deg": 0,
+   "result": "CANCELED",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to E-2",
+   "t0": 110.3,
+   "s": 8.9,
+   "m": 0.28,
+   "straight_m": 0.22,
+   "turned_deg": 246,
+   "result": "replaced",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q2",
+   "t0": 119.2,
+   "s": 3.8,
+   "m": 0.14,
+   "straight_m": 0.09,
+   "turned_deg": 63,
+   "result": "NAV_ABORTED",
+   "stood": []
+  },
+  {
+   "robot": "pode2",
+   "leg": "to Q2",
+   "t0": 125.0,
+   "s": 0.2,
+   "m": 0.0,
+   "straight_m": 0.0,
+   "turned_deg": 0,
+   "result": "NAV_ABORTED",
+   "stood": []
+  }
+ ]
+}

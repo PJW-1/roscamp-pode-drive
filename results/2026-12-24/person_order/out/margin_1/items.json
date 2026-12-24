@@ -1,0 +1,2112 @@
+{
+ "avoid_stops": [
+  {
+   "t": 21.9,
+   "what": "line 0",
+   "at": [
+    0.285,
+    0.385
+   ],
+   "kind": "상자",
+   "box": "yard 1.1",
+   "robot": "pode2 25.3",
+   "shelf": 28.6
+  },
+  {
+   "t": 23.2,
+   "what": "line 2",
+   "at": [
+    0.285,
+    0.475
+   ],
+   "kind": "상자",
+   "box": "yard 0.5",
+   "robot": "pode2 34.0",
+   "shelf": 37.6
+  },
+  {
+   "t": 48.6,
+   "what": "line 5",
+   "at": [
+    1.105,
+    0.565
+   ],
+   "kind": "잘못 막음",
+   "box": "middle_1 20.9",
+   "robot": "pode2 41.4",
+   "shelf": 18.5
+  },
+  {
+   "t": 54.0,
+   "what": "line 8",
+   "at": [
+    0.895,
+    0.535
+   ],
+   "kind": "상자",
+   "box": "middle_1 1.1",
+   "robot": "pode2 90.3",
+   "shelf": 13.1
+  },
+  {
+   "t": 55.4,
+   "what": "line 12",
+   "at": [
+    0.895,
+    0.535
+   ],
+   "kind": "상자",
+   "box": "middle_1 1.1",
+   "robot": "pode2 90.3",
+   "shelf": 13.1
+  },
+  {
+   "t": 60.9,
+   "what": "line 13",
+   "at": [
+    0.895,
+    0.535
+   ],
+   "kind": "상자",
+   "box": "middle_1 1.1",
+   "robot": "pode1 46.7",
+   "shelf": 13.1
+  },
+  {
+   "t": 72.9,
+   "what": "line 13",
+   "at": [
+    0.785,
+    0.265
+   ],
+   "kind": "상자",
+   "box": "south 2.5",
+   "robot": "pode1 61.5",
+   "shelf": 9.9
+  },
+  {
+   "t": 390.5,
+   "what": "line 7",
+   "at": [
+    1.195,
+    0.505
+   ],
+   "kind": "잘못 막음",
+   "box": "middle_1 29.5",
+   "robot": "pode1 61.3",
+   "shelf": 12.2
+  },
+  {
+   "t": 452.9,
+   "what": "yield",
+   "at": [
+    0.395,
+    0.505
+   ],
+   "kind": "상자",
+   "box": "yard 2.0",
+   "robot": "pode1 35.3",
+   "shelf": 32.5
+  },
+  {
+   "t": 474.3,
+   "what": "line 12",
+   "at": [
+    0.965,
+    0.215
+   ],
+   "kind": "상자",
+   "box": "south 2.1",
+   "robot": "pode1 50.7",
+   "shelf": 14.9
+  },
+  {
+   "t": 492.0,
+   "what": "line 1",
+   "at": [
+    1.195,
+    0.315
+   ],
+   "kind": "잘못 막음",
+   "box": "south 24.5",
+   "robot": "pode2 50.1",
+   "shelf": 8.5
+  }
+ ],
+ "avoid_codes": {
+  "CLEAN_AVOID_STOP": 11,
+  "CLEAN_AVOID_AROUND": 31,
+  "CLEAN_AVOID_GAP": 12,
+  "CLEAN_AVOID_RETRY": 12,
+  "CLEAN_AVOID_REMEMBER": 17,
+  "CLEAN_DETOUR": 0,
+  "CLEAN_DETOUR_FAILED": 4,
+  "CLEAN_LINE_SKIPPED": 2
+ },
+ "close": [
+  {
+   "robot": "pode3",
+   "to": "벽 · 진열대",
+   "cm": 0.0,
+   "t": 370.9,
+   "at": [
+    0.922,
+    0.69
+   ],
+   "s": 7.1,
+   "state": "clean_detour_6"
+  },
+  {
+   "robot": "pode3",
+   "to": "벽 · 진열대",
+   "cm": 0.26,
+   "t": 734.5,
+   "at": [
+    0.908,
+    0.672
+   ],
+   "s": 7.9,
+   "state": "clean_detour_17"
+  },
+  {
+   "robot": "pode2",
+   "to": "벽 · 진열대",
+   "cm": 0.36,
+   "t": 214.7,
+   "at": [
+    0.95,
+    0.666
+   ],
+   "s": 2.2,
+   "state": ""
+  },
+  {
+   "robot": "pode3",
+   "to": "벽 · 진열대",
+   "cm": 0.36,
+   "t": 709.4,
+   "at": [
+    0.652,
+    0.336
+   ],
+   "s": 1.0,
+   "state": "clean_detour_4"
+  },
+  {
+   "robot": "pode2",
+   "to": "벽 · 진열대",
+   "cm": 0.99,
+   "t": 189.2,
+   "at": [
+    0.935,
+    0.66
+   ],
+   "s": 1.9,
+   "state": ""
+  },
+  {
+   "robot": "pode2",
+   "to": "벽 · 진열대",
+   "cm": 1.27,
+   "t": 379.1,
+   "at": [
+    0.224,
+    0.884
+   ],
+   "s": 0.4,
+   "state": ""
+  },
+  {
+   "robot": "pode1",
+   "to": "벽 · 진열대",
+   "cm": 1.35,
+   "t": 94.4,
+   "at": [
+    0.225,
+    0.884
+   ],
+   "s": 0.4,
+   "state": ""
+  },
+  {
+   "robot": "pode2",
+   "to": "벽 · 진열대",
+   "cm": 1.38,
+   "t": 166.5,
+   "at": [
+    0.915,
+    0.656
+   ],
+   "s": 0.6,
+   "state": ""
+  },
+  {
+   "robot": "pode1",
+   "to": "벽 · 진열대",
+   "cm": 1.43,
+   "t": 206.3,
+   "at": [
+    0.225,
+    0.884
+   ],
+   "s": 0.4,
+   "state": ""
+  },
+  {
+   "robot": "pode2",
+   "to": "벽 · 진열대",
+   "cm": 1.44,
+   "t": 165.6,
+   "at": [
+    0.915,
+    0.655
+   ],
+   "s": 0.6,
+   "state": ""
+  },
+  {
+   "robot": "pode2",
+   "to": "벽 · 진열대",
+   "cm": 1.47,
+   "t": 402.2,
+   "at": [
+    0.644,
+    0.327
+   ],
+   "s": 8.2,
+   "state": ""
+  },
+  {
+   "robot": "pode2",
+   "to": "벽 · 진열대",
+   "cm": 1.47,
+   "t": 479.7,
+   "at": [
+    0.223,
+    0.883
+   ],
+   "s": 0.3,
+   "state": ""
+  },
+  {
+   "robot": "pode3",
+   "to": "south",
+   "cm": 1.48,
+   "t": 707.6,
+   "at": [
+    0.765,
+    0.176
+   ],
+   "s": 0.7,
+   "state": "clean_detour_4"
+  },
+  {
+   "robot": "pode2",
+   "to": "벽 · 진열대",
+   "cm": 1.54,
+   "t": 131.4,
+   "at": [
+    0.225,
+    0.885
+   ],
+   "s": 0.3,
+   "state": ""
+  },
+  {
+   "robot": "pode1",
+   "to": "벽 · 진열대",
+   "cm": 1.62,
+   "t": 417.1,
+   "at": [
+    0.225,
+    0.885
+   ],
+   "s": 0.3,
+   "state": ""
+  },
+  {
+   "robot": "pode2",
+   "to": "middle_1",
+   "cm": 1.65,
+   "t": 221.5,
+   "at": [
+    0.716,
+    0.591
+   ],
+   "s": 0.4,
+   "state": ""
+  },
+  {
+   "robot": "pode1",
+   "to": "벽 · 진열대",
+   "cm": 1.82,
+   "t": 268.5,
+   "at": [
+    0.43,
+    0.14
+   ],
+   "s": 0.3,
+   "state": ""
+  },
+  {
+   "robot": "pode1",
+   "to": "south",
+   "cm": 1.82,
+   "t": 327.5,
+   "at": [
+    0.789,
+    0.159
+   ],
+   "s": 0.6,
+   "state": ""
+  },
+  {
+   "robot": "pode3",
+   "to": "middle_1",
+   "cm": 1.86,
+   "t": 62.7,
+   "at": [
+    0.889,
+    0.627
+   ],
+   "s": 0.3,
+   "state": "clean_detour_13"
+  },
+  {
+   "robot": "pode2",
+   "to": "middle_1",
+   "cm": 1.89,
+   "t": 220.3,
+   "at": [
+    0.716,
+    0.59
+   ],
+   "s": 0.4,
+   "state": ""
+  },
+  {
+   "robot": "pode1",
+   "to": "벽 · 진열대",
+   "cm": 1.9,
+   "t": 233.3,
+   "at": [
+    0.436,
+    0.15
+   ],
+   "s": 34.6,
+   "state": ""
+  },
+  {
+   "robot": "pode3",
+   "to": "middle_1",
+   "cm": 1.9,
+   "t": 61.7,
+   "at": [
+    0.889,
+    0.628
+   ],
+   "s": 4.8,
+   "state": "clean_detour_13"
+  },
+  {
+   "robot": "pode2",
+   "to": "pode3",
+   "cm": 1.97,
+   "t": 707.6,
+   "at": [
+    0.639,
+    0.108
+   ],
+   "s": 0.0,
+   "state": ""
+  },
+  {
+   "robot": "pode2",
+   "to": "pode3",
+   "cm": 1.98,
+   "t": 708.0,
+   "at": [
+    0.639,
+    0.108
+   ],
+   "s": 0.0,
+   "state": ""
+  },
+  {
+   "robot": "pode3",
+   "to": "yard",
+   "cm": 1.99,
+   "t": 452.8,
+   "at": [
+    0.435,
+    0.564
+   ],
+   "s": 0.0,
+   "state": "clean_yield"
+  }
+ ],
+ "edge": {
+  "done": 0,
+  "lap": 0,
+  "back": 0,
+  "deferred": 0,
+  "skipped": 0,
+  "legs": [],
+  "events": []
+ },
+ "nav2_legs": [
+  {
+   "leg": "clean_detour_3",
+   "mode": "nav_goal",
+   "goal": [
+    0.638,
+    0.588
+   ],
+   "t0": 23.2,
+   "t1": 33.8,
+   "whole": {
+    "cm": 6.61,
+    "at": [
+     0.613,
+     0.609
+    ],
+    "t": 33.0
+   },
+   "turning": {
+    "cm": 6.61,
+    "at": [
+     0.613,
+     0.609
+    ],
+    "t": 33.0
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.238,
+    0.638
+   ],
+   "t0": 48.6,
+   "t1": 52.8,
+   "whole": {
+    "cm": 6.9,
+    "at": [
+     0.888,
+     0.628
+    ],
+    "t": 48.8
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_7",
+   "mode": "nav_goal",
+   "goal": [
+    1.663,
+    0.537
+   ],
+   "t0": 52.8,
+   "t1": 54.0,
+   "whole": {
+    "cm": 6.89,
+    "at": [
+     0.889,
+     0.628
+    ],
+    "t": 53.1
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 54.1,
+   "t1": 55.4,
+   "whole": {
+    "cm": 6.89,
+    "at": [
+     0.889,
+     0.628
+    ],
+    "t": 54.1
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_12",
+   "mode": "nav_goal",
+   "goal": [
+    1.288,
+    0.138
+   ],
+   "t0": 55.4,
+   "t1": 60.9,
+   "whole": {
+    "cm": 6.33,
+    "at": [
+     0.889,
+     0.628
+    ],
+    "t": 56.4
+   },
+   "turning": {
+    "cm": 6.33,
+    "at": [
+     0.889,
+     0.628
+    ],
+    "t": 56.4
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_13",
+   "mode": "nav_goal",
+   "goal": [
+    0.663,
+    0.238
+   ],
+   "t0": 60.9,
+   "t1": 63.1,
+   "whole": {
+    "cm": 6.49,
+    "at": [
+     0.889,
+     0.627
+    ],
+    "t": 63.1
+   },
+   "turning": {
+    "cm": 6.49,
+    "at": [
+     0.889,
+     0.627
+    ],
+    "t": 63.1
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_13",
+   "mode": "nav_goal",
+   "goal": [
+    0.663,
+    0.238
+   ],
+   "t0": 65.6,
+   "t1": 72.9,
+   "whole": {
+    "cm": 4.58,
+    "at": [
+     0.679,
+     0.63
+    ],
+    "t": 68.5
+   },
+   "turning": {
+    "cm": 4.63,
+    "at": [
+     0.647,
+     0.27
+    ],
+    "t": 72.8
+   },
+   "near_past_touch": {
+    "cm": 4.63,
+    "at": [
+     0.647,
+     0.27
+    ],
+    "t": 72.8
+   }
+  },
+  {
+   "leg": "clean_detour_13",
+   "mode": "nav_goal",
+   "goal": [
+    0.935,
+    0.238
+   ],
+   "t0": 72.9,
+   "t1": 243.6,
+   "whole": {
+    "cm": 4.63,
+    "at": [
+     0.647,
+     0.27
+    ],
+    "t": 73.9
+   },
+   "turning": {
+    "cm": 4.63,
+    "at": [
+     0.647,
+     0.27
+    ],
+    "t": 73.9
+   },
+   "near_past_touch": {
+    "cm": 4.63,
+    "at": [
+     0.647,
+     0.27
+    ],
+    "t": 73.9
+   }
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.163,
+    0.638
+   ],
+   "t0": 269.8,
+   "t1": 273.6,
+   "whole": {
+    "cm": 15.33,
+    "at": [
+     1.322,
+     0.148
+    ],
+    "t": 270.7
+   },
+   "turning": {
+    "cm": 15.33,
+    "at": [
+     1.322,
+     0.148
+    ],
+    "t": 270.7
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.338,
+    0.638
+   ],
+   "t0": 274.2,
+   "t1": 288.6,
+   "whole": {
+    "cm": 4.1,
+    "at": [
+     1.661,
+     0.321
+    ],
+    "t": 287.5
+   },
+   "turning": {
+    "cm": 7.22,
+    "at": [
+     1.611,
+     0.234
+    ],
+    "t": 278.9
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 288.6,
+   "t1": 333.0,
+   "whole": {
+    "cm": 5.39,
+    "at": [
+     1.69,
+     0.39
+    ],
+    "t": 288.6
+   },
+   "turning": {
+    "cm": 5.43,
+    "at": [
+     1.691,
+     0.415
+    ],
+    "t": 290.6
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.163,
+    0.638
+   ],
+   "t0": 356.7,
+   "t1": 371.5,
+   "whole": {
+    "cm": 0.0,
+    "at": [
+     0.922,
+     0.69
+    ],
+    "t": 370.9
+   },
+   "turning": {
+    "cm": 0.01,
+    "at": [
+     0.922,
+     0.69
+    ],
+    "t": 370.9
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 390.5,
+   "t1": 400.3,
+   "whole": {
+    "cm": 4.0,
+    "at": [
+     1.426,
+     0.529
+    ],
+    "t": 393.1
+   },
+   "turning": {
+    "cm": 4.0,
+    "at": [
+     1.426,
+     0.529
+    ],
+    "t": 393.1
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_12",
+   "mode": "nav_goal",
+   "goal": [
+    1.288,
+    0.138
+   ],
+   "t0": 400.3,
+   "t1": 420.7,
+   "whole": {
+    "cm": 4.14,
+    "at": [
+     1.435,
+     0.53
+    ],
+    "t": 402.8
+   },
+   "turning": {
+    "cm": 4.14,
+    "at": [
+     1.435,
+     0.53
+    ],
+    "t": 402.8
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_15",
+   "mode": "nav_goal",
+   "goal": [
+    0.295,
+    0.413
+   ],
+   "t0": 420.7,
+   "t1": 448.9,
+   "whole": {
+    "cm": 4.45,
+    "at": [
+     1.515,
+     0.533
+    ],
+    "t": 423.8
+   },
+   "turning": {
+    "cm": 4.45,
+    "at": [
+     1.515,
+     0.533
+    ],
+    "t": 423.8
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_21",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 452.9,
+   "t1": 465.6,
+   "whole": {
+    "cm": 6.68,
+    "at": [
+     0.582,
+     0.351
+    ],
+    "t": 457.2
+   },
+   "turning": {
+    "cm": 7.33,
+    "at": [
+     0.576,
+     0.451
+    ],
+    "t": 456.0
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_3",
+   "mode": "nav_goal",
+   "goal": [
+    0.638,
+    0.588
+   ],
+   "t0": 492.0,
+   "t1": 501.1,
+   "whole": {
+    "cm": 5.84,
+    "at": [
+     1.27,
+     0.221
+    ],
+    "t": 494.7
+   },
+   "turning": {
+    "cm": 5.84,
+    "at": [
+     1.27,
+     0.221
+    ],
+    "t": 494.7
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_4",
+   "mode": "nav_goal",
+   "goal": [
+    0.138,
+    0.663
+   ],
+   "t0": 501.1,
+   "t1": 572.7,
+   "whole": {
+    "cm": 5.18,
+    "at": [
+     1.466,
+     0.228
+    ],
+    "t": 561.5
+   },
+   "turning": {
+    "cm": 5.18,
+    "at": [
+     1.466,
+     0.228
+    ],
+    "t": 561.5
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.163,
+    0.638
+   ],
+   "t0": 572.7,
+   "t1": 574.1,
+   "whole": {
+    "cm": 9.13,
+    "at": [
+     1.143,
+     0.268
+    ],
+    "t": 573.3
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_7",
+   "mode": "nav_goal",
+   "goal": [
+    1.663,
+    0.537
+   ],
+   "t0": 574.1,
+   "t1": 591.5,
+   "whole": {
+    "cm": 6.53,
+    "at": [
+     1.688,
+     0.321
+    ],
+    "t": 588.7
+   },
+   "turning": {
+    "cm": 7.94,
+    "at": [
+     1.674,
+     0.505
+    ],
+    "t": 591.3
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 598.0,
+   "t1": 609.0,
+   "whole": {
+    "cm": 4.18,
+    "at": [
+     1.512,
+     0.53
+    ],
+    "t": 600.7
+   },
+   "turning": {
+    "cm": 4.18,
+    "at": [
+     1.512,
+     0.53
+    ],
+    "t": 600.7
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_10",
+   "mode": "nav_goal",
+   "goal": [
+    1.863,
+    0.288
+   ],
+   "t0": 609.0,
+   "t1": 620.3,
+   "whole": {
+    "cm": 3.79,
+    "at": [
+     1.693,
+     0.336
+    ],
+    "t": 615.4
+   },
+   "turning": {
+    "cm": 3.79,
+    "at": [
+     1.693,
+     0.336
+    ],
+    "t": 615.4
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_4",
+   "mode": "nav_goal",
+   "goal": [
+    0.138,
+    0.663
+   ],
+   "t0": 637.9,
+   "t1": 643.4,
+   "whole": {
+    "cm": 15.81,
+    "at": [
+     1.248,
+     0.149
+    ],
+    "t": 642.5
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.163,
+    0.638
+   ],
+   "t0": 643.4,
+   "t1": 655.1,
+   "whole": {
+    "cm": 11.21,
+    "at": [
+     1.373,
+     0.189
+    ],
+    "t": 649.0
+   },
+   "turning": {
+    "cm": 11.21,
+    "at": [
+     1.373,
+     0.189
+    ],
+    "t": 649.0
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_4",
+   "mode": "nav_goal",
+   "goal": [
+    0.138,
+    0.663
+   ],
+   "t0": 660.2,
+   "t1": 680.7,
+   "whole": {
+    "cm": 6.62,
+    "at": [
+     1.151,
+     0.318
+    ],
+    "t": 673.4
+   },
+   "turning": {
+    "cm": 8.03,
+    "at": [
+     1.182,
+     0.25
+    ],
+    "t": 664.2
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.163,
+    0.638
+   ],
+   "t0": 680.7,
+   "t1": 687.9,
+   "whole": {
+    "cm": 12.9,
+    "at": [
+     1.331,
+     0.173
+    ],
+    "t": 683.8
+   },
+   "turning": {
+    "cm": 12.9,
+    "at": [
+     1.331,
+     0.173
+    ],
+    "t": 683.8
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_4",
+   "mode": "nav_goal",
+   "goal": [
+    0.138,
+    0.663
+   ],
+   "t0": 692.9,
+   "t1": 720.1,
+   "whole": {
+    "cm": 0.36,
+    "at": [
+     0.653,
+     0.334
+    ],
+    "t": 709.4
+   },
+   "turning": {
+    "cm": 7.53,
+    "at": [
+     1.56,
+     0.226
+    ],
+    "t": 696.4
+   },
+   "near_past_touch": {
+    "cm": 0.36,
+    "at": [
+     0.653,
+     0.334
+    ],
+    "t": 709.4
+   }
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.238,
+    0.638
+   ],
+   "t0": 723.5,
+   "t1": 733.3,
+   "whole": {
+    "cm": 0.89,
+    "at": [
+     0.887,
+     0.681
+    ],
+    "t": 729.4
+   },
+   "turning": {
+    "cm": 1.02,
+    "at": [
+     0.88,
+     0.682
+    ],
+    "t": 729.0
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_17",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 733.3,
+   "t1": 739.5,
+   "whole": {
+    "cm": 0.24,
+    "at": [
+     0.907,
+     0.672
+    ],
+    "t": 734.5
+   },
+   "turning": {
+    "cm": 0.32,
+    "at": [
+     0.907,
+     0.672
+    ],
+    "t": 734.4
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_17",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 744.4,
+   "t1": 748.9,
+   "whole": {
+    "cm": 7.43,
+    "at": [
+     0.971,
+     0.595
+    ],
+    "t": 744.4
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_17",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 753.9,
+   "t1": 759.4,
+   "whole": {
+    "cm": 7.43,
+    "at": [
+     0.971,
+     0.595
+    ],
+    "t": 753.9
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_17",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 764.4,
+   "t1": 768.8,
+   "whole": {
+    "cm": 7.43,
+    "at": [
+     0.971,
+     0.595
+    ],
+    "t": 764.4
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 768.8,
+   "t1": 787.4,
+   "whole": {
+    "cm": 6.74,
+    "at": [
+     0.681,
+     0.63
+    ],
+    "t": 778.4
+   },
+   "turning": {
+    "cm": 7.36,
+    "at": [
+     0.971,
+     0.596
+    ],
+    "t": 773.5
+   },
+   "near_past_touch": null
+  }
+ ],
+ "keepout": {
+  "nav_goals": 25,
+  "unstarted": [
+   [
+    "pode1",
+    "pode1-56",
+    4
+   ],
+   [
+    "pode2",
+    "pode2-51",
+    2
+   ]
+  ],
+  "started_inside": [],
+  "plan_failed": [
+   [
+    1798144991.447982,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798144992.089914,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798144993.090465,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798144994.0887623,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798144995.093489,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798144996.0981402,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798144997.1511443,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798144998.3531039,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798144999.1527815,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145000.0917685,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145001.0906725,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145002.0943313,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145003.0960772,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145004.091102,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145009.2251756,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145010.09809,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145011.4584835,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145012.0997894,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145013.4016006,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145014.0945835,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145015.0889752,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145015.893165,
+    "pode3",
+    "GridBased plugin failed to plan from (0.00, 0.00) to (0.93, 0.24): \"Costmap timed out waiting for update\""
+   ],
+   [
+    1798145021.0321918,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145021.0956151,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145022.1041553,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145023.1057937,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145024.0956643,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145025.0942485,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145026.0883746,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145027.088722,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145028.0886605,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145029.0928078,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145034.1604986,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145035.0993512,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145036.954256,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145037.094945,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145038.160137,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145039.0912929,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145040.0925362,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145041.094943,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145042.091807,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145046.5633888,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145047.3084006,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145048.20573,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145049.089281,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145050.1571517,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145051.0952575,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145052.0924582,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145053.0931587,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145054.0952697,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145059.303919,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145060.2569232,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145061.0897312,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145062.0923796,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145063.1593826,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145064.0920691,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145065.0925024,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145066.0985534,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145067.090229,
+    "pode3",
+    "GridBased plugin failed to plan from (0.98, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145071.4517753,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145072.1046953,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145073.2605171,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145074.0919664,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145075.0911846,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145076.0961957,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145077.08984,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145078.097335,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145079.0920532,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145084.2240865,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145085.103042,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145086.0952144,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145086.2519138,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145087.092176,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145088.108688,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145089.0953844,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145090.0965679,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145091.0878077,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145092.0961483,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145096.9546936,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145097.094356,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145098.357748,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145099.3080685,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145100.2551203,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145101.0986457,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145102.0875132,
+    "pode3",
+    "GridBased plugin failed to plan from (0.97, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145103.0879474,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145104.0925882,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145109.1283555,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145110.0888166,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145111.366032,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145112.6571388,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145113.1603189,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145114.100278,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145115.0905163,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145116.0872374,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145121.220823,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145122.0910363,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145122.2560883,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145123.09683,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145124.0963783,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145125.1644719,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145126.095336,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145127.0932057,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145128.0919378,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145129.09509,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.12) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145134.233605,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145135.087125,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145136.0943756,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145137.097718,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145138.1572282,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145139.0914838,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145140.0957994,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145141.0947208,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145142.0930846,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145146.8036427,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145147.0900505,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145147.1561108,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145148.0971322,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145149.0911913,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145150.556186,
+    "pode3",
+    "GridBased plugin failed to plan from (0.96, 0.13) to (0.93, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145320.4796255,
+    "pode3",
+    "GridBased plugin failed to plan from (1.51, 0.53) to (1.29, 0.14): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798145619.3129036,
+    "pode3",
+    "GridBased plugin failed to plan from (0.73, 0.18) to (0.14, 0.66): \"Failed to create plan with tolerance of: 0.050000\""
+   ]
+  ],
+  "cross": [],
+  "retries": []
+ },
+ "silent": [],
+ "share": {
+  "wide_legs": 2,
+  "passed_within_40cm": [
+   [
+    "clean_line_3",
+    33.8,
+    "pode2",
+    0.373
+   ]
+  ],
+  "stopped": []
+ },
+ "zero_pose": {
+  "pode1": "0/4014",
+  "pode2": "0/4015",
+  "pode3": "0/4013"
+ },
+ "amcl": {
+  "pode1": {
+   "pos_cm": {
+    "n": 956,
+    "mean": 1.92,
+    "p95": 2.92,
+    "max": 3.68
+   },
+   "yaw_deg": {
+    "n": 956,
+    "mean": 1.24,
+    "p95": 2.53,
+    "max": 3.05
+   },
+   "reported_cm": {
+    "n": 4013,
+    "mean": 2.15,
+    "p95": 3.0,
+    "max": 5.42
+   }
+  },
+  "pode2": {
+   "pos_cm": {
+    "n": 996,
+    "mean": 1.58,
+    "p95": 2.6,
+    "max": 3.65
+   },
+   "yaw_deg": {
+    "n": 996,
+    "mean": 0.88,
+    "p95": 2.48,
+    "max": 4.23
+   },
+   "reported_cm": {
+    "n": 4014,
+    "mean": 1.78,
+    "p95": 2.62,
+    "max": 4.49
+   }
+  },
+  "pode3": {
+   "pos_cm": {
+    "n": 1403,
+    "mean": 1.63,
+    "p95": 2.95,
+    "max": 4.21
+   },
+   "yaw_deg": {
+    "n": 1403,
+    "mean": 0.84,
+    "p95": 2.2,
+    "max": 4.26
+   },
+   "reported_cm": {
+    "n": 4012,
+    "mean": 1.78,
+    "p95": 3.24,
+    "max": 5.43
+   }
+  }
+ },
+ "stall": {
+  "over_half_s": [],
+  "heartbeat_lost": []
+ },
+ "laps": [
+  [
+   17.2,
+   "CLEAN_LAP_START",
+   "lap 1, 14 lines (0 gaps)"
+  ],
+  [
+   474.3,
+   "CLEAN_LAP_DONE",
+   "lap 1 in 457.1 s: 9/23 lines, 4 deferrals, skipped [], 1 gaps, covered 0.518 of the clean grid, continues from the skipped lines without going home"
+  ],
+  [
+   474.3,
+   "CLEAN_LAP_START",
+   "lap 2, 15 lines (1 gaps), first [14]"
+  ],
+  [
+   799.4,
+   "CLEAN_LAP_DONE",
+   "lap 2 in 325.1 s: 6/18 lines, 11 deferrals, skipped [6], 0 gaps, covered 0.316 of the clean grid, at P-1"
+  ],
+  [
+   799.4,
+   "CLEAN_LAPS_END",
+   "2 laps done, stays at P-1"
+  ]
+ ],
+ "bad": [
+  [
+   400.3,
+   "pode3",
+   "CLEAN_DETOUR_FAILED",
+   "line 9: blocked for 2 s"
+  ],
+  [
+   420.7,
+   "pode3",
+   "CLEAN_DETOUR_FAILED",
+   "line 12: blocked for 2 s"
+  ],
+  [
+   501.1,
+   "pode3",
+   "CLEAN_DETOUR_FAILED",
+   "line 3: blocked for 2 s"
+  ],
+  [
+   609.0,
+   "pode3",
+   "CLEAN_DETOUR_FAILED",
+   "line 9: blocked for 2 s"
+  ]
+ ],
+ "cleaner_codes": {
+  "START_SETTLE": 1,
+  "CLEAN_LAP_START": 2,
+  "CLEAN_SENT": 55,
+  "CLEAN_LINE_WAIT": 2,
+  "CLEAN_AVOID_STOP": 11,
+  "CLEAN_AVOID_GAP": 12,
+  "CLEAN_AVOID_AROUND": 31,
+  "CLEAN_LINE_DONE": 12,
+  "BLOCKED_WAIT": 34,
+  "CLEAN_LINE_DEFERRED": 13,
+  "CLEAN_GAP": 1,
+  "CLEAN_LINE_AHEAD": 2,
+  "CLEAN_YIELD": 6,
+  "BLOCK_CONFIRMED": 8,
+  "BLOCK_CLEARED": 3,
+  "LOCAL_YIELD": 21,
+  "CLEAN_HOME": 1,
+  "ZONE_GRANTED": 2,
+  "ORDER_SENT": 2,
+  "SEGMENT_DONE": 2,
+  "CLEAN_AT_HOME": 1,
+  "CLEAN_DETOUR_FAILED": 4,
+  "CLEAN_AVOID_RETRY": 12,
+  "CLEAN_SKIPPED": 12,
+  "CLEAN_AVOID_REMEMBER": 17,
+  "CLEAN_LAP_DONE": 2,
+  "CLEAN_LINE_SKIPPED": 2,
+  "CLEAN_LAPS_END": 1
+ }
+}

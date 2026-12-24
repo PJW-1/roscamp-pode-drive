@@ -1,0 +1,17 @@
+{
+ "pode1": {
+  "alarms": [],
+  "recovered": [],
+  "missed": []
+ },
+ "pode2": {
+  "alarms": [],
+  "recovered": [],
+  "missed": []
+ },
+ "pode3": {
+  "alarms": [],
+  "recovered": [],
+  "missed": []
+ }
+}

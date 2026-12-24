@@ -1,0 +1,3 @@
+placed middle_1 at (0.83, 0.479) t 1798146686.583
+placed south at (0.88, 0.275) t 1798146686.930
+placed yard at (0.36, 0.44) t 1798146687.244

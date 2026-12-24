@@ -1,0 +1,38 @@
+청소 로봇 17 ~ 1154 s (1137 s)
+  서 있음: 그 밖: 4번, 1036 s(91 %), 0.2 m
+  비킴 · 집 · 시작 자리: 9번, 34 s(3 %), 1.4 m
+  헛걸음: 5번, 26 s(2 %), 0.7 m
+  줄 청소(도중에 끊김): 3번, 12 s(1 %), 0.5 m
+  줄 청소: 2번, 11 s(1 %), 0.8 m
+  돌아가기: 1번, 11 s(1 %), 0.7 m
+  서 있음: 까닭 없음: 2번, 4 s(0 %), 0.0 m
+  서 있음: 움직이는 로봇 기다림: 1번, 3 s(0 %), 0.0 m
+헛걸음
+  54.1 clean_detour_6 5.1 s 0.01 m [replaced] CLEAN_LINE_DEFERRED line 6 (1): a person stays on the way
+  60.4 clean_detour_9 2.7 s 0.01 m [CANCELED] CLEAN_YIELD stops for pode1: pode1 closes in (0.30 m)
+  65.6 clean_detour_9 5.2 s 0.02 m [replaced] CLEAN_LINE_DEFERRED line 9 (1): a person stays on the way
+  70.8 clean_detour_12 2.0 s 0.0 m [replaced] CLEAN_LINE_DEFERRED line 12 (1): a person stays on the way
+  72.8 clean_detour_13 11.5 s 0.68 m [ok] CLEAN_AVOID_STOP line 13: lethal ahead at (0.785, 0.235), not sent from (0.624, 0.258)
+주차를 마친 운반 로봇을 기다린 시간 0 s
+두 번 넘게 보낸 줄 {}
+자가 복구 pode1 5번 [(24.4, 1.08, 0.1), (197.0, 0.89, 0.1), (285.0, 0.95, 0.09), (372.0, 1.07, 0.1), (457.8, 0.87, 0.11)]
+자가 복구 pode2 15번 [(32.6, 0.38, 0.11), (33.2, 0.38, 0.11), (37.5, 0.38, 0.11), (45.1, 0.38, 0.13), (45.5, 0.38, 0.15), (62.2, 0.38, 0.18), (87.8, 0.41, 0.29), (88.6, 0.45, 0.31), (91.9, 0.61, 0.56), (94.7, 0.88, 0.66), (96.9, 0.9, 0.67), (100.1, 1.01, 0.61), (110.4, 1.02, 0.6), (111.0, 1.02, 0.6), (122.4, 0.84, 0.72)]
+자가 복구 pode3 8번 [(46.7, 0.79, 0.64), (55.4, 0.88, 0.63), (59.4, 0.88, 0.63), (61.9, 0.88, 0.62), (67.0, 0.87, 0.62), (71.2, 0.87, 0.62), (72.0, 0.87, 0.62), (87.6, 0.63, 0.27)]
+서 있음(3 s 넘게)
+  18.6 3.1 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 0: pode1 stands near
+  50.5 3.6 s clean_line_5 도중 (0.874, 0.634)
+  55.2 4.0 s clean_detour_6 도중 (0.878, 0.631)
+  67.2 3.6 s clean_detour_9 도중 (0.87, 0.622)
+  89.6 3.2 s to E-1 도중 (0.623, 0.274)
+  101.1 4.9 s 그 밖: BLOCK_CONFIRMED (1.13, 0.55) still blocked, tried again in 60 s
+  113.7 9.3 s 그 밖: CLEAN_STUCK cannot go home to P-1 for 5 s, stands still (1 times)
+  124.6 3.2 s 까닭 없음:  까닭을 적은 사건 없음
+  134.7 1018.9 s 그 밖: CLEAN_STUCK cannot go home to P-1 for 5 s, stands still (2 times)
+운반 로봇: 직선의 2배 넘게 돌거나(0.3 m 넘는 이동), 540도 넘게 돌거나, 5 s 넘게 선 이동
+  32.4 pode2 to Q2: 66.9 s, 0.99 m(직선 0.81), 회전 174도, 선 곳 [(32.6, 12.1, (0.38, 0.107), 'LOCAL_YIELD wait'), (45.5, 5.3, (0.38, 0.149), 'LOCAL_YIELD wait'), (51.0, 10.9, (0.38, 0.16), 'LOCAL_YIELD ends MOVING after 16 s'), (62.2, 22.0, (0.38, 0.175), 'LOCAL_YIELD wait')]
+운반 로봇: 같은 목적지 이동의 가운데 값보다 90도 넘게 더 돈 이동
+  178.4 pode1 to Q2: 394도(보통 179도), 22.2 s, 1.72 m
+  266.1 pode1 to Q2: 403도(보통 179도), 23.1 s, 1.77 m
+  352.5 pode1 to Q2: 373도(보통 179도), 21.5 s, 1.72 m
+  440.1 pode1 to Q2: 394도(보통 179도), 22.7 s, 1.71 m
+  527.5 pode1 to E-2: 446도(보통 246도), 17.9 s, 1.04 m
