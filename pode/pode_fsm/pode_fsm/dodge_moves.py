@@ -57,7 +57,7 @@ class DodgeMoves:
         self._dodge_scan_at = self._dodge_at = -math.inf
         self._dodge_t: float | None = None
         self._dodge_line = None
-        self._dodge_guess = False  # 라이다의 움직임만으로 본 사람을 따라가는 중
+        self._dodge_mover = -math.inf  # 라이다의 움직임만으로 사람으로 본 추적 가운데 마지막으로 알린 것이 시작한 시각
 
     # ---- 노드가 tick 앞에 넣는 입력: 스캔과 같은 시계의 시각, odom 자세(없으면 None) ----
     def dodge_input(self, t: float, odom: Sequence[float] | None, scan_age: float | None) -> None:
@@ -122,9 +122,9 @@ class DodgeMoves:
         self._dodge_at, self._dodge_t = now, t
         self.pilot.pace(dt)
         a = self.pilot.step(t, odom, pose)
-        if a.guess and not self._dodge_guess:  # 무엇을 사람으로 봤는지 판이 끝난 뒤 가릴 수 있게 처음 자리를 남긴다
+        if a.guess and a.began != self._dodge_mover:  # 무엇을 사람으로 봤는지 판이 끝난 뒤 가릴 수 있게 처음 자리를 남긴다
+            self._dodge_mover = a.began
             self._person_logs.append(f"PERSON_MOVER at=({a.person[0]:.2f},{a.person[1]:.2f})")
-        self._dodge_guess = a.guess
         return a
 
     # ---- 길: 같은 상대 앞에서 기다린 시간은 길이나 목표가 바뀌어도 이어 센다(표의 상태를 지우지 않는다) ----

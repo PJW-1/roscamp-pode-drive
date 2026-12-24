@@ -78,6 +78,7 @@ class Answer:
     person: tuple[float, float] | None = None  # 추적한 사람 중심(map 틀)
     unseen_s: float = math.inf  # 카메라가 마지막으로 사람이라고 본 뒤 지난 시간
     guess: bool = False  # 카메라는 말하지 않았고 라이다의 움직임만으로 사람으로 본 것
+    began: float = 0.0  # 그 추적을 시작한 시각(같은 추적인지 가리는 데 쓴다)
 
 
 class PersonPilot:
@@ -201,7 +202,7 @@ class PersonPilot:
         turn, move = rotation(fix[2]), np.array(fix[:2])
         pos, vel = turn @ pos + move, turn @ vel
         self.seen = (float(pos[0]), float(pos[1])) if known else None
-        seen = dict(person=self.seen, unseen_s=unseen, guess=known and not self.follow.named())
+        seen = dict(person=self.seen, unseen_s=unseen, guess=known and not self.follow.named(), began=self.follow.start)
         if self.path is None:
             return Answer(**seen)
         xy = np.array(map_[:2], dtype=float)

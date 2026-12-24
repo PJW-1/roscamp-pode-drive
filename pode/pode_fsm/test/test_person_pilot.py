@@ -133,6 +133,7 @@ def test_a_box_taken_for_a_walker_is_let_go_so_that_the_one_track_is_free_for_a_
 
 @pytest.mark.parametrize("speed", [0.045, 0.06])
 def test_a_slow_walker_is_not_let_go(speed):
+    caught = 0
     for far in (0.12, 0.16, 0.22, 0.30):
         for deg in (0, 60, 90, 150):
             way = np.array((math.cos(math.radians(deg)), math.sin(math.radians(deg))))
@@ -143,6 +144,8 @@ def test_a_slow_walker_is_not_let_go(speed):
             old, new = ([a.person is not None for a, _ in watch(PersonPilot(ds.BOXES, bounds=ds.BOUNDS, movers=True, still_s=s), walk, n=40)]
                         for s in (0.0, STILL_S))
             assert new == old
+            caught += any(old)
+    assert caught >= 12  # 열여섯 가운데. 나머지는 원래 추적기도 못 잡는다
 
 
 def test_a_walker_that_stops_is_let_go_unless_the_camera_named_it_and_is_caught_again_when_it_walks():
@@ -168,8 +171,8 @@ def shelf_gap(x, y):
                           np.maximum(np.maximum(ds.BOXES[:, 1] - y, y - ds.BOXES[:, 3]), 0.0)).min())
 
 
-def dodge(cfg, start, walk, vel, end, steps=60):
-    """참 자리로 대응표만 닫힌 고리로 돌린다. 규칙이 비키기를 마치고 선 자리의 (중심에서 벽 · 진열대까지 거리, 사람 중심까지 가장 가까웠던 거리)."""
+def dodge(cfg, start, walk, vel, end, steps=120):
+    """참 자리로 대응표만 닫힌 고리로 돌린다. 규칙이 비키기를 마치고 Nav2나 관제에 넘긴 자리의 (중심에서 벽 · 진열대까지 거리, 사람 중심까지 가장 가까웠던 거리)."""
     table = PersonTable(ds.DT, ds.BOXES, cfg)
     path, cum = resample([start[:2], end])
     x, y, yaw = start
@@ -182,8 +185,8 @@ def dodge(cfg, start, walk, vel, end, steps=60):
         v, w = table.step(track(math.atan2(end[1] - y, end[0] - x) - yaw, ds.CAP), path, cum, 0, xy, yaw, ds.CAP, who, np.array(vel), True,
                           xy + r[:, None] * np.stack((np.cos(a), np.sin(a)), -1))
         if table.mode not in ("back", "side"):
-            if began:
-                break
+            if began and table.mode in ("go", "help"):
+                break  # Nav2에 돌려주거나 관제에 넘긴다
             continue
         began = True
         x, y, yaw = x + ds.DT * v * math.cos(yaw), y + ds.DT * v * math.sin(yaw), yaw + ds.DT * w
@@ -198,8 +201,34 @@ def test_it_steps_aside_to_where_it_can_still_turn_on_the_spot(x):
     scene = (x, 0.282, 0.0), lambda t: np.array((1.139, max(0.385 - 0.06 * t, 0.31))), (0.0, -0.06), (1.6, 0.282)
     old, before = dodge(TableCfg(wheels=WHEELS), *scene)
     new, person = dodge(TableCfg(wheels=WHEELS, turn_m=TURN_M), *scene)
-    assert old < 0.0845 and new > 0.0945
+    assert old < 0.0845 < new  # 기다림이 이어지면(첫 번째) 넓히기를 마치지 않고 넘긴다. 그래도 돌 수는 있는 자리다
+    assert x < 1.23 or new > 0.0945
     assert person > before - 0.01
+
+
+def after_a_side_step(who, end, steps):
+    """진열대 옆에서 피한 뒤, 바퀴가 막혀 그 자리에서 못 움직이는 로봇. 위험은 지나갔고 사람은 who에 서 있다. 스텝마다 (대응, 넘김)."""
+    table, here = PersonTable(ds.DT, ds.BOXES, TableCfg(wheels=WHEELS, turn_m=TURN_M)), (1.30, 0.281, 0.0)
+    table.moved = True
+    path, cum = resample([here[:2], end])
+    a = np.radians(np.arange(360))
+    r = np.minimum(ds.raycast(np.array(here[:2]), a, ds.BOXES, np.array(who)), 3.0)
+    pts, out = np.array(here[:2]) + r[:, None] * np.stack((np.cos(a), np.sin(a)), -1), []
+    for _ in range(steps):
+        table.step(track(0.0, ds.CAP), path, cum, 0, np.array(here[:2]), 0.0, ds.CAP, np.array(who), np.zeros(2), True, pts)
+        out.append((table.mode, table.help))
+    return out
+
+
+def test_making_room_to_turn_gives_up_when_the_robot_does_not_move():
+    got = after_a_side_step((1.0, 0.60), (1.9, 0.281), 80)
+    assert got[0][0] in ("back", "side") and got[-1][0] == "go"
+    assert sum(m != "go" for m, _ in got) * ds.DT <= 2.1
+
+
+def test_making_room_to_turn_does_not_delay_the_wait_or_the_handover():
+    got = after_a_side_step((1.60, 0.281), (1.9, 0.281), 80)
+    assert all(m == "stop" for m, _ in got[:55]) and got[-1] == ("help", True)
 
 
 def test_it_does_not_go_on_moving_where_no_place_is_wider():

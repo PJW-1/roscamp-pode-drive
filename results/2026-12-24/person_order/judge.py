@@ -251,7 +251,7 @@ def person_part(folder, truth):
         return spot("person", t)
 
     def bots(t):
-        return {r: at for r in ROBOTS if (at := spot(r, t))}
+        return {r: spot(r, t) for r in ROBOTS}
 
     live = folder / "live_params.txt"
     meta = (folder / "meta.txt").read_text(encoding="utf-8")

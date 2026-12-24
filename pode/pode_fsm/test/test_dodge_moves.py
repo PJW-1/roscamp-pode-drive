@@ -36,8 +36,8 @@ class Script:
         self.table = NS(cfg=NS(slow_frac=0.5), reset=self._reset)
         self.say(mode, v, w, **more)
 
-    def say(self, mode, v=0.0, w=0.0, engaged=False, person=WHO, guess=False):
-        self.answer = Answer(v, w, mode, mode == "help", engaged, person, guess=guess)
+    def say(self, mode, v=0.0, w=0.0, engaged=False, person=WHO, guess=False, began=1.0):
+        self.answer = Answer(v, w, mode, mode == "help", engaged, person, guess=guess, began=began)
 
     def _reset(self):
         self.resets += 1
@@ -305,8 +305,11 @@ def test_a_person_only_the_lidar_saw_is_written_down_once():
     f.pilot.say("back", -0.1)  # 카메라도 사람이라고 했다
     run(f, 0.55, 0.6)
     assert f.take_person_logs() == ["PERSON_DODGE mode=back person=(0.95,0.58)"]
-    f.pilot.say("back", -0.1, guess=True)
+    f.pilot.say("back", -0.1, guess=True)  # 같은 추적이다: 다시 세지 않는다
     run(f, 0.65, 0.7)
+    assert f.take_person_logs() == []
+    f.pilot.say("back", -0.1, guess=True, began=5.0)  # 놓친 뒤 새로 잡았다(그 사이를 못 봤어도 센다)
+    run(f, 0.75, 0.8)
     assert f.take_person_logs() == ["PERSON_MOVER at=(0.95,0.58)"]
 
 

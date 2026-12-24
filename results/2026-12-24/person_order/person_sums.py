@@ -195,14 +195,18 @@ def what_is_at(xy, person, robots):
 
 def movers(text, robot, person_at, robots_at, sim=float):
     """found: 새로 사람으로 본 수, drove: 그것 때문에 규칙이 끼어든 수. 각각 사람 · 다른 로봇 · 가만히 있는 것으로 나눈다.
-    person_at(t) · robots_at(t): sim 시각의 참 위치. sim: 로그의 벽시계를 sim 시각으로."""
-    out = {k: {"person": 0, "robot": 0, "still": 0} for k in ("found", "drove")} | {"each": []}
+    person_at(t) · robots_at(t): sim 시각의 참 위치. 기록이 빈 것(None)이 있어 가만히 있는 것인지 알 수 없으면 "unknown".
+    sim: 로그의 벽시계를 sim 시각으로."""
+    out = {k: {"person": 0, "robot": 0, "still": 0, "unknown": 0} for k in ("found", "drove")} | {"each": []}
     for wall, who, found, x, y in MOVER.findall(text):
         if who != robot:
             continue
         t, xy = sim(float(wall)), (float(x), float(y))
-        what = what_is_at(xy, person_at(t), {n: at for n, at in robots_at(t).items() if n != robot})
-        out["found" if found else "drove"][what if what in ("person", "still") else "robot"] += 1
+        person, robots = person_at(t), {n: at for n, at in robots_at(t).items() if n != robot}
+        what = what_is_at(xy, person, {n: at for n, at in robots.items() if at})
+        if what == "still" and None in (person, *robots.values()):
+            what = "unknown"
+        out["found" if found else "drove"][what if what in ("person", "still", "unknown") else "robot"] += 1
         out["each"].append((round(t, 1), "found" if found else "drove", *xy, what))
     return out
 

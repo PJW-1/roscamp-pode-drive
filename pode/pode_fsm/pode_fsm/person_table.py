@@ -48,6 +48,7 @@ class TableCfg:
     foot_y: float = 0.047
     wheels: tuple | None = None  # person_band.WHEELS를 주면 몸 옆으로 나온 바퀴까지 본다(판정한 규칙은 몸통만)
     turn_m: float = 0.0  # 피할 때 로봇 중심에서 벽 · 상자까지 이만큼은 남기려 한다: 선 자리에서 돌 수 있게(판정한 규칙은 안 봄)
+    widen_s: float = 2.0  # 위험이 지나간 뒤 그런 자리로 마저 옮기는 데 쓰는 시간. 바퀴가 막혀 못 가면 그만둔다
     turn_far_m: float = 0.06  # 사람과 이만큼 남는 후보끼리만 그것으로 고른다. 모두 더 가까우면 가장 많이 남는 것과 keep_m 안인 것끼리
     points: int = 90  # 라이다를 이 수의 부채꼴로 줄인다
     path_n: int = 64  # 앞쪽 경로점만 본다(0.025 m 간격이면 1.6 m)
@@ -123,7 +124,7 @@ class PersonTable:
         self.help = self.crossing = self.passing = False
         self.anchor = None  # 사람이 마지막으로 stay_m 넘게 옮긴 자리
         self.stay, self.walks = 0.0, False
-        self.moved = False  # 피하느라 옮긴 자리에서 아직 돌 수 있는지 보지 않았다
+        self.moved, self.widened = False, 0.0  # 피하느라 옮긴 자리에서 아직 돌 수 있는지 보지 않았다, 넓은 데로 옮긴 시간
         self.band.reset()
 
     def shift(self, turn, move) -> None:
@@ -185,10 +186,11 @@ class PersonTable:
             room, far, turn = self._roll_out(points, xy, yaw, person, known, px, py, cap)
         if danger:
             pick, stuck = self._evade(room, far, turn, gap_stand, through, gap_go)
-            self.moved = c.turn_m > 0 and (self.moved or pick >= 0)
-        elif self.moved:  # 위험은 지나갔다: 제자리에서 돌 수 있는 데까지 마저 옮기고 돌려준다
+            self.moved, self.widened = c.turn_m > 0 and (self.moved or pick >= 0), 0.0
+        elif self.moved and not wait:  # 위험도 기다림도 끝났다: 제자리에서 돌 수 있는 데까지 마저 옮기고 돌려준다
             pick = self._widen(room, far if known else np.full_like(far, FAR), turn, float(gap_stand.min()))
-            self.moved = pick >= 0
+            self.widened += self.dt
+            self.moved = pick >= 0 and self.widened < c.widen_s
         self.clear = 0.0 if on else self.clear + self.dt
         self.waited = self.waited + self.dt if on else 0.0 if self.clear >= c.forget_s else self.waited
         if pick >= 0:
@@ -287,7 +289,8 @@ class PersonTable:
         return near & (wide >= wide[near].max() - 0.005)
 
     def _widen(self, room, far, turn, stand: float) -> int:
-        """지금 자리가 돌기에 좁으면 더 넓은 데로 가는 후보. 넓거나 나아질 데가 없으면 -1. 사람 쪽으로는 더 다가가지 않는다."""
+        """지금 자리가 돌기에 좁으면 더 넓은 데로 가는 후보. 넓거나 나아질 데가 없으면 -1. 사람과의 틈이 turn_far_m보다
+        좁아지는 쪽으로는 가지 않는다."""
         c, now = self.cfg, float(turn[0, 0])
         wide = np.where(room & (far >= min(c.turn_far_m, stand - 0.002)), np.minimum(turn[:, 1:], c.turn_m).mean(-1), -1.0)
         if self.last >= 0:

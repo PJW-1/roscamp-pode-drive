@@ -98,10 +98,13 @@ def test_what_the_lidar_took_for_a_person_is_told_apart_by_the_true_positions():
         (5, "pode3", "PERSON_DODGE on mode=stop person=(1.60,0.90)"), (6, "pode3", "PERSON_DODGE on mode=stop person=unseen"),
         (7, "pode2", "PERSON_MOVER at=(1.14,0.50)"), (8, "pode3", "PERSON_DODGE mode=back person=(1.60,0.90) by=lidar")))
     got = ps.movers(log, "pode3", lambda t: (1.139, 0.45), lambda t: {"pode1": (0.55, 0.58), "pode3": (1.60, 0.90)}, lambda t: t + 100)
-    assert got["found"] == {"person": 1, "robot": 1, "still": 1} and got["drove"] == {"person": 1, "robot": 0, "still": 0}
+    assert got["found"] == {"person": 1, "robot": 1, "still": 1, "unknown": 0}
+    assert got["drove"] == {"person": 1, "robot": 0, "still": 0, "unknown": 0}
     assert got["each"][0] == (101.5, "found", 1.14, 0.5, "person") and got["each"][2][-1] == "pode1"
     assert ps.movers(log, "pode1", lambda t: None, lambda t: {}, float)["each"] == []
     assert ps.what_is_at((1.0, 0.5), None, {}) == "still"
+    gone = ps.movers(log, "pode3", lambda t: None, lambda t: {"pode1": (0.55, 0.58), "pode2": None}, float)  # 참 자리 기록이 빈 때
+    assert gone["found"] == {"person": 0, "robot": 1, "still": 0, "unknown": 2}
 
 
 def test_covers_needs_the_record_to_start_before_the_robots_move():
@@ -154,7 +157,7 @@ def test_person_part_reads_a_run_folder_in_sim_time(tmp_path):
     assert got["yields"]["pode1"]["n"] == 2 and got["handovers"]["pode1"]["each"][0]["answer_after_s"] == 2.0
     assert got["node_holds"]["pode2"]["held"] == 1 and got["person_near"]["pode3"]["touches"] == 0
     assert [e[0::4] for e in got["movers"]["pode1"]["each"]] == [(3.5, "person"), (4.5, "pode2")]
-    assert got["movers"]["pode2"]["found"] == {"person": 0, "robot": 0, "still": 1}  # 사람 기록이 끊긴 지 오래면 사람이 아니다
+    assert got["movers"]["pode2"]["found"] == {"person": 0, "robot": 0, "still": 0, "unknown": 1}  # 사람 기록이 끊긴 때
     json.dumps(got)
 
 
