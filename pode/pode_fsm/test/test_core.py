@@ -145,6 +145,14 @@ def test_a_lost_pose_stops_the_goal_and_refuses_new_ones_until_it_is_found():
     assert fsm.state() == IDLE and sends(move(fsm, "g3", 5.2))
 
 
+def test_a_retreat_ended_by_a_lost_pose_is_not_a_failure():
+    """관제는 물러나기의 FAILED를 실패로 센다. 위치를 잃어 끝낸 것은 세지 않는 사유로 끝낸다."""
+    fsm = ready()
+    fsm.retreat("r1", 0.0, 0.3, 0.1, pose=(*P3, NORTH))
+    assert Finish("r1", False, NAV_UNAVAILABLE) in fsm.set_pose_lost(True, 0.5)
+    assert not fsm.has_goal() and fsm.state() == LOCALIZING
+
+
 def test_a_lost_pose_waits_for_a_running_dock_to_end():
     """도킹은 마커를 보고 하므로 AMCL 자리가 틀렸다고 끊지 않는다. 끝난 뒤에 선다."""
     fsm = ready()

@@ -137,11 +137,13 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         self._start_hold = bool(hold)
 
     # ---- 달리는 중 위치 잃음: 하던 일을 끝내고 선다. 도킹은 마커를 보고 하므로 끝날 때까지 미룬다(부르는 쪽이 되풀이한다) ----
+    # 물러나기는 NAV_UNAVAILABLE로 끝낸다: 관제는 물러나기의 FAILED를 재시도 횟수에 센다
     def set_pose_lost(self, lost: bool, now: float) -> list:
         if bool(lost) == self._pose_lost or (lost and isinstance(self._active, Dock)):
             return []
         self._pose_lost = bool(lost)
-        return self._end_active(NAV_ABORTED, stop=True) if self._pose_lost else []
+        reason = NAV_UNAVAILABLE if isinstance(self._active, Retreat) else NAV_ABORTED
+        return self._end_active(reason, stop=True) if self._pose_lost else []
 
     @property
     def pose_lost(self) -> bool:

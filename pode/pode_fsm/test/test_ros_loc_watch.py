@@ -73,6 +73,23 @@ def test_a_pose_lost_while_driving_stops_the_robot_and_a_found_one_lets_it_go(ha
     assert probe.last_state().detail.startswith("POSE_RECOVERED")
 
 
+def test_a_dock_run_by_another_node_is_not_judged_until_it_ends(harness):
+    """도킹은 pode_dock(시뮬은 대역)이 몬다: 그동안은 서지도 않으면서 LOCALIZING이라고 알리지 않는다."""
+    from action_msgs.msg import GoalStatus, GoalStatusArray
+    from pode_fsm.loc_watch_ros import STATUS_QOS
+    from rclpy.node import Node
+    fake, world, probe = start(harness)
+    dock = harness.add(Node("dock_status"))
+    pub = dock.create_publisher(GoalStatusArray, "/pode1/dock/_action/status", STATUS_QOS)
+    pub.publish(GoalStatusArray(status_list=[GoalStatus(status=GoalStatus.STATUS_EXECUTING)]))
+    assert wait_until(lambda: pub.get_subscription_count() > 0, 5.0)
+    assert not wait_until(lambda: False, 1.5)
+    world.off = (0.0, 0.0, math.radians(60))
+    assert not wait_until(lambda: is_state(probe, RobotState.STATE_LOCALIZING), 6.0)
+    pub.publish(GoalStatusArray(status_list=[GoalStatus(status=GoalStatus.STATUS_SUCCEEDED)]))
+    assert wait_until(lambda: is_state(probe, RobotState.STATE_LOCALIZING), 8.0)
+
+
 def test_the_watch_is_off_by_default_and_a_wrong_pose_goes_unseen(harness):
     fake, world, probe = start(harness, on=False)
     assert harness.fsm._loc_watch is None

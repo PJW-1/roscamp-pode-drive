@@ -105,6 +105,8 @@ def test_a_lost_pose_stops_the_move_and_the_open_order(send, cancel):
     assert cancel in kinds(cmds) and not drives(cmds)
     assert fsm.state() == LOCALIZING and later(fsm) == []
     assert order(fsm, [LINE], "o")[-1] == Finish("o", False, NAV_UNAVAILABLE)
+    # 갈 구간이 없는 주문도 받지 않는다: 이동 검사를 거치지 않아 성공으로 끝나던 길
+    assert order(fsm, [], "empty") == [Finish("empty", False, NAV_UNAVAILABLE)] and not fsm.has_goal()
     fsm.set_pose_lost(False, 21.0)
     plain(fsm, "again", now=21.0)
     assert fsm.state() == MOVING

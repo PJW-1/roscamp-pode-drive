@@ -5,6 +5,7 @@ import math
 import time
 from collections import deque
 
+from action_msgs.msg import GoalStatus, GoalStatusArray
 from nav_msgs.msg import OccupancyGrid
 from rclpy.clock import Clock, ClockType
 from rclpy.event_handler import SubscriptionEventCallbacks
@@ -19,6 +20,8 @@ from pode_fsm.loc_watch import LocWatch, WallGrid, WatchParams, compare
 
 LOOK_PERIOD_S = 1.0  # 이만큼마다 한 번 잰다
 SCAN_FRESH_S = 1.0  # 이보다 오래된 스캔은 쓰지 않는다
+STATUS_QOS = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+RUNNING = (GoalStatus.STATUS_ACCEPTED, GoalStatus.STATUS_EXECUTING, GoalStatus.STATUS_CANCELING)
 
 
 def declare_loc_watch(node) -> WatchParams | None:
@@ -29,12 +32,14 @@ def declare_loc_watch(node) -> WatchParams | None:
 class LocWatchIO:
     """report(잃었는지, 바뀐 글): 잰 때마다 부른다. 바뀌지 않았으면 글은 빈 문자열."""
 
-    def __init__(self, node, side, tf, frames, params: WatchParams, ready, report):
-        """side: 이 일만 하는 보조 노드. frames: (map, base). ready(): 자세를 믿고 달려도 되는 때인지."""
+    def __init__(self, node, side, tf, frames, params: WatchParams, ready, driving, dock: str, report):
+        """side: 이 일만 하는 보조 노드. frames: (map, base). ready(): 자세를 믿고 달려도 되는 때인지.
+        driving(): pode_fsm이 목표를 몰고 있는지. dock: 도킹 액션 이름."""
         self._node, self._tf = node, tf
         self._map, self._base = frames
         self.watch = LocWatch(params)
-        self._ready, self._report = ready, report
+        self._ready, self._driving, self._report = ready, driving, report
+        self._docking = False
         self._scans: deque = deque(maxlen=4)
         self._grid: WallGrid | None = None
         self._mount = None
@@ -43,15 +48,19 @@ class LocWatchIO:
         side.create_subscription(LaserScan, node.resolve_topic_name(get("loc_trust_scan_topic").value),
                                  self._on_scan, qos_profile_sensor_data, event_callbacks=quiet)
         side.create_subscription(
-            OccupancyGrid, node.resolve_topic_name(get("loc_trust_map_topic").value), self._on_map,
-            QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL),
+            OccupancyGrid, node.resolve_topic_name(get("loc_trust_map_topic").value), self._on_map, STATUS_QOS,
             event_callbacks=quiet)
+        side.create_subscription(GoalStatusArray, f"{dock}/_action/status", self._on_dock,
+                                 STATUS_QOS, event_callbacks=quiet)
         side.create_timer(LOOK_PERIOD_S, self._look, clock=Clock(clock_type=ClockType.STEADY_TIME))
         node.get_logger().info(f"pose watch on: stops when {params.lost_ratio:.2f} or more of the beams go through"
                                f" the map walls for {params.hold_s:.1f} s")
 
     def _on_scan(self, msg) -> None:
         self._scans.append(msg)
+
+    def _on_dock(self, msg) -> None:
+        self._docking = any(s.status in RUNNING for s in msg.status_list)
 
     def _on_map(self, msg) -> None:
         q, info = msg.info.origin.orientation, msg.info
@@ -70,7 +79,8 @@ class LocWatchIO:
         return p.x, p.y, quaternion_yaw(q.x, q.y, q.z, q.w)
 
     def _look(self) -> None:
-        if not self._ready():
+        # 도킹은 다른 노드(pode_dock)가 마커를 보고 몬다: 끝날 때까지 새로 재지 않는다
+        if not self._ready() or (self._docking and not self._driving() and not self.watch.lost):
             self._report(self.watch.lost, "")
             return
         seen, here = self._see()

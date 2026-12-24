@@ -148,7 +148,7 @@ class OrderFsm(PodeFsm):
                              priority), now, pose)
         self._alive = max(self._alive, now)
         self._priority = int(priority)
-        if self._nav_ready is False:
+        if self._nav_ready is False or self._untrusted():
             return self._close(CANCELED) + [Finish(goal_id, False, NAV_UNAVAILABLE)]
         if order.update_id > 0:
             return self._update(goal_id, now, order, pose)

@@ -12,7 +12,7 @@ from pode_fsm.recovery import Obstacle
 from pode_fsm.results import CANCELED, ESTOP, NAV_UNAVAILABLE, TIMEOUT, Finish
 
 # ---- 물러나기 결과 사유와 물러나기 기록 자료형 ----
-RETREAT_REASONS = (OBSTACLE_BEHIND, TIMEOUT, CANCELED, FAILED, ESTOP)
+RETREAT_REASONS = (OBSTACLE_BEHIND, TIMEOUT, CANCELED, FAILED, NAV_UNAVAILABLE, ESTOP)
 
 
 @dataclass

@@ -352,7 +352,8 @@ class PodeFsmNode(Node):
         if watch_cfg is not None:
             self._loc_watch = SideNode(self, "loc_watch")
             LocWatchIO(self, self._loc_watch.node, self._tf, (self._map_frame, self._base_frame), watch_cfg,
-                       lambda: self._nav_ready and not self._refresh_gate, self._on_loc_watch)
+                       lambda: self._nav_ready and not self._refresh_gate, self._fsm.has_goal,
+                       contract.name("dock", pode=self.robot_id), self._on_loc_watch)
             self._loc_watch.start()
         mode =" (NO MOTION: goals succeed after a wait, nothing drives)" if no_motion else ""
         self.get_logger().info(f"pode_fsm for {self.robot_id} ready{mode},"
