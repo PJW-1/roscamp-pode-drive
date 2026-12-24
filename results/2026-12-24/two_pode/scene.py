@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """두 대 장면의 진행(README.md 2절). agent_gz/inject.py의 받기 · 기록을 그대로 쓰고, 고장을 넣는 대신 장면을 연다.
   scene.py <판 폴더> <two.yaml|one.yaml>      run.sh가 관제가 뜬 뒤 띄운다
-  scene.py --believed <two.yaml|one.yaml>     launch 인자 amcl_start_offset의 글을 찍는다
+  scene.py --believed | --starts <장면 파일>   launch 인자 amcl_start_offset(믿는 자리의 어긋남) · start_at(시작 자세)의 글을 찍는다
+  scene.py --scenario <장면 파일>              가짜 중앙 서버 · 팔이 읽을 시나리오를 찍는다(장면 줄을 빼고 시작 자리는 지도의 주차 칸 이름으로)
 차례: 상자를 놓는다 → 막힌 로봇만 "바구니 비었음"으로 다시 투입한다(다른 로봇은 사람의 확인을 기다리며 서 있다) → 주문을 받은 막힌 로봇이
 빠져나오거나, 격리되거나, LIMIT_S가 지날 때까지 본다. FILM=1이면 천장 카메라를 띄워 film.mp4로 녹화한다(film.py). 시각은 모두 시뮬 시각이다."""
 from __future__ import annotations
@@ -29,6 +30,15 @@ FREE_WITHIN_S = 90.0  # 이 안에 다시 투입하지 못하면 판을 끝낸�
 
 def believed_arg(data: dict) -> str:
     return ";".join(f"{r}:{dx:g},{dy:g},{deg:g}" for r, (dx, dy, deg) in data["scene"]["believed"].items())
+
+
+def starts_arg(data: dict) -> str:
+    return ";".join(f"{r}:{x:g},{y:g},{deg:g}" for r, (x, y, deg) in ((r, c["start"]) for r, c in data["robots"].items()))
+
+
+def scenario_of(data: dict) -> dict:
+    """시나리오 읽기(fake_robots.scenario)는 모르는 키와 지도에 없는 시작 자리를 거절한다. 실제 시작 자리는 start_at이 정한다."""
+    return {**{k: v for k, v in data.items() if k != "scene"}, "robots": {r: {"start": f"P-{i}"} for i, r in enumerate(data["robots"], 1)}}
 
 
 def outcome(x: float, isolated: bool, waited: float) -> tuple[str, str]:
@@ -140,7 +150,9 @@ def main():
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--believed":
-        print(believed_arg(yaml.safe_load(Path(sys.argv[2]).read_text(encoding="utf-8"))))
+    if sys.argv[1].startswith("--"):
+        loaded = yaml.safe_load(Path(sys.argv[2]).read_text(encoding="utf-8"))
+        print({"--believed": believed_arg, "--starts": starts_arg,
+               "--scenario": lambda d: yaml.safe_dump(scenario_of(d), sort_keys=False)}[sys.argv[1]](loaded))
     else:
         main()

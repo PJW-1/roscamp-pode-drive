@@ -42,6 +42,8 @@ ARGS = {
     "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
     "amcl_start_offset": ("", "시험용 '로봇:dx,dy,dyaw도;...'(예 pode3:0.26,0,0). Gazebo 모델은"
                               " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),
+    "start_at": ("", "로봇마다 시나리오의 시작 지점 대신 쓸 자세 '로봇:x m,y m,방향 도;...'(예 pode1:1.13,0.695,0)."
+                     " Gazebo 모델과 AMCL 시작 자세를 함께 옮긴다. 안 적은 로봇은 그대로"),
     "sim_amcl": ("real", "AMCL 값: real(기본, 비어도)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
                          " 시뮬 값(z_hit 0.95 등, 옛 판을 다시 잴 때만). 그 밖이면 멈춘다"),
     "goal_controller": ("", "운반 로봇(cleaners에 없는 로봇)의 Nav2 goal controller. 비면 기본. 블록 이름이면"
@@ -199,19 +201,19 @@ def late_of(text: str, robots) -> dict[str, float]:
     return {robot: delay}
 
 
-def amcl_offsets_of(text: str, robots) -> dict[str, tuple[float, float, float]]:
-    """amcl_start_offset '로봇:dx,dy,dyaw도;...'를 {로봇: (dx, dy, dyaw rad)}로. 틀리면 멈춘다."""
+def poses_of(name: str, text: str, robots) -> dict[str, tuple[float, float, float]]:
+    """인자 name의 글 '로봇:x,y,방향 도;...'를 {로봇: (x, y, 방향 rad)}로. 틀리면 멈춘다."""
     out = {}
     for part in filter(None, (p.strip() for p in text.split(";"))):
         robot, sep, nums = part.partition(":")
         try:
-            dx, dy, deg = (float(v) for v in nums.split(","))
+            x, y, deg = (float(v) for v in nums.split(","))
         except ValueError:
             sep = ""
-        if not sep or robot not in robots:
-            raise ValueError(f"amcl_start_offset must be ROBOT:DX,DY,DYAW_DEG[;...] with a robot"
+        if not sep or robot not in robots or not all(map(math.isfinite, (x, y, deg))):
+            raise ValueError(f"{name} must be ROBOT:X,Y,YAW_DEG[;...] with a robot"
                              f" of {list(robots)}: {text!r}")
-        out[robot] = (dx, dy, math.radians(deg))
+        out[robot] = (x, y, math.radians(deg))
     return out
 
 
@@ -410,6 +412,7 @@ def _start(context):
     if obstacles_file:
         load_schedule(obstacles_file, site)  # 틀린 일정이면 Gazebo를 띄우기 전에 멈춘다
     poses = start_poses(site, start_nodes(site, data))
+    poses.update(poses_of("start_at", value("start_at"), poses))
     robots = list(poses)
     composed = flag(value("nav_composition"), "nav_composition")
     stub = flag(value("sim_dock_stub"), "sim_dock_stub")
@@ -453,7 +456,7 @@ def _start(context):
                  if value(f"fsm_{name}").strip()}
     estop = flag(value("estop_required"), "estop_required")
     fsm_extra["estop_required"] = "true" if estop else "false"
-    amcl_offsets = amcl_offsets_of(value("amcl_start_offset"), robots)
+    amcl_offsets = poses_of("amcl_start_offset", value("amcl_start_offset"), robots)
     sim_amcl = launch_parts.sim_amcl_of(value("sim_amcl"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     goal_controller = launch_parts.goal_controller_of(value("goal_controller"))  # 오타면 Gazebo를 띄우기 전에 멈춘다
     cleaner_names = set(value("cleaners").split())

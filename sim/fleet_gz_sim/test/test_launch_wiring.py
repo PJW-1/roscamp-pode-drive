@@ -854,8 +854,8 @@ def test_loc_trust_args_reach_every_pode_fsm_only_when_given(made):
                          and launch_args(i)["loc_trust_recover"] == "false" for i in given)
 
 
-def test_amcl_start_offset_moves_only_the_amcl_start(made):
-    actions = run(made, layout="v7", amcl_start_offset="pode1:0.26,0,0;pode2:0,0,-20")
+def starts(actions):
+    """로봇마다 (Gazebo 모델의 자리, AMCL 시작 자세)."""
     spawned = {}
     for create in nodes(actions, "create"):
         a = create.kw["arguments"]
@@ -864,6 +864,25 @@ def test_amcl_start_offset_moves_only_the_amcl_start(made):
     navs = {launch_args(i)["namespace"]: tuple(float(launch_args(i)[k]) for k in
                                                 ("initial_x", "initial_y", "initial_yaw"))
             for i in includes(actions, "nav2.launch.py")}
+    return spawned, navs
+
+
+def test_start_at_puts_a_robot_at_a_pose_and_leaves_the_others(made):
+    before, _ = starts(run(made, layout="v7"))
+    spawned, navs = starts(run(made, layout="v7", start_at="pode1:1.13,0.695,90", amcl_start_offset="pode1:0,0.014,0"))
+    assert spawned["pode1"] == pytest.approx((1.13, 0.695, math.pi / 2), abs=1e-4)
+    assert navs["pode1"] == pytest.approx((1.13, 0.709, math.pi / 2), abs=1e-4)
+    assert spawned["pode2"] == before["pode2"] and spawned["pode3"] == before["pode3"]
+
+
+@pytest.mark.parametrize("text", ["pode9:1,0.5,0", "pode1:1,0.5", "pode1=1,0.5,0", "pode1:1,nan,0"])
+def test_a_wrong_start_at_stops_the_launch(made, text):
+    with pytest.raises(ValueError, match="start_at"):
+        run(made, layout="v7", start_at=text)
+
+
+def test_amcl_start_offset_moves_only_the_amcl_start(made):
+    spawned, navs = starts(run(made, layout="v7", amcl_start_offset="pode1:0.26,0,0;pode2:0,0,-20"))
     x, y, yaw = spawned["pode1"]
     assert navs["pode1"] == pytest.approx((x + 0.26, y, yaw))
     x, y, yaw = spawned["pode2"]

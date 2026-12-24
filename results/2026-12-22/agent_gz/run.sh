@@ -25,10 +25,10 @@ INJECT=("$HERE/inject.py" "$KIND"); PICK_DIR=$(dirname "$HERE")/agent_pick
 [ -z "${PICK:-}" ] || [ -z "${CMP:-}" ] || { echo "give PICK or CMP, not both"; exit 2; }
 [ -z "${CMP:-}" ] || INJECT=("$PICK_DIR/pick.py" --plan "$CMP")
 [ -z "${PICK:-}" ] || { SCEN=$PICK_DIR/gz_v7_pick.yaml; INJECT=("$PICK_DIR/pick.py" --plan "$PICK"); }
-TWO=$(readlink -f "$HERE/../../2026-12-24/two_pode"); BOTS=(pode1 pode2 pode3); CLEANERS=pode3; BELIEVED=
+TWO=$(readlink -f "$HERE/../../2026-12-24/two_pode"); BOTS=(pode1 pode2 pode3); CLEANERS=pode3; BELIEVED=; START_AT=
 if [ -n "${SCENE:-}" ]; then
   [ -z "${PICK:-}${CMP:-}" ] && [[ $SCENE =~ ^(one|two)$ ]] && [[ $ARM =~ ^(rule|hand|choose)$ ]] || { echo "SCENE is one or two, without PICK and CMP, arm rule|hand|choose"; exit 2; }
-  SCEN=$TWO/$SCENE.yaml; INJECT=("$TWO/scene.py" "$SCEN"); CLEANERS=; BELIEVED=$(python3 "$TWO/scene.py" --believed "$SCEN") || exit 2
+  SCEN=$TWO/$SCENE.yaml; INJECT=("$TWO/scene.py" "$SCEN"); CLEANERS=; BELIEVED=$(python3 "$TWO/scene.py" --believed "$SCEN") && START_AT=$(python3 "$TWO/scene.py" --starts "$SCEN") || exit 2
   BOTS=(pode1); [ "$SCENE" = one ] || BOTS+=(pode2)
 fi
 [ ! -e "$OUT" ] || { echo "$OUT already there"; exit 2; }
@@ -71,7 +71,7 @@ GUARD_LIVE=(); [[ $ARM =~ ^(rule|back)$ ]] || { DRIVE+=" agent_guard:=true"
   GUARD_LIVE+=("pode_fsm guarded_backup_action" "pode_fsm guarded_reverse_controller_id" "behavior_server backup_guarded.plugin")
   for c in FollowPathGuarded FollowPathReverseGuarded; do GUARD_LIVE+=("controller_server $c.plugin" "controller_server $c.touch_look_s"); done; }
 mkdir -p "$OUT" && cd "$OUT" || exit 1
-cp "$SCEN" scenario.yaml
+if [ -n "${SCENE:-}" ]; then python3 "$TWO/scene.py" --scenario "$SCEN" > scenario.yaml || exit 1; else cp "$SCEN" scenario.yaml; fi
 { if [ -n "${SCENE:-}" ]; then echo "{size_m: [0.14, 0.09, 0.25], boxes: {}}"; else python3 "$HERE/layout.py" "$LAYOUT"; fi; } > obstacles.yaml && python3 "$HERE/nav_values.py" "$AMCL_ALPHA" nav.yaml &&
   python3 "$HERE/nav_after.py" "${NAV_PROGRESS_S:-}" "${MPPI_REGEN:-}" "${NAV_PLANNER:-}" after.yaml > after.txt &&
   make_params "$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$OUT/fleet_params.yaml" 2> params.txt || { cat params.txt after.txt; exit 1; }
@@ -100,7 +100,7 @@ stop_bag() { [ -n "${bag:-}" ] || return 0; kill -TERM -- "-$bag" 2>/dev/null; f
 setsid python3 "$HERE/cmd_gate.py" "${BOTS[@]}" > gate.log 2>&1 7>&- 6>&- & gate=$!
 setsid ros2 bag record -s mcap -o "$OUT/bag" --compression-mode file --compression-format zstd \
   -e '^/pode[123]/(plan|plan_kept|move_plan|cmd_vel|amcl_pose|state|sim/truth|global_costmap/costmap|initialpose)$|^/central/events$|^/agent_gz/freeze$' > bag.log 2>&1 7>&- 6>&- & bag=$!
-setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$OUT/scenario.yaml" sim_dock_stub:=true ${CLEANERS:+cleaners:=$CLEANERS} ${BELIEVED:+amcl_start_offset:="$BELIEVED"} \
+setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$OUT/scenario.yaml" sim_dock_stub:=true ${CLEANERS:+cleaners:=$CLEANERS} ${BELIEVED:+amcl_start_offset:="$BELIEVED"} ${START_AT:+start_at:="$START_AT"} \
   gui:=$GUI rviz:=$RVIZ monitor:=false fleet_record:=true nav_log_level:=info fleet_params_file:="$OUT/fleet_params.yaml" \
   nav_overrides:="$OUT/nav.yaml" transport_nav_after:="$OUT/after.yaml" result_dir:="$OUT" $DRIVE > launch.log 2>&1 7>&- 6>&- & lau=$!
 mon=; inj=; vis=; live=; echo "launch $lau bag $bag gate $gate" > pids.txt
