@@ -411,8 +411,12 @@ if [ "${AGENT_TOUCH:-}" = 1 ]; then
       pode_fsm:share/pode_fsm/launch/pode_fsm.launch.py:guarded_backup_action \
       pode_nav_config:share/pode_nav_config/launch/nav2.launch.py:agent_touch; do
     IFS=: read -r pkg file word <<< "$need"
-    found=
-    for p in "${prefixes[@]}"; do grep -qs -- "$word" "$p/$file" && found=1; done
+    found=  # 설치 폴더가 겹쳐 있으면 ROS는 앞의 것을 띄운다: 그것만 본다
+    for p in "${prefixes[@]}"; do
+      [ -f "$p/share/$pkg/package.xml" ] || continue
+      grep -qs -- "$word" "$p/$file" && found=1
+      break
+    done
     [ -n "$found" ] || { echo "AGENT_TOUCH=1 needs $pkg built on this robot (cd ~/nav2fleet_ws &&" \
       "colcon build --packages-select $pkg); not started"; exit 1; }
   done

@@ -3015,9 +3015,12 @@ TOUCH_LAUNCHES = {"share/pode_fsm/launch/pode_fsm.launch.py": "guarded_backup_ac
                   "share/pode_nav_config/launch/nav2.launch.py": "agent_touch"}
 
 
-def _touch_prefix(tmp_path, *missing):
+def _touch_prefix(tmp_path, *missing, name="touch"):
     """pode_touch_guard와 그것을 아는 pode_fsm · pode_nav_config가 빌드된 설치 폴더 대역(missing은 뺀다)."""
-    prefix = tmp_path / "touch"
+    prefix = tmp_path / name
+    for pkg in ("pode_touch_guard", "pode_fsm", "pode_nav_config"):
+        (prefix / "share" / pkg).mkdir(parents=True)
+        (prefix / "share" / pkg / "package.xml").write_text("<package/>")
     for rel, text in {**dict.fromkeys(TOUCH_LIBS, "x"), **TOUCH_LAUNCHES}.items():
         (prefix / rel).parent.mkdir(parents=True, exist_ok=True)
         if rel not in missing:
@@ -3052,6 +3055,17 @@ def test_start_agent_touch_needs_the_built_packages(tmp_path, missing):
     assert run.returncode == 1 and args is None
     pkg = "pode_touch_guard" if missing in TOUCH_LIBS else missing.split("/")[1]
     assert f"AGENT_TOUCH=1 needs {pkg} built" in run.stdout
+
+
+@pytest.mark.parametrize("stale", [*TOUCH_LIBS, *TOUCH_LAUNCHES])
+@pytest.mark.parametrize("stale_first, code", [(True, 1), (False, 0)])
+def test_start_agent_touch_looks_at_the_package_that_will_run(tmp_path, stale, stale_first, code):
+    """설치 폴더가 겹쳐 있으면 ROS는 앞의 것을 띄운다. 뒤에 새것이 있어도 앞의 것이 옛것이면 뜨지 않는다."""
+    old = _touch_prefix(tmp_path, stale, name="old")["AMENT_PREFIX_PATH"]
+    new = _touch_prefix(tmp_path, name="new")["AMENT_PREFIX_PATH"]
+    path = f"{old}:{new}" if stale_first else f"{new}:{old}"
+    run, _ = _start_args(tmp_path, {"AMENT_PREFIX_PATH": path, "AGENT_GUARD": "1", "AGENT_TOUCH": "1"})
+    assert run.returncode == code, run.stdout + run.stderr
 
 
 def test_start_without_agent_touch_does_not_need_the_package(tmp_path):

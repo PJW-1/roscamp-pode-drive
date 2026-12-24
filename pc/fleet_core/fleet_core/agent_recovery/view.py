@@ -42,7 +42,7 @@ SAMPLE_M = 0.02
 BACK_MARGIN_M = 0.01  # 후진 거리에 더해 비어 있어야 할 여유
 # rl_escape를 켰을 때만 모델에 보내는 사실(results/2026-12-23/rl_escape_gz 6절의 금지 구역 20자세, 규칙 켬)
 ESCAPE_FACTS = ("a learned policy drives for at most 5 s, about 1 s when it works; it is only for a robot inside a keepout that "
-                "does not stand against a shelf: in simulation it got free in 17 of 20 such spots and touched something in the "
+                "does not stand against a shelf: in simulation it got free in 17 of 20 keepout spots and touched something in the "
                 "other 3; if it does not get free the rules take over and you are not asked again")
 # 행동 뒤 원래 길을 다시 보내려면 제자리에서 돌 때 이만큼 남아야 한다. 길을 다시 보낸 24번을 참 자세로 재니
 # 돌다가 진열대에 닿은 자리의 여유는 -1.5 cm였고, 3.6 cm부터는 모두 돌고도 닿지 않았다. 그 사이의 표본은 없다

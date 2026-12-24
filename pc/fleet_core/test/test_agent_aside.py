@@ -208,6 +208,42 @@ def test_a_later_failed_try_leaves_the_other_robot_where_it_stands():
     assert world.traffic._agent_holds(world.traffic._robots["pode2"]) and book.eps["pode1"].tries == 1
 
 
+def test_every_robot_that_moved_over_stays_held_until_the_jam_ends():
+    """둘째 로봇에게 시켜도 먼저 붙어 선 로봇은 붙잡아 둔다. 주차 칸으로 보내면 그 로봇만 놓는다."""
+    world, advisor, book = two_robots([go_aside(), (None, {})])
+    t = world.traffic
+    first, ep = t._robots["pode2"], book.eps["pode1"]
+    assert world.run_until(lambda: len(advisor.asked) == 2, 20.0) and ep.held == ("pode2",)
+    ep.aside, ep.other, ep.held = True, "pode3", ("pode2", "pode3")  # 둘째 로봇이 가는 중
+    assert t._agent_stands_aside(first)
+    t._agent_stop_aside(ep)  # 둘째가 실패했다
+    assert t._agent_stands_aside(first) and ep.held == ("pode2",)
+    t._agent_drop(t._robots["pode1"], ep, world.now, "test")
+    assert not t._agent_stands_aside(first)
+
+
+def test_a_robot_held_for_another_jam_is_left_alone():
+    world, advisor, book = two_robots([go_aside(), (None, {})])
+    t = world.traffic
+    assert world.run_until(lambda: len(advisor.asked) == 2, 20.0)
+    ep = book.eps["pode1"]
+    mine = t._agent_frame(t._robots["pode1"], ep, world.now, asides=True)
+    assert "pode2" in mine.asides and not mine.others[0].held_by_agent  # 자기 막힘에서는 다시 시킬 수 있다
+    book.eps["pode9"] = replace(ep, robot="pode9", held=("pode2",))
+    ep.held = ()
+    seen = t._agent_frame(t._robots["pode1"], ep, world.now, asides=True)
+    assert seen.asides == {} and seen.others[0].held_by_agent
+    del book.eps["pode9"]
+
+
+def test_a_parking_that_cannot_be_sent_keeps_the_robot_held():
+    world, advisor, book = two_robots([go_aside(), go_aside(C.PARKING), (None, {})])
+    t = world.traffic
+    t._to_parking = lambda *a, **k: False
+    assert world.run_until(lambda: len(advisor.asked) == 3, 40.0), codes(world)
+    assert t._agent_stands_aside(t._robots["pode2"])
+
+
 def test_only_so_many_times_for_one_stuck_robot(monkeypatch):
     monkeypatch.setattr("fleet_core.traffic.zone.agent_watch.ASIDES_MAX", 1)
     world, advisor, book = two_robots([go_aside(), go_aside(C.LEFT)])

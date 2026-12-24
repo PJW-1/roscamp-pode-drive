@@ -121,7 +121,8 @@ class Episode:
     leg_done: float | None = None  # 앞 단계가 끝난 시각(이어서 갈 단계가 있을 때만)
     other: str = ""
     other_at: tuple | None = None
-    aside: bool = False  # other를 통로 한쪽에 붙어 서게 했다: 이 막힘이 끝날 때까지 붙잡아 둔다
+    aside: bool = False  # 지금 행동이 other를 통로 한쪽에 붙어 서게 하는 것이다
+    held: tuple = ()  # 그렇게 세운(세우는) 로봇 이름들: 이 막힘이 끝날 때까지 붙잡아 둔다
     asides: int = 0  # 그렇게 한 횟수
     goal_edges: int | None = None  # 맡을 때 취소한 원래 goal이 덮은 다리 끝(돌아가기가 막힌 다리를 찾는 범위)
     verify_at: tuple | None = None
@@ -224,7 +225,11 @@ class AgentWatch:
 
     def _agent_stands_aside(self, m) -> bool:
         """다른 로봇의 막힘을 푸느라 통로 한쪽에 붙어 서는(선) 로봇인가. 그 막힘이 끝날 때까지 관제의 다른 주행이 손대지 않는다."""
-        return any(ep.aside and ep.other == m.name for ep in self._agent_book().eps.values())
+        return any(m.name in ep.held for ep in self._agent_book().eps.values())
+
+    def _agent_lent(self, o, m) -> bool:
+        """o가 m이 아닌 다른 로봇의 막힘 때문에 붙어 서 있는가. 그동안 m의 막힘에서는 움직이지 않는다."""
+        return any(o.name in ep.held for name, ep in self._agent_book().eps.items() if name != m.name)
 
     # ---- 로봇 카메라 추적(vision/tracks): 관제 노드가 넣는다. 끄면 받지 않는다 ----
     def agent_tracks(self, robot: str, data: dict, now: float | None = None) -> None:
@@ -436,7 +441,7 @@ class AgentWatch:
     def _agent_frame(self, m, ep: Episode, now: float, asides: bool = False) -> Frame:
         """asides면 m을 위해 붙어 설 수 있는 로봇들의 둘레도 담는다(물을 때와 고른 것을 다시 볼 때만)."""
         p, book = self.params, self._agent_book()
-        others = tuple(self._agent_other(o, book) for o in self._robots.values()
+        others = tuple(self._agent_other(o, m) for o in self._robots.values()
                        if o is not m and o.placed)
         people = people_near((m.x, m.y, m.yaw), book.tracks, now)
         discs = [(o.x, o.y, o.body_m) for o in others]
@@ -469,9 +474,9 @@ class AgentWatch:
         out = {}
         for o in self._robots.values():
             if (o is m or o.goal is not None or o.name in self._cleaners or math.dist((m.x, m.y), (o.x, o.y)) > MAKE_WAY_REACH_M
-                    or not self._agent_can_move(o)):
+                    or not self._agent_can_move(o) or self._agent_lent(o, m)):
                 continue
-            others = tuple(self._agent_other(q, self._agent_book()) for q in self._robots.values() if q is not o and q.placed)
+            others = tuple(self._agent_other(q, m) for q in self._robots.values() if q is not o and q.placed)
             people = people_near((o.x, o.y, o.yaw), self._agent_book().tracks, now)
             discs = [(q.x, q.y, q.body_m) for q in others]
             discs += [(q["x"], q["y"], PERSON_RADIUS_M) for q in people if q["valid"] and q["kind"] == PERSON]
@@ -495,11 +500,13 @@ class AgentWatch:
         nodes = [e.b for e in route.edges[route.done:route.done + ESCAPE_AHEAD]]
         return tuple((self.site.nodes[n].x, self.site.nodes[n].y) for n in nodes)
 
-    def _agent_other(self, o, book) -> Other:
+    def _agent_other(self, o, m) -> Other:
+        """m의 막힘에서 본 다른 로봇 o."""
         plan = getattr(o.plan, "points", ()) or ()
         return Other(o.name, o.x, o.y, o.report.robot_state, o.phase,
                      o.goal.kind if o.goal is not None else "", o.health.fault or o.health.comm,
-                     o.name in book.eps, tuple((round(x, 2), round(y, 2)) for x, y, *_ in plan[:6]),
+                     o.name in self._agent_book().eps or self._agent_lent(o, m),
+                     tuple((round(x, 2), round(y, 2)) for x, y, *_ in plan[:6]),
                      BODY_RADIUS_M, o.yaw)
 
     def _agent_carrying(self, m) -> tuple:
@@ -662,10 +669,12 @@ class AgentWatch:
         elif tool == C.MAKE_WAY and args["to"] != C.PARKING:
             self._agent_aside(m, ep, frame, self._robots[args["other_robot"]], args["to"], now)
         elif tool == C.MAKE_WAY:
-            ep.aside = False  # 붙어 세운 로봇을 이제 주차 칸으로 보낼 수도 있다
+            ep.aside, held = False, ep.held
+            ep.held = tuple(n for n in held if n != args["other_robot"])  # 붙어 세운 로봇을 이제 주차 칸으로 보낼 수도 있다
             other = self._robots.get(args["other_robot"])
             if other is None or not self._to_parking(other, "INFO", "AGENT_MAKE_WAY",
                                                      f"makes way for {m.name}, goes to", clear_of=m):
+                ep.held = held
                 self._agent_failed_try(m, ep, now, "no way to send the other robot aside")
                 return
             ep.other, ep.other_at = other.name, (other.x, other.y)
@@ -733,6 +742,7 @@ class AgentWatch:
     def _agent_aside(self, m, ep: Episode, frame: Frame, other, side: str, now: float) -> None:
         _, way = aside.plan(frame.asides[other.name], side)
         ep.other, ep.other_at, ep.aside, ep.asides = other.name, (other.x, other.y), True, ep.asides + 1
+        ep.held = (*(n for n in ep.held if n != other.name), other.name)
         near = self._agent_near(other, now) if self.params.agent_touch else None
         ep.road, ep.beside = way.road, near.beside() if near is not None else {}
         ep.goal_id = self._next_goal_id()
@@ -772,12 +782,14 @@ class AgentWatch:
         self._event("INFO", C.EV_ACT, f"{other.name} stands aside at ({other.x:.3f}, {other.y:.3f}), asks again", m.name)
         self._agent_place(m, ep, now, ASK)
 
-    def _agent_stop_aside(self, ep: Episode) -> None:
-        """비켜 서러 가던 로봇을 세우고 놓아준다."""
-        other = self._robots.get(ep.other) if ep.aside else None
-        ep.aside = False
-        if other is not None and other.goal is not None and other.goal.kind == AGENT_GOAL and other.name not in self._agent_book().eps:
-            self._cancel_goal(other)
+    def _agent_stop_aside(self, ep: Episode, names: tuple | None = None) -> None:
+        """비켜 서러 가던 로봇을 세우고 놓아준다. names를 안 주면 지금 시킨 로봇만(먼저 붙어 선 로봇은 그대로 붙잡아 둔다)."""
+        names = ((ep.other,) if ep.aside else ()) if names is None else names
+        ep.aside, ep.held = False, tuple(n for n in ep.held if n not in names)
+        for name in names:
+            other = self._robots.get(name)
+            if other is not None and other.goal is not None and other.goal.kind == AGENT_GOAL and name not in self._agent_book().eps:
+                self._cancel_goal(other)
 
     # ---- drive: 단계마다 goal 하나 ----
     def _agent_next_leg(self, m, ep: Episode, now: float) -> None:
@@ -1002,7 +1014,7 @@ class AgentWatch:
     def _agent_handoff(self, m, ep: Episode, now: float, why: str, note: str) -> None:
         book = self._agent_book()
         self._event("WARN", C.EV_HANDOFF, f"{why}: {note}"[:200], m.name)
-        self._agent_stop_aside(ep)
+        self._agent_stop_aside(ep, ep.held)
         if m.goal is not None and m.goal.kind == AGENT_GOAL:
             self._cancel_goal(m)
         book.eps.pop(m.name, None)
@@ -1020,7 +1032,7 @@ class AgentWatch:
         if ep.gate is not None:
             self._agent_runner().finish(m.name, ep.gate)
         self._event("WARN", C.EV_HANDOFF, f"lost: {why}", m.name)
-        self._agent_stop_aside(ep)
+        self._agent_stop_aside(ep, ep.held)
         if m.goal is not None and m.goal.kind == AGENT_GOAL:
             self._cancel_goal(m)  # 늦게 온 결과는 이제 아무 goal에도 맞지 않는다
         book.eps.pop(m.name, None)
