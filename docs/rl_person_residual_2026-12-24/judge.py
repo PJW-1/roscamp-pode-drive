@@ -20,19 +20,27 @@ KEYS = (("person", "사람 충돌"), ("wall", "벽 · 상자 충돌"), ("timeout
 SAME = 0.99  # 학습 전 보정과 규칙의 결과가 같아야 하는 판의 비율
 LAST = 499  # 본 학습의 마지막 체크포인트 (500회)
 TRAIN = {"num_envs": 4096, "max_iterations": LAST + 1, "init": "", "resume": "", "symmetry": "aug"}
+OBS = {"prev_action_obs": 1, "critic_privileged": 1, "speed_cap_obs": 1, "lidar_frames": 3, "lidar_stride_steps": 4, "vision_obs": 1,
+       "person_vel_obs": 1, "speed_cap_range": [0.12, 0.12]}
 SCENE = {"mover_kinds": "person", "robot_max": 0, "mover_splus_prob": 1.0, "mover_splus_only": 1}
-MIX = SCENE | {"ego_cleaner": 2, "mover_along_prob": 0.5, "person_residual": 1, "w_collision": -100.0, "w_person_collision": -100.0,
-               "w_near_wall": 0.0, "w_action_rate": -0.05, "wait_free_m": 0.65}
-CAP = [0.12, 0.12]
+RES = {"fusion_obs": 1, "person_residual": 1}
+MIX = OBS | SCENE | RES | {"ego_cleaner": 2, "mover_along_prob": 0.5, "w_collision": -100.0, "w_person_collision": -100.0,
+                           "w_near_wall": 0.0, "w_action_rate": -0.05, "wait_free_m": 0.65}
+
+
+def unlike(run, want):
+    """기본값에서 바꾼 설정이 want 와 다른 것: {이름: 돌린 값} (없으면 None). 정한 것 말고 더 바꾼 것도 든다."""
+    ran = run["spec_overrides"] | run["arena_overrides"]
+    return {k: ran.get(k) for k in ran | want if ran.get(k) != want.get(k)}
 
 
 def wrong(root, name, ev):
     """그 이름의 설정으로 돌지 않았으면 까닭."""
     robot, cell, arm = name.split("_")[:3]
-    want = SCENE | {"ego_cleaner": int(robot == "clean"), "mover_along_prob": float(cell == "along")}
-    got = {k: ev["arena_overrides"].get(k, 0) for k in want} | {"cap": list(ev["spec_overrides"].get("speed_cap_range", ()))}
-    if got != want | {"cap": CAP}:
-        return f"{name} 의 장면이 다르다: {got}"
+    want = OBS | SCENE | ({"ego_cleaner": 1} if robot == "clean" else {}) | ({"mover_along_prob": 1.0} if cell == "along" else {})
+    bad = unlike(ev, want | (RES if arm in ("zero", "res") else {}))
+    if bad:
+        return f"{name} 의 장면이 다르다: {bad}"
     if arm in ("table", "stop3"):
         return J.wrong(name, ev, arm, "track")
     if (ev["num_envs"], ev["episodes"]) != (J.NUM, J.NUM):
@@ -55,8 +63,7 @@ def wrong_train(root, seed):
         run = json.load(f)
     want = TRAIN | {"seed": seed}
     bad = {k: run.get(k) for k, v in want.items() if run.get(k) != v}
-    ran = run["arena_overrides"] | run["spec_overrides"]
-    bad |= {k: ran.get(k) for k, v in (MIX | {"speed_cap_range": CAP, "fusion_obs": 1}).items() if ran.get(k) != v}
+    bad |= unlike(run, MIX)
     return src, f"res_s{seed} 의 학습 설정이 다르다: {bad}" if bad else ""
 
 

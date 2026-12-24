@@ -60,24 +60,24 @@ def test_the_untrained_correction_must_repeat_the_rule():
 def test_the_settings_of_a_run_are_checked(tmp_path):
     root = str(tmp_path)
     ev = {"num_envs": N, "episodes": N, "policy": "net", "person_residual": {"step": [0.06, 0.5]}, "person_table": None,
-          "person_path_stop": None, "checkpoint": root + "\\res_s1\\model_499.pt", "spec_overrides": {"speed_cap_range": [0.12, 0.12]},
+          "person_path_stop": None, "checkpoint": root + "\\res_s1\\model_499.pt", "spec_overrides": R.OBS | {"fusion_obs": 1},
           "arena_overrides": R.SCENE | {"mover_along_prob": 1.0, "person_residual": 1}}
     assert R.wrong(root, "carry_along_res_s11", ev) == ""
     for name in ("carry_along_res_s12", "carry_along_zero_s11", "clean_along_res_s11", "carry_xcross_res_s11"):
         assert R.wrong(root, name, ev)
     for change in ({"person_residual": None}, {"checkpoint": root + "/res_s1/model_450.pt"}, {"checkpoint": "D:/other/res_s1/model_499.pt"},
-                   {"spec_overrides": {"speed_cap_range": [0.08, 0.16]}}, {"arena_overrides": ev["arena_overrides"] | {"mover_kinds": "cart"}}):
+                   {"spec_overrides": R.OBS | {"fusion_obs": 1, "speed_cap_range": [0.08, 0.16]}}, {"arena_overrides": ev["arena_overrides"] | {"mover_kinds": "cart"}}):
         assert R.wrong(root, "carry_along_res_s11", ev | change)
-    assert R.wrong(root, "clean_xcross_zero_s11", ev | {"checkpoint": root + "/chk/model_0.pt", "arena_overrides": R.SCENE | {"ego_cleaner": 1}}) == ""
+    assert R.wrong(root, "clean_xcross_zero_s11", ev | {"checkpoint": root + "/chk/model_0.pt", "arena_overrides": R.SCENE | {"ego_cleaner": 1, "person_residual": 1}}) == ""
 
 
-@pytest.mark.parametrize("change", [{}, {"seed": 2}, {"num_envs": 2048}, {"max_iterations": 300}, {"init": "x.pt"}, {"mover_along_prob": 0.0}, {"w_collision": -10.0}])
+@pytest.mark.parametrize("change", [{}, {"seed": 2}, {"num_envs": 2048}, {"max_iterations": 300}, {"init": "x.pt"}, {"mover_along_prob": 0.0}, {"w_collision": -10.0}, {"w_progress": 0.0}])
 def test_the_training_behind_a_run_is_checked(tmp_path, change):
     d = tmp_path / "res_s1"
     d.mkdir()
     (d / ".done").write_text("src=abc")
-    top = {k: v for k, v in change.items() if k not in R.MIX}
-    run = R.TRAIN | {"seed": 1, "arena_overrides": R.MIX | {k: v for k, v in change.items() if k in R.MIX}} | top
-    (d / "run.json").write_text(json.dumps(run | {"spec_overrides": {"speed_cap_range": R.CAP, "fusion_obs": 1}}))
+    top = {k: v for k, v in change.items() if k in R.TRAIN or k == "seed"}
+    over = R.MIX | {k: v for k, v in change.items() if k not in top}
+    (d / "run.json").write_text(json.dumps(R.TRAIN | {"seed": 1, "arena_overrides": over, "spec_overrides": {}} | top))
     src, no = R.wrong_train(str(tmp_path), 1)
     assert src == "src=abc" and bool(no) == bool(change)
