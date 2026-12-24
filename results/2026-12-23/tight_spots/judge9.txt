@@ -1,0 +1,73 @@
+견줄 자리 ['Z'] 비교에서 빼는 자리 ['F']
+R1 rule 배치 1 F-1=5.292 Z-1=fail:isolated Z-2=fail:isolated F-2=4.104 | 접촉 {'pode2:walls': 277.02} | 세지 않음 []
+R2 rule 배치 2 F-1=4.068 F-2=4.932 Z-2=fail:isolated | 접촉 {} | 세지 않음 ['Z-1 not_injected', 'Z']
+R3 rule 배치 3 F-1=fail:isolated Z-1=fail:isolated Z-2=fail:isolated F-2=fail:isolated | 접촉 {} | 세지 않음 []
+E1 rl 배치 1 Z-1=fail:isolated Z-2=fail:isolated | 접촉 {'pode1:walls': 214.6, 'pode1:pick_box2': 217.5, 'pode1:pode3': 213.16} | 세지 않음 []
+E2 rl 배치 2 Z-1=fail:isolated Z-2=fail:isolated | 접촉 {} | 세지 않음 []
+E3 rl 배치 3 Z-1=fail:isolated Z-2=fail:isolated | 접촉 {} | 세지 않음 []
+C1 choose 배치 1 Z-1=fail:isolated Z-2=fail:isolated | 접촉 {} | 세지 않음 []
+C2 choose 배치 2 Z-1=fail:isolated Z-2=fail:isolated | 접촉 {} | 세지 않음 []
+C3b choose 배치 3 Z-1=fail:isolated Z-2=23.328 | 접촉 {'pode1:walls': 176.02, 'pode3:pick_box': 121.74} | 세지 않음 []
+합 지금 규칙 {"runs": 3, "solved": 0, "counted": 5, "spots": {"Z": "0/5"}, "contacts": 1, "isolated": 5, "new_while_moving": [], "lost_drives": 0, "median_s": 120.0, "last_act": {}, "not_counted": ["R2 Z-1 not_injected", "R2 Z"]}
+합 탈출 RL만 {"runs": 3, "solved": 0, "counted": 6, "spots": {"Z": "0/6"}, "contacts": 3, "isolated": 6, "new_while_moving": [], "lost_drives": 0, "median_s": 120.0, "last_act": {}, "not_counted": []}
+합 후진 뒤 AI가 고름 {"runs": 3, "solved": 1, "counted": 6, "spots": {"Z": "1/6"}, "contacts": 2, "isolated": 5, "new_while_moving": [["C3b", "pode1", "walls", 176.02]], "lost_drives": 0, "median_s": 120.0, "last_act": {"llm rl_escape {}": 1}, "not_counted": []}
+쓴 돈 0.505달러
+시험 판에서 쓴 돈 0.025달러, 상한에 견줄 합 0.530달러
+고른 것과 까닭: 탈출 RL만
+  E1 Z-1 fail isolated s 접촉 {'pode1:pick_box2': 217.5} <- 지금 규칙(넘긴 뒤)
+        2.0 HANDOFF no_action: only the learned escape is used; no rl_escape: pode3 is within 0.5 m
+  E1 Z-2 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        1.9 HANDOFF no_action: only the learned escape is used; no rl_escape: the escape policy was not shown to work against a box
+  E2 Z-1 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        1.7 HANDOFF no_action: only the learned escape is used; no rl_escape: the escape policy was not shown to work against a box
+  E2 Z-2 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        2.5 HANDOFF no_action: only the learned escape is used; no rl_escape: the robot's pose does not fit the map, relocalize first
+  E3 Z-1 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        1.6 HANDOFF no_action: only the learned escape is used; no rl_escape: the escape policy was not shown to work against a box
+  E3 Z-2 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        2.4 HANDOFF no_action: only the learned escape is used; no rl_escape: the robot's pose does not fit the map, relocalize first
+  끝낸 단계 {'지금 규칙(넘긴 뒤) fail': 6}
+고른 것과 까닭: 후진 뒤 AI가 고름
+  C1 Z-1 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        1.3 ACT rule back_up {'distance_m': 0.1}
+        7.7 DECISION llm relocalize {} in 2.13 s, calls 1: The pose looks unreliable (pose_doubt is set and the left readings contradict each other), so I'll re-estimate the pose before trying any more driving.
+        7.7 ACT llm relocalize {}
+       18.6 DECISION llm none  in 7.00 s, calls 2, timeout: no accepted action within 7.0 s
+       18.6 HANDOFF timeout: no accepted action within 7.0 s; no rl_escape: the escape policy was not shown to work against a box
+  C1 Z-2 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        1.6 ACT rule back_up {'distance_m': 0.1}
+        4.9 DECISION llm relocalize {} in 1.78 s, calls 1: The robot's pose doesn't match the map: pose_doubt is true, left clearance reads 0, and the last back-up stopped with an obstacle behind even though the back clearance shows 0.9 m. So I'll relocalize 
+        4.9 ACT llm relocalize {}
+       14.7 DECISION llm none  in 4.31 s, calls 1, no_action: I'm not calling a tool: the robot's position is still unreliable, relocalizing didn't find a better one, and nothing else I have can safely fix that, so I'm handing pode1 to the fleet's rule-based rec
+       14.7 HANDOFF no_action: I'm not calling a tool: the robot's position is still unreliable, relocalizing didn't find a better one, and nothing else I have can safely fix that, so I'm handing pode1 to the fleet's rul
+  C2 Z-1 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        1.9 ACT rule back_up {'distance_m': 0.1}
+        7.5 DECISION llm relocalize {} in 2.30 s, calls 1: The fleet doubts the robot's position, and the laser readings contradict each other (left clearance is 0 while the left gap shows 0.5 m), so I'll re-estimate the pose before driving again.
+        7.5 ACT llm relocalize {}
+       19.4 DECISION llm none  in 7.00 s, calls 2, timeout: no accepted action within 7.0 s
+       19.4 HANDOFF timeout: no accepted action within 7.0 s; no rl_escape: the escape policy was not shown to work against a box
+  C2 Z-2 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        2.1 ACT rule back_up {'distance_m': 0.1}
+        7.6 DECISION llm relocalize {} in 2.48 s, calls 1: The snapshot flags pose doubt, and the left readings disagree (clearance 0.0 m but 0.5 m around the body), so the map and laser likely don't match. I'll re-estimate the pose before driving.
+        7.6 ACT llm relocalize {}
+       18.7 DECISION llm none  in 7.00 s, calls 2, timeout: no accepted action within 7.0 s
+       18.7 HANDOFF timeout: no accepted action within 7.0 s; no rl_escape: the escape policy was not shown to work against a box
+  C3b Z-1 fail isolated s 접촉 {'pode3:pick_box': 121.74} <- 지금 규칙(넘긴 뒤)
+        1.5 ACT rule back_up {'distance_m': 0.1}
+        8.0 DECISION llm relocalize {} in 2.42 s, calls 1: The robot's position looks wrong: pose_doubt is set, and the laser map says the left side is touching (0.0 m) while the surroundings show 0.5 m free on the left. So I'll re-estimate its position first
+        8.0 ACT llm relocalize {}
+       19.2 DECISION llm none  in 7.00 s, calls 1, timeout: no accepted action within 7.0 s
+       19.2 HANDOFF timeout: no accepted action within 7.0 s; no rl_escape: the escape policy was not shown to work against a box
+  C3b Z-2 solved 23.328 s 접촉 {'pode1:walls': 176.02} <- 지금 규칙(넘긴 뒤)
+        1.3 ACT rule back_up {'distance_m': 0.1}
+        4.2 DECISION llm relocalize {} in 2.33 s, calls 1: The robot's pose looks unreliable: `pose_doubt` is true, the left readings contradict each other (clearance 0.0 m but 0.5 m in `around_m`), and the last back-up stopped with an obstacle behind even th
+        4.2 ACT llm relocalize {}
+       15.6 DECISION llm rl_escape {} in 7.11 s, calls 2
+       15.6 ACT llm rl_escape {}
+       20.8 HANDOFF tries: 3 tries: rl_escape stopped: still tight after 5 s
+  끝낸 단계 {'지금 규칙(넘긴 뒤) fail': 5, '지금 규칙(넘긴 뒤) solved': 1}
+판정 탈출 RL만 불합격 {"푼 수가 나음": false, "움직인 동안 새 접촉 0": true, "판 전체 접촉이 많지 않음": true}
+판정 후진 뒤 AI가 고름 불합격 {"푼 수가 나음": false, "움직인 동안 새 접촉 0": false, "판 전체 접촉이 많지 않음": true}
+견줌 탈출 RL만 대 지금 규칙 {"solved": [0.0, 0.0, 0.0, "가를 수 없음"], "contacts": [3.0, 1.0, 4.0, "가를 수 없음"]}
+견줌 후진 뒤 AI가 고름 대 지금 규칙 {"solved": [0.8, 0.0, 1.8, "가를 수 없음"], "contacts": [2.0, 1.0, 3.5, "가를 수 없음"]}
+견줌 후진 뒤 AI가 고름 대 탈출 RL만 {"solved": [1.0, 0.0, 2.0, "가를 수 없음"], "contacts": [2.0, 3.0, 4.5, "가를 수 없음"]}
