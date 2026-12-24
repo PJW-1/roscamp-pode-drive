@@ -53,7 +53,8 @@ def judge(folder):
     got = tuple(values.get(k) for k in j4.SWITCH_KEYS)
     bad += [f"arm {arm} ran with {dict(zip(j4.SWITCH_KEYS, got, strict=True))}"] if got != j4.SWITCHES[arm] else []
     bad += [f"{k} is {values.get(k)}, not {v}" for k, v in j4.AI_VALUES.items() if arm == "choose" and values.get(k) != v]
-    first, last = recs["start"], recs["schedule_done"] if "schedule_done" in recs else end
+    # start 기록은 시뮬 시계가 들어오기 전이라 시각이 0일 수 있다(거기서부터 재면 비가 실제보다 높다). 상자를 놓은 때부터 잰다
+    first, last = recs["boxes"], recs["schedule_done"] if "schedule_done" in recs else end
     out["rtf"] = round((last["t"] - first["t"]) / max(last["wall"] - first["wall"], 1e-6), 3)
     bad += [f"rtf {out['rtf']}"] if out["rtf"] < RTF_MIN else []
     out["truth_gap_s"] = round(widest_gap(tracks), 3)

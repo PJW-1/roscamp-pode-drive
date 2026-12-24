@@ -61,6 +61,8 @@ want="a3g/smac2d//011111100/0.05//2/3.0/0/111"
 # VISION_LINK=1은 시뮬에서 끈다(카메라 · 검출이 없다. 12-18 판과 같음, README 2.6). 비전 대역이 들어오면 두 칸 모두 켠다
 DRIVE="goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g cleaner_goal_controller:=true plan_keep_timed:=true cleaner_plan_keep:=false
   scan_filter:=false fsm_plan_fail_retry:=true rpp_center:=true keepout_escape:=true fsm_hold_last_pose:=true fsm_early_yield:=true fsm_amcl_refresh:=true cmd_gate:=true"
+# launch는 청소 로봇이 없으면 라이다 잡음을 0.02 m로 넣는다(있으면 0.003). 장면 판도 앞 비교 판과 같은 0.003으로 돈다(실물에서 잰 값은 0.001 ~ 0.002)
+[ -z "${SCENE:-}" ] || DRIVE+=" lidar_noise:=0.003"
 # 실물 robots.sh와 같게: AGENT_RECOVERY=1이면 운반 로봇에 AGENT_GUARD(에이전트의 곧은 이동만 충돌 검사)를 켠다
 GUARD_LIVE=(); [[ $ARM =~ ^(rule|back)$ ]] || { DRIVE+=" agent_guard:=true"
   GUARD_LIVE=("pode_fsm guarded_controller_id" "controller_server FollowPathGuarded.use_collision_detection"); }
