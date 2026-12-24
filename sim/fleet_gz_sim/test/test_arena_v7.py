@@ -105,6 +105,15 @@ def test_v7_scenarios_fit_the_layout(site, name):
     assert list(starts.values()) == ["P-3", "P-2", "P-1"]
 
 
+def test_a_robot_may_start_at_a_pose_instead_of_a_node(site):
+    starts = fleet_setup.start_nodes(site, {"robots": {"pode1": {"start": [1.13, 0.695, 90]}, "pode2": {}}})
+    assert starts["pode2"] == site.parking[0]
+    assert fleet_setup.start_poses(site, starts)["pode1"] == pytest.approx((1.13, 0.695, 1.5708), abs=1e-4)
+    for wrong in ([1.0, 0.5], [1.0, 0.5, "east"], [1.0, float("nan"), 0]):
+        with pytest.raises(fleet_setup.ScenarioUnfit, match="yaw deg"):
+            fleet_setup.start_nodes(site, {"robots": {"pode1": {"start": wrong}}})
+
+
 def test_v7_random_scenario_has_the_random_block():
     data = fleet_setup.read_scenario(PKG / "scenarios" / "gz_v7_random.yaml")
     assert data["random"] == {"order_gap_s": [5, 40],

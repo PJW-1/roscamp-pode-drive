@@ -3,6 +3,7 @@
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -144,12 +145,12 @@ def has_low_battery(data: dict, seed: int | None = None) -> bool:
     return any(f.get("type") == "low_battery" for f in _faults(data, seed))
 
 
-def start_nodes(site, data: dict) -> dict[str, str]:
-    """로봇마다 시작 지점. start가 없으면 아직 안 쓴 주차 지점을 앞에서부터."""
+def start_nodes(site, data: dict) -> dict[str, str | tuple]:
+    """로봇마다 시작 지점. start가 없으면 아직 안 쓴 주차 지점을 앞에서부터. [x m, y m, 방향 도]면 그 자세 (x, y, yaw)."""
     robots = data.get("robots") or {}
     if not isinstance(robots, dict) or not robots:
         raise ScenarioUnfit("the scenario names no robots")
-    given = {robot: str((cfg or {}).get("start") or "") for robot, cfg in robots.items()}
+    given = {robot: _start_of(robot, (cfg or {}).get("start")) for robot, cfg in robots.items()}
     free = [p for p in site.parking if p not in given.values()]
     out = {}
     for robot, start in given.items():
@@ -157,12 +158,20 @@ def start_nodes(site, data: dict) -> dict[str, str]:
             if not free:
                 raise ScenarioUnfit(f"no parking node left for {robot}")
             start = free.pop(0)
-        if start not in site.nodes:
+        if isinstance(start, str) and start not in site.nodes:
             raise ScenarioUnfit(f"{robot} starts at {start!r}, which is not a node of {site.name}")
         out[robot] = start
     if len(set(out.values())) != len(out):
         raise ScenarioUnfit(f"two robots start on one node: {out}")
     return out
+
+
+def _start_of(robot: str, start) -> str | tuple[float, float, float]:
+    if not isinstance(start, list):
+        return str(start or "")
+    if len(start) != 3 or not all(type(v) in (int, float) and math.isfinite(v) for v in start):
+        raise ScenarioUnfit(f"{robot} starts at {start!r}, a pose must be [x m, y m, yaw deg]")
+    return float(start[0]), float(start[1]), math.radians(start[2])
 
 
 def shelf_end_boxes(shelves, band: float) -> list[tuple[float, float, float, float]]:
@@ -256,10 +265,13 @@ def narrow_strips(site, band: float = 0.05, aisles: bool = False) -> str:
     return "; ".join(",".join(f"{v:g}" for v in rect) for rect in rects)
 
 
-def start_poses(site, starts: dict[str, str]) -> dict[str, tuple[float, float, float]]:
+def start_poses(site, starts: dict[str, str | tuple]) -> dict[str, tuple[float, float, float]]:
     """로봇마다 (x, y, yaw). yaw는 지점의 yaw, 없으면 0."""
     poses = {}
     for robot, node in starts.items():
+        if isinstance(node, tuple):
+            poses[robot] = node
+            continue
         x, y = site.node_pose(node)
         yaw = site.nodes[node].yaw
         poses[robot] = (x, y, 0.0 if yaw is None else yaw)

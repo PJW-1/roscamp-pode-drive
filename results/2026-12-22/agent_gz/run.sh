@@ -10,19 +10,27 @@
 #   PICK_CASES에 후보 파일을 주면 그것을 쓴다
 # 새 비교 판(README.md 8절)은 CMP="P4 P1 ..."를 준다: 종류 A · B의 주문을 12건으로 늘린 파일을 쓰고, 고장은 고르는 판의 것(pick.py)을 차례로 넣는다.
 #   주문이 다 끝나도 넣은 고장은 치울 때까지 기다린다
+# 운반 로봇 한두 대를 막힌 자리에서 시작하는 판(results/2026-12-24/two_pode)은 SCENE=two|one을 준다: 로봇 · 상자 · 주문이 그 폴더의 것이고 청소 로봇이 없다.
+#   종류 · 자리 번호는 쓰지 않는다(A 1). FILM=1이면 천장 카메라로 녹화한다(film.mp4). AI 기억은 판마다 비운다
 # 무거운 작업 잠금 둘(.heavy_run.lock, .heavy_run.lock2)을 판마다 함께 쥔다: Gazebo는 한 번에 하나
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 export SRC=${SRC:-$HOME/gg_build/agentgz/src}
 ROOT=${GZ_OUT:-$HOME/gz_runs/agentgz}; NAME=$1; KIND=$2; LAYOUT=$3; ARM=$4; GUI=false; RVIZ=none
 [ "${5:-}" = view ] && GUI=true RVIZ=fleet
 OUT=$ROOT/$NAME
-[ -n "$NAME" ] && [[ $KIND =~ ^[AB]$ ]] && [[ $LAYOUT =~ ^[1-3]$ ]] && [[ $ARM =~ ^(rule|agent|fake)$ || ( $ARM =~ ^(hand|back|moves|rl|choose)$ && -n ${PICK:-} ) ]] \
+[ -n "$NAME" ] && [[ $KIND =~ ^[AB]$ ]] && [[ $LAYOUT =~ ^[1-3]$ ]] && [[ $ARM =~ ^(rule|agent|fake)$ || ( $ARM =~ ^(hand|back|moves|rl|choose)$ && -n ${PICK:-}${SCENE:-} ) ]] \
   || { echo "usage: run.sh <name> <kind A|B> <layout 1..3> <arm rule|agent|fake> [view]"; exit 2; }
 SCEN=$HERE/gz_v7_$([ -n "${CMP:-}" ] && echo 12 || echo 6)$(echo "$KIND" | tr AB ab).yaml
 INJECT=("$HERE/inject.py" "$KIND"); PICK_DIR=$(dirname "$HERE")/agent_pick
 [ -z "${PICK:-}" ] || [ -z "${CMP:-}" ] || { echo "give PICK or CMP, not both"; exit 2; }
 [ -z "${CMP:-}" ] || INJECT=("$PICK_DIR/pick.py" --plan "$CMP")
 [ -z "${PICK:-}" ] || { SCEN=$PICK_DIR/gz_v7_pick.yaml; INJECT=("$PICK_DIR/pick.py" --plan "$PICK"); }
+TWO=$(readlink -f "$HERE/../../2026-12-24/two_pode"); BOTS=(pode1 pode2 pode3); CLEANERS=pode3; BELIEVED=
+if [ -n "${SCENE:-}" ]; then
+  [ -z "${PICK:-}${CMP:-}" ] && [[ $SCENE =~ ^(one|two)$ ]] && [[ $ARM =~ ^(rule|hand|choose)$ ]] || { echo "SCENE is one or two, without PICK and CMP, arm rule|hand|choose"; exit 2; }
+  SCEN=$TWO/$SCENE.yaml; INJECT=("$TWO/scene.py" "$SCEN"); CLEANERS=; BELIEVED=$(python3 "$TWO/scene.py" --believed "$SCEN") || exit 2
+  BOTS=(pode1); [ "$SCENE" = one ] || BOTS+=(pode2)
+fi
 [ ! -e "$OUT" ] || { echo "$OUT already there"; exit 2; }
 exec 7>>"$HOME/ros2camp/.heavy_run.lock" 6>>"$HOME/ros2camp/.heavy_run.lock2"
 echo "waiting for the heavy locks $(date +%T)"; flock 7; flock 6; echo "locks taken $(date +%T)"
@@ -38,6 +46,7 @@ cmp "$TOP/pc/fleet_core/fleet_core/data/fleet_map_v7.yaml" "$(python3 -c 'from f
 export AGENT_MEMORY=$ROOT/agent_memory.jsonl AGENT_RUN_ID=$NAME AGENT_FAKE=0
 case $ARM in rule | back) export AGENT_RECOVERY=0 ;; moves | rl) export AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_MEMORY=$OUT/agent_memory.jsonl ;; choose | agent) export AGENT_RECOVERY=1 AGENT_ENV_DIR=${AGENT_ENV_DIR:-$TOP} ;; fake) export AGENT_RECOVERY=1 AGENT_FAKE=1 ;;
   hand) export AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_HAND_FILE=$OUT/hand.json AGENT_MEMORY=$OUT/agent_memory.jsonl ;; esac
+[ -z "${SCENE:-}" ] || export AGENT_MEMORY=$OUT/agent_memory.jsonl
 # 실물 키트와 같은 차례로 읽는다: 설정 파일(청소 2바퀴) 다음에 프로필
 KIT=$SRC/tools/real_pode/transport_cleaner
 export CONF=$SRC/results/2026-12-17/real_3robot/hosts.conf PROFILE=$KIT/real_1217.conf
@@ -63,7 +72,7 @@ GUARD_LIVE=(); [[ $ARM =~ ^(rule|back)$ ]] || { DRIVE+=" agent_guard:=true"
   for c in FollowPathGuarded FollowPathReverseGuarded; do GUARD_LIVE+=("controller_server $c.plugin" "controller_server $c.touch_look_s"); done; }
 mkdir -p "$OUT" && cd "$OUT" || exit 1
 cp "$SCEN" scenario.yaml
-python3 "$HERE/layout.py" "$LAYOUT" > obstacles.yaml && python3 "$HERE/nav_values.py" "$AMCL_ALPHA" nav.yaml &&
+{ if [ -n "${SCENE:-}" ]; then echo "{size_m: [0.14, 0.09, 0.25], boxes: {}}"; else python3 "$HERE/layout.py" "$LAYOUT"; fi; } > obstacles.yaml && python3 "$HERE/nav_values.py" "$AMCL_ALPHA" nav.yaml &&
   python3 "$HERE/nav_after.py" "${NAV_PROGRESS_S:-}" "${MPPI_REGEN:-}" "${NAV_PLANNER:-}" after.yaml > after.txt &&
   make_params "$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$OUT/fleet_params.yaml" 2> params.txt || { cat params.txt after.txt; exit 1; }
 echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
@@ -72,7 +81,7 @@ echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
 # 에이전트 판단 기록(모델에 보낸 상태 · 거절된 도구와 까닭)은 판 폴더에 남긴다
 sed -i "s|^agent_log_path: \"\" |agent_log_path: \"$OUT/agent_log.jsonl\" |" fleet_params.yaml; grep -qF "agent_log_path: \"$OUT/agent_log.jsonl\"" fleet_params.yaml || { echo "agent_log_path not set: rebuild"; exit 1; }
 # 칸의 스위치는 칸마다 여기서 적는다(빌드의 yaml 값에 기대지 않는다)
-if [ -n "${PICK:-}" ]; then
+if [ -n "${PICK:-}${SCENE:-}" ]; then
   declare -A sw=([plan_fail_backup_m]=0 [agent_by_rule]=false [agent_back_first_m]=0 [agent_rl_only]=false [agent_rl_policy]='""' [agent_touch]=false)
   case $ARM in back) sw[plan_fail_backup_m]=0.10 ;; moves) sw[agent_by_rule]=true ;; rl) sw[agent_rl_only]=true sw[agent_rl_policy]=store_arena_escape_E1 ;;
     hand) sw[agent_touch]=true ;; choose) sw[agent_back_first_m]=0.10 sw[agent_rl_policy]=store_arena_escape_E1 sw[agent_touch]=true ;; esac
@@ -81,17 +90,17 @@ fi
 grep -q "^agent_recovery: $([[ $ARM =~ ^(rule|back)$ ]] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
 # 옛 빌드의 fleet_params.sh는 AGENT_ENV_DIR을 모른다: .env 자리가 관제에 닿지 않으면 키를 넣고도 가짜로 돈다
 [[ ! $ARM =~ ^(agent|choose)$ ]] || grep -qF "agent_env_dir: \"$AGENT_ENV_DIR\"" fleet_params.yaml || { echo "agent_env_dir is not $AGENT_ENV_DIR: rebuild"; exit 1; }
-echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat $(ls "$HERE"/*.py | grep -v /compare.py) "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10)$([ -z "${PICK:-}${CMP:-}" ] || echo " pick $(cat "$PICK_DIR"/*.py "$PICK_DIR"/*.yaml ${PICK_CASES:+"$PICK_CASES"} | sha1sum | cut -c1-10)")${CMP:+ cmp ${CMP// /+}} start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
+echo "$NAME kind $KIND layout $LAYOUT arm $ARM gui $GUI built $(cat "$SRC/install/.built_head") script $(cat $(ls "$HERE"/*.py | grep -v /compare.py) "$HERE"/*.sh "$HERE"/*.yaml | sha1sum | cut -c1-10)$([ -z "${PICK:-}${CMP:-}" ] || echo " pick $(cat "$PICK_DIR"/*.py "$PICK_DIR"/*.yaml ${PICK_CASES:+"$PICK_CASES"} | sha1sum | cut -c1-10)")${CMP:+ cmp ${CMP// /+}}${SCENE:+ scene $SCENE $(cat "$TWO"/*.py "$TWO"/*.yaml | sha1sum | cut -c1-10)} start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
 # 넣었는데 아직 치우지 않은 고장이 있는가(판 폴더에서)
 fault_open() { awk '/"what": "injected"/ {o = 1} /"what": "cleared"/ {o = 0} END {exit !o}' faults.jsonl 2> /dev/null; }
 stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
                kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
 # 녹화기는 TERM으로 끝낸다: 셸이 뒤에서 띄운 프로그램은 INT를 무시하고 시작해, INT로는 판마다 300 s를 기다렸다. TERM에도 파일을 닫고 압축한다
 stop_bag() { [ -n "${bag:-}" ] || return 0; kill -TERM -- "-$bag" 2>/dev/null; for _ in $(seq 300); do kill -0 "$bag" 2>/dev/null || return 0; sleep 1; done; kill -KILL -- "-$bag" 2>/dev/null; }
-setsid python3 "$HERE/cmd_gate.py" pode1 pode2 pode3 > gate.log 2>&1 7>&- 6>&- & gate=$!
+setsid python3 "$HERE/cmd_gate.py" "${BOTS[@]}" > gate.log 2>&1 7>&- 6>&- & gate=$!
 setsid ros2 bag record -s mcap -o "$OUT/bag" --compression-mode file --compression-format zstd \
   -e '^/pode[123]/(plan|plan_kept|move_plan|cmd_vel|amcl_pose|state|sim/truth|global_costmap/costmap|initialpose)$|^/central/events$|^/agent_gz/freeze$' > bag.log 2>&1 7>&- 6>&- & bag=$!
-setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$OUT/scenario.yaml" sim_dock_stub:=true cleaners:=pode3 \
+setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$OUT/scenario.yaml" sim_dock_stub:=true ${CLEANERS:+cleaners:=$CLEANERS} ${BELIEVED:+amcl_start_offset:="$BELIEVED"} \
   gui:=$GUI rviz:=$RVIZ monitor:=false fleet_record:=true nav_log_level:=info fleet_params_file:="$OUT/fleet_params.yaml" \
   nav_overrides:="$OUT/nav.yaml" transport_nav_after:="$OUT/after.yaml" result_dir:="$OUT" $DRIVE > launch.log 2>&1 7>&- 6>&- & lau=$!
 mon=; inj=; vis=; live=; echo "launch $lau bag $bag gate $gate" > pids.txt
@@ -105,21 +114,22 @@ while kill -0 $lau 2>/dev/null; do
       -p scenario_file:="$OUT/scenario.yaml" -p params_file:="$OUT/fleet_params.yaml" -p result_dir:="$OUT" > monitor.log 2>&1 7>&- 6>&- & mon=$!
     setsid python3 "${INJECT[0]}" "$OUT" "${INJECT[@]:1}" > inject.log 2>&1 7>&- 6>&- & inj=$!
     if [ -n "${VISION_STANDIN_CMD:-}" ]; then
-      for r in pode1 pode2 pode3; do setsid $VISION_STANDIN_CMD $r > "vision_$r.log" 2>&1 7>&- 6>&- & vis="$vis $!"; done
+      for r in "${BOTS[@]}"; do setsid $VISION_STANDIN_CMD $r > "vision_$r.log" 2>&1 7>&- 6>&- & vis="$vis $!"; done
     fi
     echo "monitor $mon inject $inj vision$vis" >> pids.txt; echo "fleet started at $((now - t0)) s"
     # 운반 로봇 · 청소 로봇에 실제로 뜬 진행 검사 · 계획기 값(유효 판 조건, README 2.6). 1분 안에 끝난다(live_params.py)
-    ( sleep 20; exec timeout -k 5 90 python3 "$HERE/live_params.py" pode1,pode2,pode3 "controller_server progress_checker.plugin" "controller_server progress_checker.movement_time_allowance" \
+    ( sleep 20; exec timeout -k 5 90 python3 "$HERE/live_params.py" "$(IFS=,; echo "${BOTS[*]}")" "controller_server progress_checker.plugin" "controller_server progress_checker.movement_time_allowance" \
         "planner_server GridBased.plugin" "planner_server GridBased.cost_travel_multiplier" "${GUARD_LIVE[@]}" ) > live_params.txt 2> live_params.log 7>&- 6>&- & live=$!
   fi
   [ $((now - t0)) -lt "${top:-0}" ] || { top=$((now - t0 + 60)); echo "$((now - t0)) s $(grep -E '^(AnonPages|Shmem|SUnreclaim|Cached):' /proc/meminfo | tr -s ' \n' ' ')"; ps -eo rss=,args= --sort=-rss | head -8 | cut -c1-120; } >> top.txt
   [ "$avail" -lt 1800 ] && { end="MEMSTOP $avail MB"; break; }
   [ $((now - t0)) -ge "${RUN_MAX_S:-2400}" ] && { end="${RUN_MAX_S:-2400} s limit"; break; }
-  [ -n "${PICK:-}" ] && grep -q '"schedule_done"' faults.jsonl 2>/dev/null && { end="finished"; break; }
+  [ -n "${PICK:-}${SCENE:-}" ] && grep -q '"schedule_done"' faults.jsonl 2>/dev/null && { end="finished"; break; }
   [ -z "$mon" ] && [ $((now - t0)) -ge 240 ] && { end="fleet did not start in 240 s"; break; }
   if [ -n "$mon" ] && ! kill -0 "$mon" 2>/dev/null; then
     [ -n "$done_at" ] || { done_at=$now; echo "monitor ended at $((now - t0)) s: $(grep -oE 'scenario (PASS|FAIL).*' monitor.log | cut -c1-120)"; }
     more=$([ $GUI = true ] && echo 40 || echo 3)
+    [ -z "${SCENE:-}" ] || more=240  # 장면은 scene.py가 끝을 정한다. 주문이 먼저 끝나도 기다린다
     # 넣은 고장이 남아 있으면 그것을 처음 본 때부터 200 s: 막힘을 보는 30 s + 푸는 상한 120 s + 치우기, 실시간 비 0.9까지
     if [ -n "${CMP:-}" ] && fault_open; then open_at=${open_at:-$now}; more=$((open_at - done_at + 200)); else open_at=; fi
     [ $((now - done_at)) -ge "$more" ] && { end="finished"; break; }
@@ -135,6 +145,7 @@ echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
 stop_group "$inj"; for v in $vis; do stop_group $v; done; stop_group "$mon"; stop_group $lau
 stop_bag; stop_group $gate; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140
+[ -z "${SCENE:-}" ] || { python3 "$TWO/judge2.py" "$OUT" 2>&1 | tee pick_judge.txt; exit 0; }
 [ -z "${PICK:-}" ] || { python3 "$PICK_DIR/pick_judge.py" "$OUT" 2>&1 | tee pick_judge.txt; exit 0; }
 python3 "$HERE/judge.py" "$OUT" > judge.txt 2>&1; tail -n 1 judge.txt | cut -c1-600
 [ -z "${CMP:-}" ] || { python3 "$PICK_DIR/pick_judge.py" "$OUT" 2>&1 | tee pick_judge.txt; exit 0; }

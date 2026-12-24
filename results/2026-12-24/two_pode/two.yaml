@@ -1,0 +1,23 @@
+# 두 대 장면(README.md 1절). robots의 start = [x m, y m, 방향 도](참 자리), believed = AMCL이 믿는 자리의 어긋남(m, m, 도), boxes의 at = [x, y, 방향 도]
+# A(stuck)의 자리 · 어긋남 · 상자 둘은 ../../2026-12-23/tight_spots/cases6.yaml의 Z와 같다
+map: v7
+seed: 67
+timeout_s: 3600
+stock: {arm_left: {A: 20, B: 20}, arm_right: {C: 20, D: 20}}
+orders:
+  - {at_s: 0, id: R-401, items: {A: 1}}
+robots:
+  pode1: {start: [1.130, 0.695, 0]}
+  pode2: {start: [0.600, 0.600, 0]}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect: {all_orders_finished: false, orders_shipped: 0, orders_partial: 0, orders_held: 0, events_include: []}
+scene:
+  stuck: pode1
+  believed: {pode1: [0.0, 0.014, 0.0]}
+  boxes: {pick_box: [1.015, 0.509, 90], pick_box2: [1.280, 0.649, 90]}
+  # hand 칸(도구 확인, 결과로 세지 않음)만 읽는다
+  hand:
+    - [make_way, {other_robot: pode2, to: right}]
+    - [drive, {steps: "back 0.15; back 0.15; back 0.15; back 0.15"}]
