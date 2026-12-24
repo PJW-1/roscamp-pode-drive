@@ -122,12 +122,12 @@ def test_feedback_uses_the_same_words():
 def test_a_robot_the_manager_drove_to_the_dock_itself_is_only_measured(site):
     """앞 자리를 끈 관제는 도크 자리까지 끝 방향으로 몰고 온다. 그때는 옛 대역처럼 자리만 잰다."""
     for dock in ("O", "W"):
-        plan, (x, y) = side_plan(site, dock), site.node_pose(dock)
-        front = _front(site, dock)
-        assert on_the_dock(plan, (x, y - 0.06, plan.end_yaw), front[:2])
-        assert not on_the_dock(plan, front, front[:2])
-        assert not on_the_dock(plan, (*front[:2], front[2] + math.radians(60.0)), front[:2])
-    # W와 W_F는 7 cm 사이라 앞 자리에서 W 쪽으로 벗어나 서도 마커를 보고 있으면 몬다
+        plan, (x, y), front = side_plan(site, dock), site.node_pose(dock), _front(site, dock)
+        for off in ((0.0, 0.0), (0.0, -0.06), (-0.037, -0.015)):  # 셋째는 W보다 W_F에 가깝다
+            assert on_the_dock(plan, (x + off[0], y + off[1], plan.end_yaw), front[:2])
+        assert not on_the_dock(plan, (x, y - 0.20, plan.end_yaw), front[:2])  # 옛 성공 범위 15 cm 밖
+        for turn in (-60.0, -15.0, 0.0, 15.0):
+            assert not on_the_dock(plan, (*front[:2], front[2] + math.radians(turn)), front[:2])
     assert not on_the_dock(side_plan(site, "W"), (1.86, 0.50, 0.1), site.node_pose("W_F"))
 
 

@@ -222,6 +222,12 @@ def late_monitor(folder):
 
 
 # ---- 사람 · 스스로 비키기 ----
+def first_move(truth):
+    """로봇 가운데 하나라도 5 mm 넘게 옮기거나 3도 넘게 돈 첫 벽시계 시각. 아무도 안 움직였으면 None."""
+    return min((p[0] for track in truth.values() for p in track
+                if math.dist(p[1:3], track[0][1:3]) > 0.005 or abs(math.remainder(p[3] - track[0][3], math.tau)) > math.radians(3.0)), default=None)
+
+
 def person_part(folder, truth):
     """사람과의 거리, 스스로 비킨 구간, 관제에 넘긴 보고, 지점 쥐기(모두 기록만)와 판을 무효로 만드는 까닭(problems).
     시각은 sim 초: bag 수신 벽시계를 참 자세 머리글 시각으로 옮긴다(ps.SimClock). fleet_record.jsonl의 t는 이미 sim 초다."""
@@ -239,7 +245,8 @@ def person_part(folder, truth):
     # 모니터가 판을 끝낸 때까지 사람과 검출이 이어졌는지(정리하며 끈 뒤의 빈 기록은 보지 않는다)
     done = ended(folder)
     # 로봇이 처음 움직이기 전부터 있어야 한다: 늦게 시작한 기록은 그전의 접촉을 놓친다
-    start = min((sim(p[0]) for r in ROBOTS for p in truth[r] if math.dist(p[1:3], truth[r][0][1:3]) > 0.02), default=None)
+    moved = first_move(truth)
+    start = None if moved is None else sim(moved)
     if done and not ps.covers([p[0] for p in track], sim(done), start=start):
         problems.append("person track missing or stops")
     problems += [f"vision/detections of {r} missing or stops" for r in ROBOTS if done and not ps.covers(seen[r], sim(done), start=start)]
@@ -342,7 +349,8 @@ def rerun(v):
     done = len(v["shipped_s"]) == ORDERS
     broke = [n for n, bad in (("주문", not done), ("사람과 닿음", any(p["touches"] for p in v["person_near"].values())),
                               ("물건 · 로봇끼리 닿음", v["contacts"])) if bad]
-    judged = v["valid"] or (v["why"] == ["no summary"] and done)
+    limit = re.match(r"MEMSTOP \d+ MB$|\d+ s limit$", v["ended_by"])
+    judged = v["valid"] or bool(v["why"] == ["no summary"] and done and limit)
     return {"judged": judged, "passed": judged and not broke, "broke": broke}
 
 
@@ -350,6 +358,8 @@ def main():
     args = sys.argv[1:]
     folder = Path(args[0])
     verdict, rows = judge(folder)
+    line = re.search(r"^end: (.*) \d{4}-\S+$", (folder / "meta.txt").read_text(encoding="utf-8"), re.M)
+    verdict["ended_by"] = line[1] if line else ""
     verdict["rerun"] = rerun(verdict)
     (folder / "verdict.json").write_text(json.dumps(verdict, ensure_ascii=False, indent=1))
     if rows:

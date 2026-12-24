@@ -81,10 +81,12 @@ def side_plan(site, node: str) -> SidePlan | None:
 
 
 def on_the_dock(plan: SidePlan, pose, front_xy) -> bool:
-    """앞 자리를 끈 관제가 도크 자리까지 몰고 왔는지: 앞 자리보다 도크에 가깝고 마커보다 끝 방향을 본다."""
+    """앞 자리를 끈 관제가 도크 자리까지 몰고 왔는지: 성공 범위 안이고, 앞 자리에서 마커를 보는 방향보다 끝 방향에 가깝다.
+
+    앞 자리를 쓰는 관제는 마커 쪽 15도 안에서만 Dock을 부르므로 방향으로 갈린다(W와 W_F는 7 cm 사이라 거리로는 못 가른다)."""
     aim = math.atan2(plan.marker[1] - front_xy[1], plan.marker[0] - front_xy[0])
     off = [abs(math.remainder(pose[2] - yaw, math.tau)) for yaw in (plan.end_yaw, aim)]
-    return math.dist(pose[:2], plan.end) < math.dist(pose[:2], front_xy) and off[0] < off[1]
+    return math.dist(pose[:2], plan.end) <= REACH_M and off[0] < off[1]
 
 
 def _clamp(value: float, top: float) -> float:

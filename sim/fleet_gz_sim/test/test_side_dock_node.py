@@ -113,7 +113,7 @@ def test_the_outbound_dock_drives_the_robot_onto_the_dock_and_stops(world):
 def test_a_hidden_marker_fails_without_moving(world):
     site, dock = world
     x, y, yaw = _front(site, "O")
-    robot, result, _steps = dock((x, y, yaw + math.radians(60.0)), "OUTBOUND")
+    robot, result, _steps = dock((x, y, yaw - math.radians(60.0)), "OUTBOUND")
     assert not result.success and robot.pose[:2] == [x, y]
 
 

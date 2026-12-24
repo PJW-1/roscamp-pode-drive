@@ -173,13 +173,19 @@ def test_a_person_record_that_starts_after_the_robots_move_is_flagged(tmp_path):
     truth = folder_of(tmp_path, 20)
     truth["pode1"] = [(t, x + (0.5 if t >= 1002.0 else 0.0), y, yaw) for t, x, y, yaw in truth["pode1"]]
     assert jd.person_part(tmp_path, truth)["problems"] == []
+    # 제자리에서 돌거나 1 cm만 움직인 것도 움직인 것이다
+    track = truth["pode1"]
+    for moved in ([(t, x, y, yaw + 0.2 * (t >= 1002.0)) for t, x, y, yaw in folder_of(tmp_path, 20)["pode1"]],
+                  [(t, x + 0.01 * (t >= 1002.0), y, yaw) for t, x, y, yaw in folder_of(tmp_path, 20)["pode1"]]):
+        assert jd.first_move({**truth, "pode1": moved}) == 1002.0
+    truth["pode1"] = track
     lines = (tmp_path / "person.csv").read_text(encoding="utf-8").splitlines()
     (tmp_path / "person.csv").write_text("\n".join([lines[0], *lines[10:]]) + "\n", encoding="utf-8")
     assert jd.person_part(tmp_path, truth)["problems"] == ["person track missing or stops"]
 
 
 def verdict(**change):
-    base = {"valid": True, "why": [], "contacts": [], "isolated": 0, "shipped_s": {f"R-00{k}": 90.0 * k for k in range(1, 7)},
+    base = {"valid": True, "why": [], "ended_by": "finished", "contacts": [], "isolated": 0, "shipped_s": {f"R-00{k}": 90.0 * k for k in range(1, 7)},
             "person_near": {r: {"touches": 0} for r in jd.ROBOTS}}
     return base | change
 
@@ -194,7 +200,10 @@ def test_the_rerun_is_judged_by_its_three_rows_only():
 
 
 def test_a_run_stopped_by_a_limit_counts_only_after_every_order_shipped():
-    stopped = {"valid": False, "why": ["no summary"]}
+    stopped = {"valid": False, "why": ["no summary"], "ended_by": "MEMSTOP 1790 MB"}
+    assert jd.rerun(verdict(**stopped | {"ended_by": "2400 s limit"}))["passed"]
+    for other in ("finished", "launch died", ""):  # 모니터나 launch가 죽어 끝난 판은 판정하지 않는다
+        assert not jd.rerun(verdict(**stopped | {"ended_by": other}))["judged"]
     assert jd.rerun(verdict(**stopped))["passed"]
     assert jd.rerun(verdict(**stopped, shipped_s={"R-001": 76.7})) == {"judged": False, "passed": False, "broke": ["주문"]}
-    assert not jd.rerun(verdict(valid=False, why=["no summary", "person track missing or stops"]))["judged"]
+    assert not jd.rerun(verdict(**stopped | {"why": ["no summary", "person track missing or stops"]}))["judged"]
