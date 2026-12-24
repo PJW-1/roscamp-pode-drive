@@ -265,6 +265,28 @@ def test_local_yield_is_not_counted():
     assert w.events("CLEAN_DETOUR")
 
 
+def _handed(w, seconds, obstacle=None):
+    """로봇이 사람 앞에서 다 기다리고 넘긴 보고(BLOCKED + handover)를 seconds 동안."""
+    for _ in range(round(seconds / 0.1)):
+        w.now += 0.1
+        w.t.on_robot_state(CLEANER_NAME, *w.pos[CLEANER_NAME], 0.0, "BLOCKED", obstacle=obstacle, local_yield="handover")
+        w.out += w.t.tick()
+
+
+@pytest.mark.parametrize("avoid", [False, True])
+def test_a_line_a_person_stays_on_is_deferred_without_waiting_again(avoid):
+    """로봇이 3초를 이미 기다렸다. 관제는 clean_blocked_s를 다시 세지 않고, 우회 없이 그 줄을 미루고 다른 줄로 간다."""
+    w = World(params=replace(load_params(), clean_avoid=avoid, clean_blocked_s=30.0))
+    k, a, b, line = w.to_line()
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.1)
+    _handed(w, 0.4, (*w.at(a, b, 0.4), "person"))
+    assert not w.events("CLEAN_LINE_DEFERRED")  # 새 goal 바로 뒤의 묵은 보고 두세 번은 거른다
+    _handed(w, 0.4, (*w.at(a, b, 0.4), "person"))
+    said = w.events("CLEAN_LINE_DEFERRED")
+    assert len(said) == 1 and "person" in said[0].detail and k in w.job.waiting
+    assert not w.events("CLEAN_DETOUR") and w.job.leg is not None and w.job.leg.line != k
+
+
 @pytest.mark.parametrize("gap", [0.17, 0.19])
 def test_a_dodging_cleaner_does_not_keep_a_node_at_the_edge_of_its_reach(gap):
     """청소의 놓기는 clean_reach_m(0.18) 안에 들었던 지점만 본다. 그 밖(node_clear_m 0.20 안)에서는 쥐지 않고, 안에서 쥐고

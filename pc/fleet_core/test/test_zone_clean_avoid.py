@@ -682,3 +682,20 @@ def test_a_way_that_leaves_an_object_and_comes_back_to_it_counts_as_hit():
     away = [(x, y), (x, y - 0.10)]
     assert w.t._avoid_ahead(m, lm, away, closer=True) is None
     assert w.t._avoid_ahead(m, lm, [*away, (x + 0.02, y - 0.005)], closer=True) is not None
+
+
+# ---- 로봇이 사람을 스스로 피하는 동안(PERSON_DODGE) ----
+@pytest.mark.parametrize("takes, state, step, cut", [
+    (True, "RECOVERING", "backup", False), (True, "RECOVERING", "wait", False), (True, "MOVING", "", True),
+    (False, "RECOVERING", "backup", True)])  # 스위치를 끄면 지금과 같다
+def test_the_goal_is_not_taken_back_while_the_robot_dodges(takes, state, step, cut):
+    w = _world(yield_takes_nodes=takes)
+    k, a, b, line = w.to_line(None)
+    w.pos[CLEANER_NAME] = w.at(a, b, 0.10)
+    _feed(w, [_box(w.at(a, b, 0.32))])
+    before = len([o for o in w.out if isinstance(o, CancelCmd)])
+    for _ in range(3):
+        w.now += 0.1
+        w.t.on_robot_state(CLEANER_NAME, *w.pos[CLEANER_NAME], 0.0, state, local_yield=step)
+        w.out += w.t.tick()
+    assert (len([o for o in w.out if isinstance(o, CancelCmd)]) > before) is cut

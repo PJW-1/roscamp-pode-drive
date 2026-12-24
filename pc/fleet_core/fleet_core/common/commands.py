@@ -86,7 +86,8 @@ BLOCKED_AT = "blocked"
 UNKNOWN = "unknown"
 NO_ANSWER = ""
 OBSTACLE_KINDS = ("unknown", "person", "object", "robot")
-LOCAL_YIELD_STEPS = ("wait", "backup", "retry")
+# handover는 BLOCKED와 함께: 로봇이 사람 앞에서 기다릴 만큼 기다렸거나 갈 곳이 없다(실물 PERSON_DODGE)
+LOCAL_YIELD_STEPS = ("wait", "backup", "retry", "handover")
 
 
 # ---- 구간 출력과 이동 주문 명령 ----

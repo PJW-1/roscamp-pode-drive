@@ -24,6 +24,9 @@ BASKET_CHECK = "BASKET_CHECK"  # 바구니 확인 대기 표시의 fault_reason 
 SELF_RECOVERING = "RECOVERING"
 ON_A_GOAL = ("MOVING", "DOCKING", SELF_RECOVERING)
 BLOCKED = "BLOCKED"
+HANDOVER = "handover"  # BLOCKED의 local_yield: 로봇이 사람 앞에서 기다릴 만큼 기다렸다(실물 PERSON_DODGE)
+# 그 막힘은 관제가 다시 세지 않는다. 앞 goal의 늦은 보고를 새 goal의 것으로 읽지 않게 보고 두세 번(5 Hz)이 이어지는지만 본다
+HANDOVER_S = 0.5
 LOCALIZING = "LOCALIZING"
 NOT_PLACEABLE = ON_A_GOAL + (BLOCKED, LOCALIZING)
 # 결과를 잃은 goal을 정하는 로봇 상태(IR-62)

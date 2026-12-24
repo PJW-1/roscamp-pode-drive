@@ -247,11 +247,16 @@ class CleanAvoid(CleanRemember):
         return (a[0] + u[0] * s, a[1] + u[1] * s)
 
     # ---- 줄 · 집 · 비키기(clean_avoid_edge면 가장자리) 다리를 달리는 동안: 앞 몸 자리에 지도에 없는 치명 칸이 보이면 멈춘다 ----
+    def _robot_dodges(self, m) -> bool:
+        """로봇이 스스로 비키는 중이거나 다 기다리고 넘겼다(실물 PERSON_DODGE가 yield_takes_nodes를 함께 켠다):
+        사람을 비용 지도의 물체로 보고 goal을 거두면 피하던 것이 끊긴다."""
+        return m.report.handed_over or bool(self.params.yield_takes_nodes and m.report.local_yield)
+
     def _avoid_watch(self, m, job, now: float) -> bool:
         from .cleaning import BACK, EDGE, LINE, YIELD
         leg, kinds = job.leg, (LINE, BACK, YIELD, *((EDGE,) if self.params.clean_avoid_edge else ()))
         if (leg is None or job.goal_id is None or job.arrival_by is not None
-                or leg.kind not in kinds):
+                or leg.kind not in kinds or self._robot_dodges(m)):
             return False
         lmap = self._avoid_map(m)
         if lmap is None:

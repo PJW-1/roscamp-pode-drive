@@ -139,3 +139,22 @@ def test_a_long_dodge_keeps_the_goal_and_the_reservation_and_then_goes_on(order,
     world.dodge = False
     assert world.run_until(lambda: world.phase("pode1") == "AT_STATION", 90.0)
     assert not [c for c in world.commands if isinstance(c, RobotIsolated)]
+
+
+# ---- 로봇이 다 기다리고 넘김(BLOCKED + handover): 관제는 다시 세지 않는다 ----
+@pytest.mark.parametrize("step, seconds", [("handover", 0.8), ("", 3.0)])
+def test_the_carrier_gets_another_way_right_after_the_handover(step, seconds):
+    world = on_the_way(replace(load_params(), blocked_mark_s=5.0), True, 0.45)
+    world.said, world.dodge = ("BLOCKED", step), True
+    world.run(seconds)
+    assert ("ZONE_MARKED_BLOCKED" in world.codes("pode1")) is (step == "handover")
+
+
+def test_one_handover_report_is_not_enough():
+    """새 goal 바로 뒤에 오는 앞 goal의 묵은 보고 하나로는 표시하지 않는다."""
+    world = on_the_way(load_params(), True, 0.45)
+    world.said, world.dodge = ("BLOCKED", "handover"), True
+    world.run(0.3)
+    world.said = ("RECOVERING", "wait")
+    world.run(3.0)
+    assert "ZONE_MARKED_BLOCKED" not in world.codes("pode1")

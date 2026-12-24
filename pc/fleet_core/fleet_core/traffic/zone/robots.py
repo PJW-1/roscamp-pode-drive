@@ -93,6 +93,7 @@ class Report:
     charge: bool = False
     last_seen: float = 0.0
     local_yield: str = ""
+    handed_over: bool = False  # BLOCKED + handover: 로봇이 이미 기다렸으니 관제는 다시 세지 않는다
     obstacle: tuple | None = None
 
 
