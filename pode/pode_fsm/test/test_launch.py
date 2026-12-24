@@ -96,6 +96,11 @@ def test_early_yield_is_off_by_default_and_reaches_the_node():
     assert '"early_yield": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
 
 
+def test_person_dodge_is_off_by_default_and_reaches_the_node():
+    assert defaults()["person_dodge"] == "false"
+    assert '"person_dodge": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
+
+
 def test_vision_link_is_off_by_default_and_reaches_the_node():
     assert defaults()["vision_link"] == "false"
     assert '"vision_link": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")

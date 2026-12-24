@@ -91,6 +91,9 @@ def generate_launch_description():
         DeclareLaunchArgument("vision_link", default_value="false",
                               description="true면 팀 검출(vision/detections)을 받아 길 위 사람"
                                           " 앞에서 3 s까지 기다리고, 막은 것의 종류를 알린다"),
+        DeclareLaunchArgument("person_dodge", default_value="false",
+                              description="true면 사람 앞에서 3 s 서기 대신 대응표로 피한다(줄임 · 섬 ·"
+                                          " 물러남 · 옆으로 · 관제에 넘김). vision_link와 함께만"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"
@@ -143,6 +146,7 @@ def generate_launch_description():
                 "hold_last_pose": ParameterValue(LaunchConfiguration("hold_last_pose"),
                                                  value_type=bool),
                 "vision_link": ParameterValue(LaunchConfiguration("vision_link"), value_type=bool),
+                "person_dodge": ParameterValue(LaunchConfiguration("person_dodge"), value_type=bool),
                 "amcl_refresh": ParameterValue(LaunchConfiguration("amcl_refresh"),
                                                value_type=bool),
                 "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),

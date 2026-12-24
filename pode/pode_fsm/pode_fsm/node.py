@@ -39,9 +39,10 @@ from pode_fsm.admin import BOOT_MODE, AdminState
 from pode_fsm.amcl_refresh import CALL_STALE_S, AmclRefresh, RefreshParams
 from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
-from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
+from pode_fsm.commands import CancelNav, ClearCostmap, Drive, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
 from pode_fsm.costmap import INSCRIBED, Grid, obstacle_on, to_frame
+from pode_fsm.dodge_ros import DodgeIO, declare_dodge
 from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
@@ -167,12 +168,14 @@ class PodeFsmNode(Node):
         estop_required = bool(declare("estop_required", False).value)
         fsm_params, order_params = declare_fsm_params(self)
         person_params = declare_person_params(self)
+        dodge_params = declare_dodge(self, person_params.enabled)
         start_cfg = declare_loc_trust(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보 · 닿기 전 양보)는 끈다
             fsm_params = dataclasses.replace(fsm_params, local_yield=False,
                                              plan_fail_retry=False, early_yield=False)
             person_params = dataclasses.replace(person_params, enabled=False)
+            dodge_params = dataclasses.replace(dodge_params, enabled=False)
             start_cfg = None  # 라이다 · AMCL이 없어 시작 자리 확인도 끈다
         # ---- 파라미터 읽기와 상태 기계, 주문 지도, 마커 만들기 ----
         get = self.get_parameter
@@ -205,7 +208,8 @@ class PodeFsmNode(Node):
         self._fsm = OrderFsm(
             fsm_params, order_params,
             horizon_check=self._maps.check, robot_id=self.robot_id, person=person_params,
-            take_nav_fail=self._admin.take_nav_fail)
+            take_nav_fail=self._admin.take_nav_fail, dodge=dodge_params)
+        self._dodge: DodgeIO | None = None
         self._nav_ready = False
         self._fsm.set_nav_ready(False)
         # 시작 자리 확인(G11, 기본 끔): 켜면 처음부터 막고 판정이 나야 IDLE이 된다
@@ -289,6 +293,10 @@ class PodeFsmNode(Node):
             self._start_runners(group)
         if self._vision_link:
             self._watch_vision(person_params)
+        if dodge_params.enabled:
+            self._dodge = DodgeIO(self, self._actions.node, self._tf, self._fsm,
+                                  (self._map_frame, get("odom_frame").value, self._base_frame),
+                                  1.0 / float(get("control_rate_hz").value))
         self._clear = self.create_client(ClearEntireCostmap, get("clear_costmap_service").value,
                                          callback_group=group)
         self.create_service(CheckClear, contract.name("check_clear", pode=self.robot_id),
@@ -409,6 +417,8 @@ class PodeFsmNode(Node):
         items = vision_msg.read(msg, self._score_min)
         if items is None:
             return  # 카메라 · 스캔 끊김: 검출이 온 것으로 치지 않는다
+        if self._dodge is not None:
+            self._dodge.on_vision(msg, items)
         with self._lock:
             # 자리는 최신 스캔에서 나오고 header.stamp는 영상 시각이라, 지금 자세로 옮긴다
             pose = self._pose()
@@ -735,7 +745,9 @@ class PodeFsmNode(Node):
     # ---- 상태 기계 명령을 액션, 서비스, 토픽으로 실행 ----
     def _run(self, cmds) -> None:
         for cmd in cmds:
-            if isinstance(cmd, MOTION) and self._admin.estopped:
+            if isinstance(cmd, Drive):  # 사람 회피 규칙이 모는 속도. 비상정지 중에는 0만 낸다
+                self._dodge.drive(*((0.0, 0.0) if self._admin.estopped else (cmd.v, cmd.w)))
+            elif isinstance(cmd, MOTION) and self._admin.estopped:
                 self.get_logger().warn(f"{type(cmd).__name__} dropped: ESTOP")
             elif isinstance(cmd, SendPath):
                 if not self._follow.send(cmd.seq, cmd.poses, cmd.final_goal, cmd.reverse,
@@ -891,6 +903,8 @@ class PodeFsmNode(Node):
                     self.get_logger().warn(f"follow_path #{seq} got no feedback, resent as "
                                            f"#{again[-1]}")
                 self._run(cmds)
+            if self._dodge is not None:
+                self._dodge.feed(now, self._peer_xy)
             self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
             for text in self._fsm.take_person_logs() + self._fsm.take_peer_logs():
                 self.get_logger().info(text)

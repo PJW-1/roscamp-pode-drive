@@ -11,6 +11,7 @@ from pode_fsm.commands import (
     LimitSpeed,
     SendPath,
 )
+from pode_fsm.dodge_moves import DodgeMoves, DodgeParams
 from pode_fsm.geometry import Point, Polyline, Pose, joined_rest, poses_along
 from pode_fsm.local_yield import NO_PRIORITY, Peer
 from pode_fsm.nav_goal import MODE_NAV_GOAL, MODES, NavGoal, NavGoals
@@ -76,9 +77,9 @@ __all__ = [
 
 # ---- 믹스인을 묶은 PodeFsm과 내부 상태 초기화 ----
 class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, SelfRecovery,
-              ObstacleWatch, PersonMoves, PeerMoves):
+              ObstacleWatch, PersonMoves, PeerMoves, DodgeMoves):
     def __init__(self, params: FsmParams, robot_id: str = "",
-                 person: PersonParams | None = None):
+                 person: PersonParams | None = None, dodge: DodgeParams | None = None):
         self.p = params
         self.robot_id = robot_id
         self._priority = NO_PRIORITY
@@ -122,6 +123,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         self._backup_unanswered: dict[int, float] = {}
         self._person_init(person)
         self._peer_init()
+        self._dodge_init(dodge)
 
     # ---- Nav2 follow_path·navigate_to_pose 서버 준비 ----
     def set_nav_ready(self, ready: bool) -> None:
@@ -158,6 +160,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             return LOCALIZING
         if self._fault:
             return ERROR
+        if self._drive is not None:  # 사람을 피하는 중. 다 기다렸거나 갈 곳이 없으면 관제에 넘긴다
+            return BLOCKED if self._drive.handed else RECOVERING
         if self._recovery is not None or self._peer_hold is not None:
             return RECOVERING
         g = self._active
@@ -394,6 +398,10 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             if self._handing_over(self._active):
                 return cmds + self._limit_speed()
             g = self._active
+        # ---- 사람 대응표(person_dodge): 규칙이 모는 동안은 아래 감시를 모두 쉰다 ----
+        cmds += self._watch_dodge(now, g, pose, speed, obstacle)
+        if self._drive is not None:
+            return cmds + self._limit_speed()
         # ---- 사람 앞에서 서 있는 동안은 아래 막힘 · 양보 · 복구 감시를 쉰다 ----
         cmds += self._watch_person(now, g, pose, speed, obstacle)
         if self._hold is not None:
@@ -454,6 +462,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             left = max(0.0, left - self.p.horizon_cap_mps * self.p.horizon_latency_s)
             v = max(self.p.horizon_min_mps, math.sqrt(2.0 * self.p.horizon_decel_mps2 * left))
             limit = math.floor(v * 100.0) / 100.0 if v < self.p.horizon_cap_mps else 0.0
+        limit = self._slowed(limit)
         if limit == self._speed_limit:
             return []
         self._speed_limit = limit
@@ -478,7 +487,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
     # ---- 현재 goal 종료와 주행, 후진 취소 ----
     def _end_active(self, reason: str, stop: bool) -> list:
         g = self._active
-        cmds: list = []
+        cmds: list = self._dodge_stop()
         self._hold = None
         self._peer_hold = None
         if g is not None:
