@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # WSL에서: build.sh <커밋>   person-dodge worktree의 그 커밋을 풀어 ~/gg_build/person_dodge_1224/src에 빌드한다(run.sh의 SRC 기본값).
 # worktree의 git은 Windows git으로만 부른다. 무거운 작업 잠금 둘이 빌 때까지 기다렸다가 쥐고 빌드한다.
-# 폴더가 이미 있으면 멈춘다(지우지 않는다: 다시 빌드하려면 사람이 옮기거나 지운다)
+# 폴더가 이미 있으면 멈춘다(지우지 않는다). 다른 커밋을 빌드하려면 DST로 새 폴더를 주고, run.sh에는 SRC=$DST/src를 준다
 set -e -o pipefail
-REV=$1; DST=$HOME/gg_build/person_dodge_1224; CAMP=/mnt/c/Users/pjw/ros2camp
+REV=$1; DST=${DST:-$HOME/gg_build/person_dodge_1224}; CAMP=/mnt/c/Users/pjw/ros2camp
 GIT=("/mnt/c/Program Files/Git/cmd/git.exe" -c core.autocrlf=false -C C:/Users/pjw/ros2camp/wt/person-dodge)  # autocrlf를 끄지 않으면 CRLF로 풀린다
 [ -n "$REV" ] || { echo "usage: build.sh <commit>"; exit 2; }
 [ ! -e "$DST" ] || { echo "$DST already there"; exit 2; }

@@ -120,21 +120,35 @@ def handovers(fsm, events, slack=0.2):
 
 
 # ---- 관제 기록 ----
-def fleet_events(path):
-    """fleet_record.jsonl(또는 .gz)의 사건 [(t, 로봇, code, detail)]."""
+def records(path):
+    """fleet_record.jsonl(또는 .gz)의 줄마다 dict. 파일이 없으면 비고, 끊긴 줄은 뺀다."""
     if not path.exists():
         path = path.with_name(path.name + ".gz")
     if not path.exists():
-        return []
-    out = []
+        return
     with (gzip.open(path, "rt", encoding="utf-8") if path.suffix == ".gz" else open(path, encoding="utf-8")) as f:
         for line in f:
             try:
-                r = json.loads(line)
+                yield json.loads(line)
             except ValueError:  # 끊긴 마지막 줄
                 continue
-            if r.get("out") == "EventOut":
-                out.append((r["t"], r["robot"], r["code"], r["detail"]))
+
+
+def shipped(path):
+    """관제가 출고로 알린 주문과 시각(sim 초). 모니터 요약이 없는 판에서도 센다."""
+    out = {}
+    for r in records(path):
+        if r.get("out") == "ReportOrderCmd" and r.get("status") == "SHIPPED":
+            out.setdefault(r["order_id"], r["t"])
+    return out
+
+
+def fleet_events(path):
+    """fleet_record.jsonl(또는 .gz)의 사건 [(t, 로봇, code, detail)]."""
+    out = []
+    for r in records(path):
+        if r.get("out") == "EventOut":
+            out.append((r["t"], r["robot"], r["code"], r["detail"]))
     return out
 
 

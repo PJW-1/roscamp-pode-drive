@@ -81,7 +81,7 @@ while kill -0 $lau 2>/dev/null; do
         for k in pode_fsm:vision_link pode_fsm:person_dodge controller_server:progress_checker.plugin \
             controller_server:progress_checker.movement_time_allowance planner_server:GridBased.plugin; do
           for try in 1 2 3 4; do got=$(timeout 20 ros2 param get /$r/${k%%:*} ${k#*:} 2>&1 | tr '\n' ' ')
-            [[ -z $got || $got == *"Node not found"* ]] || break; sleep 3; done
+            [[ -z $got || $got == *"Node not found"* || $got == *"timed out"* ]] || break; sleep 3; done
           echo "$r $k $got"; done; done > live_params.txt 7>&- 6>&- ) &
   fi
   [ "$avail" -lt 1800 ] && { end="MEMSTOP $avail MB"; break; }

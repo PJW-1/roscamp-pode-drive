@@ -11,6 +11,7 @@ import math
 import re
 import statistics as st
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -173,6 +174,10 @@ def unproven(folder, truth, placed, end):
     return ""
 
 
+def placed_at(folder):
+    return [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", (folder / "place.txt").read_text(encoding="utf-8"), re.M)]
+
+
 def distances(folder, truth):
     """로봇마다 벽 · 진열대, 상자, 다른 로봇까지 몸의 최소 거리(m)."""
     body, statics, box = mt.footprint(), mt.arena_rects(), boxes(folder)
@@ -192,6 +197,15 @@ def isolated(folder):
     """관제가 낸 격리 사건 수. 모니터 요약이 없는 판에서도 센다."""
     with open(folder / "fleet_record.jsonl", encoding="utf-8") as f:
         return sum('"ROBOT_ISOLATED"' in line for line in f)
+
+
+def ended(folder):
+    """판이 끝난 벽시계 시각: 모니터의 판정 줄, 없으면 run.sh가 남긴 end 줄(상한에 걸린 판). 둘 다 없으면 None."""
+    done = re.search(r"\[(\d+\.\d+)\] \[scenario_monitor\]: scenario (?:PASS|FAIL)", log_text(folder))
+    if done:
+        return float(done[1])
+    line = re.search(r"^end: .*?(\d{4}-\d\d-\d\dT\S+)$", (folder / "meta.txt").read_text(encoding="utf-8"), re.M)
+    return datetime.fromisoformat(line[1]).timestamp() if line else None
 
 
 def late_monitor(folder):
@@ -222,10 +236,10 @@ def person_part(folder, truth):
     dodge = re.search(r" person_dodge ([01]) ", (folder / "meta.txt").read_text(encoding="utf-8"))
     problems = ps.live_problems(live.read_text(encoding="utf-8") if live.exists() else "", dodge and dodge[1] == "1")
     # 모니터가 판을 끝낸 때까지 사람과 검출이 이어졌는지(정리하며 끈 뒤의 빈 기록은 보지 않는다)
-    done = re.search(r"\[(\d+\.\d+)\] \[scenario_monitor\]: scenario (?:PASS|FAIL)", log_text(folder))
-    if done and not ps.covers([p[0] for p in track], sim(float(done[1]))):
+    done = ended(folder)
+    if done and not ps.covers([p[0] for p in track], sim(done)):
         problems.append("person track missing or stops")
-    problems += [f"vision/detections of {r} missing or stops" for r in ROBOTS if done and not ps.covers(seen[r], sim(float(done[1])))]
+    problems += [f"vision/detections of {r} missing or stops" for r in ROBOTS if done and not ps.covers(seen[r], sim(done))]
     if missed > 0.01 * max(1, len(track) + missed):
         problems.append(f"person pose requests failed {missed} times")
     return {"person_dodge": bool(dodge and dodge[1] == "1"), "person_near": near, "person_pose_failed": missed,
@@ -265,13 +279,14 @@ def judge(folder):
         low, lost = distances(folder, truth), [r for r in ROBOTS if not truth[r]]
         why += (["no summary"] if not summary else []) + ([f"no truth of {lost}"] if lost else [])
         hits, alone = sorted(k for k, d in low.items() if d <= 0.0), isolated(folder)
-        cg = person_part(folder, truth)
-        return {"valid": False, "why": why, "contacts": hits, "isolated": alone, **cg,
+        cg, end = person_part(folder, truth), ended(folder)
+        hole = unproven(folder, truth, placed_at(folder), end) if end and not lost else "no end time"
+        why += [hole] * bool(hole) + cg["problems"]
+        return {"valid": False, "why": why, "shipped_s": ps.shipped(folder / "fleet_record.jsonl"), "contacts": hits, "isolated": alone, **cg,
                 "contact_events": contact_events(folder, truth, hits),
                 "fails": ["접촉"] * bool(hits) + ["격리"] * bool(alone),
                 "min_cm": {k: round(d * 100, 1) for k, d in low.items() if math.isfinite(d)}}, []
-    hole = unproven(folder, truth, [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", (folder / "place.txt").read_text(encoding="utf-8"), re.M)],
-                   float(re.search(r"\[(\d+\.\d+)\] \[scenario_monitor\]: scenario (?:PASS|FAIL)", log_text(folder))[1]))
+    hole = unproven(folder, truth, placed_at(folder), ended(folder))
     why += [w for w in (hole, late_monitor(folder)) if w]
     cg = person_part(folder, truth)
     why += cg["problems"]

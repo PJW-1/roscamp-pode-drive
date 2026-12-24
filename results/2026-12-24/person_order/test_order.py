@@ -139,3 +139,26 @@ def test_a_run_whose_person_or_detections_stop_early_is_flagged(tmp_path):
     truth = folder_of(tmp_path, 10)
     jd.read_bag.extra[0]["pode2"] = []
     assert jd.person_part(tmp_path, truth)["problems"] == ["person track missing or stops", "vision/detections of pode2 missing or stops"]
+
+
+def test_a_run_without_a_monitor_verdict_is_judged_up_to_its_end_line(tmp_path):
+    """상한에 걸려 끝난 판: run.sh의 end 줄까지 기록이 이어졌는지 본다."""
+    from datetime import datetime, timezone
+    truth = folder_of(tmp_path, 10)
+    assert jd.ended(tmp_path) == 1020.0
+    (tmp_path / "monitor.log").write_text("", encoding="utf-8")
+    assert jd.ended(tmp_path) is None
+    stop = datetime.fromtimestamp(1019, timezone.utc).isoformat()
+    with open(tmp_path / "meta.txt", "a", encoding="utf-8") as f:
+        f.write(f"end: MEMSTOP 1790 MB {stop}\n")
+    assert jd.ended(tmp_path) == 1019.0
+    assert jd.person_part(tmp_path, truth)["problems"] == ["person track missing or stops"]
+
+
+def test_shipped_orders_are_read_from_the_fleet_record(tmp_path):
+    f = tmp_path / "fleet_record.jsonl"
+    f.write_text("\n".join(json.dumps(r) for r in (
+        {"t": 70.0, "out": "ReportOrderCmd", "order_id": "R-001", "status": "BOUND"},
+        {"t": 76.7, "out": "ReportOrderCmd", "order_id": "R-001", "status": "SHIPPED"},
+        {"t": 80.0, "out": "ReportOrderCmd", "order_id": "R-001", "status": "SHIPPED"})) + '\n{"t": 9', encoding="utf-8")
+    assert ps.shipped(f) == {"R-001": 76.7} and ps.shipped(tmp_path / "none.jsonl") == {}
