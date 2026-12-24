@@ -1051,7 +1051,7 @@ class AgentWatch:
     def _agent_handoff(self, m, ep: Episode, now: float, why: str, note: str) -> None:
         book = self._agent_book()
         self._event("WARN", C.EV_HANDOFF, f"{why}: {note}"[:200], m.name)
-        self._agent_stop_aside(ep, ep.held)
+        self._agent_stop_aside(ep)
         if m.goal is not None and m.goal.kind == AGENT_GOAL:
             self._cancel_goal(m)
         book.eps.pop(m.name, None)
@@ -1063,6 +1063,7 @@ class AgentWatch:
             ep.resume()  # 가로챈 실패를 룰 복구가 센다(_goal_failed)
         elif m.goal is None:
             m.retry_at = now  # 행동으로 멈춘 원래 길을 다시 보낸다(이제 룰 복구가 지켜본다)
+        self._agent_pass(m, ep, now)
 
     def _agent_drop(self, m, ep: Episode, now: float, why: str) -> None:
         book = self._agent_book()

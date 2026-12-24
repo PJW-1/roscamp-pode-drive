@@ -9,8 +9,9 @@ export CONF=$_t/real_hosts.conf PROFILE=$_t/real.conf IPONIC_REPO=$(cd "$_t/../.
 export K=$IPONIC_REPO/tools/real_pode/transport_cleaner OUT=${TWO_OUT:-$HOME/iponic_runs/two_pode}
 export NAV2FLEET_WS_SETUP=$HOME/ros2camp/build_two_pode/install/setup.bash
 [ ! -f "$HOME/real_1214/step6/shm16.xml" ] || export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/real_1214/step6/shm16.xml
-# 이 창에 남은 값은 두 설정 파일보다 앞선다. 앞 판의 값이 시작 자리 확인이나 한 대씩 켜기를 끄지 않게 지운다(그래도 창은 새로 여는 것이 좋다)
-unset HOSTS ROBOTS CLEANER STARTS SCENARIO VISION_LINK AGENT_FAKE LOC_TRUST PARALLEL IDLE_TIMEOUT NAV_CTL NAV_PLANNER NAV_PROGRESS_S DOCK_MODE DOCK_FRONT PLAN_FAIL_RETRY
+# 이 창에 남은 값은 두 설정 파일보다 앞선다. 앞 판의 값이 안전 설정이나 시작 자리 확인을 끄지 않게, 키트가 받는 이름과 두 파일에 적힌 이름을 모두 지운다
+unset PARALLEL IDLE_TIMEOUT $({ sed -n '/for _v in /,/; do$/p' "$K/conf.sh"; grep -hv '^[[:space:]]*#' "$CONF" "$PROFILE" "$K/real_1217.conf" | grep -oE '(^|[^A-Za-z0-9_])[A-Z_][A-Z0-9_]*='; } |
+  grep -oE '[A-Z][A-Z0-9_]+' | grep -vxE 'OUT|NAV2FLEET_WS_SETUP|AGENT_ENV_DIR|AGENT_VENV' | sort -u)
 [ "$1" != stop ] || { echo "정지 창: $K/robots.sh stop"; unset _t; return 0; }
 export TAG=$2
 if [ "$1" = llm ]; then

@@ -263,6 +263,19 @@ def test_it_is_not_held_for_ever(why):
     assert not t._agent_stands_aside(o)
 
 
+def test_giving_up_also_waits_until_the_other_has_passed():
+    """규칙에 넘긴 뒤 원래 길을 다시 보내므로, 곁에 붙어 선 로봇은 여전히 그대로 둔다."""
+    world, advisor, book = two_robots([go_aside(), (None, {})])
+    assert world.run_until(lambda: len(advisor.asked) == 2, 20.0)
+    t = world.traffic
+    m, o = t._robots["pode1"], t._robots["pode2"]
+    t._agent_handoff(m, book.eps["pode1"], world.now, C.NO_ACTION, "test")
+    assert "pode1" not in book.eps and t._agent_stands_aside(o)
+    m.available = False  # 격리되면 놓는다
+    t._agent_let_pass(world.now)
+    assert not t._agent_stands_aside(o)
+
+
 def test_the_next_jam_of_the_same_robot_keeps_it_held():
     world, book, m, o = beside()
     t = world.traffic
