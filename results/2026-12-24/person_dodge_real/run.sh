@@ -42,6 +42,9 @@ case $cmd in
       ! grep '^없음:' <<< "$out" || bad=1
       grep -q '^버퍼 8388608 8388608' <<< "$out" || say "$r: 받기 버퍼가 8 MB가 아니다(다시 켜면 풀린다). README 1단계의 버퍼 명령을 친다"
     done
+    # PC를 껐다 켜면 풀린다. 통신 서버는 뜰 때의 값을 쓰므로 up 전에 맞춘다
+    pc_buf="$(cat /proc/sys/net/core/rmem_max) $(cat /proc/sys/net/core/rmem_default)"
+    [ "$pc_buf" = "8388608 8388608" ] || { say "이 PC의 받기 버퍼가 8 MB가 아니다($pc_buf). README 1단계의 버퍼 명령을 이 PC에서도 친다"; bad=1; }
     on_pc=$(pgrep -af "$PC_BUSY" | cut -c1-120 | head -4); [ -z "$on_pc" ] || { say "이 PC에서 관제 · 카메라가 돈다:"; echo "$on_pc"; bad=1; }
     for r in $ALL; do [ -z "$(ss -uln "sport = :${PORT[$r]}" | tail -n +2)" ] || { say "카메라 포트 ${PORT[$r]}를 누가 쓴다"; bad=1; }; done
     pid_up ds || [ -z "$(ss -uln "sport = :${DISCOVERY_SERVER##*:}" | tail -n +2)" ] || { say "통신 서버 포트 ${DISCOVERY_SERVER##*:}를 누가 쓴다"; bad=1; }
