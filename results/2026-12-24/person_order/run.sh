@@ -5,7 +5,7 @@
 # - PERSON_DODGE=1이면 관제 파라미터에 yield_takes_nodes: true가 있어야 시작한다(fleet_params.sh의 make_params가 쓴다)
 # - 사람 모형(person.py, 0.06 m/s)이 /sim/person_markers를 내고, 로봇마다 검출 대역(tools/vision_stand_in)을 하나씩 띄운다
 # - 프로필 real_1217.conf 그대로를 시뮬 인자로 옮긴다. 시뮬이 따라 하지 못하는 실물 스위치: 카메라 · 검출 노드(대역으로 바꿈),
-#   IMU_REC(녹화만), CPU 줄이기 스위치(보드용), 도킹(시뮬 대역)
+#   IMU_REC(녹화만), CPU 줄이기 스위치(보드용), 도킹(시뮬 대역), 비상정지(estop_stub: 관제는 이 값을 받아야 지시를 낸다)
 # 환경 값: SRC, GZ_OUT(기본 ~/gz_runs/person_dodge_1224/order), PD_DOMAIN(기본 75), PD_WALL_LIMIT_S(기본 2400), PERSON_DODGE(0|1),
 #   LAYOUT(상자 자리 1 ~ 5, 기본 1)
 # 무거운 작업 잠금 둘(.heavy_run.lock, .heavy_run.lock2)을 함께 쥔다: Gazebo는 한 번에 하나
@@ -49,7 +49,7 @@ if [ "$PERSON_DODGE" = 1 ] && ! grep -Eq '^yield_takes_nodes: *true( |$)' fleet_
 echo "$NAME layout $LAYOUT person_dodge $PERSON_DODGE gui $GUI built $(cat "$SRC/install/.built_head" 2>/dev/null) script $(cat "$HERE"/*.sh "$HERE"/*.py "$HERE"/*.yaml "$STAND"/*.py | sha1sum | cut -c1-10) start $(date -Is)" | tee -a "$ROOT/runs.txt" meta.txt
 setsid ros2 bag record -s mcap -o "$OUT/bag" --compression-mode file --compression-format zstd \
   -e '^/pode[123]/(plan|plan_kept|move_plan|cmd_vel|amcl_pose|state|sim/truth|global_costmap/costmap|vision/detections)$|^/central/events$|^/sim/person_markers$' > bag.log 2>&1 7>&- 6>&- & bag=$!
-setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$HERE/gz_v7_6.yaml" sim_dock_stub:=true cleaners:=pode3 \
+setsid ros2 launch fleet_gz_sim gz.launch.py layout:=v7 scenario:="$HERE/gz_v7_6.yaml" sim_dock_stub:=true estop_stub:=true cleaners:=pode3 \
   gui:=$GUI rviz:=$RVIZ monitor:=false fleet_record:=true nav_log_level:=info fleet_params_file:="$OUT/fleet_params.yaml" \
   nav_overrides:="$OUT/nav.yaml" transport_nav_after:="$OUT/after.yaml" result_dir:="$OUT" $DRIVE > launch.log 2>&1 7>&- 6>&- & lau=$!
 mon=; per=; eyes=(); echo "launch $lau bag $bag" > pids.txt
