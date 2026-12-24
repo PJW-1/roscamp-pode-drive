@@ -1,0 +1,27 @@
+controller_server:
+  ros__parameters:
+    progress_checker:
+      movement_time_allowance: 3.0
+      plugin: nav2_controller::PoseProgressChecker
+      required_movement_angle: 0.5
+planner_server:
+  ros__parameters:
+    GridBased:
+      allow_unknown: true
+      cost_travel_multiplier: 4.0
+      downsample_costmap: false
+      downsampling_factor: 1
+      max_iterations: 1000000
+      max_on_approach_iterations: 1000
+      max_planning_time: 2.0
+      plugin: nav2_smac_planner::SmacPlanner2D
+      smoother:
+        do_refinement: true
+        max_iterations: 1000
+        refinement_num: 2
+        tolerance: 1.0e-10
+        w_data: 0.2
+        w_smooth: 0.3
+      terminal_checking_interval: 5000
+      tolerance: 0.05
+      use_final_approach_orientation: false

@@ -1,0 +1,78 @@
+청소 로봇 17 ~ 818 s (801 s)
+  비킴 · 집 · 시작 자리: 13번, 220 s(27 %), 8.9 m
+  헛걸음: 18번, 198 s(25 %), 5.1 m
+  돌아가기: 10번, 148 s(18 %), 7.7 m
+  줄 청소: 15번, 68 s(8 %), 4.5 m
+  줄 청소(도중에 끊김): 12번, 52 s(6 %), 2.6 m
+  서 있음: 그 밖: 5번, 48 s(6 %), 0.5 m
+  서 있음: 움직이는 로봇 기다림: 7번, 43 s(5 %), 0.1 m
+  서 있음: 까닭 없음: 2번, 20 s(3 %), 0.0 m
+  서 있음: 미룬 뒤 다시 볼 때까지: 1번, 5 s(1 %), 0.0 m
+헛걸음
+  67.1 clean_detour_7 5.2 s 0.01 m [CANCELED] CLEAN_LINE_DEFERRED line 7 (1): a person stays on the way
+  72.3 clean_detour_9 1.5 s 0.0 m [replaced] CLEAN_LINE_DEFERRED line 9 (1): a person stays on the way
+  73.8 clean_detour_12 5.5 s 0.01 m [CANCELED] CLEAN_LINE_DEFERRED line 12 (1): a person stays on the way
+  99.1 clean_detour_10 6.3 s 0.0 m [replaced] CLEAN_LINE_DEFERRED line 10 (1): a person stays on the way
+  105.4 clean_detour_11 1.3 s 0.0 m [CANCELED] CLEAN_LINE_DEFERRED line 11 (1): a person stays on the way
+  111.6 clean_detour_5 12.0 s 0.32 m [replaced] CLEAN_DETOUR_FAILED line 5: blocked for 2 s
+  123.6 clean_detour_6 7.4 s 0.23 m [replaced] CLEAN_LINE_DEFERRED line 6 (2): a person stays on the way
+  132.4 clean_detour_9 1.4 s 0.0 m [CANCELED] CLEAN_LINE_DEFERRED line 9 (2): a person stays on the way
+  148.8 clean_detour_13 11.0 s 0.68 m [ok] CLEAN_AVOID_STOP line 13: lethal ahead at (0.785, 0.225), not sent from (0.625, 0.256)
+  159.8 clean_detour_13 74.2 s 0.8 m [replaced] CLEAN_YIELD stops looking for a place out of pode2's way after 0.30 s (19 spots tried)
+  302.3 clean_detour_10 22.0 s 1.79 m [replaced] CLEAN_YIELD tucks in for pode2 at (1.706, 0.258), 3 rows left beside: pode2 waits for ['O_OUT'] it holds
+  364.8 clean_detour_9 11.1 s 0.31 m [CANCELED] CLEAN_DETOUR_FAILED line 9: blocked for 2 s
+  398.6 clean_detour_6 6.2 s 0.05 m [replaced] CLEAN_LINE_SKIPPED line 6 gives up this lap after 3 deferrals: a person stays on the way
+  404.8 clean_detour_15 13.7 s 0.76 m [ok] CLEAN_SKIPPED line 1 (0.588, 0.413)-(0.138, 0.413): the line ahead of (0.588, 0.413) is blocked at (0.435, 0.415)
+  466.0 clean_detour_6 6.5 s 0.06 m [replaced] CLEAN_DETOUR_FAILED line 6: blocked for 2 s
+  521.7 clean_detour_7 1.2 s 0.0 m [replaced] CLEAN_LINE_DEFERRED line 7 (1): a person stays on the way
+  522.9 clean_detour_9 2.0 s 0.0 m [replaced] CLEAN_LINE_DEFERRED line 9 (1): a person stays on the way
+  580.1 clean_detour_9 9.4 s 0.08 m [replaced] CLEAN_DETOUR_FAILED line 9: blocked for 2 s
+주차를 마친 운반 로봇을 기다린 시간 0 s
+두 번 넘게 보낸 줄 {'clean_line_3': 3, 'clean_line_5': 3, 'clean_line_7': 3, 'clean_line_12': 3}
+바퀴 466.0 lap 1 in 449.2 s: 9/25 lines, 15 deferrals, skipped [6], 2 gaps, covered 0.452 of the clean grid, continues from the skipped lines without going home
+바퀴 818.0 lap 2 in 352.0 s: 9/18 lines, 3 deferrals, skipped [], 0 gaps, covered 0.439 of the clean grid, at P-1
+자가 복구 pode2 5번 [(44.1, 1.06, 0.1), (133.6, 0.79, 0.1), (221.2, 0.6, 0.36), (247.8, 1.14, 0.62), (252.8, 1.58, 0.5)]
+자가 복구 pode1 1번 [(177.0, 0.87, 0.64)]
+자가 복구 pode3 69번 [(33.4, 0.17, 0.57), (55.7, 0.85, 0.64), (60.2, 0.89, 0.63), (67.4, 0.9, 0.63), (72.8, 0.89, 0.63), (75.2, 0.89, 0.63), (81.6, 0.89, 0.63), (99.4, 0.89, 0.63), (105.8, 0.9, 0.63), (119.6, 0.72, 0.66), (127.0, 0.9, 0.66), (131.2, 0.91, 0.65), (132.6, 0.92, 0.64), (145.0, 0.91, 0.64), (170.2, 0.87, 0.13), (172.4, 0.88, 0.13), (179.8, 0.9, 0.12), (181.8, 0.89, 0.11), (183.8, 0.89, 0.11), (184.4, 0.89, 0.11), (185.2, 0.89, 0.11), (192.2, 0.89, 0.12), (192.6, 0.9, 0.12), (194.8, 0.91, 0.12), (200.0, 0.91, 0.12), (201.8, 0.92, 0.1), (205.0, 0.95, 0.12), (213.8, 0.97, 0.11), (215.6, 0.97, 0.1), (217.0, 0.97, 0.1), (225.8, 0.97, 0.1), (229.2, 0.97, 0.1), (239.0, 0.97, 0.1), (243.0, 0.97, 0.1), (271.2, 0.16, 0.21), (335.2, 1.46, 0.13), (339.6, 1.15, 0.3), (344.6, 1.1, 0.13), (355.0, 1.65, 0.24), (371.6, 1.49, 0.54), (397.2, 1.33, 0.14), (400.8, 1.16, 0.16), (405.2, 1.16, 0.16), (439.1, 1.28, 0.6), (448.3, 1.27, 0.6), (450.1, 1.19, 0.45), (453.9, 1.23, 0.27), (457.7, 1.34, 0.27), (462.1, 1.3, 0.26), (468.5, 1.44, 0.25), (484.5, 1.45, 0.22), (517.7, 0.88, 0.64), (521.9, 0.89, 0.65), (523.3, 0.89, 0.65), (523.7, 0.89, 0.65), (524.1, 0.89, 0.65), (526.3, 0.9, 0.65), (585.5, 1.53, 0.53), (613.9, 1.3, 0.22), (616.5, 1.32, 0.22), (626.3, 1.79, 0.26), (633.9, 1.4, 0.62), (653.9, 1.67, 0.19), (659.7, 1.63, 0.55), (663.7, 1.42, 0.56), (674.1, 1.29, 0.6), (692.3, 1.71, 0.29), (772.5, 1.7, 0.44), (789.5, 1.42, 0.61)]
+서 있음(3 s 넘게)
+  18.4 9.3 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 0: pode2 stands near
+  33.6 4.5 s clean_detour_3 도중 (0.17, 0.567)
+  61.2 5.9 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 7: W_F is held by pode2
+  67.2 5.0 s clean_detour_7 도중 (0.897, 0.634)
+  75.2 4.0 s clean_detour_12 도중 (0.89, 0.629)
+  83.0 16.1 s 까닭 없음:  까닭을 적은 사건 없음
+  99.2 6.2 s clean_detour_10 도중 (0.894, 0.633)
+  106.7 4.9 s 미룬 뒤 다시 볼 때까지: CLEAN_LINE_DEFERRED line 11 (1): a person stays on the way
+  127.6 3.4 s clean_detour_6 도중 (0.913, 0.653)
+  133.8 10.9 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 10: Q2 is held by pode2
+  144.8 4.0 s clean_line_12 도중 (0.912, 0.64)
+  170.4 7.0 s clean_detour_13 도중 (0.87, 0.129)
+  180.0 11.8 s clean_detour_13 도중 (0.887, 0.113)
+  214.0 20.0 s clean_detour_13 도중 (0.967, 0.107)
+  234.7 4.1 s 까닭 없음:  까닭을 적은 사건 없음
+  238.8 4.0 s to E-1 도중 (0.972, 0.101)
+  253.4 9.9 s 그 밖: CLEAN_YIELD stops looking for a place out of pode1's way after 0.30 s (21 spots tried)
+  275.5 10.9 s 그 밖: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+  286.4 10.0 s 그 밖: CLEAN_AT_HOME waits at P-1, 7 lines left in lap 1
+  299.1 3.2 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 10: Q1 is held by pode1
+  375.9 10.2 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 12: pode1 stands near
+  400.8 4.0 s clean_detour_6 도중 (1.162, 0.159)
+  438.9 4.2 s clean_detour_23 도중 (1.28, 0.602)
+  443.2 4.9 s 그 밖: CLEAN_AVOID_REMEMBER line 12 (1.191, 0.138)-(0.688, 0.138), 0.50 m: remembers it, no more tries (the line ahead of (1.191, 0.138) is blocked at (0.965, 0.215))
+  484.5 4.0 s clean_line_3 도중 (1.447, 0.225)
+  633.9 4.0 s to E-1 도중 (1.404, 0.616)
+  663.5 3.4 s to E-1 도중 (1.419, 0.562)
+  670.5 3.4 s to E-1 도중 (1.285, 0.605)
+  805.9 12.1 s 그 밖: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+운반 로봇: 직선의 2배 넘게 돌거나(0.3 m 넘는 이동), 540도 넘게 돌거나, 5 s 넘게 선 이동
+  67.0 pode1 to Q1: 9.6 s, 0.24 m(직선 0.21), 회전 87도, 선 곳 [(70.0, 6.6, (1.807, 0.227), 'ORDER_UPDATED pode1-10 update 2: base to W_F')]
+  96.3 pode1 to O_X: 30.7 s, 1.48 m(직선 1.27), 회전 105도, 선 곳 [(109.4, 7.8, (0.713, 0.895), 'BASE_END_WAIT stands at O_X, the next stretch is not taken yet'), (117.4, 9.6, (0.703, 0.895), 'ORDER_UPDATED pode1-25 update 1: base to O_F')]
+  307.6 pode1 to O_X: 27.2 s, 1.5 m(직선 1.26), 회전 109도, 선 곳 [(321.2, 13.6, (0.704, 0.885), 'ORDER_UPDATED pode1-82 update 1: base to O_F')]
+  16.6 pode2 to Q2: 30.9 s, 1.97 m(직선 0.92), 회전 657도, 선 곳 []
+  204.5 pode2 to Q2: 50.9 s, 2.7 m(직선 1.5), 회전 683도, 선 곳 []
+운반 로봇: 같은 목적지 이동의 가운데 값보다 90도 넘게 더 돈 이동
+  189.0 pode1 to W_F: 329도(보통 201도), 9.5 s, 0.35 m
+  16.6 pode2 to Q2: 657도(보통 376도), 30.9 s, 1.97 m
+  85.7 pode2 to O_F: 284도(보통 156도), 10.4 s, 0.63 m
+  204.5 pode2 to Q2: 683도(보통 376도), 50.9 s, 2.7 m
+  260.0 pode2 to W_F: 319도(보통 201도), 8.7 s, 0.32 m

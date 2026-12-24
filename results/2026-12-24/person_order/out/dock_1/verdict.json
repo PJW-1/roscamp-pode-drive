@@ -1,0 +1,926 @@
+{
+ "valid": true,
+ "why": [],
+ "rtf": 0.999,
+ "contacts": [
+  "pode3:walls"
+ ],
+ "shipped": 6,
+ "all_shipped": true,
+ "isolated": 0,
+ "violations": [],
+ "laps": 2,
+ "lap_s": [
+  466.108,
+  818.008
+ ],
+ "shipped_s": {
+  "R-001": 116.70800000000001,
+  "R-002": 153.80800000000002,
+  "R-003": 204.61200000000002,
+  "R-004": 253.73200000000003,
+  "R-005": 324.44,
+  "R-006": 360.50800000000004
+ },
+ "monitor_failed": [],
+ "duration_s": 818.1,
+ "order_s": 185.6,
+ "plan_fail": 15,
+ "changed": 6,
+ "carrier_plan_fail": 1,
+ "cleaner_plan_fail": 14,
+ "lattice_called": 0,
+ "lattice_fail": 0,
+ "min_cm": {
+  "pode1:walls": 1.4,
+  "pode1:middle_1": 5.1,
+  "pode1:south": 1.3,
+  "pode1:yard": 4.9,
+  "pode2:walls": 1.2,
+  "pode2:middle_1": 2.1,
+  "pode2:south": 1.3,
+  "pode2:yard": 6.6,
+  "pode3:walls": 0.0,
+  "pode3:middle_1": 3.5,
+  "pode3:south": 0.9,
+  "pode3:yard": 2.8,
+  "pode1:pode2": 2.3,
+  "pode1:pode3": 1.4,
+  "pode2:pode3": 11.3
+ },
+ "fails": [
+  "접촉"
+ ],
+ "person_dodge": true,
+ "person_near": {
+  "pode1": {
+   "min_cm": 11.2,
+   "min_at_s": 178.2,
+   "touches": 0,
+   "touch_s": []
+  },
+  "pode2": {
+   "min_cm": 0.0,
+   "min_at_s": 246.6,
+   "touches": 1,
+   "touch_s": [
+    246.5
+   ]
+  },
+  "pode3": {
+   "min_cm": 0.0,
+   "min_at_s": 433.9,
+   "touches": 3,
+   "touch_s": [
+    433.9,
+    491.8,
+    571.1
+   ]
+  }
+ },
+ "person_pose_failed": 0,
+ "dodges": {
+  "pode1": {
+   "n": 1,
+   "modes": {
+    "go": 1
+   },
+   "handed": 0,
+   "drove_s": 4.4,
+   "ended": {
+    "clear": 1
+   }
+  },
+  "pode2": {
+   "n": 2,
+   "modes": {
+    "stop": 3,
+    "go": 3
+   },
+   "handed": 0,
+   "drove_s": 5.3,
+   "ended": {
+    "clear": 2
+   }
+  },
+  "pode3": {
+   "n": 68,
+   "modes": {
+    "stop": 52,
+    "go": 23,
+    "slow": 3,
+    "help": 29,
+    "side": 10,
+    "back": 5
+   },
+   "handed": 24,
+   "drove_s": 68.8,
+   "ended": {
+    "nav2": 34,
+    "clear": 13
+   }
+  }
+ },
+ "yields": {
+  "pode1": {
+   "n": 1,
+   "total_s": 4.4,
+   "spans": [
+    [
+     177.0,
+     4.4,
+     [
+      "retry"
+     ]
+    ]
+   ]
+  },
+  "pode2": {
+   "n": 5,
+   "total_s": 7.8,
+   "spans": [
+    [
+     44.1,
+     4.0,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     133.5,
+     1.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     221.1,
+     1.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     247.7,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     252.7,
+     0.4,
+     [
+      "wait"
+     ]
+    ]
+   ]
+  },
+  "pode3": {
+   "n": 69,
+   "total_s": 141.6,
+   "spans": [
+    [
+     33.3,
+     4.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     55.6,
+     3.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     60.2,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     67.4,
+     4.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     72.8,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     75.1,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     81.5,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     99.4,
+     5.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     105.8,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     119.6,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     127.0,
+     3.4,
+     [
+      "retry",
+      "wait"
+     ]
+    ],
+    [
+     131.2,
+     0.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     132.6,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     145.0,
+     3.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     170.2,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     172.4,
+     5.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     179.8,
+     1.8,
+     [
+      "backup",
+      "wait"
+     ]
+    ],
+    [
+     181.8,
+     1.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     183.8,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     184.4,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     185.2,
+     6.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     192.2,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     192.6,
+     1.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     194.8,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     200.0,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     201.8,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     205.0,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     213.8,
+     1.6,
+     [
+      "wait"
+     ]
+    ],
+    [
+     215.6,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     217.0,
+     2.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     225.8,
+     3.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     229.1,
+     2.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     238.9,
+     3.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     242.9,
+     1.2,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     271.1,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     335.1,
+     0.4,
+     [
+      "retry"
+     ]
+    ],
+    [
+     339.5,
+     4.2,
+     [
+      "backup",
+      "wait"
+     ]
+    ],
+    [
+     344.5,
+     2.4,
+     [
+      "retry"
+     ]
+    ],
+    [
+     354.9,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     371.5,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     397.1,
+     0.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     400.7,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     405.1,
+     3.0,
+     [
+      "retry",
+      "backup"
+     ]
+    ],
+    [
+     439.1,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     448.3,
+     0.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     450.1,
+     0.4,
+     [
+      "backup",
+      "retry"
+     ]
+    ],
+    [
+     453.9,
+     1.8,
+     [
+      "backup",
+      "wait"
+     ]
+    ],
+    [
+     457.7,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     462.1,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     468.5,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     484.5,
+     4.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     517.7,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     521.9,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     523.2,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     523.6,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     524.0,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     526.2,
+     4.6,
+     [
+      "retry"
+     ]
+    ],
+    [
+     585.4,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     613.8,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     616.4,
+     0.6,
+     [
+      "retry"
+     ]
+    ],
+    [
+     626.2,
+     1.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     633.8,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     653.8,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     659.6,
+     1.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     663.6,
+     9.6,
+     [
+      "wait",
+      "retry",
+      "backup"
+     ]
+    ],
+    [
+     674.0,
+     3.6,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     692.2,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     772.4,
+     0.6,
+     [
+      "retry"
+     ]
+    ],
+    [
+     789.4,
+     4.2,
+     [
+      "wait",
+      "retry"
+     ]
+    ]
+   ]
+  }
+ },
+ "handovers": {
+  "pode1": {
+   "reports": 0,
+   "first_s": null,
+   "each": []
+  },
+  "pode2": {
+   "reports": 0,
+   "first_s": null,
+   "each": []
+  },
+  "pode3": {
+   "reports": 96,
+   "first_s": 59.4,
+   "each": [
+    {
+     "t": 59.4,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.61
+    },
+    {
+     "t": 60.4,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.62
+    },
+    {
+     "t": 71.6,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.64
+    },
+    {
+     "t": 73.1,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.67
+    },
+    {
+     "t": 78.5,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.69
+    },
+    {
+     "t": 81.9,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.6
+    },
+    {
+     "t": 104.8,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.67
+    },
+    {
+     "t": 106.0,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.65
+    },
+    {
+     "t": 130.4,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.66
+    },
+    {
+     "t": 131.8,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.64
+    },
+    {
+     "t": 133.0,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.65
+    },
+    {
+     "t": 148.2,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.65
+    },
+    {
+     "t": 183.4,
+     "reports": 1,
+     "answer": null,
+     "answer_after_s": null
+    },
+    {
+     "t": 184.0,
+     "reports": 2,
+     "answer": null,
+     "answer_after_s": null
+    },
+    {
+     "t": 242.1,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.66
+    },
+    {
+     "t": 343.7,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.68
+    },
+    {
+     "t": 404.1,
+     "reports": 5,
+     "answer": "CLEAN_LINE_SKIPPED",
+     "answer_after_s": 0.69
+    },
+    {
+     "t": 442.5,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.62
+    },
+    {
+     "t": 521.1,
+     "reports": 4,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.64
+    },
+    {
+     "t": 522.3,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.65
+    },
+    {
+     "t": 523.9,
+     "reports": 1,
+     "answer": null,
+     "answer_after_s": null
+    },
+    {
+     "t": 524.3,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.67
+    },
+    {
+     "t": 637.2,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.66
+    },
+    {
+     "t": 673.2,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.67
+    }
+   ]
+  }
+ },
+ "node_holds": {
+  "pode1": {
+   "held": 0,
+   "only_told": 0,
+   "each": []
+  },
+  "pode2": {
+   "held": 3,
+   "only_told": 0,
+   "each": [
+    [
+     44.1,
+     "holds GAP_S where it stands"
+    ],
+    [
+     133.6,
+     "holds P-3 where it stands"
+    ],
+    [
+     252.8,
+     "holds M_E where it stands"
+    ]
+   ]
+  },
+  "pode3": {
+   "held": 8,
+   "only_told": 0,
+   "each": [
+    [
+     271.2,
+     "holds P-1 where it stands"
+    ],
+    [
+     355.0,
+     "holds Q2 where it stands"
+    ],
+    [
+     371.6,
+     "holds M_E where it stands"
+    ],
+    [
+     653.9,
+     "holds Q1 where it stands"
+    ],
+    [
+     659.7,
+     "holds M_E where it stands"
+    ],
+    [
+     692.3,
+     "holds Q1 where it stands"
+    ],
+    [
+     772.5,
+     "holds M_E where it stands"
+    ],
+    [
+     772.5,
+     "holds W_F where it stands"
+    ]
+   ]
+  }
+ },
+ "problems": [],
+ "contact_events": {
+  "pode3:walls": 2
+ },
+ "ended_by": "finished",
+ "rerun": {
+  "judged": true,
+  "passed": false,
+  "broke": [
+   "사람과 닿음",
+   "물건 · 로봇끼리 닿음"
+  ]
+ }
+}
