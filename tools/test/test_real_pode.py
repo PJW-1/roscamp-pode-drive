@@ -2977,3 +2977,37 @@ def test_launch_vision_link_is_off_by_default_and_reaches_the_fsm():
     assert _declared_default("vision_link") == "false"
     assert _fsm_given()["vision_link"] == "false"
     assert _fsm_given(vision_link="true")["vision_link"] == "true"
+
+
+# ---- 사람 대응표로 피하기: PERSON_DODGE=1 -> person_dodge:=true (기본 끔, VISION_LINK=1이 있어야, 청소 로봇도 받음) ----
+@pytest.mark.parametrize("extra, want", [
+    ({}, []), ({"PERSON_DODGE": ""}, []), ({"PERSON_DODGE": "0"}, []),
+    ({"PERSON_DODGE": "1"}, ["person_dodge:=true"]),
+    ({"PERSON_DODGE": "1", "CLEANER": "1"}, ["person_dodge:=true"])])
+def test_start_person_dodge(tmp_path, extra, want):
+    (tmp_path / "ros" / "share" / "vision_msgs").mkdir(parents=True)
+    run, args = _start_args(tmp_path, {"VISION_LINK": "1", **extra, "AMENT_PREFIX_PATH": str(tmp_path / "ros")})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("person_dodge:=")] == want
+    assert ("person dodge on" in run.stdout) == bool(want)
+
+
+@pytest.mark.parametrize("extra, said", [
+    ({"PERSON_DODGE": "yes", "VISION_LINK": "1"}, "bad PERSON_DODGE"),
+    ({"PERSON_DODGE": "1"}, "PERSON_DODGE=1 needs VISION_LINK=1"),
+    ({"PERSON_DODGE": "1", "VISION_LINK": "0"}, "PERSON_DODGE=1 needs VISION_LINK=1")])
+def test_start_refuses_person_dodge(tmp_path, extra, said):
+    run, args = _start_args(tmp_path, extra)
+    assert run.returncode == 2 and said in run.stdout and args is None
+
+
+def test_no_motion_start_refuses_person_dodge(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", PERSON_DODGE="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take PERSON_DODGE" in run.stdout
+
+
+def test_launch_person_dodge_is_off_by_default_and_reaches_the_fsm():
+    assert _declared_default("person_dodge") == "false"
+    assert _fsm_given()["person_dodge"] == "false"
+    assert _fsm_given(person_dodge="true")["person_dodge"] == "true"

@@ -72,7 +72,7 @@ def _fsm(context):
     # 자세 중계를 켜면 FSM도 /tf · odom 대신 그것을 받는다. 아래 스위치는 선언하지 않은 launch에서는 끔
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
-    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "early_yield", "vision_link",
+    for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "early_yield", "vision_link", "person_dodge",
                  "estop_required", "amcl_refresh"):
         given[name] = context.launch_configurations.get(name, "false")
     wall = value("follow_wall").strip().lower() == "true"
@@ -259,6 +259,9 @@ def generate_launch_description():
         DeclareLaunchArgument("vision_link", default_value="false",
                               description="true면 pode_fsm이 팀 검출(vision/detections)을 받아 길 위"
                                           " 사람 앞에서 기다린다"),
+        DeclareLaunchArgument("person_dodge", default_value="false",
+                              description="true면 pode_fsm이 사람 앞에서 3 s 서기 대신 대응표로 피한다"
+                                          "(vision_link와 함께만)"),
         DeclareLaunchArgument("amcl_refresh", default_value="false",
                               description="true면 pode_fsm이 서 있는 동안 AMCL에 움직임 없는"
                                           " 갱신을 2 s마다 부른다(선 로봇의 낡은 위치 오차를 줄인다)"),

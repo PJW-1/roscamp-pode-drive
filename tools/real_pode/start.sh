@@ -55,6 +55,9 @@
 # 스캔 번짐 펴기는 SCAN_DESKEW=1 start.sh ...  (기본 끔. 라이다는 scan_raw로 비키고, 바퀴 TF로 편 스캔이 scan으로 나온다. 청소 로봇도 받는다)
 # 비전 연결은 VISION_LINK=1 start.sh ...  (vision_link:=true, 기본 끔. PC의 검출 노드(pode_vision detector)가 같은 이름 공간에 내는 vision/detections를 받아
 #   길 위 사람 앞에서 3 s까지 서서 기다린다. 검출 노드는 로봇에서 띄우지 않는다(키트 fleet.sh가 PC에 띄운다). 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
+# 사람 대응표로 피하기는 VISION_LINK=1 PERSON_DODGE=1 start.sh ...  (person_dodge:=true, 기본 끔. 3 s 서기 대신 줄임 · 섬 · 물러남 · 옆으로 피함 ·
+#   관제에 넘김. pode_fsm이 라이다로 사람을 이어 따라가고, 피하는 동안 Nav2를 멈추고 cmd_vel을 직접 낸다. VISION_LINK=1이 없으면 거절. 관제도 같은
+#   스위치로 띄워야 한다(키트 fleet.sh). 청소 로봇도 받는다. 실물에서 돌려 본 적 없다)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -78,7 +81,7 @@ if [ -n "$nomo" ]; then
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA/NAV_PROGRESS_S (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
       POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE POSE_HOLD EARLY_YIELD EKF SCAN_DESKEW VISION_LINK \
-      AMCL_REFRESH MPPI_REGEN; do
+      AMCL_REFRESH MPPI_REGEN PERSON_DODGE; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -259,6 +262,11 @@ lean_on POSE_HOLD "${POSE_HOLD:-0}" hold_last_pose:=true
 lean_on EARLY_YIELD "${EARLY_YIELD:-0}" early_yield:=true
 # 비전 연결도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on VISION_LINK "${VISION_LINK:-0}" vision_link:=true
+# 사람 대응표로 피하기도 launch 인자 하나만 더한다(청소 로봇도 받는다). 누가 사람인지는 검출만 안다
+lean_on PERSON_DODGE "${PERSON_DODGE:-0}" person_dodge:=true
+if [ "${PERSON_DODGE:-}" = 1 ] && [ "${VISION_LINK:-}" != 1 ]; then
+  echo "PERSON_DODGE=1 needs VISION_LINK=1 (the camera tells which object is a person)"; exit 2
+fi
 # 서 있는 동안 AMCL 다시 맞추기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on AMCL_REFRESH "${AMCL_REFRESH:-0}" amcl_refresh:=true
 # 통로 먼저는 운반 로봇만(청소 로봇은 건드리지 않는다)
@@ -492,6 +500,7 @@ else
   [ -z "$lean" ] || echo "cpu lean on:$lean"
   [ -z "${AMCL_ALPHA:-}" ] || echo "amcl alpha1 ~ 4: $AMCL_ALPHA"
   [ "${AMCL_REFRESH:-}" != 1 ] || echo "amcl refresh on: pode_fsm calls request_nomotion_update every 2 s while standing"
+  [ "${PERSON_DODGE:-}" != 1 ] || echo "person dodge on: pode_fsm drives cmd_vel itself while it avoids a person"
   [ -z "${NAV_PROGRESS_S:-}" ] || echo "nav progress check: $NAV_PROGRESS_S s, turning in place counts as progress"
   [ "${MPPI_REGEN:-}" != 1 ] || echo "mppi regenerate_noises on: new noise every control cycle"
   [ -z "$ekf" ] || echo "ekf on: odom comes from the wheels + gyro EKF (wheel odometry is on odom_wheel)"
