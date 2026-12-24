@@ -1,0 +1,3 @@
+video start 2026-12-24T19:41:22+09:00 avail 10243MB domain 72 args aisle_first:=false plan_keep:=true nav_log_level:=info nav_overrides:=/home/ane/ros2camp/wt/rl-video-1224/sim/fleet_gz_sim/nav_overrides/follow_path_rl_demohistsym.yaml lidar_noise:=0.003
+video: exit 0, bench video: 5/5 repeats, 4 resets
+video end 2026-12-24T19:44:50+09:00

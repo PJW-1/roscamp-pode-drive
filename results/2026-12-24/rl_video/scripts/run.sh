@@ -12,6 +12,8 @@ set -uo pipefail
 source "$(dirname "$(readlink -f "$0")")/common.sh"
 cmd=${1:-}; [ $# -gt 0 ] && shift
 [ -n "${TAG:-}" ] || TAG=$(cat "$runs/tag" 2> /dev/null || true)
+ESTOP='stat -c %s logs/estop.log 2> /dev/null || echo 0'   # 정지 기록의 크기
+FRESH=(--no-daemon --spin-time 3)   # PC에 남은 옛 ros2 데몬은 이 서버의 토픽을 못 볼 수 있다
 need_tag() { [[ ${TAG:-} =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "먼저 run.sh up을 한다"; exit 2; }; }
 code_diff() { git -C "$REPO" diff --quiet "$1" HEAD -- "${CODE[@]}" 2> /dev/null && [ -z "$(git -C "$REPO" status --porcelain -- "${CODE[@]}")" ]; }
 
@@ -22,11 +24,14 @@ busy() {  # 0: 비어 있음, 1: 누가 씀, 2: 접속 안 됨
 }
 
 stop_now() {  # 열어 둔 연결과 새 연결로 함께 보낸다. 둘 중 하나만 닿아도 된다
-  local c="export HOME=\"\$HOME/$DIR\"; cd ~/nav2fleet_real || exit 1; mkdir -p logs; date +%s >> logs/estop.log; ./stop.sh" a b ra rb
-  ssh "${SSH[@]}" -S "$MUX" -o ControlMaster=no "$R" "$c" & a=$!
-  ssh "${SSH[@]}" -S none "$R" "$c" & b=$!
-  wait $a; ra=$?; wait $b; rb=$?
-  if [ $ra = 0 ] || [ $rb = 0 ]; then say "== 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다"; return 0; fi
+  # 늦게 닿은 쪽은 앞의 것이 끝나기를 기다린다: 바퀴를 세우는 중인 bringup에 신호를 또 보내지 않게
+  local c="export HOME=\"\$HOME/$DIR\"; cd ~/nav2fleet_real || exit 1; mkdir -p logs; date +%s >> logs/estop.log; echo '정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)'; flock -w 30 logs/stop.lock ./stop.sh" p=() d
+  ssh "${SSH[@]}" -S "$MUX" -o ControlMaster=no "$R" "$c" & p+=($!)
+  ssh "${SSH[@]}" -S none "$R" "$c" & p+=($!)
+  for _ in 1 2; do   # 먼저 끝난 쪽이 성공이면 다른 쪽은 기다리지 않는다
+    wait -n -p d "${p[@]}" && { say "== 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다"; return 0; }
+    for i in "${!p[@]}"; do [ "${p[i]}" != "${d:-}" ] || unset "p[i]"; done
+  done
   say "!!! 정지가 닿지 않았다. 로봇을 들어 올리고 전원을 끈다 !!!"; return 1
 }
 
@@ -44,8 +49,10 @@ case $cmd in
     rev=$(git -C "$REPO" rev-parse HEAD); say "== 배포 ${rev:0:9} → $R:~/$DIR"
     others="find ~/nav2fleet_ws/src ~/nav2fleet_real ~/ifp_it*/nav2fleet_ws/src ~/ifp_it*/nav2fleet_real -type f -printf '%p %s %T@\n' 2> /dev/null | grep -v '/logs/\|/bags/' | sort | md5sum"
     before=$(raw "$others")
-    raw "[ ! -L ~/$DIR ] && rm -f ~/$DIR/nav2fleet_ws/src/SOURCE_COMMIT" || { say "~/$DIR가 링크이거나 접속이 안 된다"; exit 1; }
+    # 안쪽이 다른 폴더로 가는 링크면 그 폴더에 쓰게 된다
+    raw "for p in . nav2fleet_real nav2fleet_ws nav2fleet_ws/src nav2fleet_ws/src/pode nav2fleet_ws/build nav2fleet_ws/install; do [ ! -L ~/$DIR/\$p ] || exit 1; done; [ ! -L ~/$DIR ] && rm -f ~/$DIR/nav2fleet_ws/src/SOURCE_COMMIT" || { say "~/$DIR가 링크이거나 접속이 안 된다"; exit 1; }
     WITH_RL=1 "$KIT/deploy.sh" "$R:$DIR" > "$runs/deploy.log" 2>&1 || { say "복사 · RL 빌드 실패: $(tail -1 "$runs/deploy.log")"; exit 1; }
+    busy || { say "== 빌드를 멈춤: 그 사이 다른 시험이 시작했다. 비면 deploy를 다시 한다"; exit 1; }
     say "복사와 RL 빌드 끝. 나머지를 빌드한다"
     on "cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash && nice -n 5 colcon build --parallel-workers 2 --packages-select $PKGS --cmake-args -DBUILD_TESTING=OFF" > "$runs/build.log" 2>&1
     rc=$?; say "빌드: $(grep -E '^Summary|^Failed' "$runs/build.log" | tr '\n' ' ')"; [ $rc = 0 ] || exit 1
@@ -68,7 +75,7 @@ case $cmd in
     have=$(on 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT' 2> /dev/null); [ -n "$have" ] && code_diff "$have" || { say "로봇의 코드(${have:-없음})가 지금 것과 다르다: run.sh deploy"; exit 1; }
     on "[ ! -e bags/$TAG ]" && [ ! -e "$out/$TAG" ] || { say "$TAG를 이미 썼다"; exit 1; }
     pcenv || exit 1
-    if ! ss -uln | grep -q ":${DISCOVERY_SERVER##*:} "; then
+    if [ "$DISCOVERY_SERVER" != off ] && ! ss -uln | grep -q ":${DISCOVERY_SERVER##*:} "; then
       setsid nohup "$REPO/tools/net/discovery_server.sh" 0 "${DISCOVERY_SERVER##*:}" > "$runs/ds.log" 2>&1 < /dev/null & echo $! > "$runs/ds.pid"; sleep 3
       ss -uln | grep -q ":${DISCOVERY_SERVER##*:} " || { say "통신 서버를 못 띄움: $(tail -1 "$runs/ds.log")"; exit 1; }
     fi
@@ -77,44 +84,54 @@ case $cmd in
     say "$(raw 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
     die() { say "멈춤: $*"; say "켠 것을 내린다"; "$HERE/run.sh" down; exit 1; }
     trap 'die "Ctrl+C"' INT TERM
+    # 띄우는 중에 다른 터미널에서 stop을 쳤으면 뜬 뒤에라도 내린다
+    e0=$(on "$ESTOP"); same() { [ "$(on "$ESTOP")" = "$e0" ] || die "띄우는 중에 정지 명령이 있었다"; }
     on "./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || die "bag을 켜지 못했다"
     on "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 --match component_container --match pode_fsm \
         > logs/cpu_$TAG.log 2>&1 < /dev/null & echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
     on "$START_ENV ./start.sh $NS $START" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || die "start.sh 실패"
+    same
     say "Nav2가 뜨기를 기다린다(최대 180 s)"; ok=0 st=; end=$((SECONDS + 180))
     while [ $SECONDS -lt $end ]; do
-      st=$(timeout 8 ros2 topic echo "/$NS/state" --once --qos-reliability best_effort --field state 2> /dev/null | head -1)
+      st=$(timeout 12 ros2 topic echo "/$NS/state" --once "${FRESH[@]}" --qos-reliability best_effort --field state 2> /dev/null | head -1)
       on 'grep -q -E "Failed to load|process has died" "$(ls -t logs/launch_*.log | head -1)"' && die "launch 로그에 실패 줄이 있다"
       [ "$st" = IDLE ] && { ok=1; break; }; sleep 3
     done
     [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다(마지막 상태 ${st:-없음})"
     n=$(on "grep -o -E 'FollowPathRL [A-Za-z]+: policy [^ ]*/$POLICY/? \\(obs' \"\$(ls -t logs/launch_*.log | head -1)\" | sort -u | wc -l")
     [ "${n:-0}" -ge 2 ] || die "RL 정책을 읽은 줄이 없다"
-    trap - INT TERM
-    say "정책 읽음. 배터리 $(timeout 10 ros2 topic echo "/$NS/battery/percent" --once --field data 2> /dev/null | head -1) %"
+    same; trap - INT TERM
+    say "정책 읽음. 배터리 $(timeout 12 ros2 topic echo "/$NS/battery/percent" --once "${FRESH[@]}" --field data 2> /dev/null | head -1) %"
     python3 "$HERE/where.py" "$NS" "$START" "$BOXES" 2>&1 | tee -a "$runs/run_$TAG.log"
     # 정지 명령이 쓸 연결을 미리 연다
     ssh -S "$MUX" -O exit "$R" 2> /dev/null; ssh "${SSH[@]}" -S "$MUX" -o ControlMaster=yes -fN "$R" || say "미리 여는 연결 실패(정지는 새 연결로 간다)"
-    say "== 준비 끝. 아직 움직이지 않는다. 출발은 run.sh go" ;;
+    say "== 준비 끝. 아직 움직이지 않는다. 자리 확인이 '다름'이면 고쳐 놓고 run.sh where. 출발은 run.sh go" ;;
 
   where) need_tag; pcenv || exit 1; python3 "$HERE/where.py" "$NS" "$START" "$BOXES" 2>&1 | tee -a "$runs/run_$TAG.log"; exit "${PIPESTATUS[0]}" ;;
 
   go)
     need_tag; pcenv || exit 1
-    trap : INT   # Ctrl+C는 go.py가 먼저 받아 goal을 취소하고, 끝나면 아래에서 내린다
+    exec 9> "$runs/go.lock"; flock -n 9 || { say "go가 이미 돌고 있다"; exit 1; }
+    trap : INT TERM HUP   # Ctrl+C는 go.py가 먼저 받아 goal을 취소하고, 끝나면 아래에서 내린다
+    if [ "${SKIP_WHERE:-0}" != 1 ]; then
+      python3 "$HERE/where.py" "$NS" "$START" "$BOXES" 2>&1 | tee -i -a "$runs/run_$TAG.log"
+      [ "${PIPESTATUS[0]}" = 0 ] || { say "== 출발하지 않음: 자리가 다르다. 고쳐 놓고 다시 친다(그래도 가려면 SKIP_WHERE=1 run.sh go)"; exit 1; }
+    fi
+    rl_lines() { on 'grep -c "| policy goal" "$(ls -t logs/launch_*.log | head -1)"'; }   # 회전이 아니라 정책이 몬 줄만
+    n0=$(rl_lines)
     read -r -a s <<< "$START"; read -r -a g <<< "$GOAL"
     say "== 출발 $TAG"
-    python3 "$HERE/go.py" "$NS" --start "${s[@]}" --goal "${g[@]}" > >(tee -a "$runs/run_$TAG.log") 2>&1; rc=$?
-    [ $rc != 130 ] || { stop_now; exit 130; }
-    n=$(on 'grep -c "calls, infer mean" "$(ls -t logs/launch_*.log | head -1)"')
-    [ "${n:-0}" -gt 0 ] && say "RL이 몰았다(추론 기록 ${n}줄)" || say "!! RL 추론 기록이 없다. RPP로 달렸을 수 있다"
+    python3 "$HERE/go.py" "$NS" --start "${s[@]}" --goal "${g[@]}" > >(tee -i -a "$runs/run_$TAG.log") 2>&1; rc=$?
+    [ $rc -le 1 ] || { stop_now; exit $rc; }   # 130 Ctrl+C, 3 goal이 남았을 수 있음
+    n=$(($(rl_lines) - ${n0:-0}))
+    [ "$n" -gt 0 ] && say "RL이 몰았다(추론 기록 ${n}줄)" || say "!! RL 추론 기록이 없다. RPP로 달렸을 수 있다"
     say "== 끝(끝 코드 $rc). 이제 run.sh down"; exit $rc ;;
 
   stop) stop_now ;;
 
   down)
     need_tag; mkdir -p "$out/logs"; bad=0; say "== 내리는 중 $TAG"
-    on './stop.sh' 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! 로봇에 묶음이 남았을 수 있다. 한 번 더 run.sh down !!!"; }
+    on 'mkdir -p logs; flock -w 30 logs/stop.lock ./stop.sh' 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! 로봇에 묶음이 남았을 수 있다. 한 번 더 run.sh down !!!"; }
     on "[ -s logs/cpu_$TAG.pid ] || exit 0; p=\$(cat logs/cpu_$TAG.pid); tr '\\0' ' ' 2> /dev/null < /proc/\$p/cmdline | grep -qF 'cpu_log.py --out logs/cpu_$TAG.csv' && kill -INT \$p; rm -f logs/cpu_$TAG.pid; sleep 1"
     on './bag_record.sh stop' 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! bag이 마무리되지 않았다 !!!"; }
     from=$R:$DIR/nav2fleet_real

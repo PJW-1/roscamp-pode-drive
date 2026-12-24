@@ -3,7 +3,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BASE=${RLV_DATA:-$(dirname "$HERE")}
 REPO=$(git -C "$HERE" rev-parse --show-toplevel)
 KIT=$REPO/tools/real_pode
-NS=pode2
+NS=${RLV_NS:-pode2}
 R=pinky@192.168.2.201
 DIR=ifp_rl1224                    # 로봇의 새 폴더. 통합 시험 폴더(ifp_it1224 등)는 건드리지 않는다
 POLICY=store_arena_demohistsym
@@ -27,6 +27,7 @@ say() { mkdir -p "$runs"; echo "$(date +%T) $*" | tee -a "$runs/run_${TAG:-setup
 raw() { ssh "${SSH[@]}" "$R" "$1"; }                                                   # 로봇 원래 홈(읽기)
 on() { ssh "${SSH[@]}" "$R" "export HOME=\"\$HOME/$DIR\" $NETENV; cd ~/nav2fleet_real || exit 1; $1"; }   # 새 폴더를 홈으로
 WS=$HOME/ros2camp/build_rlvideo1224/install/setup.bash     # PC에서 state 메시지를 읽는 데만 쓴다
-pcenv() { [ -f "$WS" ] || { echo "PC 작업공간이 없다: $WS"; return 1; }; NAV2FLEET_WS_SETUP=$WS SUPER=1 source "$KIT/pc_env.sh"; }
+pcenv() { [ -f "$WS" ] || { echo "PC 작업공간이 없다: $WS"; return 1; }; NAV2FLEET_WS_SETUP=$WS SUPER=1 source "$KIT/pc_env.sh" || return 1
+  [ "$DISCOVERY_SERVER" != off ] || export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST; }   # off는 PC 안 시험용
 # 로봇에서 도는 ROS · 녹화 · 빌드(다른 폴더 · 다른 사람 것 포함)
 BUSY='ps -eo lstart,args | grep -E "[-]-ros-args|[r]os2 launch|[r]os2 bag|[c]olcon build|[c]pu_log" | cut -c12-150'
