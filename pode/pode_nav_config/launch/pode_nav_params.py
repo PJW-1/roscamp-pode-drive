@@ -158,6 +158,8 @@ GUARDED_KEYS = {
     "use_collision_detection": True,
     "max_allowed_time_to_collision_up_to_carrot": 1.0,
     "rotate_to_heading_min_angle": 0.15,  # 관제는 "제자리에서 돌고 곧게 간다"로 검사한다
+    # 1.0 rad/s로 돌면 34도를 돌다 관성으로 7도를 넘어가, 관제의 가는 동안 감시가 진열대 옆에서 세웠다(12-24 두 대 장면 점검 H2)
+    "rotate_to_heading_angular_vel": 0.5,
 }
 
 

@@ -1257,7 +1257,7 @@ def test_a_nav_lean_switch_that_is_not_true_or_false_stops_the_launch():
 # ---- 에이전트의 곧은 이동 controller(agent_guard): 기본 끔. 켜면 FollowPath를 본뜬 블록 하나만 더한다 ----
 GUARDED = "FollowPathGuarded"
 GUARD_KEYS = {"use_collision_detection": True, "max_allowed_time_to_collision_up_to_carrot": 1.0,
-              "rotate_to_heading_min_angle": 0.15}
+              "rotate_to_heading_min_angle": 0.15, "rotate_to_heading_angular_vel": 0.5}
 
 
 def _real_params(tmp_path, *args):

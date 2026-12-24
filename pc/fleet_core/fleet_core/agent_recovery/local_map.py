@@ -294,7 +294,9 @@ def _things(cells: np.ndarray, site, robot, res: float) -> tuple:
             along = cells[:, 1 - axis]
             end = shown & may & ~seen & (np.abs(outs[i] - fitted) <= res) & (along > low - 2 * res) & (along < high + 2 * res)
             corner |= end
-            flat = (seen & mine & (outs[i] >= fitted - res)) | end
+            # 앞에서 보이는 면의 것으로 정한 칸(corner)을 뒷면이 되가져가지 않는다: 몸 옆 구간에 뒷줄만 찍히면 거기만 패인 것처럼 보여
+            # 나란히 물러나는 것까지 다가가는 것이 된다(12-24 두 대 장면 점검 H2)
+            flat = (seen & mine & ~corner & (outs[i] >= fitted - res)) | end
             at[flat, axis] = edge + sign * fitted[flat]
             spot = _holes(along[flat], res)
             more = np.empty((len(spot), 2))

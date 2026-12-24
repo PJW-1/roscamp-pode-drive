@@ -20,6 +20,7 @@ from fleet_core.agent_recovery.view import (
     snapshot,
 )
 from fleet_core.fleet_map import load_fleet_map
+from fleet_core.traffic.zone.clean_avoid import LethalMap
 from fleet_core.traffic.zone.controller import ZoneTraffic
 from test_agent_local_map import frame
 
@@ -278,3 +279,14 @@ def test_a_road_that_leaves_the_shelf_and_comes_back_is_compared_with_the_start_
     assert away.near.sweep(back_in, 0.01)
     assert away.near.sweep(back_in, 0.01, was=start.near.beside()) == ""
     assert away.near.sweep([(0.0, 0.001 * k, 0.0) for k in range(17)], 0.01, was=start.near.beside())
+
+
+# ---- 진열대가 두 줄로 보이는데 몸 옆 구간에는 뒷줄만 찍힌 것(12-24 두 대 장면 점검 H2: 로봇이 출발한 뒤 움직이지 않아 칸이 진열대와 나란하다) ----
+@pytest.mark.parametrize("hidden", [(76, 86), (70, 90)])
+def test_a_back_row_beside_the_body_stays_on_the_face_the_robot_sees(hidden):
+    """지도 메시지의 칸 크기는 단정밀도라 두 줄의 간격이 묶는 한계(한 칸)와 소수점 끝자리에서 갈렸다: 원점을 조금씩 옮겨도 답은 같아야 한다."""
+    pose, res, front, back = (1.13, 0.709, 0.0), float(np.float32(0.0125)), 83, 84  # 몸 중심에서 5.6 cm, 6.9 cm인 줄
+    cells = frozenset({front * 160 + c for c in range(50, 112) if not hidden[0] <= c <= hidden[1]} | {back * 160 + c for c in range(66, 96)})
+    for nudge in np.linspace(-1e-6, 1e-6, 81):
+        near = NearView(LocalMap(LethalMap(res, -0.9875, -0.9875 + nudge, 160, 160, cells), pose), pose, V7)
+        assert near.back(0.15) == "" and near.clearance()["back"] > 0.25, nudge
