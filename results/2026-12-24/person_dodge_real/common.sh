@@ -1,6 +1,6 @@
 # source 전용. 사람 회피 실물 시험(12-24)의 공통 값. 로봇과 PC 관제는 같은 커밋(REV)이다
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REV=8401e46a16b6b642c6d4006cd2d113481ecd66c6          # 개인 저장소 가지 test/it-2026-12-25-dodge
+REV=8dd8a41c7881700b41fc6cd5863a02f9614c28b5          # 개인 저장소 가지 test/it-2026-12-25-dodge
 KIT=${KIT_DIR:-$HOME/ros2camp/wt/team-it-dodge}
 K=$KIT/tools/real_pode/transport_cleaner
 B=$HOME/ros2camp/build_dodge1224                       # PC 관제 빌드

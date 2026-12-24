@@ -6,7 +6,7 @@
 
 | 것 | 값 |
 |---|---|
-| 커밋 | `8401e46a1`(개인 저장소 가지 `test/it-2026-12-25-dodge`). 팀 dev `d9784e33a`(12-24, #125까지)에 개인 가지 `feat/person-dodge-2026-12-24`의 `bf1edc778`을 합치고 스위치를 이은 것 |
+| 커밋 | `8dd8a41c7`(개인 저장소 가지 `test/it-2026-12-25-dodge`). 팀 dev `d9784e33a`(12-24, #125까지)에 개인 가지 `feat/person-dodge-2026-12-24`의 `bf1edc778`을 합치고 스위치를 이은 것 |
 | 12-24에 준비한 코드 | `1449a1cf3`(학원 PC의 로컬 가지에만 있음). 새 코드가 이것을 대신한다 |
 | PC | 작업 폴더 `~/ros2camp/wt/team-it-dodge`, 빌드 `~/ros2camp/build_dodge1224` |
 | 로봇 | 새 폴더 `~/ifp_dodge1224`(통합 시험의 `~/ifp_it1224`는 그대로 둔다) |
@@ -29,7 +29,7 @@
 | `LOC_WATCH` | 달리는 중에도 1초마다 라이다를 지도와 맞대어, 어긋난 것이 3초 이어지면 서고 알린다(`POSE_SUSPECT`). 다시 맞으면 푼다 | 세 대 모두 |
 | `PASS_MARGIN_M` | 청소 로봇이 길을 짤 때 서 있는 로봇에서 4 cm 더 떨어진다 | 청소 로봇(pode2)만 |
 
-`ON="이름 이름"`을 `up` 앞에 적으면 그것만 켜진다. 적지 않으면 모두 꺼진 채 뜬다. `up`은 켜라고 한 기능이 로봇에서 정말 켜졌는지 확인하고, 안 켜졌으면 내린다. 무엇을 켰는지는 판정표에 적힌다.
+`ON="이름 이름"`을 `up` 앞에 적으면 그것만 켜진다. 적지 않으면 모두 꺼진 채 뜬다. `export ON=...`은 쓰지 않는다(다음 판에도 켜진다). 켠 것은 `up`의 첫 줄에 "켠 새 기능"으로 나온다. `up`은 켜라고 한 기능이 로봇에서 정말 켜졌는지 확인하고, 안 켜졌으면 내린다(`LOC_WATCH`는 라이다를 한 번이라도 지도와 맞대어 본 뒤에 켜졌다고 본다). 무엇을 켰는지는 판정표에 적힌다.
 
 ### 팀 dev에서 들어와 늘 켜져 있는 것
 
@@ -59,12 +59,13 @@ cd ~/ros2camp/wt/dodge-real-1224 && git pull --ff-only
 cd ~/ros2camp/wt/team-it-dodge
 git status --short                 # 비어 있어야 한다. 고친 것이 있으면 멈추고 먼저 본다
 git fetch https://github.com/PJW-1/roscamp-pode-drive.git test/it-2026-12-25-dodge
-git log --oneline --no-merges FETCH_HEAD..1449a1cf3    # 학원에만 있던 커밋
-git checkout --detach 8401e46a1
+git log --oneline 8dd8a41c7..1449a1cf3             # 학원에만 있던 커밋
+git log --merges --cc 8dd8a41c7..1449a1cf3         # 병합하면서 손으로 고친 곳
+git checkout --detach 8dd8a41c7
 cd ~/ros2camp/wt/dodge-real-1224/results/2026-12-24/person_dodge_real && ./run.sh pc-build
 ```
 
-**`git log`에 나온 커밋을 배포 전에 읽는다.** 새 코드는 집 PC에서 만들었고, 학원 PC에만 있던 `1449a1cf3`은 볼 수 없었다. 같은 내용이 다른 번호로 dev에 들어간 커밋은 괜찮다. dev에 없는 고침이 있으면 배포하지 말고 알려 준다.
+**두 `git log`에 나온 것을 배포 전에 읽는다.** 새 코드는 집 PC에서 만들었고, 학원 PC에만 있던 `1449a1cf3`은 볼 수 없었다. 같은 내용이 다른 번호로 dev에 들어간 커밋은 괜찮다. dev에 없는 고침이 있으면 배포하지 말고 알려 준다.
 
 ## 시작하기 전에 알 것
 
@@ -131,13 +132,14 @@ TAG=1225_s1 ./run.sh fleet pode1    # 출발한다. 장면 1 · 2를 본 뒤 Ctr
 TAG=1225_s1 ./run.sh down
 TAG=1225_s1 ./run.sh judge --touch 0    # 닿은 수를 적는다
 
-ON="LOC_WATCH PERSON_MOVERS PERSON_TURN" TAG=1225_s2 ./run.sh up pode1    # 둘째 판: 장면 1 · 2 · 3
+# 둘째 판: 장면 1 · 2 · 3. 2단계에서 LOC_WATCH 헛경보가 났으면 ON에서 LOC_WATCH를 지우고 친다
+ON="LOC_WATCH PERSON_MOVERS PERSON_TURN" TAG=1225_s2 ./run.sh up pode1
 TAG=1225_s2 ./run.sh fleet pode1
 TAG=1225_s2 ./run.sh down
 TAG=1225_s2 ./run.sh judge --touch 0
 ```
 
-첫 판에서 닿으면 둘째 판으로 가지 않는다. 두 판의 `pode_fsm` CPU를 견주면 새 기능 셋이 더 쓰는 몫이 나온다.
+첫 판에서 닿으면 둘째 판으로 가지 않는다. `LOC_WATCH`의 몫은 둘째 판의 판정표에 따로 나온다. 두 판의 `pode_fsm` 평균은 장면과 기다린 시간이 달라 크기만 어림으로 견준다.
 
 | 차례 | 장면 | 모형을 움직이는 법 |
 |---|---|---|
@@ -152,7 +154,7 @@ TAG=1225_s2 ./run.sh judge --touch 0
 ## 4단계: 세 대, 가짜 주문 4건 한 판
 
 ```bash
-ON="LOC_WATCH PERSON_MOVERS PERSON_TURN PASS_MARGIN_M" TAG=1225_d1 ./run.sh up    # "켤 스위치"를 먼저 본다
+ON="여기에 켤 기능을 적는다" TAG=1225_d1 ./run.sh up    # "켤 스위치" 표와 앞 단계 결과로 정한다. 이대로 치면 거절한다
 TAG=1225_d1 ./run.sh fleet          # 출발한다. 모형이 통로를 오간다
 TAG=1225_d1 ./run.sh down
 TAG=1225_d1 ./run.sh judge --touch 0 --why "불합격이면 까닭"
