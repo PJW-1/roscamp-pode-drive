@@ -71,12 +71,25 @@ class Runner:
         self.dispatch = Dispatch()
         self._factory, self._advisor, self._sync = advisor_factory, None, sync
         self._pool = None if sync else ThreadPoolExecutor(max_workers=1, thread_name_prefix="agent")
+        # 물을 상태를 계산하는 일꾼. 판단과 따로 두어, 한 로봇의 답을 기다리는 동안에도 다른 로봇의 상태가 나온다
+        self._eyes = None if sync else ThreadPoolExecutor(max_workers=1, thread_name_prefix="agent_look")
         self._broken, self._closed = "", False
 
     def warm(self) -> None:
         """에이전트를 일꾼 스레드에서 미리 띄운다: 꾸러미 읽기와 도구 서버 열기에 몇 초가 들어, 처음 부를 때 띄우면 첫 판단이 시한을 넘긴다."""
         if self._pool is not None:
             self._pool.submit(self._get)
+
+    def look(self, work) -> Future:
+        """물을 상태를 만드는 work()를 관제 틱 밖에서 돌린다: 지도 여러 장을 보면 1 ~ 3초가 들어, 틱 안에서 하면 그동안 모든 로봇의 소식이 끊긴 것으로 보인다."""
+        if self._eyes is not None:
+            return self._eyes.submit(work)
+        done: Future = Future()
+        try:
+            done.set_result(work())
+        except Exception as exc:
+            done.set_exception(exc)
+        return done
 
     def _get(self):
         if self._advisor is None and not self._broken:
@@ -121,6 +134,7 @@ class Runner:
         self._closed = True
         if self._pool is not None:
             self._pool.shutdown(wait=False, cancel_futures=True)
+            self._eyes.shutdown(wait=False, cancel_futures=True)
         self._close_advisor()
 
     def _close_advisor(self) -> None:

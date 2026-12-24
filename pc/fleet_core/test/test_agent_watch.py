@@ -1011,6 +1011,8 @@ def test_an_answer_that_ends_after_the_handoff_moves_nothing():
     book.runner = Runner(Slow, sync=False)
     world.obstacles.append(EXPRESS_BOX)
     try:
+        assert world.run_until(lambda: "AGENT_TRIGGER" in codes(world), 120.0)
+        book.eps["pode1"].look[1].result(20.0)  # 세계 시간이 벽시계보다 빨리 가므로, 물을 상태가 나온 뒤에 이어 간다
         assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
         assert next(e.detail for e in world.events if e.code == "AGENT_HANDOFF").startswith(C.TIMEOUT)
         backs = len(world.sent(RetreatCmd, "pode1"))

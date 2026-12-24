@@ -121,6 +121,8 @@ class Episode:
     gate: object = None
     sent: dict | None = None  # 이번 물음에 보낸 상태(기록용)
     gather: float | None = None  # 묻기 전에 선 자리의 지도가 모이기를 기다리는 끝 시각
+    look: tuple | None = None  # 물을 상태를 뒤에서 계산하는 중: (얼린 Frame, 그 일감)
+    looked_at: float = 0.0  # 그 계산을 시작한 시각
     asked_at: float = 0.0
     action: C.Action | None = None
     source: str = ""
@@ -583,9 +585,28 @@ class AgentWatch:
             return
         if self._agent_gathers(m, ep, now):
             return
-        book = self._agent_book()
         frame = self._agent_frame(m, ep, now, asides=True, steady=True)
-        snap = snapshot(frame)
+        ep.phase, ep.job, ep.looked_at = ASKING, None, now
+        ep.look = frame, self._agent_runner().look(lambda: snapshot(frame))
+        self._agent_looking(m, ep, now)
+
+    def _agent_looking(self, m, ep: Episode, now: float) -> None:
+        """뒤에서 계산하던 상태가 나왔으면 묻는다. 시한은 모델의 답과 같은 길이로 따로 센다."""
+        frame, look = ep.look
+        if not look.done():
+            if now - ep.looked_at > self.params.agent_timeout_s:
+                look.cancel()
+                ep.look = None
+                self._agent_no_answer(m, ep, now, C.TIMEOUT, "the state was not worked out in time")
+            return
+        ep.look = None
+        if (exc := look.exception()) is not None:
+            self._agent_handoff(m, ep, now, C.ERROR, f"no state to ask with: {type(exc).__name__}: {exc}")
+            return
+        self._agent_ask_with(m, ep, frame, look.result(), now)
+
+    def _agent_ask_with(self, m, ep: Episode, frame: Frame, snap: dict, now: float) -> None:
+        book = self._agent_book()
         if not ep.situation:
             ep.situation = situation_of(snap, frame.zone).key()
         gate = FrozenGateway(frame)
@@ -630,7 +651,13 @@ class AgentWatch:
     def _agent_poll(self, m, ep: Episode, now: float) -> None:
         job, p = ep.job, self.params
         if job is None:
-            if ep.gather is not None and not self._agent_barred(m):  # PAUSE가 풀리면 묻는다(goal이 없으면 틱이 놓는다)
+            if self._agent_barred(m):  # PAUSE가 풀리면 그때의 모습으로 묻는다(goal이 없으면 틱이 놓는다)
+                if ep.look is not None:
+                    ep.look[1].cancel()
+                    ep.look, ep.gather = None, now
+            elif ep.look is not None:
+                self._agent_looking(m, ep, now)
+            elif ep.gather is not None:
                 self._agent_ask(m, ep, now)
             return
         limit = ep.asked_at + p.agent_timeout_s + ANSWER_SLACK_S
@@ -654,7 +681,8 @@ class AgentWatch:
 
     def _agent_decided(self, m, ep: Episode, d: C.Decision, now: float) -> None:
         ep.calls += d.calls
-        self._agent_log(m, ep, now, "decision", sent=ep.sent, source=d.source, tools=_calls(ep.gate), chosen=_said(ep.gate.chosen),
+        self._agent_log(m, ep, now, "decision", sent=ep.sent, looked_s=round(ep.asked_at - ep.looked_at, 3), source=d.source,
+                        tools=_calls(ep.gate), chosen=_said(ep.gate.chosen),
                         handoff=d.handoff, note=d.note, talk=d.talk, latency_s=round(d.latency_s, 3), calls=d.calls,
                         input_tokens=d.input_tokens, output_tokens=d.output_tokens, cost_usd=d.cost_usd)
         for tool, args, status, why in ep.gate.calls:
@@ -1121,6 +1149,8 @@ class AgentWatch:
         book = self._agent_book()
         if ep.gate is not None:
             self._agent_runner().finish(m.name, ep.gate)
+        if ep.look is not None:
+            ep.look[1].cancel()  # 줄 서 있던 계산이 다른 로봇의 계산을 막지 않게
         self._event("WARN", C.EV_HANDOFF, f"lost: {why}", m.name)
         self._agent_stop_aside(ep, ep.held)
         if m.goal is not None and m.goal.kind == AGENT_GOAL:
