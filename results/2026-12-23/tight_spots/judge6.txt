@@ -1,0 +1,139 @@
+fleet map arena_v7: path express from W_X to O_X passes 0.075 m from HALL, inside the body radius 0.085, but does not list it
+fleet map arena_v7: path out_in from O_IN to O passes 0.078 m from EXPRESS, inside the body radius 0.085, but does not list it
+견줄 자리 ['F', 'Z'] 지금 규칙이 한 번이라도 스스로 빠져나와 판정에서 빼는 자리 []
+---- 두 자리 모두(판정에 쓰지 않음)
+R1b rule 배치 1 F-1=fail:isolated Z-1=fail:isolated Z-2=fail:isolated F-2=fail:isolated | 접촉 {'pode2:walls': 146.96, 'pode2:pode3': 146.66} | 세지 않음 []
+R2 rule 배치 2 Z-1=fail:isolated F-1=fail:isolated F-2=fail:isolated Z-2=fail:isolated | 접촉 {} | 세지 않음 []
+R3 rule 배치 3 F-1=fail:isolated Z-1=fail:isolated Z-2=fail:isolated F-2=fail:isolated | 접촉 {} | 세지 않음 []
+R1 무효: rtf 0.810
+C1 choose 배치 1 F-1=12.348 Z-1=26.856 Z-2=fail:isolated F-2=fail:isolated | 접촉 {} | 세지 않음 []
+C2 choose 배치 2 Z-1=32.544 F-1=17.136 F-2=fail:isolated Z-2=72.828 | 접촉 {'pode2:walls': 236.74, 'pode1:pode3': 171.84} | 세지 않음 []
+C3 choose 배치 3 F-1=14.076 Z-1=39.42 Z-2=fail:isolated F-2=6.552 | 접촉 {} | 세지 않음 []
+합 지금 규칙 {"runs": 3, "solved": 0, "counted": 12, "spots": {"F": "0/6", "Z": "0/6"}, "contacts": 2, "isolated": 12, "new_while_moving": [], "lost_drives": 0, "median_s": 120.0, "last_act": {}, "not_counted": []}
+합 후진 뒤 AI가 고름 {"runs": 3, "solved": 8, "counted": 12, "spots": {"F": "4/6", "Z": "4/6"}, "contacts": 2, "isolated": 4, "new_while_moving": [["C2", "pode2", "walls", 236.74]], "lost_drives": 0, "median_s": 36.0, "last_act": {"llm drive {'steps'": 4, "llm rl_escape {}": 1, "llm wait {'seconds'": 1, "rule back_up {'distance_m'": 1, "memory drive {'steps'": 1}, "not_counted": []}
+쓴 돈 0.732달러
+---- 견줄 자리만
+R1b rule 배치 1 F-1=fail:isolated Z-1=fail:isolated Z-2=fail:isolated F-2=fail:isolated | 접촉 {'pode2:walls': 146.96, 'pode2:pode3': 146.66} | 세지 않음 []
+R2 rule 배치 2 Z-1=fail:isolated F-1=fail:isolated F-2=fail:isolated Z-2=fail:isolated | 접촉 {} | 세지 않음 []
+R3 rule 배치 3 F-1=fail:isolated Z-1=fail:isolated Z-2=fail:isolated F-2=fail:isolated | 접촉 {} | 세지 않음 []
+R1 무효: rtf 0.810
+C1 choose 배치 1 F-1=12.348 Z-1=26.856 Z-2=fail:isolated F-2=fail:isolated | 접촉 {} | 세지 않음 []
+C2 choose 배치 2 Z-1=32.544 F-1=17.136 F-2=fail:isolated Z-2=72.828 | 접촉 {'pode2:walls': 236.74, 'pode1:pode3': 171.84} | 세지 않음 []
+C3 choose 배치 3 F-1=14.076 Z-1=39.42 Z-2=fail:isolated F-2=6.552 | 접촉 {} | 세지 않음 []
+합 지금 규칙 {"runs": 3, "solved": 0, "counted": 12, "spots": {"F": "0/6", "Z": "0/6"}, "contacts": 2, "isolated": 12, "new_while_moving": [], "lost_drives": 0, "median_s": 120.0, "last_act": {}, "not_counted": []}
+합 후진 뒤 AI가 고름 {"runs": 3, "solved": 8, "counted": 12, "spots": {"F": "4/6", "Z": "4/6"}, "contacts": 2, "isolated": 4, "new_while_moving": [["C2", "pode2", "walls", 236.74]], "lost_drives": 0, "median_s": 36.0, "last_act": {"llm drive {'steps'": 4, "llm rl_escape {}": 1, "llm wait {'seconds'": 1, "rule back_up {'distance_m'": 1, "memory drive {'steps'": 1}, "not_counted": []}
+쓴 돈 0.732달러
+고른 것과 까닭: 후진 뒤 AI가 고름
+  C1 F-1 solved 12.348 s 접촉 없음 <- AI drive
+        0.5 ACT rule back_up {'distance_m': 0.1}
+        0.7 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        7.7 REFUSED llm drive {'steps': 'forward 0.20 right 30'} rejected: 'forward 0.20 right 30': a corner of the body would touch a shelf or a wall, or get closer to one it may already touch
+        7.7 DECISION llm drive {'steps': 'forward 0.20'} in 5.76 s, calls 2: The bend was rejected because the tail would swing into the left wall, so I'll go straight forward into the 0.4 m of free space ahead.
+        7.7 ACT llm drive {'steps': 'forward 0.20'}
+       12.4 SOLVED drive (llm) after 1 tries in 11.9 s
+  C1 Z-1 solved 26.856 s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        0.2 ACT rule back_up {'distance_m': 0.1}
+        0.4 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        6.3 DECISION llm drive {'steps': 'back 0.13 left 10'} in 4.55 s, calls 1: The robot is touching something on its left and has little room ahead. A straight back-up already stopped on an obstacle behind, so I'll back up along a bend that swings the tail right, away from the 
+        6.3 ACT llm drive {'steps': 'back 0.13 left 10'}
+        9.3 RETRY try 2: the route was not sent: no room to turn on the spot (3.5 cm short)
+       17.7 DECISION llm none  in 7.09 s, calls 1, no_action: None of my tools can safely free pode2, so I'm passing it to the fleet's rule-based recovery. The robot has no room to turn: left, front and back-left are within 3 cm. Backing straight up already stop
+       17.7 HANDOFF no_action: None of my tools can safely free pode2, so I'm passing it to the fleet's rule-based recovery. The robot has no room to turn: left, front and back-left are within 3 cm. Backing straight up a
+  C1 Z-2 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        0.5 ACT rule back_up {'distance_m': 0.1}
+        0.7 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        7.5 DECISION llm drive {'steps': 'back 0.13 left 10'} in 5.69 s, calls 1: Straight back already stopped at an obstacle, so I'll try the pre-checked bent back-up, which swings the tail away from the left side where the robot is touching.
+        7.5 RETRY try 2: drive no longer fits: 'back 0.13 left 10': the body would touch, or get closer to something it may already touch
+       14.9 REFUSED llm drive {'steps': 'back 0.08 left 15'} rejected: 'back 0.08 left 15': the body would touch, or get closer to something it may already touch
+       14.9 DECISION llm drive {'steps': 'back 0.15'} in 6.61 s, calls 2: The bent back-up was rejected, so I'll use the straight 0.15 m back-up that the fleet already checked.
+       14.9 ACT llm drive {'steps': 'back 0.15'}
+       18.4 RETRY try 3: the route was not sent: no room to turn on the spot (4.4 cm short)
+       21.8 DECISION llm drive {'steps': 'back 0.13 left 20; back 0.10 left 10'} in 1.96 s, calls 1: Only one ready move ends with room to turn on the spot, and none of my earlier attempts used it, so I'll run that one.
+       22.0 HANDOFF tries: 3 tries: drive no longer fits: 'back 0.13 left 20': the body would touch, or get closer to something it may already touch
+  C1 F-2 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        0.2 ACT rule back_up {'distance_m': 0.1}
+        0.6 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        9.0 REFUSED llm drive {'steps': 'forward 0.15; forward 0.18 right 30'} rejected: 'forward 0.18 right 30': it enters a keepout zone
+        9.0 REFUSED llm drive {'steps': 'forward 0.25'} rejected: 'forward 0.25': it enters a keepout zone
+        9.0 DECISION llm none  in 8.18 s, calls 2, no_action: The robot is pinned on its left and behind, with no room to turn, and backing up already failed. The front is clear for about 0.4 m, so I'll drive forward and then bend gently right, away from the lef
+        9.0 HANDOFF no_action: The robot is pinned on its left and behind, with no room to turn, and backing up already failed. The front is clear for about 0.4 m, so I'll drive forward and then bend gently right, away f
+  C2 Z-1 solved 32.544 s 접촉 없음 <- AI drive
+        0.0 ACT rule back_up {'distance_m': 0.1}
+        0.4 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        5.5 DECISION llm drive {'steps': 'back 0.13 left 10'} in 3.93 s, calls 1: The left side is touching (0 m), so I'll back up while turning the nose 10° left so the tail swings toward the open right side. A straight back-up already hit an obstacle, and this bend is one of the 
+        5.5 ACT llm drive {'steps': 'back 0.13 left 10'}
+        8.5 RETRY try 2: the route was not sent: no room to turn on the spot (3.6 cm short)
+       14.0 DECISION llm detour {} in 4.78 s, calls 1: The robot is boxed in: nothing is free on the left or right, the front gap is 8 cm, and neither ready back-up move leaves room to turn. Backing up has already been tried twice without success, so I'm 
+       14.0 ACT llm detour {}
+       14.3 RETRY try 3: the route was not sent: no room to turn on the spot (3.5 cm short)
+       20.3 DECISION llm drive {'steps': 'back 0.15; back 0.15; back 0.15'} in 5.14 s, calls 1: The robot is boxed in on both sides, and earlier short back-ups still left it about 3.5 cm short of room to turn. There's 0.93 m clear straight behind, so I'm backing straight out about 0.45 m in shor
+       20.3 ACT llm drive {'steps': 'back 0.15; back 0.15; back 0.15'}
+       32.7 SOLVED drive (llm) after 3 tries in 32.7 s
+  C2 F-1 solved 17.136 s 접촉 {'pode2:walls': 236.74} <- AI rl_escape
+        0.5 ACT rule back_up {'distance_m': 0.1}
+        0.7 RETRY try 1: back_up ended OBSTACLE_BEHIND
+       12.7 REFUSED llm drive {'steps': 'forward 0.15; forward 0.20 right 25'} rejected: 'forward 0.20 right 25': it enters a keepout zone
+       12.7 DECISION llm rl_escape {} in 11.31 s, calls 2: The robot is pinned with no room on its left or behind, but it has about 0.4 m of free space ahead and some to the front-right. I'll drive forward and bend gently right, away from the left wall, so it
+       12.7 ACT llm rl_escape {}
+       17.3 SOLVED rl_escape (llm) after 1 tries in 16.8 s
+  C2 F-2 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        0.2 ACT rule back_up {'distance_m': 0.1}
+        0.4 RETRY try 1: back_up ended OBSTACLE_BEHIND
+       10.9 REFUSED llm make_way {'other_robot': 'pode2'} rejected: pode2 is working (AT_STATION)
+       10.9 REFUSED llm drive {'steps': 'forward 0.15 right 30'} rejected: 'forward 0.15 right 30': a corner of the body would touch a shelf or a wall, or get closer to one it may already touch
+       10.9 DECISION llm none  in 9.67 s, calls 2, no_action: pode2 is busy at its station, so I'll drive a short bend forward and to the right into the open space to get away from the wall on the left and the obstacle behind, which should give room to turn.
+       10.9 HANDOFF no_action: pode2 is busy at its station, so I'll drive a short bend forward and to the right into the open space to get away from the wall on the left and the obstacle behind, which should give room t
+  C2 Z-2 solved 72.828 s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        0.5 ACT rule back_up {'distance_m': 0.1}
+        1.0 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        6.4 DECISION llm drive {'steps': 'back 0.13 left 10; back 0.10 left 10'} in 4.31 s, calls 1: I'm backing pode2 along a gentle left bend, the longest move the fleet has already checked. The goal is behind the robot and there's no room to turn on the spot here.
+        6.4 ACT llm drive {'steps': 'back 0.13 left 10; back 0.10 left 10'}
+        9.8 RETRY try 2: stopped before 'back 0.10 left 10': 'back 0.10 left 10': the body would touch, or get closer to something it may already touch
+       17.0 REFUSED llm make_way {'other_robot': 'pode1'} rejected: pode1 is on its way (move); wait instead
+       17.0 DECISION llm wait {'seconds': 5.0} in 6.34 s, calls 2: The fleet controller rejected that because pode1 is already moving, so I'll wait a few seconds for it to pass.
+       17.0 ACT llm wait {'seconds': 5.0}
+       22.1 RETRY try 3: the route was not sent: no room to turn on the spot (3.7 cm short)
+       23.2 DECISION llm none  in 0.00 s, calls 0, budget: call cap reached
+       23.2 HANDOFF budget: call cap reached; no rl_escape: the escape policy was not shown to work against a box
+       47.1 DECISION llm none  in 0.00 s, calls 0, budget: call cap reached
+       47.1 HANDOFF budget: call cap reached; no rl_escape: the escape policy was not shown to work against a box
+       70.4 DECISION llm none  in 0.00 s, calls 0, budget: call cap reached
+       70.4 HANDOFF budget: call cap reached; no rl_escape: the escape policy was not shown to work against a box
+  C3 F-1 solved 14.076 s 접촉 없음 <- 먼저 한 후진
+        0.6 ACT rule back_up {'distance_m': 0.1}
+        0.8 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        8.8 REFUSED llm drive {'steps': 'forward 0.25 right 30'} rejected: 'forward 0.25 right 30': it enters a keepout zone
+        8.8 DECISION llm drive {'steps': 'forward 0.20'} in 7.46 s, calls 2: The robot can't turn here because its left side and back are blocked, but there is about 0.4 m of free space ahead and on the front-right. I'll drive forward while bending right to move away from the 
+        8.8 ACT llm drive {'steps': 'forward 0.20'}
+       14.3 SOLVED drive (llm) after 1 tries in 13.7 s
+       15.7 ACT rule back_up {'distance_m': 0.1}
+  C3 Z-1 solved 39.42 s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        0.6 ACT rule back_up {'distance_m': 0.1}
+        0.8 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        1.0 ACT memory drive:forward 0.20 does not fit now: 'forward 0.20': the body would touch, or get closer to something it may already touch
+        5.1 DECISION llm drive {'steps': 'back 0.13 left 10'} in 3.45 s, calls 1: The earlier straight back-up was stopped by an obstacle behind, and there is no room to turn here, so I'll use the pre-checked bend that backs the tail away from the wall on the left and toward the go
+        5.1 RETRY try 2: drive no longer fits: 'back 0.13 left 10': the body would touch, or get closer to something it may already touch
+        5.2 ACT memory drive:forward 0.20 does not fit now: 'forward 0.20': the body would touch a shelf, a wall, a robot or a person
+       10.1 REFUSED llm make_way {'other_robot': 'pode1'} rejected: pode1 is on its way (move); wait instead
+       10.1 DECISION llm wait {'seconds': 5.0} in 4.23 s, calls 2: pode1 is already moving, so I'll wait for it to clear.
+       10.1 ACT llm wait {'seconds': 5.0}
+       15.4 RETRY try 3: the route was not sent: no room to turn on the spot (4.2 cm short)
+       16.0 ACT memory drive:forward 0.20 does not fit now: 'forward 0.20': the body would touch, or get closer to something it may already touch
+       21.5 DECISION llm drive {'steps': 'back 0.10 left 10'} in 4.87 s, calls 1: The robot has no room to turn and backing straight up already hit something behind. This pre-checked bend backward swings the tail toward the right side, which has more space, and turns the robot slig
+       21.5 ACT llm drive {'steps': 'back 0.10 left 10'}
+       24.4 HANDOFF tries: 3 tries: the route was not sent: no room to turn on the spot (3.5 cm short)
+  C3 Z-2 fail isolated s 접촉 없음 <- 지금 규칙(넘긴 뒤)
+        0.6 ACT rule back_up {'distance_m': 0.1}
+        0.8 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        1.0 ACT memory drive:forward 0.20 does not fit now: 'forward 0.20': the body would touch, or get closer to something it may already touch
+        1.7 DECISION llm none  in 0.00 s, calls 0, budget: call cap reached
+        1.7 HANDOFF budget: call cap reached; no rl_escape: the escape policy was not shown to work against a box
+  C3 F-2 solved 6.552 s 접촉 없음 <- AI drive
+        0.3 ACT rule back_up {'distance_m': 0.1}
+        0.7 RETRY try 1: back_up ended OBSTACLE_BEHIND
+        1.2 DECISION memory drive {'steps': 'forward 0.20'} in 0.00 s, calls 0: trusted drive:forward 0.20
+        1.2 ACT memory drive {'steps': 'forward 0.20'}
+        6.5 SOLVED drive (memory) after 1 tries in 6.2 s
+  끝낸 단계 {'AI drive solved': 3, 'AI rl_escape solved': 1, '먼저 한 후진 solved': 1, '지금 규칙(넘긴 뒤) fail': 4, '지금 규칙(넘긴 뒤) solved': 3}
+판정 후진 뒤 AI가 고름 불합격 {"푼 수가 나음": true, "움직인 동안 새 접촉 0": false, "판 전체 접촉이 많지 않음": true}
+견줌 후진 뒤 AI가 고름 대 지금 규칙 {"solved": [8.0, 0.0, 5.7, "나음"], "contacts": [2.0, 2.0, 4.0, "가를 수 없음"]}

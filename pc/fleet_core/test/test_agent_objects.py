@@ -249,7 +249,7 @@ def test_a_shaking_pose_does_not_stop_a_back_along_the_shelf(gone):
     assert any(on_the_way(f, start, "back 0.15", touch=False) for f in seen)  # 스위치를 끄면 전과 같다
 
 
-def test_what_really_gets_closer_is_still_stopped_on_the_way():
+def test_a_rest_of_the_road_that_gets_closer_is_still_stopped():
     """몸이 이미 옆으로 밀려 다가선 것은 로봇의 검사(pode_touch_guard)가 세운다. 여기서는 남은 길이 다가가는가를 본다."""
     start = beside(0.012, believed=(0.0, 0.014))
     there = MID_X - 0.05
