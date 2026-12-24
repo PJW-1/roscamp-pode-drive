@@ -151,6 +151,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `NAV_PROGRESS_S` · `MPPI_REGEN` (로봇) | 비움(파일 값 10 s, 자리만 봄) · 끔 | `3` · `1` | Nav2 진행 검사 시간(2 ~ 10 s, 제자리 회전 0.5 rad도 진행으로 친다)과 MPPI `regenerate_noises`. **운반 로봇**의 `start.sh` 앞에만 붙인다(`CLEANER_NAV`와 상관없음). 진행 검사 값은 아무 로봇도 켜기 전에 PC에서 확인한다(`results/2026-12-18/mppi_stuck`) |
 | `EKF` (로봇) | 비움(끔) | `1` | 바퀴 odom + 자이로 EKF. 모든 로봇에 붙이고 bag에 `imu_raw`를 더한다. `NO_JSP=1`과 함께만. 실물에서 켜 본 적이 없고, 재생에서 AMCL이 나아지지 않았다(같은 README) |
 | `SCAN_DESKEW` (로봇) | 비움(끔) | `1` | 도는 동안 번진 라이다 스캔 펴기(`pode/pode_scan_deskew/README.md`). 모든 로봇에 붙인다. 재생에서 코너 뒤 방향 오차는 줄었지만 자리 오차가 1 mm 늘어 미달이라 꺼 둔다(같은 README) |
+| `TRAY_FILTER` (로봇) | 비움(켬) | `0` | 라이다에 찍힌 트레이 기둥을 costmap이 장애물로 보지 않게 지운다(`pode/pode_tray_filter/README.md`). 모든 로봇의 `start.sh` 기본이 켬이고, `0`일 때만 붙인다 |
 | `BAG_LEAN` (로봇) | 비움(끔) | `1` | 로봇 bag에서 `particle_cloud`를 뺀다 |
 | `IMU_REC` (로봇) | 비움(끔) | `1` | IMU 녹화(녹화만, 주행에 쓰지 않음). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 `IMU_REC=1`, `bag_record.sh` 앞에 `BAG_IMU=1`을 붙이고 `cpu_log`가 IMU 노드도 적는다. IMU 노드가 없거나 점검에서 `no`였던 로봇은 IMU 없이 뜬다. 판 전에 `./robots.sh imu-check`를 로봇마다 한 번(스택이 내려가 있을 때) 친다 |
 | `AMCL_REFRESH` (로봇) | 비움(끔) | `1` | 서 있는 동안 AMCL 다시 맞추기(`amcl_refresh`): odom이 1 s 서 있으면 pode_fsm이 `request_nomotion_update`를 2 s마다 불러, 선 로봇도 지금 스캔으로 위치를 다시 맞춘다(시작 자리 확인이 끝난 뒤부터). 1일 때만 운반 · 청소 로봇 모두의 `start.sh` 앞에 붙인다. 로봇의 `pode_fsm` · `start.sh` · `real_pode.launch.py`가 새것이어야 한다(`results/2026-12-18/amcl_refresh`) |
