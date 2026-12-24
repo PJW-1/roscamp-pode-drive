@@ -10,6 +10,8 @@ import os
 import re
 import sys
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "rl_person_fusion_2026-12-23"))
 import judge as J  # noqa: E402
@@ -17,7 +19,7 @@ import judge as J  # noqa: E402
 ROBOTS = ("carry", "clean")
 CELLS = ("carry_along", "clean_along", "carry_xcross", "clean_xcross")
 KEYS = (("person", "사람 충돌"), ("wall", "벽 · 상자 충돌"), ("timeout", "시간 초과"))
-SAME = 0.99  # 학습 전 보정과 규칙의 결과가 같아야 하는 판의 비율
+SAME_SE = 3  # 학습 전 보정과 규칙의 차이가 넘지 않아야 할 표준오차의 배수 (장면 넷 x 값 넷을 한꺼번에 봄)
 LAST = 499  # 본 학습의 마지막 체크포인트 (500회)
 TRAIN = {"num_envs": 4096, "max_iterations": LAST + 1, "init": "", "resume": "", "symmetry": "aug"}
 OBS = {"prev_action_obs": 1, "critic_privileged": 1, "speed_cap_obs": 1, "lidar_frames": 3, "lidar_stride_steps": 4, "vision_obs": 1,
@@ -87,16 +89,29 @@ def why_not(root, need):
     return "" if len(src) == 1 else f"서로 다른 커밋의 판이 섞였다: {sorted(src)}"
 
 
-def zero_rows(data):
-    """학습 전 보정과 규칙: [(장면, 결과가 같은 판의 비율, 사람 충돌의 차이, 같음)]."""
+def zero_rows(data, used):
+    """학습 전 보정과 규칙: [(장면, 더한 보정의 합, 결과가 같은 판의 비율, 가장 크게 벗어난 값의 글, 같음)].
+    used {장면: eval.json 의 person_residual}. 보정은 정확히 0 이어야 하고, 결과의 차이는 max(3 SE, 0.5 %p) 안이어야 한다."""
     out = []
     for c in CELLS:
         a, b = data[c, "zero", 11], data[c, "table", 11]
-        J.diff(a, b, "person")  # 같은 장면인지
-        same = float(((a["person"] == b["person"]) & (a["wall"] == b["wall"]) & (a["success"] == b["success"])
-                      & (a["timeout"] == b["timeout"])).mean())
-        out.append((c, same, J.mean(a["person"])[0] - J.mean(b["person"])[0], same >= SAME))
+        same = float(np.logical_and.reduce([a[k] == b[k] for k in ("person", "wall", "success", "timeout")]).mean())
+        added = used[c]["abs_v"] + used[c]["abs_w"]
+        far = []
+        for k in ("person", "wall", "success", "timeout"):
+            d, se = J.diff(a, b, k)
+            far.append((abs(d) - max(SAME_SE * se, J.SLACK), f"{k} {100 * d:+.2f} %p (한도 {100 * max(SAME_SE * se, J.SLACK):.2f})"))
+        out.append((c, added, same, max(far)[1], used[c]["steps"] > 0 and added == 0 and max(far)[0] <= 0))
     return out
+
+
+def zero_check(root):
+    """(판정할 수 없는 까닭, zero_rows)."""
+    no = why_not(root, [f"{c}_{a}_s11" for c in CELLS for a in ("zero", "table")])
+    if no:
+        return no, []
+    data = {(c, a, 11): J.load(root, c, a, 11) for c in CELLS for a in ("zero", "table")}
+    return "", zero_rows(data, {c: J.read(root, f"{c}_zero_s11")[1]["person_residual"] for c in CELLS})
 
 
 def verdict(data, robot):
@@ -117,9 +132,8 @@ def verdict(data, robot):
 def main():
     root, out = sys.argv[1:]
     if out == "zero":
-        no = why_not(root, [f"{c}_{a}_s11" for c in CELLS for a in ("zero", "table")])
-        rows = [] if no else zero_rows({(c, a, 11): J.load(root, c, a, 11) for c in CELLS for a in ("zero", "table")})
-        print(no or "\n".join(f"{c} same {100 * same:.2f} % person {100 * d:+.2f} %p {'ok' if ok else 'DIFFERENT'}" for c, same, d, ok in rows))
+        no, rows = zero_check(root)
+        print(no or "\n".join(f"{c} added {v:g} same {100 * same:.2f} % worst {far} {'ok' if ok else 'DIFFERENT'}" for c, v, same, far, ok in rows))
         sys.exit(0 if rows and all(r[-1] for r in rows) else 1)
     data = {(c, a, s): J.load(root, c, a, s) for c in CELLS for a in ("stop3", "table", "zero", "res") for s in J.SEEDS
             if os.path.isfile(os.path.join(root, f"{c}_{a}_s{s}", ".done"))}
@@ -132,17 +146,16 @@ def main():
         if r and r["steps"]:
             used = f"{100 * r['dropped'] / r['steps']:.1f} % | {r['abs_v'] / r['steps']:.3f} m/s, {r['abs_w'] / r['steps']:.2f} rad/s"
         lines.append(f"| {c} | {a} | {s} | {ev['w_flips_per_min']} | {used} |")
-    zero = [f"{c}_{a}_s11" for c in CELLS for a in ("zero", "table")]
-    no, passed = why_not(root, zero), {}
+    passed = {}
+    no, rows = zero_check(root)
     if no:
         lines += ["", f"학습 전 확인 못 함: {no}"]
     else:
-        rows = zero_rows(data)
         lines += ["", f"**학습 전 보정 = 규칙: {'같음' if all(r[-1] for r in rows) else '다름'}**", "",
-                  "| 장면 | 결과가 같은 판 | 사람 충돌의 차이 |", "|---|---|---|"]
-        lines += [f"| {c} | {100 * same:.2f} % | {100 * d:+.2f} %p |" for c, same, d, _ in rows]
+                  "| 장면 | 더한 보정의 합 | 결과가 같은 판 | 가장 크게 벗어난 값(보정 0 - 규칙) |", "|---|---|---|---|"]
+        lines += [f"| {c} | {v:g} | {100 * same:.2f} % | {far} |" for c, v, same, far, _ in rows]
         no = "" if all(r[-1] for r in rows) else "학습 전 보정이 규칙과 다르다"
-    no = no or why_not(root, zero + [f"{c}_{a}_s{s}" for c in CELLS for a in ("table", "res") for s in J.SEEDS])
+    no = no or why_not(root, [f"{c}_{a}_s{s}" for c in CELLS for a in ("table", "res") for s in J.SEEDS])
     if no:
         lines += ["", f"판정 못 함: {no}"]
     else:

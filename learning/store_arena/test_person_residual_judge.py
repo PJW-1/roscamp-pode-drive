@@ -50,11 +50,24 @@ def test_a_loss_within_half_a_point_is_allowed():
     assert ok(data(cross=0.054, wall=0.013, late=0.013))
 
 
-def test_the_untrained_correction_must_repeat_the_rule():
-    d = data() | {(c, "zero", 11): run(0.24 if "along" in c else 0.05, 0.0 if "along" in c else 0.01, 0.0 if "along" in c else 0.01) for c in R.CELLS}
-    assert all(row[-1] and row[1] == 1.0 for row in R.zero_rows(d))
+def test_the_untrained_correction_must_add_nothing_and_end_like_the_rule():
+    d = data() | {(c, "zero", 11): run(0.24) if "along" in c else run(0.05, 0.01, 0.01) for c in R.CELLS}
+    used = {c: {"steps": 9.0, "abs_v": 0.0, "abs_w": 0.0} for c in R.CELLS}
+    assert all(row[-1] and row[2] == 1.0 for row in R.zero_rows(d, used))
+    assert [row[-1] for row in R.zero_rows(d, used | {"carry_along": {"steps": 9.0, "abs_v": 0.1, "abs_w": 0.0}})] == [False, True, True, True]
+    assert not R.zero_rows(d, used | {"carry_along": {"steps": 0.0, "abs_v": 0.0, "abs_w": 0.0}})[0][-1]
     d["clean_along", "zero", 11] = run(0.20)
-    assert [row[-1] for row in R.zero_rows(d)] == [True, False, True, True]
+    assert [row[-1] for row in R.zero_rows(d, used)] == [True, False, True, True]
+
+
+def test_a_few_runs_that_end_differently_both_ways_are_still_the_same():
+    """반올림 차이로 몇 % 판이 다르게 끝나는 것은 받는다 (어느 한쪽으로 쏠리지 않을 때)."""
+    d = data() | {(c, "zero", 11): run(0.24) if "along" in c else run(0.05, 0.01, 0.01) for c in R.CELLS}
+    p = d["carry_along", "zero", 11]
+    p["person"][:40], p["success"][:40] = 0.0, 1.0
+    p["person"][-40:], p["success"][-40:] = 1.0, 0.0
+    used = {c: {"steps": 9.0, "abs_v": 0.0, "abs_w": 0.0} for c in R.CELLS}
+    assert R.zero_rows(d, used)[0][-1] and R.zero_rows(d, used)[0][2] < 0.97
 
 
 def test_the_settings_of_a_run_are_checked(tmp_path):
