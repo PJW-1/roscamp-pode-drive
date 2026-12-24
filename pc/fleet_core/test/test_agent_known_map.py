@@ -170,3 +170,12 @@ def test_rl_escape_is_still_refused_when_a_box_is_close_behind_the_nearer_shelf(
 def test_rl_escape_is_still_refused_against_a_wall_it_cannot_see():
     f = replace(blind((1.0, 0.07, 0)), rl_policy=POLICY, sees_people=True, ahead=((1.6, 0.2),))
     assert escape.tight_against(f) == "wall" and "wall" in FrozenGateway(f).rl_escape("pode1").detail
+
+
+def test_rl_escape_is_still_refused_when_the_wall_is_seen_nearer_than_the_map_says(monkeypatch):
+    """북쪽 통로(폭 19 cm): 지도로는 진열대가 3.5 cm로 더 가깝지만, 벽 쪽에 보이는 칸이 몸에 바로 붙어 있다. v7에서 이렇게 좁은 곳은
+    금지 구역뿐이라, 금지 구역이 아닌 지도라 치고 본다."""
+    monkeypatch.setattr(escape, "in_keepout", lambda *a: False)
+    f = replace(blind((1.10, 0.885, 0), (1.10, 0.945)), rl_policy=POLICY, sees_people=True, ahead=((1.6, 0.885),))
+    assert known_map.nearest(V7, f.near.pose)[1] == "shelf" and escape.body_gap(f.near) < known_map.nearest(V7, f.near.pose)[0]
+    assert escape.tight_against(f) == "wall" and "wall" in FrozenGateway(f).rl_escape("pode1").detail

@@ -11,7 +11,7 @@ MODE=$1; shift
 case $MODE in screen) ROOT=tightpick NAMES="S1 H1 H2 S2 S3 H3" ;; four) ROOT=tight4 NAMES="R1 G1 M1 G2 M2 G3 R2 G4 R3 G5 M3 G6" ;; three) ROOT=tight3 NAMES="E1 C1 C2 E2 E3 C3 C4 E4 E5 C5 C6 E6" ;; nine) ROOT=tight9 NAMES="R1 R2 R3 E1 E2 E3 C1 C2 C3" ;; *) echo "usage: spots.sh screen|four|three|nine [runs]"; exit 2 ;; esac
 [ $# -gt 0 ] || set -- $NAMES
 export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/$ROOT} SRC=${SRC:-$HOME/gg_build/tight/src} PICK_CASES=$HERE/cases$([ "$MODE" != nine ] || echo 9).yaml RUN_MAX_S=${RUN_MAX_S:-900} AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent}
-for run; do [[ $run =~ ^[RKMGSHEC][1-6]$ ]] || { echo "not a run name: $run"; exit 2; }; done
+for run; do [[ $run =~ ^[RKMGSHEC][1-6]$ ]] && [[ $MODE != nine || $run =~ ^[REC][1-3]$ ]] || { echo "not a run name: $run"; exit 2; }; done
 last=; [ -z "${LAST_START:-}" ] || last=$(date -d "$LAST_START" +%s) || { echo "not a time: $LAST_START"; exit 2; }
 mkdir -p "$GZ_OUT"; ORDER=$HERE/plan.txt
 [ "$MODE" != nine ] || { unset PLAN; ORDER=$HERE/plan9.txt; export LIMIT_USD=1.0; }
@@ -28,7 +28,8 @@ setsid bash "$ARMS/guard.sh" $$ >> "$GZ_OUT/guard.log" 2>&1 < /dev/null &
 forget() { [ -n "$asking" ] || return 0; asking=; rm -f "$MEM"; [ ! -e "$GZ_OUT/memory_before.jsonl" ] || cp "$GZ_OUT/memory_before.jsonl" "$MEM"; }
 dead=0; broke=; asking=; trap forget EXIT  # bash는 INT · TERM · HUP으로 죽을 때도 이것을 부른다
 for run; do
-  if [ "$MODE" = nine ] && [ "${run:0:1}" != R ] && [ "$ORDER" != "$GZ_OUT/plan.txt" ]; then
+  if [ "$MODE" = nine ] && [ "${run:0:1}" = R ]; then ORDER=$HERE/plan9.txt
+  elif [ "$MODE" = nine ] && [ "$ORDER" != "$GZ_OUT/plan.txt" ]; then
     python3 "$HERE/judge4.py" --left "$GZ_OUT" "$HERE/plan9.txt" "$GZ_OUT/plan.txt" || { echo "== $run and the rest are not run: no spot to compare, or not three rule runs"; exit 4; }
     ORDER=$GZ_OUT/plan.txt
   fi
@@ -48,6 +49,7 @@ for run; do
     fi
     for try in $(seq 30); do PICK=$plan bash "$GZ/run.sh" "$name" A $(((n - 1) % 3 + 1)) $arm; rc=$?; [ $rc = 3 ] || break; sleep 20; done
     [ $rc = 0 ] || { forget; echo "$name: run.sh failed ($rc)"; exit 1; }
+    [ "$MODE" != nine ] || cat "$HERE/spots.sh" "$HERE/plan9.txt" "$HERE/no_people.py" | sha1sum > "$GZ_OUT/$name/spots_sha.txt"
     said=$(python3 "$HERE/judge4.py" --why "$GZ_OUT/$name") || said="the judge failed"
     echo "== $name ${said:-ok} $(date +%T)"; [ -n "$said" ] || { ok=1; dead=0; asking=; break; }
     forget

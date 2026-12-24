@@ -303,13 +303,18 @@ def left(root, plan, used):
 
 
 def nine(root):
-    keep, out = stuck_spots(valid(root, "R")[0])
+    rules = valid(root, "R")[0]
+    keep, out = stuck_spots(rules)
     print("견줄 자리", sorted(keep), "비교에서 빼는 자리", sorted(out))
     got, tools = arms_of(root, NINE, None, dict.fromkeys(NINE, 3), keep)
     print(f"시험 판에서 쓴 돈 {paid(SMOKE):.3f}달러, 상한에 견줄 합 {paid(root) + paid(SMOKE):.3f}달러")
     for x in "EC":
         print("고른 것과 까닭:", NAME[x])
         story(valid(root, x)[0])
+    scripts = {f.read_text(encoding="utf-8") for f in root.glob("[REC][1-3]*/spots_sha.txt")}
+    if len(rules) != 3 or len(scripts) > 1:
+        print("견주지 않음:", f"지금 규칙의 유효한 판이 {len(rules)}개다(3개라야 자리를 고른다)" if len(rules) != 3 else "판마다 spots.sh나 plan9.txt가 다르다")
+        return 1
     return compare(got, tools, "EC", ("ER", "CR", "CE"), keep)
 
 

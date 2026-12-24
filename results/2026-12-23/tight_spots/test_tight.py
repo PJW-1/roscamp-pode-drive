@@ -279,6 +279,23 @@ def test_nine_judges_only_the_spots_the_rule_could_not_leave(tmp_path, monkeypat
     assert j.nine(tmp_path) == 1 and "견주지 않음" in capsys.readouterr().out  # 뺀 자리가 들어간 판
 
 
+def test_nine_gives_no_verdict_without_three_rule_runs_or_with_another_script(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(j, "extra", lambda runs: {"new_while_moving": [], "lost_drives": 0})
+    nine_rules(tmp_path, [[("F", 0)] * 4] * 3)
+    for k in "123":
+        run(tmp_path, f"E{k}", "rl", [("F", 1)] * 4, decisions={"rule": 1})
+        for x in "RE":
+            (tmp_path / f"{x}{k}" / "spots_sha.txt").write_text("same", encoding="utf-8")
+    assert j.nine(tmp_path) == 0 and "판정 탈출 RL만 합격" in capsys.readouterr().out
+    (tmp_path / "E2" / "spots_sha.txt").write_text("other", encoding="utf-8")
+    assert j.nine(tmp_path) == 1 and "판정" not in capsys.readouterr().out
+    (tmp_path / "E2" / "spots_sha.txt").write_text("same", encoding="utf-8")
+    (tmp_path / "R3" / "pick.json").unlink()
+    assert j.nine(tmp_path) == 1
+    said = capsys.readouterr().out
+    assert "유효한 판이 2개" in said and "판정" not in said
+
+
 def test_the_contacts_of_a_dropped_spot_do_not_count_for_the_rule():
     faults = [{"id": "Z-1", "injected": 10.0, "cleared": 20.0, "outcome": "solved", "contacts": {"pode1:walls": 12.0, "pode2:walls": 15.0}},
               {"id": "F-1", "injected": 30.0, "cleared": 40.0, "outcome": "fail", "contacts": {"pode2:walls": 31.0}}]
