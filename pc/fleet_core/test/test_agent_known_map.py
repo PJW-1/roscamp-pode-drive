@@ -73,6 +73,13 @@ def test_the_turn_part_of_move_to_is_checked_too():
     assert turned.status == C.REJECTED and "while it turns" in turned.detail
 
 
+def test_the_straight_part_of_move_to_and_back_up_may_not_push_a_side_into_the_shelf():
+    x, y = (NORTH[0] + NORTH[2]) / 2, NORTH[1] - 0.056 - 0.002  # 나란히 2 mm
+    assert FrozenGateway(blind((x, y, 2))).move_to("pode1", x + 0.12, y + 0.12 * math.tan(math.radians(2))).status == C.REJECTED
+    assert FrozenGateway(blind((x, y, -4))).back_up("pode1", 0.10).status == C.REJECTED  # 꼬리가 진열대 쪽으로 간다
+    assert FrozenGateway(blind((x, y, 4))).back_up("pode1", 0.10).ok
+
+
 # ---- 틀린 자리를 믿어 몸이 진열대와 겹쳐 보여도, 멀어지는 움직임은 막지 않는다 ----
 def test_moves_that_leave_the_shelf_pass_even_when_the_believed_body_overlaps_it():
     f = blind((0.651, 0.714, -6))
@@ -111,6 +118,23 @@ def test_the_gap_is_the_distance_between_the_two_shapes_and_the_depth_when_they_
         assert got <= far + 1e-9 if far <= 0.0 else got == pytest.approx(far, abs=1e-3)
 
 
+def test_the_overlap_depth_is_the_shortest_push_that_separates_them():
+    """볼록한 두 모양의 겹친 깊이 = 모든 방향 가운데, 그 방향으로 떼어 놓는 데 드는 가장 짧은 거리."""
+    rng, seen = random.Random(5), 0
+    for _ in range(400):
+        r = rng.choice(V7.shelves)
+        pose = (rng.uniform(r[0] - 0.05, r[2] + 0.05), rng.uniform(r[1] - 0.05, r[3] + 0.05), rng.uniform(-3.1, 3.1))
+        c, s = math.cos(pose[2]), math.sin(pose[2])
+        body = [(pose[0] + a * c - b * s, pose[1] + a * s + b * c) for a, b in FOOTPRINT]
+        push = min(max(x * ux + y * uy for x, y in body) - min(x * ux + y * uy for x in (r[0], r[2]) for y in (r[1], r[3]))
+                   for ux, uy in ((math.cos(math.radians(k / 2)), math.sin(math.radians(k / 2))) for k in range(720)))
+        got, kind = known_map.nearest(V7, pose)
+        if push > 0.0 and kind == "shelf":
+            seen += 1
+            assert got == pytest.approx(-push, abs=1.5e-3)
+    assert seen > 200
+
+
 # ---- 탈출 RL: 진열대 곁은 진열대가 안 보여도 끼인 자리다 ----
 def shelf_side(gap, *points):
     x0, y0, x1, _ = NORTH
@@ -130,6 +154,17 @@ def test_rl_escape_is_still_refused_with_5_cm_free_or_when_a_box_is_nearer():
     boxed = shelf_side(0.03, disc(x + 0.04 + 0.01 + 0.03, NORTH[1] - 0.086, 0.03))  # 앞 1 cm에 상자
     assert escape.tight_against(boxed) == "box"
     assert "box" in FrozenGateway(boxed).rl_escape("pode1").detail
+
+
+def test_rl_escape_is_still_refused_when_a_box_is_close_behind_the_nearer_shelf():
+    """진열대가 더 가까워도 상자가 5 cm 안에 보이면 내주지 않는다(전에는 안 보이는 진열대 대신 이 상자를 보고 거절했다)."""
+    x = (NORTH[0] + NORTH[2]) / 2
+
+    def boxed(ahead_m):
+        return shelf_side(0.01, disc(x + 0.04 + ahead_m + 0.03, NORTH[1] - 0.066, 0.03))
+    for ahead_m in (0.018, 0.03, 0.045):
+        assert escape.tight_against(boxed(ahead_m)) == "box" and "box" in FrozenGateway(boxed(ahead_m)).rl_escape("pode1").detail
+    assert escape.tight_against(boxed(0.08)) == "shelf"
 
 
 def test_rl_escape_is_still_refused_against_a_wall_it_cannot_see():

@@ -45,20 +45,25 @@ def free(site, near) -> bool:
 
 
 def tight_against(f) -> str:
-    """무엇에 끼었나: 금지 구역 안이면 keepout, 아니면 몸에서 가장 가까운 것이 지도에 있으면 shelf나 wall(더 가까운 쪽), 없으면 box.
-    보이는 것보다 지도의 진열대 · 벽이 더 가까우면 그것이다."""
+    """무엇에 끼었나: 금지 구역 안이면 keepout, 지도에 없는 것이 5 cm 안에 보이면(진열대가 더 가까워도) box, 아니면 몸에서 가장 가까운
+    shelf나 wall. 진열대 · 벽은 지도로 재므로 costmap에서 지워져 있어도 된다."""
     if in_keepout(f.site, *f.near.pose[:2]):
         return KEEPOUT
     known, kind = known_map.nearest(f.site, f.near.pose)
-    if known <= body_gap(f.near):
-        return kind
-    x, y = _seen(f.near)[int(_signed_gap(f.near.cells, BODY).argmin())]
+    box = _box_gap(f)
+    return BOX if box < max(FREE_M, known) else kind
+
+
+def _box_gap(f) -> float:
+    """몸에서 지도에 없는 것까지(칸 크기를 뺀 값). 없으면 1."""
+    if not len(f.near.cells):
+        return 1.0
+    x, y = np.array(_seen(f.near)).T
     x0, y0, x1, y1 = f.site.bounds()
-    wall = min(x - x0, x1 - x, y - y0, y1 - y)
-    shelf = min((math.hypot(max(a - x, x - c, 0.0), max(b - y, y - d, 0.0)) for a, b, c, d in f.site.shelves), default=math.inf)
-    if min(wall, shelf) > ON_MAP_M:
-        return BOX
-    return WALL if wall <= shelf else SHELF
+    off = np.minimum.reduce([x - x0, x1 - x, y - y0, y1 - y, *(np.hypot(np.maximum(np.maximum(a - x, x - c), 0.0), np.maximum(np.maximum(b - y, y - d), 0.0))
+                                                              for a, b, c, d in f.site.shelves)])
+    gaps = _signed_gap(f.near.cells, BODY)[off > ON_MAP_M]
+    return float(gaps.min()) - f.near.cell_m if len(gaps) else 1.0
 
 
 # ---- 가까운 사람 · 로봇. 없으면 빈 글 ----
