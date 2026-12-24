@@ -58,12 +58,11 @@ class DodgeMoves:
         self._dodge_line = None
 
     # ---- 노드가 tick 앞에 넣는 입력: 스캔과 같은 시계의 시각, odom 자세(없으면 None) ----
-    def dodge_input(self, now: float, t: float, odom: Sequence[float] | None,
-                    scan_age: float | None) -> None:
+    def dodge_input(self, t: float, odom: Sequence[float] | None, scan_age: float | None) -> None:
         """scan_age: 이번에 넣은 가장 새 스캔이 찍힌 지 지난 시간. 없으면 None."""
         self._dodge_input = (t, odom) if odom is not None else None
-        if scan_age is not None:  # 온 때가 아니라 찍은 때로 센다: 밀려서 온 스캔으로 몰지 않는다
-            self._dodge_scan_at = max(self._dodge_scan_at, now - max(scan_age, 0.0))
+        if scan_age is not None:  # 온 때가 아니라 찍은 때로, 스캔의 시계(t)로 센다: 밀려서 온 스캔으로 몰지 않는다
+            self._dodge_scan_at = t - max(scan_age, 0.0)
 
     # ---- 보고 ----
     def _dodge_step(self) -> str:
@@ -110,7 +109,7 @@ class DodgeMoves:
     def _dodge_ready(self, now: float, g, pose) -> bool:
         return (self.dp.enabled and self.pilot is not None and pose is not None
                 and isinstance(g, (Move, NavGoal)) and self._dodge_input is not None
-                and now - self._dodge_scan_at <= self.dp.stale_s)
+                and abs(self._dodge_input[0] - self._dodge_scan_at) <= self.dp.stale_s)  # 시계가 뒤로 가도 끊긴 것
 
     def _dodge_answer(self, now: float, g, pose):
         t, odom = self._dodge_input

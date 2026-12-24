@@ -74,7 +74,7 @@ def run(f, t0, t1, speed=DRIVING, scan=0.0, obstacle=clear, pose=POSE):
     out = []
     for i in range(round((t1 - t0) / 0.05) + 1):
         t = t0 + i * 0.05
-        f.dodge_input(t, 100.0 + t, (0.0, 0.0, 0.0), scan)
+        f.dodge_input(100.0 + t, (0.0, 0.0, 0.0), scan)
         out += f.tick(t, pose, speed, obstacle)
     return out
 
@@ -223,6 +223,17 @@ def test_a_scan_taken_long_ago_does_not_count_as_a_new_one():
     assert f._drive is None
 
 
+def test_the_age_of_a_scan_is_counted_on_the_clock_that_stamped_it():
+    f = make()
+    go(f)
+    f.pilot.say("stop")
+    run(f, 0.05, 0.2)
+    for i in range(1, 9):  # 시뮬이 실시간의 두 배로 간다: 0.4초 사이에 스캔 시계는 0.8초
+        f.dodge_input(100.2 + 0.1 * i, (0.0, 0.0, 0.0), None)
+        f.tick(0.2 + 0.05 * i, POSE, STILL, clear)
+    assert f._drive is None
+
+
 # ---- 다른 감시보다 먼저 ----
 def test_it_takes_over_from_waiting_for_a_robot():
     f = make(OrderFsm, fsm={"early_yield": True}, robot_id="pode3")
@@ -317,7 +328,7 @@ def drive(person, seconds, path=(START, END), mode="", again=None):
             b = ds.compose(ds.inverse(pose), (*who, 0.0))
             if abs(math.atan2(b[1], b[0])) < 0.54 and math.hypot(*b[:2]) < 1.0:
                 f.pilot.det(t, pose, [("person", b[0] * 0.9, b[1] * 0.9)])
-        f.dodge_input(t, t, pose, 0.0 if i % 2 == 0 else None)
+        f.dodge_input(t, pose, 0.0 if i % 2 == 0 else None)
         cmds = []
         if again is not None and f.state() == BLOCKED and not any(row[1] == "again" for row in log):
             log.append((t, "again"))
@@ -334,7 +345,7 @@ def drive(person, seconds, path=(START, END), mode="", again=None):
             cmd = (0.12, max(-1.0, min(1.0, 2.5 * (math.atan2(path[-1][1] - pose[1], 0.3) - pose[2]))))
         pose = (pose[0] + 0.05 * cmd[0] * math.cos(pose[2]), pose[1] + 0.05 * cmd[0] * math.sin(pose[2]), pose[2] + 0.05 * cmd[1])
         gap = float(box_gap(*ds.compose(ds.inverse(pose), (*who, 0.0))[:2], 0.0, 0.0, 0.0, body)) - ds.PERSON_R  # 바퀴까지 본 몸과의 틈
-        log.append((t, f.state(), f.local_yield_step(), gap, pose[0]))
+        log.append((t, f.state(), f.local_yield_step(), math.dist(pose[:2], who), pose[0], gap))
         if math.dist(pose[:2], path[-1]) < 0.05:
             break
     return log
@@ -343,7 +354,7 @@ def drive(person, seconds, path=(START, END), mode="", again=None):
 @pytest.mark.parametrize("mode", LEGS)
 def test_it_gets_past_a_person_pacing_across_the_way(mode):
     log = drive(ds.pacing((1.139, 0.31), (1.139, 0.70), 0.06, 0.3, 1.0), 40.0, mode=mode)
-    assert log[-1][4] > 1.65 and min(row[3] for row in log) > 0.005
+    assert log[-1][4] > 1.65 and min(row[3] for row in log) > 0.09 and min(row[5] for row in log) > 0.005
     assert {row[2] for row in log} >= {"wait", "retry"}
 
 

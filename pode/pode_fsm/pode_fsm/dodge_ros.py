@@ -72,7 +72,7 @@ class DodgeIO:
         self._dets.append((stamps[0] if stamps else msg.header.stamp, [(d.kind, d.x, d.y) for d in items]))
 
     # ---- 제어 박자마다 tick 앞에: 밀린 스캔과 검출을 찍은 때의 자세로 넣는다 ----
-    def feed(self, now: float, robots) -> None:
+    def feed(self, robots) -> None:
         if self._new_map is not None:
             boxes, self._new_map = self._new_map, None
             if not len(boxes):
@@ -87,7 +87,7 @@ class DodgeIO:
         pilot.robots = list(robots)
         scan_age = self._scans_in(pilot, t)
         self._dets_in(pilot, t)
-        self._fsm.dodge_input(now, t, self._at(self._odom, self._base, Time()), scan_age)
+        self._fsm.dodge_input(t, self._at(self._odom, self._base, Time()), scan_age)
 
     def _at(self, parent: str, child: str, when):
         try:

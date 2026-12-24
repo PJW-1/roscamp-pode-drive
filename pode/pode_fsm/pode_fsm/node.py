@@ -904,7 +904,7 @@ class PodeFsmNode(Node):
                                            f"#{again[-1]}")
                 self._run(cmds)
             if self._dodge is not None:
-                self._dodge.feed(now, self._peer_xy)
+                self._dodge.feed(self._peer_xy)
             self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
             for text in self._fsm.take_person_logs() + self._fsm.take_peer_logs():
                 self.get_logger().info(text)
