@@ -404,6 +404,18 @@ def test_an_order_during_a_start_pose_hold_ends_as_unavailable():
     assert not of(cmds, SendPath) and not fsm.is_running("g1")
 
 
+def test_only_a_lost_pose_refuses_an_order_without_segments():
+    """구간이 아직 없는 order: 시작 자리 확인 중에는 전처럼 받고, 달리는 중 위치를 잃었으면(loc_watch) 받지 않는다."""
+    fsm = OrderFsm(FsmParams())
+    fsm.set_start_hold(True)
+    fsm.tick(0.0, HERE, STILL, no_obstacle)
+    before = finishes(order(fsm, "g1", 0.1, []))
+    assert NAV_UNAVAILABLE not in [f.reason for f in before]
+    fsm = ready()
+    fsm.set_pose_lost(True, 0.05)
+    assert [f.reason for f in finishes(order(fsm, "g1", 0.1, []))] == [NAV_UNAVAILABLE]
+
+
 def test_a_nav_goal_the_server_was_not_there_for_ends_the_order_as_unavailable():
     fsm = ready()
     [first] = of(order(fsm, "g1", 1.0, [goal_seg(1, 0.8, 0.3)]), SendNavGoal)
