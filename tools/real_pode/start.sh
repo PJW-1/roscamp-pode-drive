@@ -65,8 +65,8 @@
 # 달리는 중 위치 잃음 확인은 LOC_WATCH=1 start.sh ...  (loc_watch:=true, 기본 끔. 1 s마다 스캔 하나를 지도와 맞대어, 빛줄기가 지도의 벽을
 #   뚫고 나가는 일이 3 s 이어지면 서서 LOCALIZING과 POSE_SUSPECT를 알린다. 청소 로봇도 받는다. 스레드 번호를 로그에 남기므로
 #   cpu_log.py 기록에서 이 확인만의 CPU를 볼 수 있다)
-# 선 로봇 둘레 여유는 CLEANER=1 PEER_ROBOTS=... PASS_MARGIN_M=0.04 start.sh ...  (peer_pass_margin_m:=0.04, 기본 0. 청소 로봇의 계획만
-#   선 로봇을 그만큼 더 비켜 간다. 0 ~ 0.10 m. 운반 로봇은 받지 않는다)
+# 선 로봇 둘레 여유는 PEER_ROBOTS=... PASS_MARGIN_M=0.04 start.sh ...  (peer_pass_margin_m:=0.04, 기본 0. 청소 로봇의 계획만
+#   선 로봇을 그만큼 더 비켜 가게 robots.sh가 청소 로봇에만 넘긴다. 0 ~ 0.10 m)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -270,12 +270,12 @@ if [ "${PERSON_TURN:-}" = 1 ] && [ "${PERSON_DODGE:-}" != 1 ]; then
 fi
 # 달리는 중 위치 잃음 확인도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on LOC_WATCH "${LOC_WATCH:-0}" loc_watch:=true
-# 선 로봇 둘레 여유는 청소 로봇의 계획만 본다. 다른 로봇의 몸을 찍는 층(PEER_ROBOTS)이 있어야 한다. 끝값은 pode_nav_params.py와 같다
+# 선 로봇 둘레 여유는 청소 로봇의 계획에만 쓴다. 누가 청소 로봇인지는 robots.sh가 안다(CLEANER=1은 FollowWall 스위치라 키트가 넘기지 않는다).
+# 다른 로봇의 몸을 찍는 층(PEER_ROBOTS)이 있어야 한다. 끝값은 pode_nav_params.py와 같다
 margin=${PASS_MARGIN_M:-0}
 [[ $margin =~ ^0(\.[0-9]+)?$ ]] && awk -v m="$margin" 'BEGIN { exit !(m <= 0.10) }' ||
   { echo "bad PASS_MARGIN_M: use 0 ~ 0.10 (m, or unset)"; exit 2; }
 if [[ $margin =~ [1-9] ]]; then
-  [ -n "$wall" ] || { echo "PASS_MARGIN_M needs CLEANER=1 (only the cleaner plans around standing robots)"; exit 2; }
   [ -n "$peers" ] || { echo "PASS_MARGIN_M needs PEER_ROBOTS (the other robots to go around)"; exit 2; }
   lean+=" peer_pass_margin_m:=$margin"
 fi

@@ -148,7 +148,8 @@ class OrderFsm(PodeFsm):
                              priority), now, pose)
         self._alive = max(self._alive, now)
         self._priority = int(priority)
-        if self._nav_ready is False or self._untrusted():
+        # 시작 자리 확인 중(_start_hold)에는 구간이 출발할 때 막는다: 여기서는 달리는 중 잃은 것만 본다
+        if self._nav_ready is False or self._pose_lost:
             return self._close(CANCELED) + [Finish(goal_id, False, NAV_UNAVAILABLE)]
         if order.update_id > 0:
             return self._update(goal_id, now, order, pose)

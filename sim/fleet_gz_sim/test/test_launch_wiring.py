@@ -900,3 +900,6 @@ def test_the_pose_watch_and_the_pass_margin_reach_the_nodes_and_are_off_by_defau
     assert params(stand_in)["peer_pass_margin_m"] == 0.04
     assert params(stand_in)["peer_lane_robots"] == "pode3"
     assert all(args["loc_watch"] == "true" for args in _fsm_args(actions).values())
+    for missing in ({"cleaners": "pode3", "peer_obstacles": "false"}, {"cleaners": ""}):
+        with pytest.raises(ValueError, match="peer_pass_margin_m needs"):
+            run(made, layout="d2", peer_pass_margin_m="0.04", **missing)

@@ -422,6 +422,8 @@ def _start(context):
                             aisles=flag(passing("scan_filter_aisles"), "scan_filter_aisles"))
               if flag(value("scan_filter"), "scan_filter") else "")
     peers = flag(value("peer_obstacles"), "peer_obstacles")
+    if float(value("peer_pass_margin_m")) > 0.0 and not (peers and value("cleaners").split()):
+        raise ValueError("peer_pass_margin_m needs peer_obstacles:=true and a robot in cleaners")
     walls = (set(value("cleaners").split())
              if flag(value("cleaner_follow_wall"), "cleaner_follow_wall") else set())
     stand_in = flag(value("vision_stand_in"), "vision_stand_in")
