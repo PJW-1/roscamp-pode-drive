@@ -45,7 +45,7 @@ cd ~/ros2camp/wt/dodge-real-1224/results/2026-12-24/person_dodge_real
 ssh pinky@<로봇 주소> 'sudo sysctl -w net.core.rmem_max=8388608 net.core.rmem_default=8388608'
 ```
 
-**PC도 껐다 켜면 풀린다**(12-24 밤에 PC를 껐다). `check`가 PC 버퍼를 말하면 이 PC에서 친 뒤 `check`를 다시 한다. 통신 서버(11812)는 `up`이 알아서 띄우므로 버퍼를 먼저 맞춘다.
+**PC도 껐다 켜면 풀린다**(12-24 밤에 PC를 껐다). `check`가 PC 버퍼를 말하면 이 PC에서 친 뒤 `check`를 다시 한다. 통신 서버(11812)는 `up`이 알아서 띄우므로 버퍼를 먼저 맞춘다. 서버가 이미 떠 있었다면 `./run.sh end`로 내린다. 다음 `up`이 새 값으로 다시 띄운다.
 
 ```bash
 sudo sysctl -w net.core.rmem_max=8388608 net.core.rmem_default=8388608
