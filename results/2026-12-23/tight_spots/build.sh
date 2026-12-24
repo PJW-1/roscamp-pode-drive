@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# WSL에서: build.sh <커밋>   그 커밋의 트리에 지난 비교 판과 같은 sim.patch, hand.patch(hand 칸 전용, AGENT_HAND_FILE이 없으면 아무 일도 안 한다),
+# WSL에서: build.sh <커밋> [sim.patch]   그 커밋의 트리에 sim.patch(안 주면 지난 비교 판의 것), hand.patch(hand 칸 전용, AGENT_HAND_FILE이 없으면 아무 일도 안 한다),
 # escape.patch(agent_escape 인자, 기본 false: rl · choose 칸에서만 켠다)를 얹어
 # ~/gg_build/tight에 빌드한다. 무거운 잠금 둘을 쥔다. 판이 도는 동안에는 부르지 않는다. GIT_DIR은 내보내지 않는다
 set -e
 REV=$1; REPO=/mnt/c/Users/pjw/ros2camp/pode-drive; DST=$HOME/gg_build/tight; CAMP=/mnt/c/Users/pjw/ros2camp
-HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); OLD=$HERE/../../2026-12-22; SIM=$OLD/agent_gz/sim.patch; HAND=$OLD/agent_pick/hand.patch; ESC=$HERE/escape.patch
-[ -n "$REV" ] || { echo "usage: build.sh <commit>"; exit 2; }
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); OLD=$HERE/../../2026-12-22; SIM=$(readlink -f "${2:-$OLD/agent_gz/sim.patch}"); HAND=$OLD/agent_pick/hand.patch; ESC=$HERE/escape.patch
+[ -n "$REV" ] || { echo "usage: build.sh <commit> [sim.patch]"; exit 2; }
 exec 7>>"$CAMP/.heavy_run.lock" 6>>"$CAMP/.heavy_run.lock2"
 flock -n 7 && flock -n 6 || { echo "another heavy run holds a lock"; exit 3; }
 if pgrep -f "gz sim|ros2 launch" > /dev/null; then echo "a Gazebo run is going: not building"; exit 3; fi
