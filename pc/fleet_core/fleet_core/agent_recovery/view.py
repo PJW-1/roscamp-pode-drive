@@ -369,7 +369,9 @@ def _check_back(f: Frame, d: float) -> ActionResult | None:
     room = clearance(f.scene, f.pose)["back"]
     if room < d + BACK_MARGIN_M:
         return ActionResult(REJECTED, f"only {room:.2f} m is free behind")
-    if not f.scene.sweep_ok(f.xy, back_point(f.pose, d)):
+    back = [(*back_point(f.pose, d * k / 10), f.pose[2]) for k in range(1, 11)]
+    if not f.scene.sweep_ok(f.xy, back_point(f.pose, d), nearer=NEARER_M) \
+            or known_map.comes_closer(f.site, f.pose, back, TOUCH_M, NEARER_M):
         return ActionResult(REJECTED, f"the body would touch something beside the way back within {d:.2f} m")
     if not inside_held(f.site, f.held, f.xy, back_point(f.pose, d)):
         return ActionResult(REJECTED, f"backing {d:.2f} m leaves the zones it holds {list(f.held)}")

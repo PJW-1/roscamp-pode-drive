@@ -76,6 +76,12 @@ class LocalMap:
     lmap: object  # LethalMap, odom 틀. at은 받은 시각에서 그때 이미 지난 나이를 뺀 것
     tf: tuple  # (x, y, yaw)
 
+    def saved(self) -> dict:
+        """판단 기록에 남기는 모습. 이것과 보낸 자세로 관제 검사를 나중에 그대로 다시 할 수 있다."""
+        m = self.lmap
+        return {"res": m.res, "ox": round(m.ox, 4), "oy": round(m.oy, 4), "width": m.width, "height": m.height,
+                "at": round(m.at, 3), "cells": sorted(m.cells), "tf": [round(v, 5) for v in self.tf]}
+
 
 class NearView:
     """판단 하나 동안 쓰는 로봇 둘레. pose는 관제가 아는 로봇 자세(map 틀). site(지도)를 주면 진열대 · 벽을 한 물체로 본다."""
@@ -243,26 +249,36 @@ def _things(cells: np.ndarray, site, robot, res: float) -> tuple:
     thing, at, best = np.full(len(cells), -1), cells.copy(), np.full(len(cells), np.inf)
     beside = np.hypot(*(cells - robot).T) < FACE_NEAR_M
     x0, y0, x1, y1 = site.bounds()
-    # 면 하나 = (바깥쪽 축, 부호, 자리). 벽은 면 하나가 한 물체이고, 진열대는 네 면이 한 물체다
-    walls = [[(0, 1, x0)], [(0, -1, x1)], [(1, 1, y0)], [(1, -1, y1)]]
-    shelves = [[(0, -1, a), (0, 1, c), (1, -1, b), (1, 1, d)] for a, b, c, d in site.shelves]
+    # 면 하나 = (바깥쪽 축, 부호, 자리, 면의 두 끝). 벽은 면 하나가 한 물체이고, 진열대는 네 면이 한 물체다
+    walls = [[(0, 1, x0, y0, y1)], [(0, -1, x1, y0, y1)], [(1, 1, y0, x0, x1)], [(1, -1, y1, x0, x1)]]
+    shelves = [[(0, -1, a, b, d), (0, 1, c, b, d), (1, -1, b, a, c), (1, 1, d, a, c)] for a, b, c, d in site.shelves]
     for k, faces in enumerate([*walls, *shelves]):
-        outs = np.array([sign * (cells[:, axis] - edge) for axis, sign, edge in faces])
+        outs = np.array([sign * (cells[:, axis] - edge) for axis, sign, edge, *_ in faces])
         side, deep = outs.argmax(axis=0), outs.max(axis=0)
         off = np.where((outs > 0.0).sum(axis=0) > 1, np.hypot(*np.sort(outs, axis=0)[-2:]), deep) if len(faces) > 1 else deep
         may = (np.abs(off) <= ON_MAP_M) & (np.abs(off) < best)
         if (may & beside).sum() < FACE_CELLS:
             continue
         mine = may & (off <= np.median(off[may & beside]) + res)
-        for i, (axis, sign, edge) in enumerate(faces):
+        corner = np.zeros(len(cells), bool)
+        for i, (axis, sign, edge, low, high) in enumerate(faces):
             seen = may & (side == i)
+            shown = sign * (robot[axis] - edge) > 0.0  # 로봇이 이 면의 바깥쪽에 있다(로봇에게 보이는 면)
             line = _line(cells[seen & beside, 1 - axis], outs[i][seen & beside], res)
-            if line is None:
+            if line is None:  # 몇 칸 안 보이는 면(진열대의 짧은 옆면): 그 면의 어긋남을 모르니 지도의 자리에서 한 칸까지 그 면으로 본다
+                mine[seen] |= outs[i][seen] <= res
                 continue
             fitted = line[0] + line[1] * cells[:, 1 - axis]
             mine[seen] = outs[i][seen] <= fitted[seen] + res
-            flat = seen & mine & (outs[i] >= fitted - res)
+            # 보이는 면의 끝에서 두 칸 안에 같은 선 위로 이어진 칸은 이 면의 모서리다. 옆면의 것으로 치면 옆면은 몇 칸 안 보여 어긋남을 맞추지
+            # 못하고, 진열대와 나란히 끝을 지나가는 것까지 거절한다(12-24 점검 H1 F-2). 안 보이는 뒷면은 뺀다: 진열대 두께가 4 cm라
+            # 믿는 자리가 1.6 cm만 틀려도 앞면의 칸 일부가 뒷면에 더 가깝고, 그 선으로 앞면의 칸을 옮기면 진열대가 멀어 보인다
+            along = cells[:, 1 - axis]
+            end = shown & may & ~seen & (np.abs(outs[i] - fitted) <= res) & (along > low - 2 * res) & (along < high + 2 * res)
+            corner |= end
+            flat = (seen & mine & (outs[i] >= fitted - res)) | end
             at[flat, axis] = edge + sign * fitted[flat]
+        mine |= corner
         thing[mine], best[mine] = k, np.abs(off[mine])
     return thing, at
 

@@ -259,3 +259,77 @@ def test_the_leg_a_robot_drives_now_is_read_from_the_record(tmp_path):
     assert not watch.planning("pode1")
     grow(path, {"t": 2.2, "out": "RetreatCmd", "robot": "pode1", "goal_id": 6}, told(6, 0))
     assert not watch.planning("pode1") and watch.held() == set()
+
+
+@pytest.mark.parametrize(("said", "there"), [(None, False), ((0.62, 0.54, 0.5), False), ((1.129, 0.707, 0.01), True), ((1.129, 0.707, 0.2), False), ((1.129, 0.707, math.tau), True)])
+def test_a_robot_is_moved_only_after_it_reports_the_new_pose(said, there):
+    assert caselib.near_pose(said, (1.13, 0.709, 0.0)) is there
+
+
+class Stage:
+    """try_case가 부르는 것만 흉내 낸 판: 무엇을 어떤 차례로 했는지 남긴다."""
+
+    def __init__(self, pick, case):
+        self.did, self.t, self.said, self.isolated, self.carriers = [], 0.0, {}, {}, ["pode1"]
+        self.cases, self.agent = {"Z": case}, self
+        self.free = self.leg = True
+        for name in ("try_case", "let_go"):
+            setattr(self, name, getattr(pick.Picker, name).__get__(self))
+        self.believed = pick.Picker.believed
+
+    def now(self):
+        return self.t
+
+    def held(self):
+        return set()
+
+    def pose(self, r):
+        return 1.0, 0.6, 0.3
+
+    def speed(self, r, over):
+        return 0.0
+
+    def to_q2(self, r):
+        return True
+
+    def right_leg(self, case, r):
+        return self.leg
+
+    def room(self, case, r):
+        return self.free
+
+    def freeze(self, who):
+        self.did.append(("freeze", who))
+
+    def log(self, row):
+        self.did.append((row["what"],))
+
+    def initialpose(self, r, x, y, yaw, var_xy=0.0004, var_yaw=0.0025):
+        self.did.append(("tell", round(x, 3), round(y, 3)))
+
+    def place(self, f, case, r):
+        self.did.append(("place",))
+        return self.free
+
+
+@pytest.mark.parametrize(("reports", "changes", "end"), [
+    (True, None, [("place",)]),  # 로봇이 새 자리를 보고한 뒤에 옮긴다
+    (False, None, [("tell", 1.0, 0.6), ("gave_up_after_telling",), ("freeze", "")]),  # 끝내 보고하지 않으면 참 자리로 되돌려 알리고 놓아준다
+    (True, "leg", [("tell", 1.0, 0.6), ("gave_up_after_telling",), ("freeze", "")]),  # 그사이 구간이 바뀌었다
+    (True, "free", [("place",), ("tell", 1.0, 0.6), ("gave_up_after_telling",), ("freeze", "")])])  # 그사이 자리가 찼다
+def test_the_robot_is_told_first_and_moved_when_it_says_so(reports, changes, end):
+    pick = pytest.importorskip("pick")  # rclpy가 있는 곳에서만
+    s, f = Stage(pick, {"pose": [1.13, 0.695, 0], "believed": [0.0, 0.014]}), {"kind": "Z"}
+    s.said["pode1"] = (1.0, 0.6, 0.3)
+    assert not s.try_case(f) and s.did == [("freeze", "pode1")]
+    s.t = 0.6
+    assert not s.try_case(f) and s.did[1:] == [("tell", 1.13, 0.709)]
+    s.t = 1.2
+    assert not s.try_case(f) and len(s.did) == 2  # 아직 옛 자리를 보고한다: 옮기지 않는다
+    if reports:
+        s.said["pode1"] = (1.131, 0.708, 0.01)
+    if changes:
+        setattr(s, changes, False)
+    s.t = 1.7 if reports else 3.2
+    assert s.try_case(f) is (end == [("place",)])
+    assert s.did[2:] == end and not f["hold"] and not f["told"]

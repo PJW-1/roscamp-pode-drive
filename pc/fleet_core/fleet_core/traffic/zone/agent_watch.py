@@ -561,6 +561,8 @@ class AgentWatch:
 
     def _agent_log(self, m, ep: Episode, now: float, what: str, **more) -> None:
         book = self._agent_book()
+        if what == "decision" and (frame := ep.gate and ep.gate.frame):
+            more.update(pose=[round(v, 5) for v in frame.pose], near=frame.near and frame.near.local.saved())
         book.log.write(t=round(now, 3), run=book.run_id, robot=m.name, what=what, trigger=ep.trigger, asked_at=round(ep.asked_at, 3),
                        attempt=ep.tries + 1, **more)
 

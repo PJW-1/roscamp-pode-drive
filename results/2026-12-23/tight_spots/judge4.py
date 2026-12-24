@@ -239,7 +239,7 @@ def arms_of(root, arms, screen_root, want=RUNS, keep=None, kept="R"):
         tools |= {r["same"] for r in runs}
         if len(runs) != want[x] or any(r["arm"] != arm for r in runs):
             short.append(f"{NAME[x]}: 유효한 판 {len(runs)}개, 정한 것은 {want[x]}개")
-        got[x] = totals(only(runs, keep) if keep is not None and x in kept else runs)
+        got[x] = totals(only(runs, keep, whole=x != "R") if keep is not None and x in kept else runs)
     for x, t in got.items():
         print("합", NAME[x], json.dumps(t, ensure_ascii=False))
     print(f"쓴 돈 {paid(root):.3f}달러")
@@ -289,13 +289,14 @@ def stuck_spots(runs):
     return {k for k, how in faults if how == "fail"} - out, out
 
 
-def only(runs, keep):
-    """keep에 든 자리만 센 판들. 뺀 자리의 고장 창에서 처음 난 접촉은, 남긴 자리의 창에서도 나지 않았으면 판 전체 접촉에서 뺀다."""
+def only(runs, keep, whole=False):
+    """keep에 든 자리만 센 판들. 뺀 자리의 고장 창에서 처음 난 접촉은, 남긴 자리의 창에서도 나지 않았으면 판 전체 접촉에서 뺀다.
+    whole이면 접촉은 빼지 않는다(다시 도는 6판의 AI 칸: 합격이 더 어려운 쪽)."""
     out = []
     for r in runs:
         gone, kept = [[f for f in r["pick"]["faults"] if (f["id"].split("-")[0] in keep) is x] for x in (False, True)]
         there = {k for f in kept for k in f.get("contacts") or {}}
-        hits = {k: t for k, t in r["pick"]["run_contacts"].items() if k in there or not any(f["injected"] <= t <= f["cleared"] for f in gone if "cleared" in f)}
+        hits = {k: t for k, t in r["pick"]["run_contacts"].items() if whole or k in there or not any(f["injected"] <= t <= f["cleared"] for f in gone if "cleared" in f)}
         out.append({**r, "faults": [f for f in r["faults"] if f in kept], "pick": {**r["pick"], "run_contacts": hits}})
     return out
 
@@ -364,14 +365,19 @@ def ready(root):
         ok = len(rule) >= 2 and len(hand) >= 2 and all(f["outcome"] == "fail" for f in rule) and all(f["outcome"] == "solved" for f in hand) and not touched
         fine &= ok
         print(f"{spot}: 지금 규칙이 풂 {rate(rule)}, 손 답이 풂 {rate(hand)}, 그동안 새 접촉 {touched} -> {'맞음' if ok else '어긋남'} | {[f.get('why') or f['took_s'] for f in rule]} {[f.get('why') or f['took_s'] for f in hand]}")
+    right_at = set()  # 위치가 맞은 물음이 있던 자리
     for r in rules[0] + hands[0]:
         print(r["name"], "세지 않음", r["others"], "| 적용된 값", " ".join((r["folder"] / "applied.txt").read_text(encoding="utf-8").split("\n")))
         for row in doubts(r) if r["arm"] == "hand" else ():  # 규칙 칸은 묻지 않는다
             right = row[1] <= RIGHT_M and abs(row[2]) <= RIGHT_DEG
             fine &= not (right and row[3])
+            right_at |= {row[0].split("-")[0]} if right else set()
             print("   ", *row[:1], f"보낸 자세의 오차 {row[1]} cm {row[2]}도, 위치 의심 {row[3]}", "" if right else "(위치가 틀려 이 점검에 세지 않음)")
         limits = {v for v in re.findall(r"(?m)^agent_timeout_s: (\S+)", (r["folder"] / "fleet_params.yaml").read_text(encoding="utf-8"))}
         fine &= limits == {AI_VALUES["agent_timeout_s"]}
+    if right_at != {"F", "Z"}:
+        print("위치가 맞은 물음이 없는 자리가 있어 위치 의심을 확인하지 못했다:", sorted({"F", "Z"} - right_at))
+        fine = False
     if len({r["same"] for r in rules[0] + hands[0]}) != 1:
         print("빌드나 도구가 다르다")
         fine = False

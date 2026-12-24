@@ -17,10 +17,18 @@ from fleet_core.agent_recovery.local_map import LocalMap, NearView
 from fleet_core.agent_recovery.memory import SOLVED, Memory, Record, situation_of
 from fleet_core.agent_recovery.remote import RobotAgent
 from fleet_core.agent_recovery.runner import Runner
-from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, people_near, snapshot
+from fleet_core.agent_recovery.view import (
+    Frame,
+    FrozenGateway,
+    Other,
+    back_point,
+    people_near,
+    snapshot,
+)
 from fleet_core.common.commands import CancelCmd, RelocalizeCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
+from fleet_core.traffic.zone.clean_avoid import LethalMap
 from test_zone_block_marks import Seeing, from_work_to_outbound
 
 EXPRESS_BOX = (1.0, 0.89, 0.15)  # 급행(X_W -> X_E) 가운데 상자
@@ -893,6 +901,20 @@ def test_sweep_never_lets_the_body_overlap_when_it_starts_just_clear():
     assert near.sweep_ok((1.0, 0.3), (1.05, 0.3))  # 멀어지는 것은 된다
 
 
+def test_a_robot_along_a_shelf_may_drift_2_mm_but_not_towards_a_robot():
+    """진열대에 나란히 붙어 선 몸(원으로는 4 cm 겹침)이 0.2도 기울어 물러난다(12-24 점검 H1 Z-2)."""
+    site, at = load_fleet_map("v7"), (1.13, 0.709)
+
+    def back(deg):
+        return back_point((*at, math.radians(deg)), 0.15)
+    alone = Scene(site, 0.085)
+    assert not alone.sweep_ok(at, back(-0.2))  # 0.5 mm 다가가 거절했다
+    assert alone.sweep_ok(at, back(-0.2), nearer=0.002)
+    assert not alone.sweep_ok(at, back(-1.5), nearer=0.002)  # 4 mm 다가간다
+    for x, ok in ((0.70, True), (0.83, False)):  # 진열대에 겹쳐 보인다고 뒤의 로봇에 다가가도 되는 것은 아니다
+        assert Scene(site, 0.085, [(x, 0.709, 0.085)]).sweep_ok(at, back(0.0), nearer=0.002) is ok
+
+
 def test_sweep_does_not_let_an_overlapping_body_go_deeper():
     deep = _hall_scene((1.0 - 0.111, 0.3, 0.03))  # 이미 4 mm 겹침
     assert deep.gap((1.0, 0.3)) == pytest.approx(-0.004, abs=1e-6)
@@ -1134,6 +1156,10 @@ def test_every_decision_is_written_with_what_was_sent_and_why_a_tool_was_refused
     assert first["tools"][0]["result"] == C.REJECTED and first["tools"][0]["why"] and first["chosen"] is None
     told = [e.detail for e in world.events if e.code == C.EV_REFUSED]
     assert told and first["tools"][0]["why"] in told[0] and "0.9" in told[0]
+    near = first["near"]  # 그때의 로봇 지도도 남아, 관제 검사를 나중에 그대로 다시 할 수 있다
+    lmap = LethalMap(near["res"], near["ox"], near["oy"], near["width"], near["height"], frozenset(near["cells"]), at=near["at"])
+    again = NearView(LocalMap(lmap, tuple(near["tf"])), first["pose"], world.traffic.site)
+    assert again.clearance()["back"] == pytest.approx(first["sent"]["clearance_m"]["back"], abs=0.02)
 
 
 def test_an_answer_past_the_limit_is_written_too(tmp_path):

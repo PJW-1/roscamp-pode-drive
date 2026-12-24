@@ -176,7 +176,7 @@ def _leg_trouble(f, path, inside_held) -> str:
         return "it enters a keepout zone"
     if not all(inside_held(f.site, f.held, a[:2], b[:2]) for a, b in zip(path, path[1:], strict=False)):
         return f"it leaves the zones it holds {list(f.held)}"
-    if not f.scene.path_ok([q[:2] for q in path]):
+    if not f.scene.path_ok([q[:2] for q in path], nearer=NEARER_M):
         return "the body would touch a shelf, a wall, a robot or a person"
     # 위의 검사는 몸을 원으로 보아 도는 모서리를 모르고, costmap에는 곁의 진열대가 없을 수 있다
     if known_map.comes_closer(f.site, f.pose, path, TOUCH_M, NEARER_M):

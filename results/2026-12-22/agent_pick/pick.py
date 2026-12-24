@@ -22,13 +22,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "agent_gz"))
 import faultlib as fl  # noqa: E402
 import inject as base  # noqa: E402
-from caselib import CASES, at_layout  # noqa: E402
+from caselib import CASES, at_layout, near_pose  # noqa: E402
 from holdwatch import HoldWatch  # noqa: E402
 
 Q2 = fl.NODES["Q2"][:2]
 REACH_M = 0.52  # 이만큼 안을 지나는 로봇만 옮긴다. 0.45면 남쪽 통로로 가는 로봇(P1 자리에서 0.46 ~ 0.51 m)이 들지 않았다(agent_gz README 7.3)
 NEAR_M = 0.30  # 막힘은 넣은 자리 이만큼 안에서 선 것만 센다
 ARM_S = 300.0  # 기회를 기다리는 상한
+TELL_S = 2.5  # 새 자리를 알린 뒤 로봇이 그 자리를 보고하기를 기다리는 상한. AMCL은 map -> odom을 1 s 앞선 시각으로 내서 1.0 ~ 1.2 s 걸린다
 STOP_S = 0.5  # 옮기기 전에 바퀴를 막고 기다리는 시간: 구르던 채로 옮기면 놓은 뒤 3 ~ 9 mm 더 나가 진열대에 닿는다(t2)
 NO_EFFECT_S = 30.0  # 넣고 이 안에 서지 않으면 효과 없음
 SAFE = [(0.30, 0.45, 0.0), (0.42, 0.56, 0.0), (1.13, 0.58, 0.0), (1.42, 0.58, 0.0), (0.30, 0.62, 0.0)]  # 사람이 로봇을 옮겨 놓는 빈 자리
@@ -56,6 +57,7 @@ class Picker(base.Injector):
         self.count = {}
         self.isolated = {}  # 로봇 -> 격리 시각
         self.op = None  # 사람 역할이 지금 하는 일
+        self.said = {}  # 로봇 -> 로봇이 관제에 보고한 자세
         self.legs = {r: [] for r in robots}  # 로봇 -> 지난 다리(SEGMENT_DONE)의 (시각, 끝 점)들
         self.hand({})
         self.log({"what": "plan", "plan": self.queue})
@@ -66,6 +68,12 @@ class Picker(base.Injector):
             self.isolated.setdefault(m.source, self.now())
         elif m.code == "SEGMENT_DONE" and m.source in self.legs:
             self.legs[m.source].append((self.now(), m.detail.rsplit(" ", 1)[-1]))
+
+    def _state_sub(self, r):
+        super()._state_sub(r)
+        from fleet_interfaces.msg import RobotState
+        self.create_subscription(RobotState, f"/{r}/state", lambda m: self.said.__setitem__(r, (m.pose.x, m.pose.y, m.pose.theta)),
+                                 QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT))
 
     def hand(self, actions):
         tmp = self.out / "hand.json.tmp"
@@ -82,21 +90,31 @@ class Picker(base.Injector):
         held = self.agent.held()
         if held:  # 맡은 동안에 넣으면 그 접촉과 막힘이 앞의 복구와 섞인다(GA1b 171 s). 멈춰 세운 로봇도 놓아준다
             if f.get("hold"):
-                f["hold"] = None
-                self.freeze("")
+                self.let_go(f)
             if not f.get("waited"):
                 f["waited"] = True
                 self.log({"what": "waits_for_the_agent", "robots": sorted(held)})
             return False
         if f.get("hold"):
             r, until = f["hold"]
+            if f.get("told"):  # 새 자리를 알렸다: 로봇이 그 자리를 보고하기 시작하면 그때 옮긴다
+                there = near_pose(self.said.get(r), f["told"])
+                if not there and self.now() < until:
+                    return False
+                if there and self.right_leg(case, r) and self.place(f, case, r):
+                    f["hold"] = f["told"] = None
+                    return True
+                self.let_go(f)
+                return False
             still = self.speed(r, 0.15) <= 0.01
             if self.now() < until or (not still and self.now() < until + 1.0):
                 return False
-            f["hold"] = None
-            if still and self.right_leg(case, r) and self.place(f, case, r):
-                return True
-            self.freeze("")
+            if not still or not self.right_leg(case, r) or not self.room(case, r):
+                self.let_go(f)
+                return False
+            # 옮긴 다음에 알리면 관제와 로봇이 1 s 넘게 옛 자리를 믿는다: 그 사이의 막힘은 틀린 자리로 판단한다(12-24 점검 H1 Z-1)
+            f["told"], f["hold"] = self.believed(case), (r, self.now() + TELL_S)
+            self.initialpose(r, *f["told"], var_xy=1e-6, var_yaw=1e-6)  # 아직 옛 자리의 lidar로 어긋나지 않게 좁게 준다
             return False
         for r in self.carriers:
             p = self.pose(r)
@@ -115,6 +133,21 @@ class Picker(base.Injector):
                 f["hold"] = (r, self.now() + STOP_S)
                 return False
         return False
+
+    def let_go(self, f):
+        """넣지 못하고 놓아준다. 새 자리를 이미 알렸으면 참 자리로 되돌려 알린다."""
+        r = f["hold"][0]
+        if f.get("told"):
+            self.initialpose(r, *self.pose(r))
+            self.log({"what": "gave_up_after_telling", "robot": r})
+        f["hold"] = f["told"] = None
+        self.freeze("")
+
+    @staticmethod
+    def believed(case):
+        """AMCL에 알리는 자리: 후보 자리에 믿는 자리의 어긋남을 더한 것."""
+        (x, y, deg), (dx, dy, ddeg) = case["pose"], [*(case.get("believed") or (0.0, 0.0)), 0.0][:3]
+        return x + dx, y + dy, math.radians(deg + ddeg)
 
     def right_leg(self, case, r):
         """when: planner인 후보는 로봇이 계획기로 길을 만드는 구간을 달릴 때만 넣는다: 주어진 길을 따르는 구간에서는 막힌 자리에서도 그 길로 나간다."""
@@ -140,8 +173,7 @@ class Picker(base.Injector):
         if not self.teleport(r, *dest):
             self.log({"what": "teleport_failed", "robot": r})
             return False
-        dx, dy, dyaw = [*(case.get("believed") or (0.0, 0.0)), 0.0][:3]
-        f["dest"] = (dest[0] + dx, dest[1] + dy, dest[2] + math.radians(dyaw))  # reinit이 AMCL에 알리는 자리
+        f["dest"] = self.believed(case)  # reinit이 AMCL에 알리는 자리
         for _ in range(3):
             self.initialpose(r, *f["dest"])
             time.sleep(0.05)
@@ -194,7 +226,7 @@ class Picker(base.Injector):
             if self.try_case(f):
                 f.update(phase="injected", injected_at=now)
                 self.log({"what": "injected", "target": f["target"], "objects": f.get("objects"), "detail": f["detail"]})
-            elif now - f["armed_at"] > ARM_S:
+            elif now - f["armed_at"] > ARM_S and not f.get("hold"):
                 self.finish(f, "not_injected")
             return
         r = f["target"]

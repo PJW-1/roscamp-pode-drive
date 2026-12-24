@@ -63,5 +63,5 @@ for run; do
   sleep 20  # 다른 창의 작업이 먼저 잠금을 잡을 틈
 done
 [ "$MODE" != screen ] || python3 "$HERE/judge4.py" --screen "$GZ_OUT"
-[ "$MODE" != check ] || python3 "$HERE/judge4.py" --check "$GZ_OUT"
-echo "SPOTS DONE $MODE $(date +%T)"
+rc=0; [ "$MODE" != check ] || python3 "$HERE/judge4.py" --check "$GZ_OUT" || rc=6
+echo "SPOTS DONE $MODE $(date +%T)"; exit $rc

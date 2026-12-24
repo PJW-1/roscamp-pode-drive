@@ -103,6 +103,25 @@ def test_a_box_against_the_shelf_does_not_hide_in_it(off, odom):
     assert asked(f, "back 0.10").status == C.REJECTED and f.near.back(0.03) == ""
 
 
+END_ODOMS = [(0.013 * k, -0.007 * k, 0.17 * k) for k in range(24)]
+
+
+@pytest.mark.parametrize("believed", [(0.0, 0.016), (0.008, 0.014), (-0.008, 0.012)])
+def test_the_corner_of_a_shelf_belongs_to_the_shelf(believed):
+    """진열대 끝을 지나 앞으로 나간다(12-24 점검 H1 F-2). 믿는 자리가 진열대 쪽으로 틀리면 모서리 칸만 딴 물체로 보여 거절했다."""
+    got = [asked(beside(0.005, -5.0, believed, x=1.497, odom=o), "forward 0.15") for o in END_ODOMS]
+    assert all(r.ok for r in got), [r.detail for r in got if not r.ok][:2]
+
+
+@pytest.mark.parametrize("off", [0.0, 0.01, 0.02])
+def test_a_box_at_the_end_of_a_shelf_is_still_seen(off):
+    """진열대 끝에 이어 놓은 상자가 앞을 막는다: 모서리를 넓게 보아 묶어도 닿는 움직임은 거절한다."""
+    b = box(NORTH[2] + 0.055, FACE_Y - 0.02 - off, 0.10, 0.08)  # 면보다 6 cm 넘게 앞으로 나와 몸이 지나는 폭을 막는다
+    for o in END_ODOMS:
+        f = beside(0.005, -5.0, (0.0, 0.016), boxes=[b], x=1.497, odom=o)
+        assert asked(f, "forward 0.15").status == C.REJECTED
+
+
 def test_a_thing_sticking_out_of_the_shelf_is_not_the_shelf():
     """진열대에서 4 cm 튀어나온 것(짐 · 막대)은 진열대로 치지 않는다."""
     post = (MID_X - 0.076 - 0.05, FACE_Y - 0.04, MID_X - 0.076 - 0.04, FACE_Y)

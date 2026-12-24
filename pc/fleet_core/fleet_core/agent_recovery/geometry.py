@@ -48,28 +48,38 @@ class Scene:
 
     # ---- 몸 가장자리에서 가장 가까운 막힌 것까지(look까지만 잰다. 겹치면 음수) ----
     def gap(self, p, look: float = 0.3) -> float:
+        return min(self._fixed_gap(p, look), self._disc_gap(p, look))
+
+    def _fixed_gap(self, p, look: float = 0.3) -> float:
+        """진열대 · 경기장 벽까지."""
         x0, y0, x1, y1 = self.bounds
-        d = min(p[0] - x0, x1 - p[0], p[1] - y0, y1 - p[1])
-        for shelf in self.site.shelves:
-            d = min(d, _rect_gap(p, shelf))
-        for x, y, r in self.discs:
-            d = min(d, math.dist(p, (x, y)) - r)
+        d = min([p[0] - x0, x1 - p[0], p[1] - y0, y1 - p[1], *(_rect_gap(p, shelf) for shelf in self.site.shelves)])
         return min(d - self.body_m, look)
 
+    def _disc_gap(self, p, look: float = 0.3) -> float:
+        """다른 로봇 · 사람까지."""
+        return min((math.dist(p, (x, y)) - r - self.body_m for x, y, r in self.discs), default=look)
+
     # ---- a에서 b까지 곧게 갈 때 몸 전체가 지나는 자리 ----
-    def sweep_ok(self, a, b, margin: float = MARGIN_M, step: float = 0.01, tol: float = 0.005) -> bool:
+    def sweep_ok(self, a, b, margin: float = MARGIN_M, step: float = 0.01, tol: float = 0.005,
+                 nearer: float = 0.0) -> bool:
         n = max(1, int(math.ceil(math.dist(a, b) / step)))
         return self.path_ok([(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1)],
-                            margin, tol)
+                            margin, tol, nearer)
 
     # ---- 휘는 길까지: 점들을 차례로 지날 때 ----
-    def path_ok(self, points, margin: float = MARGIN_M, tol: float = 0.005) -> bool:
+    def path_ok(self, points, margin: float = MARGIN_M, tol: float = 0.005, nearer: float = 0.0) -> bool:
         """지나는 자리마다 몸 둘레 여유가 margin 이상이어야 한다. 이미 그보다 가까이 선 채 시작하면
         시작 여유보다 tol 넘게 가까워지지만 않으면 된다(진열대와 나란히 물러나기). 겹침(음수)은 허용하지 않고,
-        이미 겹친 채 시작하면 더 깊어지지 않아야 한다."""
-        start = self.gap(points[0])
-        need = max(min(start, margin) - tol, min(start, 0.0))
-        return all(self.gap(q) >= need for q in points[1:])
+        이미 겹친 채 시작하면 더 깊어지지 않아야 한다. 진열대 · 벽과 다른 로봇 · 사람은 따로 견준다.
+        nearer: 진열대 · 벽에는 이만큼 더 깊어져도 된다. 몸을 원으로 보면 진열대에 나란히 붙어 선 로봇은 4 cm쯤 겹쳐 보여,
+        0.2도만 기울어도 나란한 후진이 거절된다(12-24 점검). 몸 다각형으로도 재는 쪽(known_map.comes_closer)만 준다."""
+        for gap, deeper in ((self._fixed_gap, nearer), (self._disc_gap, 0.0)):
+            start = gap(points[0])
+            need = max(min(start, margin) - tol, min(start, 0.0) - deeper)
+            if any(gap(q) < need for q in points[1:]):
+                return False
+        return True
 
     # ---- 자세에서 한 방향으로 몸 가장자리부터 처음 막힌 곳까지 ----
     def ray(self, x: float, y: float, angle: float) -> float:

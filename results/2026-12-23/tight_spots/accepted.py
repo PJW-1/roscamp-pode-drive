@@ -1,6 +1,6 @@
 """두 자리(cases6.yaml)에서 관제 검사가 움직임을 얼마나 자주 받는지, AI에 어떤 보기가 가는지(ROS · Gazebo 없음). accepted.py  (README.md 8절)
 costmap 칸(1.25 cm)은 odom 틀에 맞춰져 있어, 같은 자리라도 odom이 지도에서 돈 각도에 따라 칸의 모습이 다르다. way_out.py는 각도 하나만 보므로
-여기서는 배치 셋 × 무작위 각도 TURNS개에 라이다 잡음 3 mm를 섞어 센다. 거르개는 없다. 판정에는 쓰지 않는다."""
+여기서는 배치 셋 × 무작위 각도 TURNS개에 라이다 잡음 3 mm와 믿는 자세의 흔들림(2 mm · 0.4도)을 섞어 센다. 거르개는 없다. 판정에는 쓰지 않는다."""
 import math
 import random
 from collections import Counter
@@ -11,8 +11,10 @@ from fleet_core.agent_recovery import drive
 from fleet_core.agent_recovery.view import FrozenGateway, can_turn, pose_doubt, snapshot
 
 TURNS, NOISE_M = 20, 0.003
-MOVES = {"Z": ("back 0.10", "back 0.13 left 10; back 0.10 left 20", "back 0.15; back 0.08; back 0.15 left 40"),
-         "F": ("back 0.10", "forward 0.15 right 15", "forward 0.15")}
+OFF_M, OFF_RAD = 0.002, math.radians(0.4)  # 12-24 점검에서 믿는 자세는 넣은 값에서 2 mm · 0.4도쯤 흔들렸다
+SHORT_M = 0.05  # 앞으로 가는 움직임은 도착 허용 오차(xy_goal_tolerance)만큼 덜 가서 선다. 점검 H1 F-1: 15 cm를 보내 10.3 cm를 갔다. 후진은 2 cm라 넣지 않는다
+MOVES = {"Z": ("back 0.10", "back 0.13 left 10; back 0.10 left 20", "back 0.15; back 0.08; back 0.15 left 40", "back 0.10; back 0.10; back 0.15 left 40"),
+         "F": ("back 0.10", "forward 0.15 right 15", "forward 0.15", "forward 0.20", "forward 0.20 right 5", "forward 0.20 right 10", "forward 0.20 right 15", "forward 0.25")}
 
 
 def frame(site, true, told, polys, rng, noise):
@@ -50,7 +52,8 @@ def main():
             true = (x, y, math.radians(deg))
             told = (x + case["believed"][0], y + case["believed"][1], true[2])
             true, told = (drive.place(p, (-back, 0.0, 0.0)) for p in (true, told))
-            frames += [frame(site, true, told, polys, rng, noise) for _ in range(TURNS)]
+            frames += [frame(site, true, tuple(v + rng.gauss(0.0, s) for v, s in zip(told, (OFF_M, OFF_M, OFF_RAD), strict=True)), polys, rng, noise)
+                       for _ in range(TURNS)]
         print(f"== {name}{f', {100 * back:.0f} cm 물러난 자리' if back else ''}: 위치 의심 {sum(map(pose_doubt, frames))}/{len(frames)}, "
               f"지도와 맞는 정도 {min(w.pose_fit.fit(f.near, walls) for f in frames):.2f} ~ {max(w.pose_fit.fit(f.near, walls) for f in frames):.2f}")
         for text in MOVES[name]:
@@ -58,9 +61,12 @@ def main():
             for leg in legs:
                 near.append(min(w.fl.gap(w.fl.body_at(*drive.place(at, q)), p) for p in own for q in drive.shape(leg)))
                 at = drive.place(at, drive.road(leg)[-1])
-            ok = [f for f in frames if FrozenGateway(f).drive("pode1", text).ok]
+            said = [FrozenGateway(f).drive("pode1", text) for f in frames]
+            ok = [f for f, got in zip(frames, said, strict=True) if got.ok]
             ends = [drive.standing(f, _end(f.pose, legs)) for f in ok]
             print(f"   '{text}': 받음 {len(ok)}/{len(frames)}, 거기서 돌 자리가 남 {sum(bool(can_turn(e)) for e in ends)}, 참 몸이 상자에 가장 가까울 때 {[round(100 * v, 1) for v in near]} cm")
+            for why, n in Counter(got.detail for got in said if not got.ok).most_common(2):
+                print(f"      거절 {n}: {why}")
         seen, turns, none = Counter(), Counter(), 0
         for f in frames[::3]:
             moves = snapshot(f)["moves"]
@@ -74,7 +80,7 @@ def main():
 def _end(pose, legs):
     for leg in legs:
         pose = drive.place(pose, drive.road(leg)[-1])
-    return pose
+    return drive.place(pose, (-SHORT_M, 0.0, 0.0)) if len(legs) == 1 and drive.road(legs[0])[-1][0] > 0.0 else pose
 
 
 if __name__ == "__main__":

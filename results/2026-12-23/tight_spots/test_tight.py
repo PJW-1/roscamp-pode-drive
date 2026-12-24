@@ -345,12 +345,15 @@ def ask_rows(d, pose, doubt):
     (d / "agent_log.jsonl").write_text(json.dumps({"what": "decision", "robot": "pode1", "asked_at": 9.0, "sent": {"pose": pose, "pose_doubt": doubt}}) + "\n", encoding="utf-8")
 
 
-@pytest.mark.parametrize(("rule", "hand", "x", "doubt", "ok"), [(0, 1, 1.14, False, 0), (1, 1, 1.14, False, 1), (0, 0, 1.14, False, 1), (0, 1, 1.14, True, 1), (0, 1, 1.18, True, 0)])
+@pytest.mark.parametrize(("rule", "hand", "x", "doubt", "ok"), [(0, 1, 1.14, False, 0), (1, 1, 1.14, False, 1), (0, 0, 1.14, False, 1), (0, 1, 1.14, True, 1), (0, 1, 1.18, True, 1), (0, 1, None, False, 1)])
 def test_the_check_before_the_main_runs(tmp_path, capsys, rule, hand, x, doubt, ok):
     for name in ("R1", "R2"):
         run(tmp_path, name, "rule", [("F", 0), ("Z", rule)])
     for name in ("H1", "H2"):
-        ask_rows(run(tmp_path, name, "hand", [("F", 1), ("Z", hand)]), {"x": x, "y": 0.695, "yaw_deg": 0.0}, doubt)
+        d = run(tmp_path, name, "hand", [("F", 1), ("Z", hand)])
+        ask_rows(d, {"x": x or 0.0, "y": 0.695, "yaw_deg": 0.0}, doubt)
+        if x is None:  # 판단 기록이 없으면 위치 의심을 확인하지 못한 것이다
+            (d / "agent_log.jsonl").unlink()
     assert j.ready(tmp_path) == ok
     assert ("점검 통과" in capsys.readouterr().out) is (ok == 0)
 
@@ -391,3 +394,11 @@ def test_f_is_put_in_only_on_a_planned_leg_and_the_spots_are_those_of_the_nine()
     assert new["F"].get("when") == "planner" and "when" not in new["Z"]
     for spot in "FZ":
         assert all(new[spot][k] == old[spot][k] for k in ("pose", "believed", "objects"))
+
+
+def test_the_contacts_of_the_ai_runs_stay_even_at_a_dropped_spot():
+    faults = [{"id": "F-1", "injected": 10.0, "cleared": 20.0, "outcome": "solved", "contacts": {"pode1:walls": 12.0}}, {"id": "Z-1", "injected": 30.0, "cleared": 40.0, "outcome": "fail"}]
+    r = {"faults": faults, "pick": {"faults": faults, "run_contacts": {"pode1:walls": 12.0}}}
+    assert j.only([r], {"Z"})[0]["pick"]["run_contacts"] == {}
+    kept = j.only([r], {"Z"}, whole=True)[0]
+    assert kept["pick"]["run_contacts"] == {"pode1:walls": 12.0} and [f["id"] for f in kept["faults"]] == ["Z-1"]
