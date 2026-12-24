@@ -28,6 +28,7 @@ from fleet_core.agent_recovery.view import (
 from fleet_core.common.commands import CancelCmd, RelocalizeCmd, RetreatCmd
 from fleet_core.common.params import load_params
 from fleet_core.fleet_map import load_fleet_map
+from fleet_core.traffic.zone.agent_watch import STEADY_S
 from fleet_core.traffic.zone.clean_avoid import LethalMap
 from test_zone_block_marks import Seeing, from_work_to_outbound
 
@@ -732,8 +733,7 @@ def test_after_a_remembered_method_fails_the_next_choice_comes_from_the_advisor(
     asked = len(advisor.asked)
     ep = book.eps["pode1"]
     traffic._agent_failed_try(m, ep, world.now, "remembered method did not solve it")
-    world.step()
-    assert len(advisor.asked) == asked + 1  # 기억이 실패하면 다른 기억 대신 다시 묻는다
+    assert world.run_until(lambda: len(advisor.asked) == asked + 1, STEADY_S + 0.5)  # 기억이 실패하면 다른 기억 대신 다시 묻는다
 
 
 def test_a_normal_wait_at_the_end_of_checking_is_not_remembered_as_solved():

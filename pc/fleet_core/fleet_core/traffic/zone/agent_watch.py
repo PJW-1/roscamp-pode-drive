@@ -4,7 +4,8 @@
 # 정상으로 서 있는 때(구역 대기, 도킹, 작업, 양보, 자세 찾기, 로봇 자가 복구 RECOVERING)는 부르지 않는다.
 # 맡은(lease) 동안에는 룰 복구(멈춤 · 막힘 · 가까움 감시, 비켜 서기, 주차로 비키기)와 step이 그 로봇에 손대지 않는다.
 # 둘레(여유 · 빈 점 · 후진과 곧은 이동 검사)는 로봇의 local costmap으로 본다(agent_local_map, local_map.py). 지도가
-# 없거나 오래되면 "모름"이고 후진 · 이동은 거절한다. 고른 움직임은 보내기 직전에 새 지도로 한 번 더 검사한다.
+# 없거나 오래되면 "모름"이고 후진 · 이동은 거절한다. 물을 때는 서 있는 동안 받은 지도 몇 장에서 모두 되는 움직임만 보기로 내고
+# 받는다(STEADY_MAPS). 고른 움직임은 보내기 직전에 새 지도로 한 번 더 검사한다.
 # 후진은 길 없이 거리만 보내 로봇의 Nav2 BackUp이 뒤를 보며 가고, 곧은 이동은 target_id "AGENT"를 달아 로봇이
 # 앞의 물체를 보면 서게 한다(로봇 쪽 agent_guard. 꺼진 로봇은 그 이동을 거절한다).
 # 풀림 확인 동안에만, 보고 자세가 지도와 맞고(agent_place.py) 제자리에서 돌 자리가 있을 때만 원래 길을 다시 달린다.
@@ -19,6 +20,7 @@ from __future__ import annotations
 import math
 import os
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from itertools import pairwise
 
@@ -91,6 +93,12 @@ GO_ON_S = 1.0  # 한 단계가 끝난 뒤 자세가 새로 올 때까지
 GO_ON_WAIT_S = 3.0  # 한 단계가 끝난 뒤에 만든 local costmap을 기다리는 상한
 STOP_GAP_M = 0.01  # 가는 동안 새 지도에서 남은 길이 물체에 이보다 가까워지면 세운다
 FROZEN_MOVE_M = 0.05  # 판단하는 사이 이만큼(또는 TURN_RAD) 움직였으면 고른 행동을 버리고 다시 묻는다
+# 물을 때 보는 지도 수(초당 2장이라 3초). 12-24 두 대 장면 LLM 8판의 지도 424장으로 재니, 물을 때 통과한 움직임이 2 ~ 7초 뒤 떠나기 직전에
+# 거절된 비율이 1장 9.8 %, 3장 3.4 %, 6장 0.7 %였다(results/2026-12-24/two_pode 6절)
+STEADY_MAPS = 6
+STEADY_S = 3.5  # 이보다 오래된 지도는 함께 보지 않고, 움직인 뒤 다시 물을 때 지도가 모이기를 이만큼까지 기다린다
+STOOD_M, STOOD_RAD = 0.01, 0.05  # 지도를 받은 뒤 이만큼 움직였으면 다른 자리에서 본 지도다
+OTHER_STOOD_M, OTHER_NEAR_M = 0.02, 1.2  # 다른 로봇은 이 안에 있을 때만, 이만큼 움직였으면 달라진 둘레다
 PERSON = "person"
 PERSON_RADIUS_M = 0.2  # 도구 검사에서 사람이 차지하는 둘레
 
@@ -112,6 +120,7 @@ class Episode:
     job: object = None
     gate: object = None
     sent: dict | None = None  # 이번 물음에 보낸 상태(기록용)
+    gather: float | None = None  # 묻기 전에 선 자리의 지도가 모이기를 기다리는 끝 시각
     asked_at: float = 0.0
     action: C.Action | None = None
     source: str = ""
@@ -151,6 +160,7 @@ class AgentBook:
     run_id: str = ""
     tracks: dict = field(default_factory=dict)  # 로봇 -> (받은 시각, vision/tracks 사전)
     local: dict = field(default_factory=dict)  # 로봇 -> LocalMap(마지막 local costmap과 그때의 map -> odom)
+    maps: dict = field(default_factory=dict)  # 로봇 -> 마지막 지도 몇 장: (LocalMap, 그때 자기 odom 자세, 그때 로봇들의 자리)
     person_since: dict = field(default_factory=dict)  # 로봇 -> 사람 앞 BLOCKED가 시작된 시각
     passing: dict = field(default_factory=dict)  # 붙어 선 로봇 -> [막힘이 끝나 지나갈 로봇, 가장 가까웠던 거리, 이 시각까지]
 
@@ -271,15 +281,38 @@ class AgentWatch:
         if not self.params.watches_pose or robot in self._cleaners:
             return
         from fleet_core.agent_recovery.local_map import LocalMap  # numpy를 쓴다: 켰을 때만 읽는다
-        self._agent_book().local[robot] = LocalMap(lmap, tuple(tf))
+        book = self._agent_book()
+        local = book.local[robot] = LocalMap(lmap, tuple(tf))
+        if self._agent_on() and (m := self._robots.get(robot)) is not None:
+            seen = {o.name: (o.x, o.y) for o in self._robots.values() if o is not m and o.placed}
+            book.maps.setdefault(robot, deque(maxlen=STEADY_MAPS)).append((local, drive.body_frame(local.tf, (m.x, m.y, m.yaw)), seen))
 
-    def _agent_near(self, m, now: float):
-        """막힌 로봇의 둘레(local costmap). 없거나 agent_map_age_s보다 오래됐으면 None = 모름."""
+    def _agent_near(self, m, now: float, steady: bool = False):
+        """막힌 로봇의 둘레(local costmap). 없거나 agent_map_age_s보다 오래됐으면 None = 모름. steady면 서 있는 동안 받은 여러 장으로 본다."""
         local = self._agent_book().local.get(m.name)
         if local is None or now - local.lmap.at > self.params.agent_map_age_s:
             return None
-        from fleet_core.agent_recovery.local_map import NearView
-        return NearView(local, (m.x, m.y, m.yaw), self.site)
+        from fleet_core.agent_recovery.local_map import LocalMap, NearView, SteadyView
+        pose = (m.x, m.y, m.yaw)
+        newest = NearView(local, pose, self.site)
+        # 칸은 odom 틀이라 그대로 쓰고, 그 틀이 지도 어디에 놓이는지는 지금 것으로 본다(그사이 AMCL이 옮겼을 수 있다)
+        older = [NearView(LocalMap(a.lmap, local.tf), pose, self.site) for a in self._agent_standing_maps(m, now)[1:]] if steady else []
+        return SteadyView([newest, *older]) if older else newest
+
+    def _agent_standing_maps(self, m, now: float) -> list:
+        """m과 곁의 로봇이 지금 자리에 서 있는 동안 받은 지도들(새 것부터)."""
+        book, out = self._agent_book(), []
+        for local, at, seen in reversed(book.maps.get(m.name, ())):
+            here = drive.body_frame(book.local[m.name].tf, (m.x, m.y, m.yaw))
+            if (now - local.lmap.at > STEADY_S or _moved(at, here, STOOD_M, STOOD_RAD)
+                    or any(self._agent_came_or_went(m, o, seen.get(o.name)) for o in self._robots.values() if o is not m and o.placed)):
+                break
+            out.append(local)
+        return out
+
+    def _agent_came_or_went(self, m, o, was) -> bool:
+        spots = [(o.x, o.y), was or (o.x, o.y)]
+        return (was is None or math.dist(*spots) > OTHER_STOOD_M) and any(math.dist(p, (m.x, m.y)) <= OTHER_NEAR_M for p in spots)
 
     # ---- 틱마다 ----
     def _agent_tick(self, now: float) -> None:
@@ -471,8 +504,8 @@ class AgentWatch:
         self._agent_back(m, ep, d, now)
         return True
 
-    def _agent_frame(self, m, ep: Episode, now: float, asides: bool = False) -> Frame:
-        """asides면 m을 위해 붙어 설 수 있는 로봇들의 둘레도 담는다(물을 때와 고른 것을 다시 볼 때만)."""
+    def _agent_frame(self, m, ep: Episode, now: float, asides: bool = False, steady: bool = False) -> Frame:
+        """asides면 m을 위해 붙어 설 수 있는 로봇들의 둘레도 담는다(물을 때와 고른 것을 다시 볼 때만). steady면 둘레를 여러 장으로 본다(물을 때만)."""
         p, book = self.params, self._agent_book()
         others = tuple(self._agent_other(o, m) for o in self._robots.values()
                        if o is not m and o.placed)
@@ -497,12 +530,12 @@ class AgentWatch:
                      tuple(self.grants.held_by(m.name)), self.site, scene, others, ep.trigger,
                      ep.still_s, ep.failure, 2 if ep.trigger == C.REPEAT_FAIL else int(bool(ep.failure)),
                      goal, blocker, self._agent_carrying(m), tuple(_public(t) for t in ep.tried),
-                     None, p.agent_rl_policy, p.agent_relocalize, people, self._agent_near(m, now),
+                     None, p.agent_rl_policy, p.agent_relocalize, people, self._agent_near(m, now, steady),
                      self._agent_ahead(m) if p.agent_rl_policy else (),
                      tracks_fresh(book.tracks.get(m.name), now), ep.lost,
-                     self._agent_asides(m, now) if asides else {}, max(0, ASIDES_MAX - ep.asides))
+                     self._agent_asides(m, now, steady) if asides else {}, max(0, ASIDES_MAX - ep.asides))
 
-    def _agent_asides(self, m, now: float) -> dict:
+    def _agent_asides(self, m, now: float, steady: bool = False) -> dict:
         """m을 위해 통로 한쪽에 붙어 설 수 있는 로봇마다 그 로봇의 둘레. 할 일이 있거나 움직이면 안 되는 로봇은 없다."""
         out = {}
         for o in self._robots.values():
@@ -516,7 +549,7 @@ class AgentWatch:
             fit = self._agent_fit(o, now - self.params.agent_map_age_s) if self.params.agent_pose_fit > 0.0 else None
             out[o.name] = Frame(o.name, "transport", (o.x, o.y, o.yaw), self.site.zone_at(o.x, o.y) or "",
                                 tuple(self.grants.held_by(o.name)), self.site, Scene(self.site, BODY_RADIUS_M, discs), others, "",
-                                people=people, near=self._agent_near(o, now),
+                                people=people, near=self._agent_near(o, now, steady),
                                 lost=fit is not None and fit < self.params.agent_pose_fit)
         return out
 
@@ -550,8 +583,10 @@ class AgentWatch:
         if self._agent_barred(m):  # 실패한 뒤 다시 묻는 길: 기억에서 꺼낸 행동은 틱을 기다리지 않고 나간다
             self._agent_drop(m, ep, now, "the fleet sends no goals now")
             return
+        if self._agent_gathers(m, ep, now):
+            return
         book = self._agent_book()
-        frame = self._agent_frame(m, ep, now, asides=True)
+        frame = self._agent_frame(m, ep, now, asides=True, steady=True)
         snap = snapshot(frame)
         if not ep.situation:
             ep.situation = situation_of(snap, frame.zone).key()
@@ -581,9 +616,22 @@ class AgentWatch:
             gate = ep.gate = FrozenGateway(frame)
         ep.job = self._agent_runner().ask(m.name, gate, snap)
 
+    def _agent_gathers(self, m, ep: Episode, now: float) -> bool:
+        """무엇을 해 본 뒤 다시 물을 때는 선 자리의 지도가 STEADY_MAPS장 모이기를 기다린다. 처음에는 기다리지 않고, 있는 만큼으로 묻는다
+        (BLOCKED를 보고하면 바로 묻는다). 지도가 오지 않으면 기다려도 소용없다."""
+        if ep.gather is None and ep.tried:
+            ep.gather = now + STEADY_S
+        if ep.gather is not None and now < ep.gather and 0 < len(self._agent_standing_maps(m, now)) < STEADY_MAPS:
+            ep.phase, ep.job = ASKING, None
+            return True
+        ep.gather = None
+        return False
+
     def _agent_poll(self, m, ep: Episode, now: float) -> None:
         job, p = ep.job, self.params
         if job is None:
+            if ep.gather is not None:
+                self._agent_ask(m, ep, now)
             return
         limit = ep.asked_at + p.agent_timeout_s + ANSWER_SLACK_S
         if not job.done():
@@ -642,6 +690,7 @@ class AgentWatch:
         book = self._agent_book()
         if what == "decision" and (frame := ep.gate and ep.gate.frame):
             more.update(pose=[round(v, 5) for v in frame.pose], near=frame.near and frame.near.local.saved(),
+                        older=[v.local.saved() for v in getattr(frame.near, "views", ())[1:]],
                         asides={name: {"pose": [round(v, 5) for v in f.pose], "near": f.near and f.near.local.saved(), "lost": f.lost}
                                 for name, f in frame.asides.items()})
         book.log.write(t=round(now, 3), run=book.run_id, robot=m.name, what=what, trigger=ep.trigger, asked_at=round(ep.asked_at, 3),
@@ -670,7 +719,9 @@ class AgentWatch:
             return
         frame = self._agent_frame(m, ep, now, asides=action.tool == C.MAKE_WAY)  # 묻는 사이(최대 몇 초) 둘레가 바뀌었을 수 있다: 지금 모습으로 다시 본다
         trouble = refusal(frame, action)
-        if trouble:
+        if trouble:  # 다음 물음에 알려 준다: 안 적으면 모델이 같은 답을 되풀이한다(12-24 두 대 장면 C2 · Z1)
+            ep.tried.append({"tool": action.tool, "args": dict(action.args), "result": f"accepted, but nothing moved: just before it started, {trouble}",
+                             "solved": False, "method": method_of(action, (m.x, m.y, m.yaw)), "source": source})
             self._agent_failed_try(m, ep, now, f"{action.tool} no longer fits: {trouble}")
             return
         ep.action, ep.source = action, source
@@ -1100,9 +1151,9 @@ class AgentWatch:
             book.finder.shutdown(wait=False, cancel_futures=True)
 
 
-def _moved(a, b, reach: float) -> bool:
+def _moved(a, b, reach: float, turn: float = TURN_RAD) -> bool:
     return (math.dist(a[:2], b[:2]) >= reach
-            or abs(math.remainder(a[2] - b[2], math.tau)) >= TURN_RAD)
+            or abs(math.remainder(a[2] - b[2], math.tau)) >= turn)
 
 
 def _blocker_kind(m) -> str:

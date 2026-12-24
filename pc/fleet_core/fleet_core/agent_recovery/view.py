@@ -93,7 +93,7 @@ class Frame:
     rl_policy: str = ""
     relocalize: bool = True
     people: tuple = ()  # 로봇 카메라가 본 것(vision/tracks): people_near()가 만든 사전들
-    near: object = None  # local_map.NearView(로봇의 local costmap). 없거나 오래됐으면 None = 모름
+    near: object = None  # local_map.NearView(로봇의 local costmap)나, 물을 때는 SteadyView(여러 장). 없거나 오래됐으면 None = 모름
     # ---- RL 탈출(rl_escape)만 쓴다 ----
     ahead: tuple = ()  # 다음 목표들의 (x, y), 가까운 것부터
     sees_people: bool = False  # 이 로봇의 카메라 추적이 지금 오고 있다
@@ -119,7 +119,7 @@ def snapshot(f: Frame) -> dict:
         "robot": f.robot, "role": f.role, "trigger": f.trigger, "still_s": round(f.still_s, 1),
         "failure": f.failure, "same_failures": f.same_failures,
         "pose": {"x": round(x, 3), "y": round(y, 3), "yaw_deg": round(math.degrees(yaw), 1)},
-        "zone": f.zone, "goal": f.goal, "clearance_m": clear, "around_m": f.near and f.near.around(),
+        "zone": f.zone, "goal": f.goal, "clearance_m": clear, "around_m": f.near and f.near.around(_robots(f)),
         "blockers": blockers(f),
         "in_keepout": inside, "keepout_exit": keepout_exit(f.site, f.pose, can_go) if inside else None,
         "free_points": free_points(f.pose, can_go), "turn_in_place": turn_in_place(f),
@@ -139,11 +139,15 @@ def snapshot(f: Frame) -> dict:
 
 
 def room_around(f: Frame) -> dict:
-    """앞뒤좌우 여유. 로봇의 local costmap과 관제가 아는 것 가운데 가까운 쪽. 지도를 모르면 None(모름)."""
+    """앞뒤좌우 여유. 로봇의 local costmap과 관제가 아는 것(다른 로봇은 몸 모양까지) 가운데 가까운 쪽. 지도를 모르면 None(모름)."""
     known = clearance(f.scene, f.pose)
     if f.near is None:
         return dict.fromkeys(known)
-    return {name: min(room, known[name]) for name, room in f.near.clearance().items()}
+    return {name: min(room, known[name]) for name, room in f.near.clearance(_robots(f)).items()}
+
+
+def _robots(f: Frame) -> list:
+    return [(o.x, o.y, o.yaw) for o in f.others]
 
 
 # ---- 제자리 회전: 지금 되는가, 안 되면 얼마나 곧게 물러나야 하는가 ----

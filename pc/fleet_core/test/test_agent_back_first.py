@@ -8,7 +8,7 @@ from fleet_core.agent_recovery.memory import Memory
 from fleet_core.agent_recovery.view import FrozenGateway
 from fleet_core.common.commands import MoveCmd, RetreatCmd
 from fleet_core.common.params import load_params
-from fleet_core.traffic.zone.agent_watch import Episode
+from fleet_core.traffic.zone.agent_watch import STEADY_S, Episode
 from test_agent_drive import WIDE, stand
 from test_agent_escape import AHEAD, POLICY, look
 from test_agent_local_map import BOX_R, FRONT_M
@@ -94,7 +94,7 @@ def test_when_it_does_not_help_the_agent_is_asked_with_what_was_tried(why):
     world, m, advisor = driving([(C.WAIT, {"seconds": 1.0})] * 5, agent_back_first_m=0.10)
     ep = plan_fails(world, m)
     world.traffic._agent_result(NAME, ep.goal_id, False, why)
-    assert len(advisor.asked) == 1 and ep.tries == 0  # 시도 수에는 세지 않는다
+    assert world.run_until(lambda: advisor.asked, STEADY_S + 0.5) and ep.tries == 0  # 시도 수에는 세지 않는다. 선 자리의 지도가 모이면 묻는다
     tried, = advisor.asked[0]["tried"]
     assert tried["tool"] == C.BACK_UP and tried["args"] == {"distance_m": 0.10} and tried["solved"] is False
     assert why in tried["result"]

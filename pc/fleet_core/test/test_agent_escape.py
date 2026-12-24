@@ -260,7 +260,7 @@ def test_when_it_does_not_work_the_rules_take_over_at_once(what, why):
         near = traffic._agent_near(m, now)  # 둘레는 그대로 보이고 시간만 지났다
         now += escape.LIMIT_S
         traffic.agent_tracks("pode1", tracks(), now)
-        traffic._agent_near = lambda m, now: near
+        traffic._agent_near = lambda m, now, steady=False: near
     elif what == "person":
         look(world, person(1.2, 0.5))
     elif what == "blind":

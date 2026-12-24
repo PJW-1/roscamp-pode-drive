@@ -51,6 +51,9 @@ def _hull(points) -> np.ndarray:
 
 BODY = _hull(FOOTPRINT)
 BODY_REACH_M = float(np.hypot(BODY[:, 0], BODY[:, 1]).max())  # 회전 중심에서 가장 먼 모서리(뒤쪽)
+OUTLINE_STEP_M = 0.01
+OUTLINE = np.vstack([a + (b - a) * np.arange(0.0, 1.0, OUTLINE_STEP_M / max(OUTLINE_STEP_M, float(np.hypot(*(b - a)))))[:, None]
+                     for a, b in zip(BODY, np.roll(BODY, -1, axis=0), strict=True)])  # 몸 겉면의 점들(다른 로봇의 몸을 놓을 때)
 TURN_RING = BODY_REACH_M * np.array([(math.cos(k * math.tau / 32), math.sin(k * math.tau / 32)) for k in range(32)])
 
 
@@ -229,33 +232,86 @@ class NearView:
             return LOOK_M
         return min(LOOK_M, float(np.hypot(self._cells[:, 0], self._cells[:, 1]).min()) - self._cell_m - BODY_REACH_M)
 
-    # ---- 네 방향으로 몸이 곧게 옮겨 갈 수 있는 거리. 3 cm 안에 보이면 0 ----
-    def clearance(self) -> dict:
-        return {name: self._room(turn) for name, turn in
+    # ---- 네 방향으로 몸이 곧게 옮겨 갈 수 있는 거리. 3 cm 안에 보이면 0. robots는 다른 로봇들의 지도 자세 ----
+    def clearance(self, robots=()) -> dict:
+        """다른 로봇은 관제가 아는 자세에 몸을 놓아 본다: 0.4 m 뒤의 낮은 로봇은 지도에 몇 칸만 찍혀 빈 것으로 보였다(12-24 두 대 장면)."""
+        bodies = self._bodies(robots)
+        return {name: self._room(turn, bodies) for name, turn in
                 (("front", 0.0), ("left", math.pi / 2), ("back", math.pi), ("right", -math.pi / 2))}
 
+    def _bodies(self, robots) -> np.ndarray:
+        """다른 로봇들의 몸 겉면 점(내 몸 틀)."""
+        spots = [_turned(_turned(OUTLINE, yaw) + (x - self.pose[0], y - self.pose[1]), -self.pose[2]) for x, y, yaw in robots]
+        return np.vstack(spots) if spots else np.zeros((0, 2))
+
     # ---- 몸 둘레 여덟 방향마다 몸에서 가장 가까운 것까지의 틈. 방향은 회전 중심에서 본다(45도씩) ----
-    def around(self) -> dict:
+    def around(self, robots=()) -> dict:
         """앞 · 뒤 · 옆으로 곧게 가는 거리(clearance)로는 안 보이는 비스듬한 물체를 알려 준다. 3 cm 안이면 0, 지도 창 밖이면 None."""
         if not self._covers(TURN_RING * (1.0 + AROUND_M / BODY_REACH_M)):
             return dict.fromkeys(DIRS)
         out = np.full(len(DIRS), AROUND_M)
-        if len(self._cells):
-            sector = np.round(np.arctan2(self._cells[:, 1], self._cells[:, 0]) / (math.pi / 4)).astype(int) % len(DIRS)
-            np.minimum.at(out, sector, _signed_gap(self._cells, BODY) - self._cell_m)
+        for points, pad in ((self._cells, self._cell_m), (self._bodies(robots), OUTLINE_STEP_M / 2)):
+            if len(points):
+                sector = np.round(np.arctan2(points[:, 1], points[:, 0]) / (math.pi / 4)).astype(int) % len(DIRS)
+                np.minimum.at(out, sector, _signed_gap(points, BODY) - pad)
         return {name: 0.0 if gap <= TOUCH_M else math.floor(gap * 1000) / 1000
                 for name, gap in zip(DIRS, out.tolist(), strict=True)}
 
-    def _room(self, angle: float) -> float:
+    def _room(self, angle: float, bodies: np.ndarray) -> float:
         pad = np.full(len(self._solid), self._cell_m)
         if (known := self._thing >= 0).any():  # 나란히 지나가는 진열대 · 벽은 길을 막지 않는다
             now = _per_thing(_signed_gap(self._solid, BODY), self._thing)
             pad[known] = np.clip(now[known] - NEARER_M, 0.0, self._cell_m)
-        room = self._room_ahead(_turned(self._solid, -angle), _turned(BODY, -angle), pad)
+        room = min(self._room_ahead(_turned(self._solid, -angle), _turned(BODY, -angle), pad),
+                   self._room_ahead(_turned(bodies, -angle), _turned(BODY, -angle), OUTLINE_STEP_M / 2))
         step = np.array((math.cos(angle), math.sin(angle)))
         while room > 0.0 and not self._covers(BODY + step * room):  # 지도 창 밖은 모르니 창 끝까지만
             room -= 0.02
         return 0.0 if room <= TOUCH_M else math.floor(room * 1000) / 1000
+
+
+class SteadyView:
+    """로봇이 서 있는 동안 잇달아 받은 지도 몇 장으로 본 둘레(첫째가 가장 새 것). 움직임은 모든 장에서 되어야 되는 것이고, 거리는 장마다
+    잰 것 가운데 가장 짧다. 서 있는 로봇에게도 지도는 한 칸씩 달리 와서, 한 장에서만 되는 움직임은 다음 장에서 거절된다(12-24 두 대 장면).
+    칸을 그대로 쓰는 것(rl_escape)은 가장 새 것을 본다."""
+
+    def __init__(self, views):
+        self.views = tuple(views)
+        first = self.views[0]
+        self.local, self.pose, self.cells, self.cell_m = first.local, first.pose, first.cells, first.cell_m
+
+    def at(self, pose) -> SteadyView:
+        return SteadyView([v.at(pose) for v in self.views])
+
+    def _trouble(self, look) -> str:
+        return next((why for v in self.views if (why := look(v))), "")
+
+    def sweep(self, poses, *args, **kw) -> str:
+        return self._trouble(lambda v: v.sweep(poses, *args, **kw))
+
+    def back(self, distance_m: float) -> str:
+        return self._trouble(lambda v: v.back(distance_m))
+
+    def go(self, x: float, y: float) -> str:
+        return self._trouble(lambda v: v.go(x, y))
+
+    def turn_room(self) -> float | None:
+        return _least([v.turn_room() for v in self.views])
+
+    def clearance(self, robots=()) -> dict:
+        return self._shortest([v.clearance(robots) for v in self.views])
+
+    def around(self, robots=()) -> dict:
+        return self._shortest([v.around(robots) for v in self.views])
+
+    @staticmethod
+    def _shortest(seen: list) -> dict:
+        return {name: _least([one[name] for one in seen]) for name in seen[0]}
+
+
+def _least(values: list) -> float | None:
+    """가장 작은 값. 하나라도 모르면(None) 모름."""
+    return None if any(v is None for v in values) else min(values)
 
 
 # ---- 보이는 칸을 지도의 진열대 · 벽으로 묶기 ----

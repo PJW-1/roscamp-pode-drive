@@ -67,7 +67,7 @@ How to act:
 
 Snapshot fields: trigger (blocked = the robot reports it stands before something, still = no progress
 for still_s seconds, plan_fail = no path found, repeat_fail = the same failure twice), failure (failure
-text), pose, goal, clearance_m (free distance front/back/left/right from the robot's own laser map;
+text), pose, goal, clearance_m (free distance front/back/left/right from the robot's own laser map and the bodies of the other robots;
 null = unknown, so {c.BACK_UP}, {c.MOVE_TO} and {c.DRIVE} are rejected; 0 = within 3 cm, may already touch; a drive must
 stop at least 3 cm short of anything), around_m (gap from the body to the nearest thing in each of eight
 directions seen from the robot, e.g. back-right = behind and to the right; 0 = within 3 cm, {AROUND_M} = nothing

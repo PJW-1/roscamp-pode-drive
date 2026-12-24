@@ -234,7 +234,8 @@ def test_the_eight_gaps_show_which_side_is_free_behind(caught):
 
 def test_the_state_and_the_prompt_are_those_of_the_fourth_judge(caught):
     """10초 시험에서 물은 글과 같아야 그 결과를 지금 제품에 댈 수 있다(그 시험은 moves를 비워 보냈다).
-    그 뒤에 더한 것은 다른 로봇이 보는 쪽(others의 yaw_deg, 12-24) 하나다."""
+    그 뒤에 바뀐 것은 둘이다: 다른 로봇이 보는 쪽(others의 yaw_deg, 12-24)을 더했고, 여유(clearance_m)가 다른 로봇의 몸까지다(12-25.
+    F2 · D3에서 뒤에 주차한 로봇까지가 8 cm 줄었다)."""
     import json
     from fleet_core.agent_recovery import prompts
     judge = _tool("llm_judge")
@@ -242,6 +243,8 @@ def test_the_state_and_the_prompt_are_those_of_the_fourth_judge(caught):
         asked = json.loads((judge.ROOT / f"results/2026-12-23/agent_free_drive_judge_10s/run1/snapshots/{name}.json").read_text(encoding="utf-8"))
         now = json.loads(json.dumps({**caught[name][2], "moves": []}, default=str))
         assert all(isinstance(o.pop("yaw_deg"), float) for o in now["others"])
+        room, was = now.pop("clearance_m"), asked.pop("clearance_m")
+        assert {k for k in was if room[k] < was[k]} == ({"back"} if name in ("F2", "D3") else set()) and all(room[k] <= was[k] for k in was)
         assert now == asked, name
     assert prompts.SYSTEM_PROMPT.count("around_m (gap from the body to the nearest thing in each of eight\n") == 1
 
