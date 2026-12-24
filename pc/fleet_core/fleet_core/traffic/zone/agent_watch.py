@@ -84,6 +84,9 @@ ACT_SLACK_S = 10.0
 NO_ANSWER = (C.TIMEOUT, C.ERROR, C.BUDGET)  # 모델이 답을 주지 못한 넘김 사유
 RELOCALIZE_S = 3.0  # 위치 다시 잡기 뒤 보고 자세가 바뀔 시간
 MAKE_WAY_MOVED_M = 0.2
+PASSED_M = 0.35  # 막힘이 끝난 로봇이 붙어 선 로봇에서 이만큼 떨어지고 멀어지는 중이면 지나간 것이다(도는 원 둘의 반지름 합은 0.17)
+AWAY_M = 0.05  # 가장 가까웠던 때보다 이만큼 멀어지면 멀어지는 중이다
+PASS_HOLD_S = 30.0  # 지나가기를 이만큼까지만 기다린다: 서로 기다리다 굳지 않게
 GO_ON_S = 1.0  # 한 단계가 끝난 뒤 자세가 새로 올 때까지
 GO_ON_WAIT_S = 3.0  # 한 단계가 끝난 뒤에 만든 local costmap을 기다리는 상한
 STOP_GAP_M = 0.01  # 가는 동안 새 지도에서 남은 길이 물체에 이보다 가까워지면 세운다
@@ -122,7 +125,8 @@ class Episode:
     other: str = ""
     other_at: tuple | None = None
     aside: bool = False  # 지금 행동이 other를 통로 한쪽에 붙어 서게 하는 것이다
-    held: tuple = ()  # 그렇게 세운(세우는) 로봇 이름들: 이 막힘이 끝날 때까지 붙잡아 둔다
+    again: bool = False  # other는 시키기 전에도 붙어 서 있었다: 이번에 실패해도 놓지 않는다
+    held: tuple = ()  # 그렇게 세운(세우는) 로봇 이름들: 막힘이 끝나고 막힌 로봇이 지나갈 때까지 붙잡아 둔다
     asides: int = 0  # 그렇게 한 횟수
     goal_edges: int | None = None  # 맡을 때 취소한 원래 goal이 덮은 다리 끝(돌아가기가 막힌 다리를 찾는 범위)
     verify_at: tuple | None = None
@@ -148,6 +152,7 @@ class AgentBook:
     tracks: dict = field(default_factory=dict)  # 로봇 -> (받은 시각, vision/tracks 사전)
     local: dict = field(default_factory=dict)  # 로봇 -> LocalMap(마지막 local costmap과 그때의 map -> odom)
     person_since: dict = field(default_factory=dict)  # 로봇 -> 사람 앞 BLOCKED가 시작된 시각
+    passing: dict = field(default_factory=dict)  # 붙어 선 로봇 -> [막힘이 끝나 지나갈 로봇, 가장 가까웠던 거리, 이 시각까지]
 
 
 class AgentWatch:
@@ -224,12 +229,36 @@ class AgentWatch:
         return (ep is not None and ep.phase != VERIFYING) or self._agent_stands_aside(m)
 
     def _agent_stands_aside(self, m) -> bool:
-        """다른 로봇의 막힘을 푸느라 통로 한쪽에 붙어 서는(선) 로봇인가. 그 막힘이 끝날 때까지 관제의 다른 주행이 손대지 않는다."""
-        return any(m.name in ep.held for ep in self._agent_book().eps.values())
+        """다른 로봇의 막힘을 푸느라 통로 한쪽에 붙어 서는(선) 로봇인가. 그 로봇이 지나갈 때까지 관제의 다른 주행이 손대지 않는다."""
+        book = self._agent_book()
+        return m.name in book.passing or any(m.name in ep.held for ep in book.eps.values())
 
     def _agent_lent(self, o, m) -> bool:
         """o가 m이 아닌 다른 로봇의 막힘 때문에 붙어 서 있는가. 그동안 m의 막힘에서는 움직이지 않는다."""
-        return any(o.name in ep.held for name, ep in self._agent_book().eps.items() if name != m.name)
+        book = self._agent_book()
+        return (o.name in book.passing and book.passing[o.name][0] != m.name) or any(
+            o.name in ep.held for name, ep in book.eps.items() if name != m.name)
+
+    def _agent_pass(self, m, ep: Episode, now: float) -> None:
+        """m의 막힘이 끝났다. 붙어 선 로봇은 m이 옆을 지나갈 때까지 그대로 둔다."""
+        for name in ep.held:
+            self._agent_book().passing[name] = [m.name, math.inf, now + PASS_HOLD_S]
+        ep.held = ()
+        self._agent_let_pass(now)
+
+    def _agent_let_pass(self, now: float) -> None:
+        """지나갔거나, 더 갈 일이 없거나, 갈 수 없거나, 너무 오래 걸리면 붙어 선 로봇을 놓는다."""
+        passing = self._agent_book().passing
+        for name, (going, nearest, until) in list(passing.items()):
+            o, m = self._robots.get(name), self._robots.get(going)
+            gone = (o is None or m is None or now >= until or not m.available or m.health.fault or m.health.comm
+                    or (m.goal is None and m.dest is None and m.route is None))
+            if not gone:
+                gap = math.dist((o.x, o.y), (m.x, m.y))
+                passing[name][1] = nearest = min(nearest, gap)
+                gone = gap >= max(PASSED_M, nearest + AWAY_M)
+            if gone:
+                del passing[name]
 
     # ---- 로봇 카메라 추적(vision/tracks): 관제 노드가 넣는다. 끄면 받지 않는다 ----
     def agent_tracks(self, robot: str, data: dict, now: float | None = None) -> None:
@@ -257,6 +286,7 @@ class AgentWatch:
         if not self._agent_on():
             return
         book = self._agent_book()
+        self._agent_let_pass(now)
         for m in self._robots.values():
             ep = book.eps.get(m.name)
             if ep is None:
@@ -401,6 +431,9 @@ class AgentWatch:
         route = m.route
         ep = Episode(m.name, trigger, failure, now, (m.x, m.y, m.yaw),
                      route.done if route is not None else 0, still_s, resume)
+        ep.held = tuple(name for name, (going, *_) in book.passing.items() if going == m.name)  # 지나가다 다시 막혔다
+        for name in ep.held:
+            del book.passing[name]
         book.eps[m.name] = ep
         book.still.pop(m.name, None)
         if m.goal is not None and m.goal.kind != AGENT_GOAL:
@@ -742,6 +775,7 @@ class AgentWatch:
     def _agent_aside(self, m, ep: Episode, frame: Frame, other, side: str, now: float) -> None:
         _, way = aside.plan(frame.asides[other.name], side)
         ep.other, ep.other_at, ep.aside, ep.asides = other.name, (other.x, other.y), True, ep.asides + 1
+        ep.again = other.name in ep.held
         ep.held = (*(n for n in ep.held if n != other.name), other.name)
         near = self._agent_near(other, now) if self.params.agent_touch else None
         ep.road, ep.beside = way.road, near.beside() if near is not None else {}
@@ -783,9 +817,10 @@ class AgentWatch:
         self._agent_place(m, ep, now, ASK)
 
     def _agent_stop_aside(self, ep: Episode, names: tuple | None = None) -> None:
-        """비켜 서러 가던 로봇을 세우고 놓아준다. names를 안 주면 지금 시킨 로봇만(먼저 붙어 선 로봇은 그대로 붙잡아 둔다)."""
+        """비켜 서러 가던 로봇을 세우고 놓아준다. names를 안 주면 지금 시킨 로봇만(먼저 붙어 서 있던 로봇은 그대로 붙잡아 둔다)."""
+        keep = names is None and ep.again
         names = ((ep.other,) if ep.aside else ()) if names is None else names
-        ep.aside, ep.held = False, tuple(n for n in ep.held if n not in names)
+        ep.aside, ep.held = False, ep.held if keep else tuple(n for n in ep.held if n not in names)
         for name in names:
             other = self._robots.get(name)
             if other is not None and other.goal is not None and other.goal.kind == AGENT_GOAL and name not in self._agent_book().eps:
@@ -974,6 +1009,7 @@ class AgentWatch:
         self._event("INFO", C.EV_SOLVED, f"{ep.action.tool} ({ep.source}) after {ep.tries + 1} "
                     f"tries in {now - ep.started:.1f} s", m.name)
         del book.eps[m.name]
+        self._agent_pass(m, ep, now)
         book.fails.pop(m.name, None)
         book.still.pop(m.name, None)
 
@@ -985,6 +1021,7 @@ class AgentWatch:
         self._event("INFO", C.EV_RELEASED, f"{ep.action.tool if ep.action else '-'} ({ep.source}): stands in a "
                     f"normal wait after {now - ep.started:.1f} s, not counted as solved", m.name)
         del book.eps[m.name]
+        self._agent_pass(m, ep, now)
         book.still.pop(m.name, None)
 
     def _agent_failed_try(self, m, ep: Episode, now: float, why: str) -> None:

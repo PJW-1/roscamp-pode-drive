@@ -17,6 +17,7 @@ from fleet_core.agent_recovery.memory import action_of, method_of
 from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, inside_held, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
 from fleet_core.fleet_map import load_fleet_map
+from fleet_core.traffic.zone.agent_watch import PASS_HOLD_S
 from test_agent_watch import codes, give, on
 
 V7 = load_fleet_map("v7")
@@ -170,7 +171,8 @@ def test_the_other_robot_moves_over_and_the_stuck_one_is_asked_again_without_a_l
     assert "now stands at" in told["result"] and "has not moved" in told["result"]
     assert advisor.asked[1]["others"][0]["y"] == pytest.approx(0.51, abs=0.01)
     assert world.run_until(lambda: "AGENT_SOLVED" in codes(world), 60.0), codes(world)
-    assert world.bots["pode1"].x < 0.60 and not world.traffic._agent_holds(m)  # 끝나면 놓아준다
+    assert world.bots["pode1"].x < 0.60 and world.traffic._agent_holds(m)  # 아직 곁에 있다
+    assert world.run_until(lambda: not world.traffic._agent_holds(m), 40.0)  # 지나가면 놓아준다
 
 
 def test_a_failed_move_of_the_other_robot_is_a_failed_try_and_it_is_let_go():
@@ -220,6 +222,65 @@ def test_every_robot_that_moved_over_stays_held_until_the_jam_ends():
     assert t._agent_stands_aside(first) and ep.held == ("pode2",)
     t._agent_drop(t._robots["pode1"], ep, world.now, "test")
     assert not t._agent_stands_aside(first)
+
+
+def beside(end="_agent_solved"):
+    """붙어 선 pode2의 바로 옆에서 pode1의 막힘이 끝난 때."""
+    world, advisor, book = two_robots([go_aside(), (None, {})])
+    assert world.run_until(lambda: len(advisor.asked) == 2, 20.0)
+    t, bot = world.traffic, world.bots["pode2"]
+    m, o = t._robots["pode1"], t._robots["pode2"]
+    m.x, m.y = bot.x + 0.04, 0.695
+    getattr(t, end)(m, book.eps["pode1"], world.now)
+    assert "pode1" not in book.eps
+    return world, book, m, o
+
+
+@pytest.mark.parametrize("end", ["_agent_solved", "_agent_released"])
+def test_the_robot_that_moved_over_stays_until_the_other_has_passed(end):
+    world, book, m, o = beside(end)
+    t, x = world.traffic, m.x
+    for dx in (0.0, -0.10, -0.20):
+        m.x = x + dx
+        t._agent_let_pass(world.now)
+        assert t._agent_stands_aside(o) and t._agent_quiet(o), dx
+    m.x = x - 0.40
+    t._agent_let_pass(world.now)
+    assert not t._agent_stands_aside(o)
+
+
+@pytest.mark.parametrize("why", ["time", "gone", "idle"])
+def test_it_is_not_held_for_ever(why):
+    world, book, m, o = beside()
+    t, now = world.traffic, world.now
+    if why == "time":
+        now += PASS_HOLD_S
+    elif why == "gone":
+        m.health.fault = "MOTOR_FAULT"
+    else:
+        m.goal, m.dest, m.route = None, None, None
+    t._agent_let_pass(now)
+    assert not t._agent_stands_aside(o)
+
+
+def test_the_next_jam_of_the_same_robot_keeps_it_held():
+    world, book, m, o = beside()
+    t = world.traffic
+    t._agent_start(m, C.PLAN_FAIL, "NAV_ABORTED", world.now, None)
+    assert book.eps["pode1"].held == ("pode2",) and not book.passing
+    assert t._agent_stands_aside(o) and not t._agent_lent(o, m)
+
+
+def test_asking_a_held_robot_again_and_failing_keeps_it_held(monkeypatch):
+    way = aside.plan(scene().asides["pode2"], C.RIGHT)
+    assert way[0] == ""
+    monkeypatch.setattr(aside, "plan", lambda *_: way)  # 이미 붙어 선 뒤에도 한 번 더 옮길 자리가 있다고 하자
+    world, advisor, book = two_robots([go_aside(), go_aside(), (None, {})])
+    t = world.traffic
+    o, ep = t._robots["pode2"], book.eps["pode1"]
+    assert world.run_until(lambda: ep.asides == 2 and o.goal is not None, 40.0), codes(world)
+    t.on_move_result("pode2", ep.goal_id, False, "NAV_ABORTED")
+    assert ep.tries == 1 and o.goal is None and t._agent_stands_aside(o)
 
 
 def test_a_robot_held_for_another_jam_is_left_alone():
