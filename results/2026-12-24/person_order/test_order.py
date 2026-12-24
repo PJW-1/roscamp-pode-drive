@@ -1,0 +1,141 @@
+"""주문 판 도구 시험(ROS 없이). python -m pytest -q -p no:cacheprovider test_order.py"""
+import json
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import judge as jd  # noqa: E402
+import layout  # noqa: E402
+import person  # noqa: E402
+import person_sums as ps  # noqa: E402
+
+
+def test_boxes_and_the_person_path_stay_clear():
+    assert layout.check() == 0 and person.check() == 0
+    assert (person.PERSON.size, person.PERSON.speed, person.PERSON.yield_m) == ((0.04, 0.25), 0.06, 0.0)
+
+
+def test_the_person_model_is_seen_but_does_not_push():
+    text = person.model_sdf()
+    assert "<collision" not in text and "<visual" in text and text.endswith("</sdf>")
+
+
+def test_sim_clock_maps_the_wall_clock_onto_gazebo_time():
+    clock = ps.SimClock([(100.0, 10.0), (102.0, 11.8)])  # 실시간 비 0.9
+    assert clock(101.0) == pytest.approx(10.9) and clock(104.0) == pytest.approx(13.8)
+
+
+def test_person_rows_gazebo_did_not_take_are_left_out(tmp_path):
+    f = tmp_path / "person.csv"
+    f.write_text("sim_t,wall_t,x,y,ok\n1.0,5.0,1.139,0.6,1\n1.05,5.05,1.139,0.595,0\n1.1,5.1", encoding="utf-8")
+    assert ps.person_track(f) == ([(1.0, 1.139, 0.6)], 1)
+
+
+def test_person_near_gives_the_gap_between_body_and_circle_and_counts_touches():
+    track = [(t / 10, 1.0, 0.55, 0.0) for t in range(100)]
+    # 앞 0.139 m에서 다가와 닿았다가 물러났다가 다시 닿는다
+    far = lambda t: 0.139 - 0.03 * min(t, 2.0) if t < 3 else 0.139 if t < 5 else 0.08  # noqa: E731
+    got = ps.person_near(track, [(t / 10, 1.0 + far(t / 10), 0.55) for t in range(100)])
+    assert got["touches"] == 2 and got["min_at_s"] is not None
+    assert got["min_cm"] == pytest.approx((0.079 - 0.0387 - 0.04) * 100, abs=0.06)
+    clear = ps.person_near(track, [(t / 10, 1.139, 0.55) for t in range(100)])
+    assert (clear["min_cm"], clear["touches"]) == (pytest.approx(6.0, abs=0.05), 0)
+    side = ps.person_near([(0.0, 1.0, 0.55, math.pi / 2)], [(0.0, 1.139, 0.55)])  # 옆으로 서면 반폭 4.7 cm
+    assert side["min_cm"] == pytest.approx(5.2)
+    assert ps.person_near(track, []) == {"min_cm": None, "min_at_s": None, "touches": 0, "touch_s": []}
+
+
+FSM = [(0.0, "MOVING", "", ""), (1.0, "RECOVERING", "wait", ""), (2.0, "RECOVERING", "backup", ""), (3.0, "MOVING", "", ""),
+       (4.0, "RECOVERING", "", ""),  # 자가 복구: 양보가 아니다
+       (5.0, "RECOVERING", "wait", ""), (6.5, "BLOCKED", "handover", "person"), (6.7, "BLOCKED", "handover", "person"),
+       (7.0, "MOVING", "", ""), (9.0, "BLOCKED", "", "person"), (9.5, "BLOCKED", "handover", "object"),
+       (10.0, "BLOCKED", "handover", "person")]
+
+
+def test_yield_spans_need_recovering_and_a_step():
+    got = ps.yield_spans(FSM)
+    assert got == {"n": 2, "total_s": 3.5, "spans": [(1.0, 2.0, ["wait", "backup"]), (5.0, 1.5, ["wait"])]}
+    assert ps.yield_spans([]) == {"n": 0, "total_s": 0, "spans": []}
+
+
+def test_handovers_count_reports_and_time_the_first_fleet_answer():
+    events = [(5.0, "pode1", "REROUTE", "before"), (6.9, "pode1", "LOCAL_YIELD", "ends"), (8.5, "pode1", "ZONE_MARKED_BLOCKED", ""),
+              (8.5, "pode1", "REROUTE", "")]
+    got = ps.handovers(FSM, events)
+    assert (got["reports"], got["first_s"]) == (3, 6.5)
+    assert got["each"] == [{"t": 6.5, "reports": 2, "answer": "ZONE_MARKED_BLOCKED", "answer_after_s": 2.0},
+                           {"t": 10.0, "reports": 1, "answer": None, "answer_after_s": None}]
+    # 다음 넘김 뒤의 답을 앞 넘김의 답으로 세지 않는다
+    late = ps.handovers(FSM, [(10.4, "pode1", "CLEAN_LINE_DEFERRED", "")])["each"]
+    assert late[0]["answer"] is None and late[1]["answer_after_s"] == 0.4
+    assert ps.handovers([], []) == {"reports": 0, "first_s": None, "each": []}
+
+
+def test_node_holds_tell_taken_nodes_from_only_told_ones():
+    events = [(1.0, "pode1", "LOCAL_YIELD", "wait"), (2.0, "pode1", "LOCAL_YIELD", "holds E-3 where it stands"),
+              (3.0, "pode1", "LOCAL_YIELD", "stands on Q2, which pode2 holds"), (4.0, "pode1", "ROBOT_ISOLATED", "x; holds E-1")]
+    got = ps.node_holds(events)
+    assert (got["held"], got["only_told"], len(got["each"])) == (1, 1, 2)
+
+
+def test_dodges_count_only_the_lines_of_the_rule():
+    log = "\n".join(f"[pode_fsm_node-7] [INFO] [{t}.5] [{who}.pode_fsm]: {text}" for t, who, text in (
+        (1, "pode1", "PERSON_DODGE on mode=stop person=(1.14,0.60)"), (2, "pode1", "PERSON_DODGE mode=back person=unseen"),
+        (3, "pode2", "PERSON_DODGE on mode=go person=(1.14,0.60)"), (4, "pode1", "PERSON_DODGE handover mode=help person=unseen"),
+        (5, "pode1", "LOCAL_YIELD wait"), (6, "pode1", "PERSON_DODGE off why=clear after=5.0s")))
+    assert ps.dodges(log, "pode1") == {"n": 1, "modes": {"stop": 1, "back": 1}, "handed": 1, "drove_s": 5.0, "ended": {"clear": 1}}
+    assert ps.dodges(log, "pode2")["n"] == 1 and ps.dodges("", "pode1")["n"] == 0
+
+
+def test_covers_finds_a_late_end_and_a_hole():
+    assert ps.covers([0, 1, 2, 3], 4) and not ps.covers([0, 1], 10) and not ps.covers([0, 9], 10) and not ps.covers([], 1)
+
+
+def live(dodge="True"):
+    rows = [f"{r} pode_fsm:{k} Boolean value is: {v}" for r in jd.ROBOTS for k, v in (("vision_link", "True"), ("person_dodge", dodge))]
+    for r in jd.CARRIERS:
+        rows += [f"{r} controller_server:progress_checker.plugin String value is: nav2_controller::PoseProgressChecker",
+                 f"{r} controller_server:progress_checker.movement_time_allowance Double value is: 3.0",
+                 f"{r} planner_server:GridBased.plugin String value is: nav2_smac_planner::SmacPlanner2D"]
+    return "\n".join(rows)
+
+
+def test_live_params_must_show_what_the_run_asked_for():
+    assert ps.live_problems(live(), True) == [] and ps.live_problems(live("False"), False) == []
+    assert len(ps.live_problems(live("False"), True)) == 3
+    assert ps.live_problems("", True) == ["no live params"]
+
+
+def folder_of(tmp_path, last_person):
+    (tmp_path / "meta.txt").write_text("a layout 1 person_dodge 1 gui false built x\n", encoding="utf-8")
+    (tmp_path / "live_params.txt").write_text(live(), encoding="utf-8")
+    (tmp_path / "launch.log").write_text("", encoding="utf-8")
+    (tmp_path / "monitor.log").write_text("[INFO] [1020.0] [scenario_monitor]: scenario PASS\n", encoding="utf-8")
+    (tmp_path / "person.csv").write_text("sim_t,wall_t,x,y,ok\n" + "".join(
+        f"{t},{1000 + t},1.139,0.55,1\n" for t in range(last_person + 1)), encoding="utf-8")
+    (tmp_path / "fleet_record.jsonl").write_text("\n".join(json.dumps(r) for r in (
+        {"t": 7.5, "in": "tick"}, {"t": 8.5, "out": "EventOut", "robot": "pode1", "code": "REROUTE", "detail": "d", "level": "INFO"},
+        {"t": 9.0, "out": "EventOut", "robot": "pode2", "code": "LOCAL_YIELD", "detail": "holds Q2 where it stands", "level": "INFO"},
+    )) + '\n{"t": 9', encoding="utf-8")
+    jd.read_bag.extra = ({r: [1000.0 + t for t in range(23)] for r in jd.ROBOTS},
+                         {r: [(1000.0 + t, *rest) for t, *rest in (FSM if r == "pode1" else [])] for r in jd.ROBOTS},
+                         [(1000.0, 0.0), (1022.0, 22.0)])
+    return {r: [(1000.0 + t, 0.5 + 0.3 * k, 0.2, 0.0) for t in range(23)] for k, r in enumerate(jd.ROBOTS)}
+
+
+def test_person_part_reads_a_run_folder_in_sim_time(tmp_path):
+    got = jd.person_part(tmp_path, folder_of(tmp_path, 20))
+    assert got["problems"] == [] and got["person_dodge"] is True
+    assert got["yields"]["pode1"]["n"] == 2 and got["handovers"]["pode1"]["each"][0]["answer_after_s"] == 2.0
+    assert got["node_holds"]["pode2"]["held"] == 1 and got["person_near"]["pode3"]["touches"] == 0
+    json.dumps(got)
+
+
+def test_a_run_whose_person_or_detections_stop_early_is_flagged(tmp_path):
+    truth = folder_of(tmp_path, 10)
+    jd.read_bag.extra[0]["pode2"] = []
+    assert jd.person_part(tmp_path, truth)["problems"] == ["person track missing or stops", "vision/detections of pode2 missing or stops"]
