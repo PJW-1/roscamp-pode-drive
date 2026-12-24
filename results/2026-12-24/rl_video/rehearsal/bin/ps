@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# 로봇에서 도는 것을 볼 때 가짜 홈의 것만 보인다(PC의 다른 프로그램은 빼고)
+case "$*" in *lstart*) /usr/bin/ps "$@" | grep -F "$RLV_TMP/home" | grep -v "bash -c" ;; *) exec /usr/bin/ps "$@" ;; esac
+exit 0

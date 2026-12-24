@@ -1,0 +1,64 @@
+video start 2026-12-24T19:38:00+09:00 avail 10512MB domain 72 args aisle_first:=true plan_keep:=false nav_log_level:=info nav_overrides:=/home/ane/ros2camp/wt/rl-video-1224/sim/fleet_gz_sim/nav_overrides/follow_path_rl_demohistsym.yaml lidar_noise:=0.003
+video: exit 0, bench video: 5/5 repeats, 1 resets
+video end 2026-12-24T19:41:12+09:00
+a_aisle rc 0
+| 시나리오 | 컨트롤러 | 판 | 성공 | 시간 s (성공 판, 평균 ± SE) | 몸 여유 최소 m | 접촉 판 | BLOCKED | w 바뀜/분 | 각저크 RMS rad/s³ | 경로 오차 평균 m | 경로 오차 p95 m | CPU % | 주기 놓침 | 통로 밖 판 | 실시간 비 0.9 미만 판 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| video | RL | 5 | 5/5 | 12.9 ± 0.3 | 0.017 | 0 | 0 | 51.3 | 25.1 | 0.015 | 0.042 | 9 | - | 0 | 0 |
+
+| 시나리오 | 컨트롤러 | 길 | 성공 | 시간 s | 달린 길 m | 라이다 최소 m | 몸 최소 거리 m | 도리도리 (판당, /분, /m) | 충돌 (합, /분, /m) | BLOCKED (합, /분, /m) | CPU % | cmd 간격 p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| video | FollowPathRL | 통로 | 5/5 | 12.9 ± 0.7 | 1.147 ± 0.014 | 0.075 ± 0.006 | 0.024 ± 0.008 | 11 ± 0 (51.3/분, 9.59/m) | 0 (0.0/분, 0.00/m) | 0 (0.0/분, 0.00/m) | 9 ± 0 | 60.0 ± 0.0 |
+
+| 시나리오 | 컨트롤러 | 길 | 첫 명령까지 s | 제자리 회전 s | 멈춤 s | 주행 s | 주행 중 평균 vx m/s |
+|---|---|---|---|---|---|---|---|
+| video | FollowPathRL | 통로 | 0.0 ± 0.0 | 2.6 ± 0.3 | 0.4 ± 0.3 | 9.7 ± 0.2 | 0.117 ± 0.002 |
+
+| 시나리오 | 컨트롤러 | 통로 판 | 계획 경로 띠 안 | 실제 궤적 띠 안 | 출발 위치 오차 m (평균 ± sd, 최대) | 출발 방향 오차 ° (최대) | 옮긴 판 | 옮겨도 벗어난 판 | 다시 보낸 판 |
+|---|---|---|---|---|---|---|---|---|---|
+| video | FollowPathRL | 5/5 | 5/5 | 5/5 | 0.019 ± 0.011, 0.027 | 3.8 | 1 | 0 | 0 |
+
+| 시나리오 | 차이 | 지표 | 평균 차이 ± 표준오차 | Welch t | 판 수 |
+|---|---|---|---|---|---|
+
+| 시나리오 | 차이(짝, 같은 반복 번호) | 시간 s 평균 ± SE | 짝 수 |
+|---|---|---|---|
+controller,repeat,plan_in_band,truth_in_band,in_corridor,status,ok,end_err_m,time_s,body_min_m,collisions,blocked
+FollowPathRL,0,True,True,True,SUCCEEDED,True,0.03016887965723437,13.872,0.03631985841635525,0,0
+FollowPathRL,1,True,True,True,SUCCEEDED,True,0.01819575852694687,12.316000000000003,0.028261423548798587,0,0
+FollowPathRL,2,True,True,True,SUCCEEDED,True,0.03216209159372138,12.591999999999999,0.01670578823872279,0,0
+FollowPathRL,3,True,True,True,SUCCEEDED,True,0.026383047720910102,12.308000000000007,0.017662793208223466,0,0
+FollowPathRL,4,True,True,True,SUCCEEDED,True,0.03935382532825819,13.195999999999998,0.021369463073543572,0,0
+video start 2026-12-24T19:41:22+09:00 avail 10243MB domain 72 args aisle_first:=false plan_keep:=true nav_log_level:=info nav_overrides:=/home/ane/ros2camp/wt/rl-video-1224/sim/fleet_gz_sim/nav_overrides/follow_path_rl_demohistsym.yaml lidar_noise:=0.003
+video: exit 0, bench video: 5/5 repeats, 4 resets
+video end 2026-12-24T19:44:50+09:00
+b_1202 rc 0
+| 시나리오 | 컨트롤러 | 판 | 성공 | 시간 s (성공 판, 평균 ± SE) | 몸 여유 최소 m | 접촉 판 | BLOCKED | w 바뀜/분 | 각저크 RMS rad/s³ | 경로 오차 평균 m | 경로 오차 p95 m | CPU % | 주기 놓침 | 통로 밖 판 | 실시간 비 0.9 미만 판 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| video | RL | 5 | 5/5 | 13.1 ± 0.2 | 0.019 | 0 | 0 | 49.6 | 24.0 | 0.009 | 0.027 | 10 | - | 1 | 0 |
+
+| 시나리오 | 컨트롤러 | 길 | 성공 | 시간 s | 달린 길 m | 라이다 최소 m | 몸 최소 거리 m | 도리도리 (판당, /분, /m) | 충돌 (합, /분, /m) | BLOCKED (합, /분, /m) | CPU % | cmd 간격 p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| video | FollowPathRL | 통로 | 4/4 | 13.1 ± 0.6 | 1.167 ± 0.010 | 0.079 ± 0.006 | 0.026 ± 0.006 | 11 ± 0 (49.4/분, 9.21/m) | 0 (0.0/분, 0.00/m) | 0 (0.0/분, 0.00/m) | 10 ± 0 | 60.0 ± 0.0 |
+| video | FollowPathRL | 밖 | 1/1 | 13.1 ± 0.0 | 1.168 ± 0.000 | 0.071 ± 0.000 | 0.019 ± 0.000 | 11 ± 0 (50.4/분, 9.42/m) | 0 (0.0/분, 0.00/m) | 0 (0.0/분, 0.00/m) | 10 ± 0 | 60.0 ± 0.0 |
+
+| 시나리오 | 컨트롤러 | 길 | 첫 명령까지 s | 제자리 회전 s | 멈춤 s | 주행 s | 주행 중 평균 vx m/s |
+|---|---|---|---|---|---|---|---|
+| video | FollowPathRL | 통로 | 0.0 ± 0.0 | 2.5 ± 0.4 | 0.6 ± 0.3 | 9.9 ± 0.1 | 0.117 ± 0.001 |
+| video | FollowPathRL | 밖 | 0.0 ± 0.0 | 2.5 ± 0.0 | 0.6 ± 0.0 | 10.0 ± 0.0 | 0.116 ± 0.000 |
+
+| 시나리오 | 컨트롤러 | 통로 판 | 계획 경로 띠 안 | 실제 궤적 띠 안 | 출발 위치 오차 m (평균 ± sd, 최대) | 출발 방향 오차 ° (최대) | 옮긴 판 | 옮겨도 벗어난 판 | 다시 보낸 판 |
+|---|---|---|---|---|---|---|---|---|---|
+| video | FollowPathRL | 4/5 | 4/5 | 5/5 | 0.004 ± 0.009, 0.021 | 0.9 | 4 | 0 | 0 |
+
+| 시나리오 | 차이 | 지표 | 평균 차이 ± 표준오차 | Welch t | 판 수 |
+|---|---|---|---|---|---|
+
+| 시나리오 | 차이(짝, 같은 반복 번호) | 시간 s 평균 ± SE | 짝 수 |
+|---|---|---|---|
+controller,repeat,plan_in_band,truth_in_band,in_corridor,status,ok,end_err_m,time_s,body_min_m,collisions,blocked
+FollowPathRL,0,True,True,True,SUCCEEDED,True,0.03127443824238497,13.468000000000004,0.0202780319850964,0,0
+FollowPathRL,1,True,True,True,SUCCEEDED,True,0.01831146733521007,12.247999999999998,0.022344300161826394,0,0
+FollowPathRL,2,True,True,True,SUCCEEDED,True,0.03484952272779733,13.355999999999995,0.032614583322755394,0,0
+FollowPathRL,3,True,True,True,SUCCEEDED,True,0.01641636370592611,13.187999999999988,0.02757955396888661,0,0
+FollowPathRL,4,False,True,False,SUCCEEDED,True,0.01998703456226318,13.104000000000013,0.019323716361819336,0,0

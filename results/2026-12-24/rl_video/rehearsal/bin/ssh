@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# 가짜 ssh: 원격 명령을 가짜 홈에서 이 PC에서 돌린다
+while [ $# -gt 0 ]; do case $1 in -o|-S|-l) shift 2;; -O|-fN) exit 0;; -*) shift;; *) break;; esac; done
+shift
+export HOME=$RLV_TMP/home; cd "$HOME" || exit 255
+exec env -u AMENT_PREFIX_PATH -u COLCON_PREFIX_PATH -u PYTHONPATH -u LD_LIBRARY_PATH -u CMAKE_PREFIX_PATH bash -c "$*"

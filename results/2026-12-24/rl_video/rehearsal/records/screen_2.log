@@ -1,0 +1,84 @@
+##### up A
+20:17:38 == A 올림: store_arena_demohistsym, 출발 (0.49 0.625 1.9199), 코드 3c724c68c, RL_POLICY=store_arena_demohistsym AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0
+20:17:38 fake get_throttled fake measure_temp 
+recording /pode1 to /tmp/claude-1000/s/985458909104/scratchpad/fake/home/ifp_rl1224/nav2fleet_real/bags/A (pid 1016729), log logs/bag_A.log
+stub start: pode1 0.49 0.625 1.9199 | RL=store_arena_demohistsym AISLE=1 KEEP=0 LOC=0 | off 76
+started logs/launch_201740.log
+20:17:42 Nav2가 뜨기를 기다린다(최대 180 s)
+20:17:56 정책 읽음. 배터리 WARNING: topic [/pode1/battery/percent] does not appear to be published yet %
+로봇: 정한 출발점에서 동쪽 +0.0 cm, 북쪽 +0.0 cm, 방향 +0.0도 (빔 320개, 평균 오차 0.4 cm)
+상자 1: 맞을 빔 16개, 잰 거리 − 정한 거리 가운데값 -0.1 cm(+면 더 멀리 있음)
+상자 2: 맞을 빔 40개, 잰 거리 − 정한 거리 가운데값 -0.2 cm(+면 더 멀리 있음)
+자리 확인: 맞음
+20:18:02 == 준비 끝. 아직 움직이지 않는다. 자리 확인이 '다름'이면 고쳐 놓고 run.sh where. 출발은 run.sh go
+rc 0
+##### go + 출발 6초 뒤 Ctrl+C
+로봇: 정한 출발점에서 동쪽 +0.0 cm, 북쪽 +0.0 cm, 방향 +0.0도 (빔 320개, 평균 오차 0.4 cm)
+상자 1: 맞을 빔 16개, 잰 거리 − 정한 거리 가운데값 -0.1 cm(+면 더 멀리 있음)
+상자 2: 맞을 빔 40개, 잰 거리 − 정한 거리 가운데값 -0.2 cm(+면 더 멀리 있음)
+자리 확인: 맞음
+20:18:07 == 출발 A
+20:18:08 AMCL 자세 (0.486, 0.626, 109도), 출발점에서 0.4 cm · 0.5도
+20:18:09 출발 3
+20:18:10 출발 2
+20:18:11 출발 1
+20:18:12 출발(goal 받음). 멈추려면 Ctrl+C
+<<Ctrl+C 20:18:15>>
+^C20:18:15 Ctrl+C: 취소를 받음
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+stopped
+20:18:16 == 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다
+pty rc 130
+##### down
+20:18:16 == 내리는 중 A
+not running
+stopped; bag at /tmp/claude-1000/s/985458909104/scratchpad/fake/home/ifp_rl1224/nav2fleet_real/bags/A
+20:18:18 남은 프로그램 0개, bag 4.0M, /tmp/claude-1000/s/985458909104/scratchpad/fake/data/robot/pode1/A
+20:18:18 == 내림 끝
+rc 0
+##### up D
+20:18:23 == D 올림: store_arena_demohistsym, 출발 (0.49 0.625 1.9199), 코드 3c724c68c, RL_POLICY=store_arena_demohistsym AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0
+20:18:23 fake get_throttled fake measure_temp 
+recording /pode1 to /tmp/claude-1000/s/985458909104/scratchpad/fake/home/ifp_rl1224/nav2fleet_real/bags/D (pid 1017930), log logs/bag_D.log
+stub start: pode1 0.49 0.625 1.9199 | RL=store_arena_demohistsym AISLE=1 KEEP=0 LOC=0 | off 76
+started logs/launch_201824.log
+20:18:26 Nav2가 뜨기를 기다린다(최대 180 s)
+20:18:41 정책 읽음. 배터리 WARNING: topic [/pode1/battery/percent] does not appear to be published yet %
+로봇: 정한 출발점에서 동쪽 +0.0 cm, 북쪽 +0.0 cm, 방향 +0.0도 (빔 320개, 평균 오차 0.4 cm)
+상자 1: 맞을 빔 16개, 잰 거리 − 정한 거리 가운데값 -0.3 cm(+면 더 멀리 있음)
+상자 2: 맞을 빔 40개, 잰 거리 − 정한 거리 가운데값 -0.2 cm(+면 더 멀리 있음)
+자리 확인: 맞음
+20:18:45 == 준비 끝. 아직 움직이지 않는다. 자리 확인이 '다름'이면 고쳐 놓고 run.sh where. 출발은 run.sh go
+rc 0
+##### 달리는 중 다른 터미널에서 stop
+로봇: 정한 출발점에서 동쪽 -0.3 cm, 북쪽 +0.0 cm, 방향 +0.0도 (빔 320개, 평균 오차 0.4 cm)
+상자 1: 맞을 빔 16개, 잰 거리 − 정한 거리 가운데값 -0.4 cm(+면 더 멀리 있음)
+상자 2: 맞을 빔 40개, 잰 거리 − 정한 거리 가운데값 -0.2 cm(+면 더 멀리 있음)
+자리 확인: 맞음
+20:18:51 == 출발 D
+20:18:53 AMCL 자세 (0.489, 0.632, 110도), 출발점에서 0.7 cm · 0.2도
+20:18:54 출발 3
+20:18:55 출발 2
+20:18:56 출발 1
+20:18:57 출발(goal 받음). 멈추려면 Ctrl+C
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+stopped
+20:19:00 == 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다
+stop rc 0
+not running
+20:19:20 Nav2가 내려갔다
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+not running
+20:19:21 == 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다
+pty rc 3
+##### down
+20:19:21 == 내리는 중 D
+not running
+stopped; bag at /tmp/claude-1000/s/985458909104/scratchpad/fake/home/ifp_rl1224/nav2fleet_real/bags/D
+20:19:22 남은 프로그램 0개, bag 3.5M, /tmp/claude-1000/s/985458909104/scratchpad/fake/data/robot/pode1/D
+20:19:22 == 내림 끝
+rc 0
+##### 남은 것

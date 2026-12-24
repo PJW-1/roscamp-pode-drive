@@ -1,0 +1,10 @@
+[INFO] [1798108693.817725075] [nav_bench]: controller_server pid 958876
+[INFO] [1798108694.597695992] [nav_bench]: spawn demo_cart: True
+[INFO] [1798108694.598416627] [nav_bench]: spawn demo_cart_hall: True
+[WARN] [1798108699.316599223] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1798108713.777015327] [nav_bench]: leg video_FollowPathRL_0.json: SUCCEEDED 13.9 s
+[INFO] [1798108745.525018937] [nav_bench]: leg video_FollowPathRL_1.json: SUCCEEDED 12.3 s
+[INFO] [1798108777.589336337] [nav_bench]: leg video_FollowPathRL_2.json: SUCCEEDED 12.6 s
+[INFO] [1798108809.461754795] [nav_bench]: leg video_FollowPathRL_3.json: SUCCEEDED 12.3 s
+[INFO] [1798108842.212417425] [nav_bench]: leg video_FollowPathRL_4.json: SUCCEEDED 13.2 s
+bench video: 5/5 repeats, 1 resets

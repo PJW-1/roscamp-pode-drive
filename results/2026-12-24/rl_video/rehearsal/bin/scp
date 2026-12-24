@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# 가짜 scp: 가짜 홈에서 복사한다
+a=(); while [ $# -gt 0 ]; do case $1 in -o) shift 2;; -q) shift;; pinky@*:*) a+=("$RLV_TMP/home/${1#*:}"); shift;; *) a+=("$1"); shift;; esac; done
+exec cp "${a[@]}"

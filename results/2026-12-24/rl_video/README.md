@@ -4,6 +4,12 @@
 12-02 실물의 `results/2026-12-02/rl_real/scripts`를 바탕으로 했다. 로봇의 새 폴더 `~/ifp_rl1224`에만 배포하고,
 통신 서버(192.168.2.252:11812)와 도메인(16)도 팀 통합 시험과 따로 쓴다.
 
+## 상태 (2026-12-24 21시)
+
+- PC 쪽 준비는 끝났다. **pode2에는 아직 배포 · 빌드하지 못했고 로봇도 움직이지 않았다.**
+- 20:20에 배포를 시작했으나 20:27쯤 pode2가 다시 켜지면서 첫 패키지에서 끊겼다(`runs/deploy.log`, 까닭은 모른다). 그 뒤 팀 통합 시험이
+  로봇을 써서 기다린다. 로봇에는 `~/ifp_rl1224`의 소스만 있고 `SOURCE_COMMIT`이 없어 `up`은 거절된다. 다음은 순서 1 · 2다.
+
 ## 놓는 자리
 
 경기장 안쪽 서쪽 벽과 남쪽 벽이 만나는 곳이 (0, 0)이다. 단위는 m이다.
@@ -51,8 +57,41 @@ Gazebo 예행에서는 두 방법 모두 명령 뒤 0.4 s 안에 바퀴 명령�
 
 두 설정은 5판으로는 갈리지 않는다. (가)는 계획 경로가 5판 모두 통로 띠 안이었고 (나)는 4판이었다.
 
-실물 대신 Gazebo를 띄워 `up` → `go` → `down`, 달리는 중 `Ctrl+C`와 `stop`, 띄우는 중 `stop`, 겹친 `go`, 자리가 다를 때의 `go`를 모두 해 봤다.
-`deploy`는 PC의 가짜 폴더에 했다. 실물 바퀴가 멈추는 시간은 아직 재지 않았다.
+## 예행
+
+`rehearsal/`은 로봇 없이 `run.sh`의 모든 단계를 해 보는 도구다. ssh를 이 PC의 가짜 폴더로 돌리고 로봇 자리에 Gazebo를 띄운다(도메인 76, localhost).
+
+| | |
+|---|---|
+| `rehearsal/build_pc.sh` | PC 작업공간 `~/ros2camp/build_rlvideo1224` 빌드(`run.sh`도 쓴다) |
+| `rehearsal/stop_cases.sh` | 두 정지 연결의 성공 · 실패 · 지연 여섯 가지 |
+| `rehearsal/rehearse.sh deploy` | 가짜 폴더에 배포 · 빌드, 링크가 있으면 거절하는지 |
+| `rehearsal/rehearse.sh drive` | 자리 확인 중 Ctrl+C, 달리는 중 Ctrl+C, 끝까지 + 겹친 go + 자리가 다른 go, 띄우는 중 stop, 달리는 중 stop |
+| `rehearsal/gz_compare.sh` | 위 표의 설정 비교 다시 돌리기 |
+
+12-24 21:28에 저장소의 도구로 돌린 결과(`rehearsal/records/screen_4_drive.log`, 정지 시간은 `stop_time.txt`): 다섯 경우 모두 바란 대로 끝났다.
+
+| 판 | 한 일 | 결과 |
+|---|---|---|
+| A | 자리 확인 중 Ctrl+C | 출발하지 않고 묶음을 내림 |
+| B | 달리는 중 Ctrl+C | goal 취소, 묶음 내림. 그 뒤 움직인 거리 0.0 cm |
+| C | 끝까지, 겹친 go, 자리가 다른 go | 도착. 나머지 둘은 거절 |
+| D | 띄우는 중 stop | 뜬 뒤에 내림 |
+| E | 달리는 중 다른 터미널에서 stop | 묶음 내림. 그 뒤 움직인 거리 0.0 cm |
+
+앞서 한 예행 세 번은 화면 기록만 있다(`screen_1~3.log`, bag은 다음 예행 때 지웠다).
+실물 바퀴가 멈추는 시간은 아직 재지 않았다.
+
+## 파일
+
+- `scripts/`: 실물에서 쓰는 것. `run.sh`(단계), `common.sh`(값), `go.py`(출발 · 취소), `where.py`(자리 확인)
+- `gz/`: 장면, 설정 비교 결과, 판별 원본(`legs/*.json.zst`), launch 로그, 여유 계산(`clearance.py`), 상자별 가장 가까운 거리(`closest.txt`)
+- `rehearsal/records/`: 예행 화면 기록, bag, launch · CPU · bag 로그, 빌드 로그. 압축은 `zstd -d`로 푼다
+- `runs/`: 실물 쪽 기록(지금은 배포 시도만)
+- `review.md`: Codex 검수 세 번의 전문과 지적별 처리
+
+공용 도구도 둘 고쳤다: `tools/real_pode/net.sh`가 `NET_DOMAIN`을 받고, `tools/real_pode/deploy.sh`의 `WITH_RL=1`이 새 폴더에서도 빌드된다
+(기대는 패키지까지 빌드. 시험 `tools/test/test_real_pode_rl.py`).
 
 ## 아직 모르는 것
 
