@@ -41,6 +41,7 @@ class World(Node):
         super().__init__("dodge_world")
         self.fake, self.person, self.cmd, self.cmds, self.gap = fake, None, (0.0, 0.0), [], math.inf
         self.late = 0.0  # 스캔을 이만큼 전에 찍은 것으로 낸다
+        self.blind = False  # 카메라가 아무것도 못 본다
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.map = self.create_publisher(OccupancyGrid, "map_fine", latched)
         self.scan = self.create_publisher(LaserScan, "scan", qos_profile_sensor_data)
@@ -93,7 +94,7 @@ class World(Node):
         self.scan.publish(m)
         msg = Detection3DArray()
         msg.header.stamp, msg.header.frame_id = stamp, "base_footprint"
-        if who is not None:
+        if who is not None and not self.blind:
             b = ds.compose(ds.inverse((x, y, yaw)), (*who, 0.0))
             if abs(math.atan2(b[1], b[0])) < 0.54 and math.hypot(*b[:2]) < 1.0:
                 hyp = ObjectHypothesisWithPose()
@@ -169,6 +170,24 @@ def test_it_moves_away_from_a_person_who_walks_up(harness):
     world.create_timer(0.05, lambda: setattr(world, "person", (max(world.person[0] - 0.003, 0.9), 0.58)))
     assert wait_until(lambda: (RobotState.STATE_RECOVERING, "backup") in steps(probe), 15.0)
     assert wait_until(lambda: min(v for v, _ in world.cmds) < -0.05, 3.0)
+
+
+@pytest.mark.parametrize("movers", [True, False])
+def test_a_person_the_camera_misses_is_avoided_only_with_movers(harness, movers):
+    fake, _, world, probe = start(harness, person_dodge_movers=movers)
+    fake.pose[0], world.blind = 1.00, True
+    world.person = (1.60, 0.58)
+    probe.send(goal(MoveTo.Goal.MODE_NAV_GOAL))
+    assert wait_until(lambda: fake.nav_goals, 5.0)
+    world.create_timer(0.05, lambda: setattr(world, "person", (max(world.person[0] - 0.003, 0.9), 0.58)))
+    assert wait_until(lambda: bool(world.cmds), 8.0) is movers
+
+
+def test_movers_need_the_dodge(rclpy_session, harness):
+    from pode_fsm.node import PodeFsmNode
+    with pytest.raises(ValueError, match="person_dodge_movers needs person_dodge"):
+        PodeFsmNode(parameter_overrides=harness.params(
+            robot_id="pode1", contract_file=str(CONTRACT), vision_link=True, person_dodge_movers=True))
 
 
 def test_scans_taken_long_ago_leave_the_old_wait_in_charge(harness):

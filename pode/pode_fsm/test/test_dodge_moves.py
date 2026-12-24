@@ -15,7 +15,7 @@ from pode_fsm.order_fsm import OrderFsm
 from pode_fsm.order_queue import OrderGoal, Seg
 from pode_fsm.person_band import WHEELS
 from pode_fsm.person_pilot import Answer, PersonPilot
-from pode_fsm.person_table import TableCfg, box_gap
+from pode_fsm.person_table import TURN_M, TableCfg, box_gap
 from pode_fsm.person_watch import PersonParams, Seen
 
 START, END = (0.55, 0.58), (1.75, 0.58)
@@ -36,8 +36,8 @@ class Script:
         self.table = NS(cfg=NS(slow_frac=0.5), reset=self._reset)
         self.say(mode, v, w, **more)
 
-    def say(self, mode, v=0.0, w=0.0, engaged=False, person=WHO):
-        self.answer = Answer(v, w, mode, mode == "help", engaged, person)
+    def say(self, mode, v=0.0, w=0.0, engaged=False, person=WHO, guess=False):
+        self.answer = Answer(v, w, mode, mode == "help", engaged, person, guess=guess)
 
     def _reset(self):
         self.resets += 1
@@ -296,6 +296,20 @@ def test_without_scans_the_old_wait_is_used(mode):
     assert f.state() == BLOCKED and f.local_yield_step() == ""
 
 
+def test_a_person_only_the_lidar_saw_is_written_down_once():
+    f = make()
+    go(f)
+    f.pilot.say("stop", guess=True)
+    run(f, 0.05, 0.5)
+    assert f.take_person_logs() == ["PERSON_MOVER at=(0.95,0.58)", "PERSON_DODGE on mode=stop person=(0.95,0.58) by=lidar"]
+    f.pilot.say("back", -0.1)  # 카메라도 사람이라고 했다
+    run(f, 0.55, 0.6)
+    assert f.take_person_logs() == ["PERSON_DODGE mode=back person=(0.95,0.58)"]
+    f.pilot.say("back", -0.1, guess=True)
+    run(f, 0.65, 0.7)
+    assert f.take_person_logs() == ["PERSON_MOVER at=(0.95,0.58)"]
+
+
 def test_the_old_wait_does_not_start_while_the_rule_works():
     f = make()
     go(f)
@@ -315,7 +329,7 @@ def test_off_is_the_old_wait():
 
 # ---- 진짜 규칙으로 닫은 고리: Nav2 대역은 길을 0.12 m/s로 따라간다 ----
 def drive(person, seconds, path=(START, END), mode="", again=None):
-    body = TableCfg(wheels=WHEELS)  # 로봇이 쓰는 값
+    body = TableCfg(wheels=WHEELS, turn_m=TURN_M)  # 로봇이 쓰는 값
     f = make(pilot=PersonPilot(ds.BOXES, 0.05, 0.12, body))
     pose, cmd, nav, log = (*START, 0.0), (0.0, 0.0), True, []
     f.move("g", 0.0, "T", (*path[-1], 0.0), list(path), pose, mode=mode)

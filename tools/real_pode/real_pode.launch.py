@@ -73,7 +73,7 @@ def _fsm(context):
     relay = context.launch_configurations.get("pose_relay", "false")
     given["pose_relay_topic"] = "pose_relay" if relay.strip().lower() == "true" else ""
     for name in ("lean_timers", "plan_fail_retry", "hold_last_pose", "early_yield", "vision_link", "person_dodge",
-                 "estop_required", "amcl_refresh"):
+                 "person_dodge_movers", "estop_required", "amcl_refresh"):
         given[name] = context.launch_configurations.get(name, "false")
     wall = value("follow_wall").strip().lower() == "true"
     if wall:  # 청소 로봇: through를 비워 앞 경로가 모두 controller_id(FollowWall)
@@ -262,6 +262,9 @@ def generate_launch_description():
         DeclareLaunchArgument("person_dodge", default_value="false",
                               description="true면 pode_fsm이 사람 앞에서 3 s 서기 대신 대응표로 피한다"
                                           "(vision_link와 함께만)"),
+        DeclareLaunchArgument("person_dodge_movers", default_value="false",
+                              description="true면 pode_fsm이 카메라가 못 봤어도 라이다에서 움직이는 물체를"
+                                          " 사람처럼 피한다(person_dodge와 함께만)"),
         DeclareLaunchArgument("amcl_refresh", default_value="false",
                               description="true면 pode_fsm이 서 있는 동안 AMCL에 움직임 없는"
                                           " 갱신을 2 s마다 부른다(선 로봇의 낡은 위치 오차를 줄인다)"),

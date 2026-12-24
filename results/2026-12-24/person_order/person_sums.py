@@ -179,9 +179,37 @@ def dodges(text, robot):
     return out
 
 
+# ---- 라이다의 움직임만으로 사람으로 본 것(person_dodge_movers): 참 위치로 무엇이었는지 가린다 ----
+MOVER = re.compile(r"\[(\d+\.\d+)\] \[(pode\d)\.pode_fsm\]: (?:(PERSON_MOVER) at=|PERSON_DODGE on mode=\w+ person=)"
+                   r"\((-?[\d.]+),(-?[\d.]+)\)(?(3)| by=lidar)")
+MATCH_M = 0.06  # 물체의 테두리에서 이만큼 안이면 그 물체다: 로봇의 위치 추정 오차(4 cm쯤)와 가까운 면으로 어림한 중심의 오차
+
+
+def what_is_at(xy, person, robots):
+    """xy에 참으로 있던 것: "person" · 다른 로봇의 이름 · "still"(움직이는 것이 없음). person (x, y) 또는 None, robots {이름: (x, y)}."""
+    near = [(math.dist(xy, person) - PERSON_R, "person")] if person else []
+    near += [(math.dist(xy, at) - 0.085, name) for name, at in robots.items()]  # 몸이 도는 반지름
+    gap, name = min(near, default=(math.inf, "still"))
+    return name if gap <= MATCH_M else "still"
+
+
+def movers(text, robot, person_at, robots_at, sim=float):
+    """found: 새로 사람으로 본 수, drove: 그것 때문에 규칙이 끼어든 수. 각각 사람 · 다른 로봇 · 가만히 있는 것으로 나눈다.
+    person_at(t) · robots_at(t): sim 시각의 참 위치. sim: 로그의 벽시계를 sim 시각으로."""
+    out = {k: {"person": 0, "robot": 0, "still": 0} for k in ("found", "drove")} | {"each": []}
+    for wall, who, found, x, y in MOVER.findall(text):
+        if who != robot:
+            continue
+        t, xy = sim(float(wall)), (float(x), float(y))
+        what = what_is_at(xy, person_at(t), {n: at for n, at in robots_at(t).items() if n != robot})
+        out["found" if found else "drove"][what if what in ("person", "still") else "robot"] += 1
+        out["each"].append((round(t, 1), "found" if found else "drove", *xy, what))
+    return out
+
+
 # ---- 뜬 값 ----
-def live_problems(text, dodge, carriers=("pode1", "pode2"), cleaner="pode3"):
-    """로봇마다 켠 값이 실제로 떴는지(live_params.txt). 틀린 것 목록(비면 맞음)."""
+def live_problems(text, dodge, movers=None, carriers=("pode1", "pode2"), cleaner="pode3"):
+    """로봇마다 켠 값이 실제로 떴는지(live_params.txt). 틀린 것 목록(비면 맞음). movers: None이면 보지 않는다."""
     got = {}
     for line in text.splitlines():
         parts = line.split(" ", 2)
@@ -193,6 +221,8 @@ def live_problems(text, dodge, carriers=("pode1", "pode2"), cleaner="pode3"):
     bad = []
     for r in (*carriers, cleaner):
         want = {"vision_link": "True", "person_dodge": str(bool(dodge))}
+        if movers is not None:  # 이 스위치가 생기기 전의 판에는 묻지 않았다
+            want["person_dodge_movers"] = str(bool(movers))
         if r in carriers:
             want.update({"progress_checker.plugin": "nav2_controller::PoseProgressChecker",
                          "progress_checker.movement_time_allowance": "3.0", "GridBased.plugin": "nav2_smac_planner::SmacPlanner2D"})

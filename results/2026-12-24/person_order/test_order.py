@@ -91,6 +91,19 @@ def test_dodges_count_only_the_lines_of_the_rule():
     assert ps.dodges(log, "pode2")["n"] == 1 and ps.dodges("", "pode1")["n"] == 0
 
 
+def test_what_the_lidar_took_for_a_person_is_told_apart_by_the_true_positions():
+    log = "\n".join(f"[pode_fsm_node-7] [INFO] [{t}.5] [{who}.pode_fsm]: {text}" for t, who, text in (
+        (1, "pode3", "PERSON_MOVER at=(1.14,0.50)"), (2, "pode3", "PERSON_DODGE on mode=back person=(1.14,0.52) by=lidar"),
+        (3, "pode3", "PERSON_MOVER at=(0.60,0.50)"), (4, "pode3", "PERSON_MOVER at=(1.60,0.90)"),
+        (5, "pode3", "PERSON_DODGE on mode=stop person=(1.60,0.90)"), (6, "pode3", "PERSON_DODGE on mode=stop person=unseen"),
+        (7, "pode2", "PERSON_MOVER at=(1.14,0.50)"), (8, "pode3", "PERSON_DODGE mode=back person=(1.60,0.90) by=lidar")))
+    got = ps.movers(log, "pode3", lambda t: (1.139, 0.45), lambda t: {"pode1": (0.55, 0.58), "pode3": (1.60, 0.90)}, lambda t: t + 100)
+    assert got["found"] == {"person": 1, "robot": 1, "still": 1} and got["drove"] == {"person": 1, "robot": 0, "still": 0}
+    assert got["each"][0] == (101.5, "found", 1.14, 0.5, "person") and got["each"][2][-1] == "pode1"
+    assert ps.movers(log, "pode1", lambda t: None, lambda t: {}, float)["each"] == []
+    assert ps.what_is_at((1.0, 0.5), None, {}) == "still"
+
+
 def test_covers_needs_the_record_to_start_before_the_robots_move():
     times = [10.0 + k for k in range(11)]
     assert ps.covers(times, 20.0) and ps.covers(times, 20.0, start=10.5) and not ps.covers(times, 20.0, start=9.0)
@@ -100,8 +113,9 @@ def test_covers_finds_a_late_end_and_a_hole():
     assert ps.covers([0, 1, 2, 3], 4) and not ps.covers([0, 1], 10) and not ps.covers([0, 9], 10) and not ps.covers([], 1)
 
 
-def live(dodge="True"):
-    rows = [f"{r} pode_fsm:{k} Boolean value is: {v}" for r in jd.ROBOTS for k, v in (("vision_link", "True"), ("person_dodge", dodge))]
+def live(dodge="True", movers="True"):
+    rows = [f"{r} pode_fsm:{k} Boolean value is: {v}" for r in jd.ROBOTS
+            for k, v in (("vision_link", "True"), ("person_dodge", dodge), ("person_dodge_movers", movers))]
     for r in jd.CARRIERS:
         rows += [f"{r} controller_server:progress_checker.plugin String value is: nav2_controller::PoseProgressChecker",
                  f"{r} controller_server:progress_checker.movement_time_allowance Double value is: 3.0",
@@ -113,12 +127,14 @@ def test_live_params_must_show_what_the_run_asked_for():
     assert ps.live_problems(live(), True) == [] and ps.live_problems(live("False"), False) == []
     assert len(ps.live_problems(live("False"), True)) == 3
     assert ps.live_problems("", True) == ["no live params"]
+    assert ps.live_problems(live(), True, True) == [] and len(ps.live_problems(live(movers="False"), True, True)) == 3
 
 
 def folder_of(tmp_path, last_person):
     (tmp_path / "meta.txt").write_text("a layout 1 person_dodge 1 gui false built x\n", encoding="utf-8")
     (tmp_path / "live_params.txt").write_text(live(), encoding="utf-8")
-    (tmp_path / "launch.log").write_text("", encoding="utf-8")
+    (tmp_path / "launch.log").write_text("".join(f"[pode_fsm_node-7] [INFO] [{1000 + t}.5] [{r}.pode_fsm]: PERSON_MOVER at=({x},{y})\n" for t, r, x, y in (
+        (3, "pode1", 1.14, 0.55), (4, "pode1", 0.8, 0.2), (30, "pode2", 1.14, 0.55))), encoding="utf-8")
     (tmp_path / "monitor.log").write_text("[INFO] [1020.0] [scenario_monitor]: scenario PASS\n", encoding="utf-8")
     (tmp_path / "person.csv").write_text("sim_t,wall_t,x,y,ok\n" + "".join(
         f"{t},{1000 + t},1.139,0.55,1\n" for t in range(last_person + 1)), encoding="utf-8")
@@ -137,6 +153,8 @@ def test_person_part_reads_a_run_folder_in_sim_time(tmp_path):
     assert got["problems"] == [] and got["person_dodge"] is True
     assert got["yields"]["pode1"]["n"] == 2 and got["handovers"]["pode1"]["each"][0]["answer_after_s"] == 2.0
     assert got["node_holds"]["pode2"]["held"] == 1 and got["person_near"]["pode3"]["touches"] == 0
+    assert [e[0::4] for e in got["movers"]["pode1"]["each"]] == [(3.5, "person"), (4.5, "pode2")]
+    assert got["movers"]["pode2"]["found"] == {"person": 0, "robot": 0, "still": 1}  # 사람 기록이 끊긴 지 오래면 사람이 아니다
     json.dumps(got)
 
 

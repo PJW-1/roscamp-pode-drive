@@ -1,6 +1,7 @@
 # ---- 사람 대응표(person_dodge): 추적한 사람 · 라이다 점 · 길로 줄임 · 섬 · 물러남 · 피함 · 넘김을 고른다 ----
 """feat/person-fusion-2026-12-23의 learning/store_arena/person_table.py(Isaac 판정 합격, 12-24)를 로봇 한 대용 numpy로 옮긴 것.
-값과 순서를 바꾸지 않는다. 같은 답을 내는지는 test_person_pilot.py가 원래 코드의 답과 견준다. 위에서부터 먼저 맞는 것:
+값과 순서를 바꾸지 않는다. 같은 답을 내는지는 test_person_pilot.py가 원래 코드의 답과 견준다. 로봇에서 더한 것은 wheels와 turn_m이고
+기본값에서는 원래 규칙 그대로다. 위에서부터 먼저 맞는 것:
   1. 서 있어도, 이대로 가도 ttc_s 안에 닿을 것 같음 → 뒤가 비었으면 물러남 → 아니면 빈 쪽으로 피함 → 둘 다 안 되면 서서 넘김
   2. 길 위 stop_m 안 → 섬. 비키면 바로 감. wait_s를 넘게 기다렸으면 넘김. 길을 가로질러 걷는 사람은 person_band가 정한다
   3. 이대로 가면 ttc_s 안에 닿음(서면 안 닿음) → 섬
@@ -18,6 +19,7 @@ from pode_fsm.person_band import BandRule, BandSpec
 
 GO, SLOW, STOP, BACK, SIDE, HELP = "go", "slow", "stop", "back", "side", "help"
 FAR = 1e6
+TURN_M = 0.10  # 로봇에서 TableCfg.turn_m에 주는 값: Nav2 발자국의 뒤 모서리가 도는 반지름 hypot(0.076, 0.037) = 0.0845에 1.5 cm를 더함
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,8 @@ class TableCfg:
     foot_x: tuple = (-0.0745, 0.0387)
     foot_y: float = 0.047
     wheels: tuple | None = None  # person_band.WHEELS를 주면 몸 옆으로 나온 바퀴까지 본다(판정한 규칙은 몸통만)
+    turn_m: float = 0.0  # 피할 때 로봇 중심에서 벽 · 상자까지 이만큼은 남기려 한다: 선 자리에서 돌 수 있게(판정한 규칙은 안 봄)
+    turn_far_m: float = 0.06  # 사람과 이만큼 남는 후보끼리만 그것으로 고른다. 모두 더 가까우면 가장 많이 남는 것과 keep_m 안인 것끼리
     points: int = 90  # 라이다를 이 수의 부채꼴로 줄인다
     path_n: int = 64  # 앞쪽 경로점만 본다(0.025 m 간격이면 1.6 m)
 
@@ -119,6 +123,7 @@ class PersonTable:
         self.help = self.crossing = self.passing = False
         self.anchor = None  # 사람이 마지막으로 stay_m 넘게 옮긴 자리
         self.stay, self.walks = 0.0, False
+        self.moved = False  # 피하느라 옮긴 자리에서 아직 돌 수 있는지 보지 않았다
         self.band.reset()
 
     def shift(self, turn, move) -> None:
@@ -176,14 +181,20 @@ class PersonTable:
         through = through and not into
         wait = wait or (cross and into)
         pick, stuck = -1, False
+        if danger or self.moved:
+            room, far, turn = self._roll_out(points, xy, yaw, person, known, px, py, cap)
         if danger:
-            pick, stuck = self._evade(points, xy, yaw, person, known, px, py, gap_stand, cap, through, gap_go)
+            pick, stuck = self._evade(room, far, turn, gap_stand, through, gap_go)
+            self.moved = c.turn_m > 0 and (self.moved or pick >= 0)
+        elif self.moved:  # 위험은 지나갔다: 제자리에서 돌 수 있는 데까지 마저 옮기고 돌려준다
+            pick = self._widen(room, far if known else np.full_like(far, FAR), turn, float(gap_stand.min()))
+            self.moved = pick >= 0
         self.clear = 0.0 if on else self.clear + self.dt
         self.waited = self.waited + self.dt if on else 0.0 if self.clear >= c.forget_s else self.waited
-        if danger and pick != -2:
-            mode = BACK if pick == 0 else SIDE if pick > 0 else STOP
+        if pick >= 0:
+            mode = BACK if pick == 0 else SIDE
         elif danger:
-            mode = GO  # 그대로 지나간다
+            mode = STOP if pick == -1 else GO  # -2: 그대로 지나간다
         else:
             mode = STOP if wait else SLOW if coming else GO
         self.help = (on and self.waited > c.wait_s) or stuck
@@ -232,8 +243,8 @@ class PersonTable:
         far = r[k] > 1.0
         return np.where(far, FAR, x[k]), np.where(far, FAR, y[k])
 
-    def _evade(self, points, xy, yaw, person, known, px, py, gap_stand, cap, through, gap_go) -> tuple[int, bool]:
-        """(후보 번호, 갈 곳이 없는지). -1은 섬, -2는 그대로 지나감."""
+    def _roll_out(self, points, xy, yaw, person, known, px, py, cap):
+        """후보마다 (벽 · 상자와 틈이 남는지 (K,), 사람과의 가장 좁은 틈 (K,), 로봇 중심에서 벽 · 상자까지 거리 (K, 1 + H): 0번은 지금)."""
         c = self.cfg
         sx, sy = self.static_points(points, xy, yaw, person, known)
         v, w = np.minimum(self.cand[:, :1], cap), self.cand[:, 1:]
@@ -241,8 +252,16 @@ class PersonTable:
         still = float(box_gap(sx, sy, 0.0, 0.0, 0.0, c).min())
         h = slice(1, None, 2)  # 0.2 s 간격이면 넉넉하다(2 cm)
         wall = box_gap(sx, sy, x[:, h, None], y[:, h, None], a[:, h, None], c).min((-1, -2))
-        room = wall >= min(c.static_m, still)
         far = (box_gap(px, py, x, y, a, c) - c.person_r).min(-1)
+        turn = np.hypot(sx - x[:, h, None], sy - y[:, h, None]).min(-1) if c.turn_m > 0 else np.zeros((len(x), 0))
+        now = np.full((len(x), 1), float(np.hypot(sx, sy).min()))
+        return wall >= min(c.static_m, still), far, np.hstack((now, turn))
+
+    def _evade(self, room, far, turn, gap_stand, through, gap_go) -> tuple[int, bool]:
+        """(후보 번호, 갈 곳이 없는지). -1은 섬, -2는 그대로 지나감."""
+        c, stand = self.cfg, float(gap_stand.min())
+        if c.turn_m > 0 and room.any():
+            room = self._turnable(room, far, stand, turn[:, 1:])
         safe = room & (far > c.touch_m)
         score = np.where(room, far, -1.0)
         kept = score.copy()
@@ -250,9 +269,28 @@ class PersonTable:
             kept[self.last] += c.keep_m
         best = int(kept.argmax())
         # 뒤가 비었으면 물러남(표의 순서). 아니면 가장 멀어지는 쪽. 안전한 것이 없어도 서 있기보다 나으면 한다
-        stand = float(gap_stand.min())
         pick = 0 if safe[0] else best if safe[best] or score[best] > stand + c.keep_m else -1
         other = float(score[pick]) if pick >= 0 else stand
         if through and other <= float(gap_go.min()) + c.commit_m:
             return -2, False
         return pick, pick < 0
+
+    # ---- 피한 자리에서 제자리로 돌 수 있게(turn_m) ----
+    def _turnable(self, room, far, stand: float, turn):
+        """사람과의 틈이 넉넉하거나(turn_far_m) 가장 나은 후보와 비슷한 것 가운데, 선 자리에서 돌 수 있는 쪽만 남긴다."""
+        c, top = self.cfg, float(far[room].max())
+        least = min(c.turn_far_m, top - c.keep_m)
+        if top > stand + c.keep_m:
+            least = max(least, stand + c.keep_m)  # 서 있는 것보다 나은 후보를 버리고 서게 되지 않게
+        near = room & (far >= least)
+        wide = np.minimum(turn, c.turn_m).mean(-1)  # turn_m보다 넓은 것은 모두 같다
+        return near & (wide >= wide[near].max() - 0.005)
+
+    def _widen(self, room, far, turn, stand: float) -> int:
+        """지금 자리가 돌기에 좁으면 더 넓은 데로 가는 후보. 넓거나 나아질 데가 없으면 -1. 사람 쪽으로는 더 다가가지 않는다."""
+        c, now = self.cfg, float(turn[0, 0])
+        wide = np.where(room & (far >= min(c.turn_far_m, stand - 0.002)), np.minimum(turn[:, 1:], c.turn_m).mean(-1), -1.0)
+        if self.last >= 0:
+            wide[self.last] += 0.002
+        best = int(wide.argmax())
+        return best if now < c.turn_m and wide[best] > now + 0.004 else -1

@@ -94,6 +94,9 @@ def generate_launch_description():
         DeclareLaunchArgument("person_dodge", default_value="false",
                               description="true면 사람 앞에서 3 s 서기 대신 대응표로 피한다(줄임 · 섬 ·"
                                           " 물러남 · 옆으로 · 관제에 넘김). vision_link와 함께만"),
+        DeclareLaunchArgument("person_dodge_movers", default_value="false",
+                              description="true면 카메라가 못 봤어도 라이다에서 움직이는 물체를 사람처럼"
+                                          " 피한다. person_dodge와 함께만"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"
@@ -147,6 +150,8 @@ def generate_launch_description():
                                                  value_type=bool),
                 "vision_link": ParameterValue(LaunchConfiguration("vision_link"), value_type=bool),
                 "person_dodge": ParameterValue(LaunchConfiguration("person_dodge"), value_type=bool),
+                "person_dodge_movers": ParameterValue(LaunchConfiguration("person_dodge_movers"),
+                                                      value_type=bool),
                 "amcl_refresh": ParameterValue(LaunchConfiguration("amcl_refresh"),
                                                value_type=bool),
                 "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),

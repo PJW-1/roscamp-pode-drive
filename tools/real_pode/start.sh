@@ -58,6 +58,8 @@
 # 사람 대응표로 피하기는 VISION_LINK=1 PERSON_DODGE=1 start.sh ...  (person_dodge:=true, 기본 끔. 3 s 서기 대신 줄임 · 섬 · 물러남 · 옆으로 피함 ·
 #   관제에 넘김. pode_fsm이 라이다로 사람을 이어 따라가고, 피하는 동안 Nav2를 멈추고 cmd_vel을 직접 낸다. VISION_LINK=1이 없으면 거절. 관제도 같은
 #   스위치로 띄워야 한다(키트 fleet.sh). 청소 로봇도 받는다. 실물에서 돌려 본 적 없다)
+# 카메라가 못 본 움직이는 물체도 피하기는 PERSON_DODGE=1에 PERSON_MOVERS=1을 더한다  (person_dodge_movers:=true, 기본 끔. 옆 · 뒤에서 오는 사람을
+#   라이다의 움직임만으로 알아본다. PERSON_DODGE=1이 없으면 거절)
 # stop.sh로 내린 지 40 s가 안 됐으면 남은 만큼 기다렸다 띄운다(내린 직후 다시 띄우면 Nav2가 안 실리는 일). START_REST_S=0이면 안 기다린다
 # 동작 없음(설계 4.5)은 NO_MOTION=1 start.sh pode2 [X Y YAW]: pode_fsm만 띄우고 주행하지 않는다.
 #   자세를 안 주면 로봇별 주차 자리(v7 P-1~P-3)를 쓴다. stop.sh로 내린다.
@@ -81,7 +83,7 @@ if [ -n "$nomo" ]; then
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA/NAV_PROGRESS_S (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
       POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE POSE_HOLD EARLY_YIELD EKF SCAN_DESKEW VISION_LINK \
-      AMCL_REFRESH MPPI_REGEN PERSON_DODGE; do
+      AMCL_REFRESH MPPI_REGEN PERSON_DODGE PERSON_MOVERS; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
   if [ $# -eq 1 ]; then
@@ -266,6 +268,10 @@ lean_on VISION_LINK "${VISION_LINK:-0}" vision_link:=true
 lean_on PERSON_DODGE "${PERSON_DODGE:-0}" person_dodge:=true
 if [ "${PERSON_DODGE:-}" = 1 ] && [ "${VISION_LINK:-}" != 1 ]; then
   echo "PERSON_DODGE=1 needs VISION_LINK=1 (the camera tells which object is a person)"; exit 2
+fi
+lean_on PERSON_MOVERS "${PERSON_MOVERS:-0}" person_dodge_movers:=true
+if [ "${PERSON_MOVERS:-}" = 1 ] && [ "${PERSON_DODGE:-}" != 1 ]; then
+  echo "PERSON_MOVERS=1 needs PERSON_DODGE=1"; exit 2
 fi
 # 서 있는 동안 AMCL 다시 맞추기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on AMCL_REFRESH "${AMCL_REFRESH:-0}" amcl_refresh:=true
@@ -501,6 +507,7 @@ else
   [ -z "${AMCL_ALPHA:-}" ] || echo "amcl alpha1 ~ 4: $AMCL_ALPHA"
   [ "${AMCL_REFRESH:-}" != 1 ] || echo "amcl refresh on: pode_fsm calls request_nomotion_update every 2 s while standing"
   [ "${PERSON_DODGE:-}" != 1 ] || echo "person dodge on: pode_fsm drives cmd_vel itself while it avoids a person"
+  [ "${PERSON_MOVERS:-}" != 1 ] || echo "person movers on: whatever moves in the lidar counts as a person, seen by the camera or not"
   [ -z "${NAV_PROGRESS_S:-}" ] || echo "nav progress check: $NAV_PROGRESS_S s, turning in place counts as progress"
   [ "${MPPI_REGEN:-}" != 1 ] || echo "mppi regenerate_noises on: new noise every control cycle"
   [ -z "$ekf" ] || echo "ekf on: odom comes from the wheels + gyro EKF (wheel odometry is on odom_wheel)"

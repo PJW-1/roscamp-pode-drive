@@ -1,7 +1,8 @@
 # ---- 사람 추적(person_dodge): 카메라가 사람이라고 알린 물체를 화면 밖에서도 라이다 덩어리로 이어 간다 ----
 """feat/person-fusion-2026-12-23의 learning/store_arena/scan_follow.py(시뮬에서 합격한 추적기)를 로봇 한 대용 numpy로
 옮긴 것. 값과 순서를 바꾸지 않는다. 같은 답을 내는지는 test_person_pilot.py가 원래 코드의 답과 견준다.
-옮기지 않은 것: movers(카메라 없이 움직임만으로 사람이라고 보기). 합격한 설정에서도 꺼져 있었다.
+movers(카메라가 말하지 않은 움직이는 덩어리도 사람으로 보기)는 기본 끔이고, 합격한 설정에서도 꺼져 있었다. 로봇에서 더한 것은
+mover_still_s 하나이고 기본값에서는 원래 추적기 그대로다.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ H = np.array([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]])
 R = np.eye(2) * MEAS_STD**2
 P0 = np.diag([MEAS_STD**2] * 2 + [INIT_VEL_STD**2] * 2)
 NEVER = -1e9
+STILL_S = 1.5  # 로봇이 쓰는 mover_still_s. 1.0은 0.045 ~ 0.06 m/s로 걷는 사람도 놓쳤다(처음 잡은 자리가 3 cm쯤 앞서 있다)
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,14 @@ class FollowParams:
     votes: int = 10  # 종류표에 남기는 최근 검출 수
     votes_min: int = 3
     far_labels: int = 5  # 추적과 다른 한 자리에서 사람 검출이 이만큼 이어지면 그쪽으로 옮긴다
+    movers: bool = False  # 카메라가 아직 아무 말도 없는 움직이는 덩어리도 사람으로 본다(옆 · 뒤에서 오는 사람)
+    mover_mps: float = 0.04  # 이보다 빠르게
+    mover_m: float = 0.05  # 이만큼은 옮겨 갔을 때
+    mover_near_m: float = 0.8  # 이 안의 것만
+    # 움직임만으로 잡은 것이 이 시간 동안 mover_still_m도 안 움직이면 놓는다(0: 놓지 않는다). 옆을 지나가는 로봇에게는 상자의 가장 가까운 점이
+    # 옮겨 가 움직인 것으로 잡히고, 추적은 하나뿐이라 그것을 쥐고 있는 동안 정말 다가오는 사람을 못 본다
+    mover_still_s: float = 0.0
+    mover_still_m: float = 0.025
 
 
 # ---- 스캔: 지도 · 다른 로봇으로 설명되지 않는 점을 덩어리로 ----
@@ -144,14 +154,19 @@ class ScanFollow:
         self.far_xy, self.far_t = np.zeros(2), NEVER
         self.h_xy, self.h_z = np.zeros((self.HIST, 2)), np.zeros((self.HIST, 2))
         self.z_last = np.zeros(2)  # 직전에 잰 자리(가까운 면)
+        self.c_from, self.c_at = np.zeros(2), np.zeros(2)  # 움직이는 덩어리 후보: 처음 자리, 지금 자리
+        self.c_t0 = self.c_t = NEVER
+        self.rest_xy, self.rest_t = np.zeros(2), NEVER  # 여기서 mover_still_m 넘게 벗어난 마지막 자리와 시각
         self._drop()
 
     def reset(self) -> None:
         self._drop()
+        self.c_t = NEVER
         self.still.reset()
 
     def _drop(self) -> None:
         self.has, self.samples = False, 0
+        self.guess = False  # 카메라 없이 움직임만으로 시작한 추적
         self.vote: list[bool] = []  # 최근 검출이 사람이었나
         self.far = 0  # 추적과 다른 한 자리(far_xy)에서 이어진 사람 검출 수
         self.seen_at = NEVER  # 카메라가 사람이라고 마지막으로 알린(찍힌) 시각
@@ -167,6 +182,7 @@ class ScanFollow:
         self.x = np.concatenate((at(self.x[:2]), turn @ self.x[2:]))
         self.P = big @ self.P @ big.T
         self.h_xy, self.h_z, self.z_last, self.far_xy = (at(v) for v in (self.h_xy, self.h_z, self.z_last, self.far_xy))
+        self.c_from, self.c_at, self.rest_xy = at(self.c_from), at(self.c_at), at(self.rest_xy)
         self.still.reset()
 
     # ---- 칼만(tracks.CVKalman과 같은 식) ----
@@ -245,8 +261,17 @@ class ScanFollow:
         """t 스캔 시각, near_xy (C, 2) 덩어리마다 가장 가까운 점, origin 라이다 자리."""
         if self.has and t - self.stamp > RESET_GAP_S + EPS_S:
             self._drop()
-        if not self.has or t <= self.stamp or not len(near_xy):
+        if not len(near_xy):
             return
+        if self.has and t > self.stamp:
+            self._update(t, near_xy, origin)
+            if self.guess and self.p.mover_still_s > 0 and self._rests(t):
+                self._drop()
+                self.c_t = NEVER
+        if self.p.movers and not self.has:
+            self._movers(t, near_xy, origin)
+
+    def _update(self, t: float, near_xy, origin) -> None:
         xp, Pp = self._predict(t)
         r = near_xy - xp[:2]
         S = H @ Pp @ H.T + R
@@ -268,6 +293,35 @@ class ScanFollow:
         self.z_last = np.array(near_xy[k], dtype=float)
         self._remember(t, self.x[:2].copy(), self._centre(self.z_last, origin))
 
+    def _movers(self, t: float, near_xy, origin) -> None:
+        """추적이 없을 때: 가까운 덩어리 하나를 스캔마다 이어 보고, mover_m 넘게 mover_mps보다 빠르게 옮겨 갔으면 추적을
+        시작한다. 지도 · 다른 로봇 · 가만히 있던 것은 이미 빠져 있다. 카메라가 사람이 아니라고 하면 종류표가 버린다."""
+        d, r = np.hypot(*(near_xy - self.c_at).T), np.hypot(*(near_xy - origin).T)
+        k, kn = int(d.argmin()), int(r.argmin())
+        if t - self.c_t <= RESET_GAP_S and d[k] <= 0.05:
+            self.c_at, self.c_t = np.array(near_xy[k], dtype=float), t
+        else:
+            if r[kn] <= self.p.mover_near_m and t - self.c_t > 0.25:
+                self.c_from = self.c_at = np.array(near_xy[kn], dtype=float)
+                self.c_t0 = self.c_t = t
+            return
+        gone, dt = math.dist(self.c_at, self.c_from), t - self.c_t0
+        if gone < self.p.mover_mps * dt:
+            if dt > 1.0:  # 1초 넘게 보아도 느리면 처음부터 다시
+                self.c_from, self.c_t0 = self.c_at, t
+        elif gone >= self.p.mover_m:
+            start, v = self.c_t0, (self.c_at - self.c_from) / max(dt, 0.1)
+            self._begin(self.c_at, t, origin)
+            self.x[2:], self.start, self.guess, self.c_t = v, start, True, NEVER
+            self.rest_xy, self.rest_t = self.h_z[-1].copy(), t
+
+    def _rests(self, t: float) -> bool:
+        """움직임만으로 잡은 것이 멈췄다. 카메라가 사람이라고 한 것은 서 있어도 사람이다. 가까운 면은 옆으로 걷는 사람보다 덜 움직이므로
+        중심으로 어림한 자리로 잰다."""
+        if self.named() or math.dist(self.h_z[-1], self.rest_xy) > self.p.mover_still_m:
+            self.rest_xy, self.rest_t = self.h_z[-1].copy(), t
+        return t - self.rest_t >= self.p.mover_still_s - EPS_S
+
     def moving_only(self, pts, ok, ranges, origin, yaw: float):
         """ok(unexplained)에서 가만히 있던 것의 점을 뺀다. 스캔마다 cluster_points 앞에서 한 번."""
         out = ok & ~self.still.seen(pts)
@@ -275,10 +329,15 @@ class ScanFollow:
         return out
 
     # ---- 읽기 ----
-    def valid(self, now: float) -> bool:
+    def named(self) -> bool:
+        """카메라가 사람이라고 했다."""
         yes = sum(self.vote)
+        return yes >= self.p.votes_min and 2 * yes > len(self.vote)
+
+    def valid(self, now: float) -> bool:
         return (self.has and self.samples >= MIN_SAMPLES and self.stamp - self.start >= MIN_DURATION_S - EPS_S
-                and now - self.stamp <= MAX_AGE_S + EPS_S and yes >= self.p.votes_min and 2 * yes > len(self.vote))
+                and now - self.stamp <= MAX_AGE_S + EPS_S
+                and (self.named() or (self.guess and 2 * sum(self.vote) >= len(self.vote))))
 
     def fitted(self, now: float):
         """(사람 중심, 속도, 쓸 수 있는지, 카메라가 마지막으로 사람이라고 본 뒤 지난 시간). 최근에 잰 자리의 직선으로

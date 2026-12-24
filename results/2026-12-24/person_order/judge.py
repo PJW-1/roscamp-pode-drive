@@ -11,6 +11,7 @@ import math
 import re
 import statistics as st
 import sys
+from bisect import bisect_right
 from datetime import datetime
 from pathlib import Path
 
@@ -239,9 +240,24 @@ def person_part(folder, truth):
     track, missed = ps.person_track(file) if file else ([], 0)
     near = {r: ps.person_near([(sim(t), *rest) for t, *rest in truth[r]], track) for r in ROBOTS}
     events = ps.fleet_events(folder / "fleet_record.jsonl")
+    spots = {"person": [p[:3] for p in track], **{r: [(sim(t), *rest[:2]) for t, *rest in truth[r]] for r in ROBOTS}}
+    times = {name: [p[0] for p in rows] for name, rows in spots.items()}
+
+    def spot(name, t):  # 그 시각까지의 마지막 참 자리. 0.5초보다 오래됐으면 없는 것
+        k = bisect_right(times[name], t) - 1
+        return spots[name][k][1:3] if k >= 0 and t - times[name][k] <= 0.5 else None
+
+    def who(t):
+        return spot("person", t)
+
+    def bots(t):
+        return {r: at for r in ROBOTS if (at := spot(r, t))}
+
     live = folder / "live_params.txt"
-    dodge = re.search(r" person_dodge ([01]) ", (folder / "meta.txt").read_text(encoding="utf-8"))
-    problems = ps.live_problems(live.read_text(encoding="utf-8") if live.exists() else "", dodge and dodge[1] == "1")
+    meta = (folder / "meta.txt").read_text(encoding="utf-8")
+    dodge, movers = (re.search(rf" {name} ([01]) ", meta) for name in ("person_dodge", "movers"))
+    problems = ps.live_problems(live.read_text(encoding="utf-8") if live.exists() else "", dodge and dodge[1] == "1",
+                                movers and movers[1] == "1")
     # 모니터가 판을 끝낸 때까지 사람과 검출이 이어졌는지(정리하며 끈 뒤의 빈 기록은 보지 않는다)
     done = ended(folder)
     # 로봇이 처음 움직이기 전부터 있어야 한다: 늦게 시작한 기록은 그전의 접촉을 놓친다
@@ -254,6 +270,7 @@ def person_part(folder, truth):
         problems.append(f"person pose requests failed {missed} times")
     return {"person_dodge": bool(dodge and dodge[1] == "1"), "person_near": near, "person_pose_failed": missed,
             "dodges": {r: ps.dodges(log_text(folder), r) for r in ROBOTS},
+            "movers": {r: ps.movers(log_text(folder), r, who, bots, sim) for r in ROBOTS},
             "yields": {r: ps.yield_spans(fsm[r]) for r in ROBOTS},
             "handovers": {r: ps.handovers(fsm[r], [e for e in events if e[1] == r]) for r in ROBOTS},
             "node_holds": {r: ps.node_holds([e for e in events if e[1] == r]) for r in ROBOTS}, "problems": problems}

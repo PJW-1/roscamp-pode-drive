@@ -56,8 +56,9 @@ class Scene:
     extra: tuple = ()  # 지도에 없는 상자
     robots: tuple = ()
     fixes: dict = field(default_factory=dict)  # 스텝: 그때부터 map 자세에 더해지는 고침(dx, dy, dyaw)
-    dropout: float = 0.1
+    dropout: float = 0.1  # 1이면 카메라가 한 번도 못 본다
     seed: int = 0
+    movers: bool = False  # 카메라가 말하지 않은 움직이는 덩어리도 사람으로 본다
 
 
 SCENES = {
@@ -82,6 +83,15 @@ SCENES = {
     # 청소 줄: 갔다가 같은 길로 돌아온다
     "clean_rows": Scene([(0.75, 0.50), (1.55, 0.50), (1.55, 0.62), (0.75, 0.62)], pacing((1.139, 0.31), (1.139, 0.70), 0.05, 0.5, 1.0),
                         steps=700, seed=10),
+    # 카메라가 한 번도 못 본 사람(movers): 옆 틈에서 나옴 · 마주 옴 · 청소 줄 옆 · 지도에 없는 상자와 다른 로봇이 있는 모퉁이
+    "gap_unseen": Scene([(0.95, 0.58), (1.75, 0.58)], pacing((1.139, 0.31), (1.139, 0.684), 0.06), dropout=1.0, seed=11, movers=True),
+    "head_on_unseen": Scene(MIDDLE, pacing((1.65, 0.60), (0.5, 0.60), 0.08), dropout=1.0, seed=12, movers=True),
+    "rows_unseen": Scene([(0.9, 0.28), (1.6, 0.28)], pacing((1.139, 0.684), (1.139, 0.31), 0.06), rays=640, dropout=1.0,
+                         fixes={90: (0.01, 0.01, -0.005)}, steps=500, seed=13, movers=True),
+    "corner_boxes_unseen": Scene([(0.35, 0.25), (0.35, 0.58), (1.2, 0.58)], pacing((0.9, 0.70), (0.35, 0.45), 0.07, 0.5),
+                                 extra=((0.55, 0.42, 0.65, 0.52),), robots=((1.5, 0.6),), dropout=0.6, steps=500, seed=14, movers=True),
+    # 처음에는 못 보다가 카메라에도 잡힌다
+    "cross_gap_movers": Scene(MIDDLE, pacing((1.139, 0.31), (1.139, 0.70), 0.06, 0.3, 2.0), steps=500, seed=15, movers=True),
 }
 
 
@@ -100,8 +110,9 @@ def raycast(origin, angles, boxes, person):
     return np.where(r <= 3.0, r, np.inf)
 
 
-def play(scene: Scene, pilot, other=None) -> list[tuple]:
-    """pilot을 닫힌 고리로 돌려 스텝마다 (v, w, 대응, 넘김, 사람 자리)를 돌려준다. other에는 같은 입력만 주고 답을 견주게 함께 돌려준다."""
+def play(scene: Scene, pilot, other=None, trace: list | None = None) -> list[tuple]:
+    """pilot을 닫힌 고리로 돌려 스텝마다 (v, w, 대응, 넘김, 사람 자리)를 돌려준다. other에는 같은 입력만 주고 답을 견주게 함께 돌려준다.
+    trace를 주면 스텝마다 (로봇의 참 자세, 사람의 참 자리)를 담는다."""
     rng = np.random.default_rng(scene.seed)
     noise = rng.normal(size=(scene.steps, 6))
     path = [tuple(map(float, p)) for p in scene.path]
@@ -143,6 +154,8 @@ def play(scene: Scene, pilot, other=None) -> list[tuple]:
                     late.append((i + 4, t, odom, [("person", k * b[0] + 0.01 * noise[i, 3], k * b[1] + 0.01 * noise[i, 4])]))
         answers = [p.step(t, odom, map_) for p in pilots]
         rows.append(answers[0] if other is None else tuple(answers))
+        if trace is not None:
+            trace.append((true, person))
         want = np.array(answers[0][:2])
         cmd = cmd + np.clip(want - cmd, -ACC * DT, ACC * DT)
         mid = true[2] + 0.5 * DT * cmd[1]
@@ -153,10 +166,10 @@ def play(scene: Scene, pilot, other=None) -> list[tuple]:
 class Ported:
     """옮긴 규칙(pode_fsm.person_pilot)."""
 
-    def __init__(self):
+    def __init__(self, movers: bool = False, cfg=None):
         from pode_fsm.person_pilot import PersonPilot
 
-        self.p = PersonPilot(BOXES, DT, CAP, bounds=BOUNDS)
+        self.p = PersonPilot(BOXES, DT, CAP, cfg, bounds=BOUNDS, movers=movers)
 
     def robots(self, points):
         self.p.robots = points

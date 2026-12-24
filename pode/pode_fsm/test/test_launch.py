@@ -97,8 +97,9 @@ def test_early_yield_is_off_by_default_and_reaches_the_node():
 
 
 def test_person_dodge_is_off_by_default_and_reaches_the_node():
-    assert defaults()["person_dodge"] == "false"
-    assert '"person_dodge": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
+    for name in ("person_dodge", "person_dodge_movers"):
+        assert defaults()[name] == "false"
+        assert f'"{name}": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
 
 
 def test_vision_link_is_off_by_default_and_reaches_the_node():

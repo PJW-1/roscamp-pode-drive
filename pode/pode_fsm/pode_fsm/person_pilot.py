@@ -77,15 +77,18 @@ class Answer:
     engaged: bool = False  # 길을 가로지르는 사람의 띠를 지나는 중(여기서는 규칙이 끝까지 몬다)
     person: tuple[float, float] | None = None  # 추적한 사람 중심(map 틀)
     unseen_s: float = math.inf  # 카메라가 마지막으로 사람이라고 본 뒤 지난 시간
+    guess: bool = False  # 카메라는 말하지 않았고 라이다의 움직임만으로 사람으로 본 것
 
 
 class PersonPilot:
-    def __init__(self, boxes, dt: float = 0.05, cap: float = 0.12, cfg: TableCfg | None = None, bounds=None):
-        """boxes (B, 4): 지도의 벽 · 진열대. bounds: 가만히 있는 것을 외울 넓이(기본: 상자들의 둘레)."""
+    def __init__(self, boxes, dt: float = 0.05, cap: float = 0.12, cfg: TableCfg | None = None, bounds=None, movers: bool = False,
+                 still_s: float = 0.0):
+        """boxes (B, 4): 지도의 벽 · 진열대. bounds: 가만히 있는 것을 외울 넓이(기본: 상자들의 둘레).
+        movers: 카메라가 말하지 않은 움직이는 덩어리도 사람으로 본다. still_s: 그런 것이 이만큼 멈춰 있으면 놓는다(0: 놓지 않는다)."""
         self.boxes = np.asarray(boxes, dtype=float).reshape(-1, 4)
         if bounds is None:
             bounds = (*self.boxes[:, :2].min(0), *self.boxes[:, 2:].max(0))
-        self.follow = pf.ScanFollow(pf.StillMap(bounds))
+        self.follow = pf.ScanFollow(pf.StillMap(bounds), pf.FollowParams(movers=movers, mover_still_s=still_s))
         self.table = PersonTable(dt, self.boxes, cfg)
         self.cap = float(cap)
         self._rays = None  # 스캔을 고른 줄로 다시 뽑는 표. 라이다가 같으면 그대로 쓴다
@@ -198,7 +201,7 @@ class PersonPilot:
         turn, move = rotation(fix[2]), np.array(fix[:2])
         pos, vel = turn @ pos + move, turn @ vel
         self.seen = (float(pos[0]), float(pos[1])) if known else None
-        seen = dict(person=self.seen, unseen_s=unseen)
+        seen = dict(person=self.seen, unseen_s=unseen, guess=known and not self.follow.named())
         if self.path is None:
             return Answer(**seen)
         xy = np.array(map_[:2], dtype=float)

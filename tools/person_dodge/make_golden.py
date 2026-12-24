@@ -21,12 +21,12 @@ GOLDEN = PKG / "test/dodge_golden.json"
 
 
 class Original:
-    def __init__(self, scenes):
+    def __init__(self, scenes, movers=False):
         import pilot_live
 
         pilot_live.round = lambda x, n=None: builtins.round(x) if n is None else x  # 답을 줄이지 않는다
         pilot_live.FOLLOW_M = 0.10 - 1e-9  # 점 간격의 배수에서 한 칸 앞뒤가 반올림에 달리지 않게(옮긴 쪽과 같이)
-        self.p = pilot_live.LivePilot(scenes.DT, scenes.CAP, boxes=torch.tensor(scenes.BOXES), bounds=tuple(
+        self.p = pilot_live.LivePilot(scenes.DT, scenes.CAP, source="movers" if movers else "track", boxes=torch.tensor(scenes.BOXES), bounds=tuple(
             b + d for b, d in zip(scenes.BOUNDS, (0.1, 0.1, -0.1, -0.1), strict=True)))
 
     def robots(self, points):
@@ -59,7 +59,7 @@ def compare(name: str):
     import dodge_scenes as ds
 
     with torch.inference_mode():
-        rows = ds.play(ds.SCENES[name], Original(ds), ds.Ported())
+        rows = ds.play(ds.SCENES[name], Original(ds, ds.SCENES[name].movers), ds.Ported(ds.SCENES[name].movers))
     worst, first = 0.0, None
     for i, (x, y) in enumerate(rows):
         same = x[2:4] == y[2:4] and (x[4] is None) == (y[4] is None)

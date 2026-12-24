@@ -25,6 +25,7 @@ LEAD_M = 0.05  # 길을 로봇보다 이만큼 뒤에서부터 준다
 @dataclass(frozen=True)
 class DodgeParams:
     enabled: bool = False
+    movers: bool = False  # 카메라가 말하지 않은 움직이는 덩어리도 사람으로 본다(person_follow)
     release_s: float = 0.5  # 끼어들 까닭이 이만큼 없으면 Nav2로 돌려준다
     handover_s: float = 0.3  # 넘김이 이만큼 이어지면 관제에 알린다
     stale_s: float = 0.5  # 스캔이나 자세가 이만큼 끊기면 규칙을 쓰지 않는다
@@ -56,6 +57,7 @@ class DodgeMoves:
         self._dodge_scan_at = self._dodge_at = -math.inf
         self._dodge_t: float | None = None
         self._dodge_line = None
+        self._dodge_guess = False  # 라이다의 움직임만으로 본 사람을 따라가는 중
 
     # ---- 노드가 tick 앞에 넣는 입력: 스캔과 같은 시계의 시각, odom 자세(없으면 None) ----
     def dodge_input(self, t: float, odom: Sequence[float] | None, scan_age: float | None) -> None:
@@ -119,7 +121,11 @@ class DodgeMoves:
         dt = 0.0 if self._dodge_t is None else min(max(t - self._dodge_t, 0.0), 0.2)
         self._dodge_at, self._dodge_t = now, t
         self.pilot.pace(dt)
-        return self.pilot.step(t, odom, pose)
+        a = self.pilot.step(t, odom, pose)
+        if a.guess and not self._dodge_guess:  # 무엇을 사람으로 봤는지 판이 끝난 뒤 가릴 수 있게 처음 자리를 남긴다
+            self._person_logs.append(f"PERSON_MOVER at=({a.person[0]:.2f},{a.person[1]:.2f})")
+        self._dodge_guess = a.guess
+        return a
 
     # ---- 길: 같은 상대 앞에서 기다린 시간은 길이나 목표가 바뀌어도 이어 센다(표의 상태를 지우지 않는다) ----
     def _dodge_path(self, g, pose) -> None:
@@ -183,7 +189,7 @@ class DodgeMoves:
 
     def _dodge_log(self, a, what: str) -> None:
         who = f"({a.person[0]:.2f},{a.person[1]:.2f})" if a.person is not None else "unseen"
-        self._person_logs.append(f"PERSON_DODGE {what}mode={a.mode} person={who}")
+        self._person_logs.append(f"PERSON_DODGE {what}mode={a.mode} person={who}" + " by=lidar" * a.guess)
 
     # ---- 돌려주기: Nav2 목표를 다시 보낸다 ----
     def _dodge_end(self, now: float, g, pose, obstacle: Obstacle, why: str) -> list:
