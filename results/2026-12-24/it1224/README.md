@@ -36,6 +36,15 @@ it1224_6 · it1224_7의 bag과 로그는 로봇이 아직 녹화 중이라 시�
 
 `zstd -d 파일.mcap.zst`. 한 묶음을 모두 푼 뒤 그 폴더에서 `sha256sum -c sha256_원본.txt`로 원본과 같은지 본다.
 
+재생하려면 bag마다 폴더를 따로 만들어 `metadata_<이름>.yaml`을 `metadata.yaml`로 넣는다. 예(이 폴더에서):
+
+```bash
+n=it1224_4b; mkdir -p /tmp/bag/$n
+zstd -d it1224_4/pode1/${n}_[0-9]*.mcap.zst --output-dir-flat /tmp/bag/$n
+cp it1224_4/pode1/metadata_$n.yaml /tmp/bag/$n/metadata.yaml
+ros2 bag info /tmp/bag/$n
+```
+
 - `it1224_1/pode1`은 도중에 전원이 꺼져 `metadata.yaml`이 없다. `ros2 bag reindex -s mcap <폴더>`로 만들어 쓴다.
 - `it1224_4b`는 pode1을 한 번 다시 켠 뒤의 bag이다.
 - 로봇과 PC의 시계 차이는 it1224_1~5에서 재지 않았다. 21:33에 잰 값(로봇 − PC): pode1 +0.002초, pode2 −0.016초, pode3 +0.009초.
