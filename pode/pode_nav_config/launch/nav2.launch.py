@@ -439,7 +439,7 @@ def generate_launch_description():
                                           " 이미 겹쳐 보이는 물체에 더 가까워지지 않으면 보내고 새 물체에는"
                                           " 선다(pode_touch_guard). agent_guard:=true와 함께, pode_fsm"
                                           " guarded_backup_action:=backup_guarded · guarded_reverse_controller_id:="
-                                          "FollowPathReverseGuarded와 함께. 시뮬에서만 켠다. false면 지금과 같다"),
+                                          "FollowPathReverseGuarded와 함께. false면 지금과 같다"),
         DeclareLaunchArgument("agent_escape", default_value="false",
                               description="true면 끼인 자리에서 빠져나오는 RL controller"
                                           " FollowPathRLEscape를 더한다(관제 에이전트의 rl_escape용."

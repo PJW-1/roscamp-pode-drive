@@ -1333,10 +1333,17 @@ def test_agent_touch_needs_the_guarded_controller_and_a_true_or_false():
         _expand("false", agent_guard="true", agent_touch="yes")
 
 
-def test_the_real_kit_has_no_agent_touch_switch():
+def test_the_real_kit_leaves_agent_touch_off_and_refuses_it_without_the_guard():
     kit = PKG.parents[1] / "tools" / "real_pode"
-    assert not [p.name for p in kit.rglob("*") if p.is_file() and p.suffix in (".py", ".sh", ".conf", ".yaml")
-                and "agent_touch" in p.read_text(encoding="utf-8", errors="ignore")]
+    assert 'DeclareLaunchArgument("agent_touch", default_value="false"' in (kit / "real_pode.launch.py").read_text("utf-8")
+    start = (kit / "start.sh").read_text("utf-8")
+    assert 'lean_on AGENT_TOUCH "${AGENT_TOUCH:-0}" agent_touch:=true' in start
+    assert "AGENT_TOUCH=1 needs AGENT_GUARD=1" in start
+    assert not [p.name for p in kit.rglob("*.conf*") if "AGENT_TOUCH=1" in p.read_text("utf-8")]
+
+
+def test_every_plugin_agent_touch_names_is_a_declared_dependency():
+    assert "<exec_depend>pode_touch_guard</exec_depend>" in (PKG / "package.xml").read_text("utf-8")
 
 
 @pytest.mark.parametrize("extra", [{}, {"agent_guard": "true"}])

@@ -176,7 +176,7 @@ def with_agent_guard(data: dict) -> dict:
 
 
 # ---- 에이전트 움직임의 충돌 검사 바꾸기(agent_touch): 이미 겹쳐 보이는 물체에 더 가까워지지 않으면 보낸다(pode_touch_guard) ----
-# 진열대에 붙어 선 로봇은 칸 크기 때문에 늘 겹쳐 보여, 보통 검사로는 나란히 물러나지도 못한다. 실물 키트에는 없다(시뮬만)
+# 진열대에 붙어 선 로봇은 칸 크기 때문에 늘 겹쳐 보여, 보통 검사로는 나란히 물러나지도 못한다. 실물 키트에서는 AGENT_TOUCH=1(기본 끔)
 TOUCH_SHIM = "pode_touch_guard::TouchShim"
 TOUCH_REVERSE = "FollowPathReverseGuarded"  # 휘는 후진
 TOUCH_BACK = "backup_guarded"  # 곧은 후진(behavior_server)

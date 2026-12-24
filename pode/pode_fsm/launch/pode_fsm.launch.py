@@ -48,7 +48,7 @@ def generate_launch_description():
         DeclareLaunchArgument("guarded_backup_action", default_value="",
                               description="관제 에이전트의 곧은 후진(target_id AGENT_BACK)을 보낼 후진 동작"
                                           "(nav2.launch.py agent_touch:=true의 backup_guarded)."
-                                          " 비면 그 후진을 NAV_UNAVAILABLE로 거절. 시뮬에서만 켠다"),
+                                          " 비면 그 후진을 NAV_UNAVAILABLE로 거절"),
         DeclareLaunchArgument("guarded_reverse_controller_id", default_value="",
                               description="관제 에이전트의 휘는 후진을 보낼 후진 controller"
                                           "(agent_touch:=true의 FollowPathReverseGuarded)."

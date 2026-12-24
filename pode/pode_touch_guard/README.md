@@ -1,6 +1,6 @@
 # pode_touch_guard
 
-관제 에이전트가 시킨 움직임에만 쓰는 충돌 검사입니다. 기본은 꺼져 있고, 지금은 시뮬에서만 켭니다. 실물 키트(`tools/real_pode`)에는 켜는 스위치가 없습니다.
+관제 에이전트가 시킨 움직임에만 쓰는 충돌 검사입니다. 기본은 꺼져 있습니다. 실물 키트(`tools/real_pode`)에서는 `AGENT_TOUCH=1`로 켭니다. 실물에서는 아직 켜 보지 않았습니다.
 
 ## 왜 있나
 
@@ -26,7 +26,7 @@ goal을 시작한 자리에서 몸과 겹쳐 보이는 칸을 적어 두고, 갈
 | `pode_fsm.launch.py` | `guarded_backup_action:=backup_guarded` `guarded_reverse_controller_id:=FollowPathReverseGuarded` | `target_id`가 `AGENT_BACK`인 이동을 받습니다. 하나라도 비면 `NAV_UNAVAILABLE`로 거절합니다 |
 | `fleet_params.yaml` | `agent_touch: true` | 에이전트가 시킨 후진을 `AGENT_BACK`으로 보냅니다. 에이전트에 묻기 전의 후진(`agent_back_first_m`)과 규칙의 후진은 그대로 보통 검사를 받습니다 |
 
-이 패키지는 시뮬 패키지(`fleet_gz_sim`)만 의존으로 적고, 로봇 배포 목록(`tools/real_pode/deploy.sh`)에는 없습니다. 이 패키지를 빌드하지 않은 곳에서 `agent_touch:=true`를 주면 controller_server가 플러그인을 찾지 못해 뜨지 않습니다.
+실물 키트는 `AGENT_RECOVERY=1 AGENT_TOUCH=1` 하나로 셋을 함께 켭니다(`tools/real_pode/transport_cleaner/README.md` 7절). 로봇에서는 이 패키지만 따로 빌드합니다. 이 패키지를 빌드하지 않은 곳에서 `agent_touch:=true`를 주면 controller_server가 플러그인을 찾지 못해 뜨지 않습니다(실물 `start.sh`는 그 전에 멈춥니다).
 
 셋을 함께 켭니다. `AGENT_BACK`을 모르는 옛 `pode_fsm`은 그 이동을 앞으로 가는 보통 이동으로 받으므로, 관제만 켜면 안 됩니다.
 

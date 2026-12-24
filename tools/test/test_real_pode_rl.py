@@ -29,9 +29,9 @@ OLD_PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_c
 # 키트가 기본 배포에 더한 패키지(TB, 통로 먼저, CPU 줄이기, 통로 가운데 맞추기): RL이 아니다
 KIT_PACKAGES = ("pode/pode_turn_band", "pode/pode_aisle_first", "pode/pode_pose_relay",
                 "pode/pode_cmd_watchdog", "pode/pode_rpp_center",
-                "pode/pode_gyro_fix", "pode/pode_scan_deskew")
-# 키트가 안내하는 pode_turn_band 빌드 줄: --packages-select 뒤가 pode_turn_band 하나이고 바로 다음이 옵션이거나 줄 끝
-TB_BUILD_LINE = re.compile(r"--packages-select pode_turn_band(\s+--|\s*\"?\s*$)")
+                "pode/pode_gyro_fix", "pode/pode_scan_deskew", "pode/pode_touch_guard")
+# 키트가 안내하는 pode_turn_band · pode_touch_guard 빌드 줄: --packages-select 뒤가 그 하나이고 바로 다음이 옵션이거나 줄 끝
+TB_BUILD_LINE = re.compile(r"--packages-select (?:pode_turn_band|pode_touch_guard)(\s+--|\s*\"?\s*$)")
 
 sys.path.insert(0, str(KIT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -427,7 +427,7 @@ def test_deploy_rl_lines_are_behind_with_rl():
     for i, line in enumerate(text.splitlines()):
         if line.lstrip().startswith("#") or line in defs:
             continue
-        # --packages-select는 RL 빌드 줄로 본다. TB 키트가 안내하는 pode_turn_band 빌드 줄 하나만 RL이 아니다
+        # --packages-select는 RL 빌드 줄로 본다. 키트가 안내하는 pode_turn_band · pode_touch_guard 빌드 줄만 RL이 아니다
         tb_build = TB_BUILD_LINE.search(line)
         if re.search(r"rl_pkg|rl_yaml|onnxruntime|pode_rl_controller", line) or (
                 "--packages-select" in line and not tb_build):
@@ -445,6 +445,8 @@ def test_deploy_rl_lines_are_behind_with_rl():
     ("colcon build --packages-select pode_turn_band pode_rl_controller", False),
     ("colcon build --packages-select pode_turn_band other_package --parallel-workers 1", False),
     ("colcon build --packages-select pode_turn_band_x", False),
+    ("colcon build --packages-select pode_touch_guard --parallel-workers 1", True),
+    ("colcon build --packages-select pode_touch_guard pode_rl_controller", False),
     ("colcon build --packages-select pode_rl_controller", False),
 ])
 def test_only_a_build_of_pode_turn_band_alone_is_exempt(line, exempt):
