@@ -19,11 +19,16 @@ def gap(site, pose) -> float:
 
 
 def nearest(site, pose) -> tuple[float, str]:
-    body = _body(pose)
     x0, y0, x1, y1 = site.bounds()
-    wall = min(min(x - x0, x1 - x, y - y0, y1 - y) for x, y in body)
-    shelf = min((_apart(body, r) for r in site.shelves), default=math.inf)
+    wall = min(min(x - x0, x1 - x, y - y0, y1 - y) for x, y in _body(pose))
+    shelf = shelf_gap(site, pose)
     return (wall, WALL) if wall <= shelf else (shelf, SHELF)
+
+
+def shelf_gap(site, pose) -> float:
+    """몸에서 가장 가까운 진열대까지. 겹치면 음수."""
+    body = _body(pose)
+    return min((_apart(body, r) for r in site.shelves), default=math.inf)
 
 
 def turn_room(site, xy) -> float:

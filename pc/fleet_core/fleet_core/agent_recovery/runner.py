@@ -50,8 +50,8 @@ class Dispatch:
     def wait(self, robot, seconds):
         return self._call(robot, "wait", float(seconds))
 
-    def make_way(self, robot, other):
-        return self._call(robot, "make_way", str(other))
+    def make_way(self, robot, other, to):
+        return self._call(robot, "make_way", str(other), str(to))
 
     def relocalize(self, robot):
         return self._call(robot, "relocalize")

@@ -149,17 +149,17 @@ def test_broken_messages_are_dropped_on_both_sides(text):
 @pytest.mark.parametrize("tool, args", [
     ("cmd_vel", {}), (C.BACK_UP, {}), (C.BACK_UP, {"distance_m": "far"}), (C.BACK_UP, {"distance_m": float("nan")}),
     (C.BACK_UP, {"distance_m": 0.1, "speed": 1}), (C.MOVE_TO, {"x": 1.0}), (C.WAIT, {"seconds": True}),
-    (C.MAKE_WAY, {"other_robot": 3}), (C.BACK_UP, None),
+    (C.MAKE_WAY, {"other_robot": 3, "to": C.PARKING}), (C.MAKE_WAY, {"other_robot": "pode2"}), (C.BACK_UP, None),
 ])
 def test_a_call_that_is_not_a_known_tool_never_reaches_the_fleet_check(tool, args):
     gate = Gate()
     assert call_tool(gate, "pode1", tool, args).status == C.REJECTED and not gate.calls
 
 
-def test_the_robot_may_try_two_tools_and_no_more():
-    w = Wire([(C.MOVE_TO, (0.6, 0.4)), (C.BACK_UP, (0.1,)), (C.WAIT, (3.0,))], Gate(reject=[C.MOVE_TO, C.BACK_UP]))
+def test_the_robot_may_try_three_tools_and_no_more():
+    w = Wire([(C.MOVE_TO, (0.6, 0.4)), (C.BACK_UP, (0.1,)), (C.BACK_UP, (0.05,)), (C.WAIT, (3.0,))], Gate(reject=[C.MOVE_TO, C.BACK_UP]))
     d = w.desk.decide(SNAP)
-    assert [c[0] for c in w.gate.calls] == [C.MOVE_TO, C.BACK_UP] and d.action is None and d.handoff == C.NO_ACTION
+    assert [c[0] for c in w.gate.calls] == [C.MOVE_TO, C.BACK_UP, C.BACK_UP] and d.action is None and d.handoff == C.NO_ACTION
 
 
 def test_only_the_named_robots_use_their_own_agent():

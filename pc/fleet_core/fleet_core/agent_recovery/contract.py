@@ -13,15 +13,17 @@ BACK_UP = "back_up"  # 온 길로 조금 물러나기
 MOVE_TO = "move_to"  # 가까운 빈 점으로 가기
 DRIVE = "drive"  # 짧은 움직임을 직접 짜기: 곧은 · 휘는 앞뒤 가기와 제자리 회전을 이어서(drive.py)
 WAIT = "wait"  # 제자리에서 기다리기
-MAKE_WAY = "make_way"  # 다른 로봇에게 비켜 달라고 하기
+MAKE_WAY = "make_way"  # 다른 로봇에게 비켜 달라고 하기: 주차 칸으로 보내거나, 그 자리에서 통로 한쪽에 붙어 서게(aside.py)
 RELOCALIZE = "relocalize"  # 위치 다시 잡기
 RL_ESCAPE = "rl_escape"  # RL 탈출 정책(정책이 없으면 "쓸 수 없음")
 DETOUR = "detour"  # 이 길을 막힌 것으로 두고 다른 길로(관제 룰의 막힘 표시를 지금 쓴다)
 TOOLS = (BACK_UP, MOVE_TO, DRIVE, WAIT, MAKE_WAY, RELOCALIZE, RL_ESCAPE, DETOUR)
 # 도구마다 받는 인자 이름(Action.args · tried · 로봇과의 글이 이 이름을 쓴다)
 TOOL_ARGS = {BACK_UP: ("distance_m",), MOVE_TO: ("x", "y"), DRIVE: ("steps",),
-             WAIT: ("seconds",), MAKE_WAY: ("other_robot",), RELOCALIZE: (), RL_ESCAPE: (), DETOUR: ()}
-MAX_TOOL_CALLS = 2  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 한 번 더)
+             WAIT: ("seconds",), MAKE_WAY: ("other_robot", "to"), RELOCALIZE: (), RL_ESCAPE: (), DETOUR: ()}
+PARKING, LEFT, RIGHT = "parking", "left", "right"  # make_way의 to. left · right는 비켜 줄 로봇이 보는 방향에서
+MAKE_WAY_TO = (PARKING, LEFT, RIGHT)
+MAX_TOOL_CALLS = 3  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 두 번 더. 사용자 지시 12-24: 두 번이면 거절 두 번으로 끝나 못 풀었다)
 
 # ---- 도구 값의 범위(관제가 다시 검사한다. 넘으면 거절) ----
 BACK_UP_MIN_M, BACK_UP_MAX_M = 0.03, 0.15  # pode_fsm backup_max_m 0.15와 같은 상한
@@ -98,7 +100,7 @@ class Gateway(Protocol):
 
     def wait(self, robot: str, seconds: float) -> ActionResult: ...
 
-    def make_way(self, robot: str, other: str) -> ActionResult: ...
+    def make_way(self, robot: str, other: str, to: str) -> ActionResult: ...
 
     def relocalize(self, robot: str) -> ActionResult: ...
 

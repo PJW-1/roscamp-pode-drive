@@ -124,6 +124,10 @@ class Scripted:
             result = self.dispatch.move_to(robot, args["x"], args["y"])
         elif tool == C.RELOCALIZE:
             result = self.dispatch.relocalize(robot)
+        elif tool == C.DRIVE:
+            result = self.dispatch.drive(robot, args["steps"])
+        elif tool == C.MAKE_WAY:
+            result = self.dispatch.make_way(robot, args["other_robot"], args["to"])
         elif tool == C.DETOUR:
             result = self.dispatch.detour(robot)
         elif tool == "never":
@@ -348,7 +352,7 @@ def test_tools_reject_values_out_of_range_and_other_robots():
     assert gate.back_up("pode2", 0.06).status == C.REJECTED
     assert gate.move_to("pode1", 3.0, 0.89).status == C.REJECTED
     assert gate.rl_escape("pode1").status == C.UNAVAILABLE
-    assert gate.make_way("pode1", "pode9").status == C.REJECTED
+    assert gate.make_way("pode1", "pode9", C.PARKING).status == C.REJECTED
     assert gate.chosen is None
 
 
@@ -372,8 +376,8 @@ def test_make_way_rejects_a_moving_or_broken_robot():
     busy = Other("pode2", 1.3, 0.89, "MOVING", "TO_WORK", "move", "", False)
     broken = Other("pode3", 0.7, 0.89, "IDLE", "IDLE", "", "ERROR", False)
     gate = FrozenGateway(frame(others=(busy, broken)))
-    assert gate.make_way("pode1", "pode2").status == C.REJECTED
-    assert gate.make_way("pode1", "pode3").status == C.REJECTED
+    assert gate.make_way("pode1", "pode2", C.PARKING).status == C.REJECTED
+    assert gate.make_way("pode1", "pode3", C.PARKING).status == C.REJECTED
 
 
 def test_clearance_sees_a_robot_behind():

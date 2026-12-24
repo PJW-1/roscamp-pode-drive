@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 
@@ -77,12 +78,15 @@ def build_server(gateway: c.Gateway, current_robot: Callable[[], str]) -> MCPSer
     @server.tool(
         name=c.MAKE_WAY,
         description=(
-            "Ask another robot (other_robot, its name from the snapshot) to move out of the stuck "
-            "robot's way. Only for a blocker that is a robot. " + _VALIDATED
+            "Ask another robot (other_robot, its name in the snapshot) that has no job of its own right now to make way "
+            "for the stuck robot. to='parking' sends it away to a parking place. to='left' or to='right' keeps it near "
+            "where it is: it moves over and stands close along that side of the aisle, so that a robot can pass beside "
+            "it. Left and right are as that other robot faces (its yaw_deg). The fleet picks the spot and the way "
+            "there. " + _VALIDATED
         ),
     )
-    def make_way(other_robot: str) -> str:
-        return _call(f"make_way {other_robot}", lambda: gateway.make_way(current_robot(), other_robot))
+    def make_way(other_robot: str, to: Literal["parking", "left", "right"]) -> str:
+        return _call(f"make_way {other_robot} {to}", lambda: gateway.make_way(current_robot(), other_robot, to))
 
     @server.tool(
         name=c.RELOCALIZE,

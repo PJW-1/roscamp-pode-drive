@@ -80,7 +80,7 @@ class AdvisorConfig:
     effort: str = "low"  # output_config.effort. 빈 글이면 보내지 않는다
     timeout_s: float = 12.0  # decide 시작부터의 벽시계 시한
     call_cap: int = 20  # 판(Advisor 하나)의 모델 요청 수 상한
-    max_tool_calls: int = c.MAX_TOOL_CALLS  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 한 번 더)
+    max_tool_calls: int = c.MAX_TOOL_CALLS  # 판단 하나에서 부를 수 있는 도구 수(거절되면 다시)
     max_tokens: int = 1024
     fake: bool | None = None  # None = 키가 없을 때 가짜
     fake_delay_s: float = 0.0  # 가짜 모델의 인공 지연(시한 시험용)
@@ -161,7 +161,7 @@ def fake_choice(snapshot: dict, used: set[str]) -> tuple[str, dict, str] | None:
         options.append((c.DETOUR, {}, "a person stands in the way"))
     robots = [b for b in snapshot.get("blockers") or [] if b.get("kind") == "robot" and b.get("robot")]
     for b in sorted(robots, key=lambda b: b.get("dist_m") if b.get("dist_m") is not None else 1e9):
-        options.append((c.MAKE_WAY, {"other_robot": b["robot"]}, f"robot {b['robot']} blocks the way"))
+        options.append((c.MAKE_WAY, {"other_robot": b["robot"], "to": c.PARKING}, f"robot {b['robot']} blocks the way"))
     exit_ = snapshot.get("keepout_exit")
     if snapshot.get("in_keepout") and exit_:
         options.append((c.MOVE_TO, {"x": exit_["x"], "y": exit_["y"]}, "inside a keepout zone"))
@@ -315,9 +315,9 @@ class _GuardedGateway:
         gw = self._adv.gateway
         return self._act(robot, c.WAIT, {"seconds": seconds}, lambda: gw.wait(robot, seconds))
 
-    def make_way(self, robot: str, other: str) -> c.ActionResult:
+    def make_way(self, robot: str, other: str, to: str) -> c.ActionResult:
         gw = self._adv.gateway
-        return self._act(robot, c.MAKE_WAY, {"other_robot": other}, lambda: gw.make_way(robot, other))
+        return self._act(robot, c.MAKE_WAY, {"other_robot": other, "to": to}, lambda: gw.make_way(robot, other, to))
 
     def relocalize(self, robot: str) -> c.ActionResult:
         gw = self._adv.gateway

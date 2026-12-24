@@ -169,11 +169,23 @@ def test_a_wall_is_not_a_shelf():
 
 
 def test_only_the_kinds_that_passed_in_gazebo_are_offered(monkeypatch):
-    """12-23 Gazebo 60자세: 진열대 17/20 · 금지 구역 17/20은 되고 상자 13/20은 안 됐다(results/2026-12-23/rl_escape_gz 6절)."""
-    assert SHIPPED_KINDS == ("shelf", "keepout")
+    """12-23 Gazebo 60자세: 금지 구역 17/20은 되고 상자 13/20은 안 됐다(results/2026-12-23/rl_escape_gz 6절). 진열대는 거기서는
+    17/20이었지만 12-24 막힌 자리 판에서 진열대에 닿아 뺐다(사용자 지시)."""
+    assert SHIPPED_KINDS == ("keepout",)
     monkeypatch.setattr(escape, "KINDS", SHIPPED_KINDS)
     result = asked(tight())
     assert result.status == C.REJECTED and "box" in result.detail
+
+
+def test_in_a_keepout_it_is_not_offered_beside_a_shelf(monkeypatch):
+    """금지 구역 안이면서 진열대에 붙은 자리도 진열대에 붙은 자리다."""
+    monkeypatch.setattr(escape, "KINDS", SHIPPED_KINDS)
+    monkeypatch.setattr(escape, "tight_against", lambda f: "keepout")
+    monkeypatch.setattr(escape, "free", lambda *a: False)
+    x, y, yaw = beside_a_shelf()
+    beside, off = (replace(tight(), pose=(x, y - d, yaw), site=hall(with_site=True).site) for d in (0.0, 0.05))
+    assert escape.against_shelf(beside) and "shelf" in escape.check(beside)[0]
+    assert not escape.against_shelf(off) and "shelf" not in escape.check(off)[0]
 
 
 # ---- 관제 안에서 ----

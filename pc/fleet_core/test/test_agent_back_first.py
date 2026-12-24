@@ -56,6 +56,18 @@ def test_a_plan_failure_backs_straight_before_anyone_is_asked():
     assert ep.phase == "acting" and ep.source == C.FROM_RULE and not advisor.asked
 
 
+@pytest.mark.parametrize("gap, backs", [(0.02, False), (0.04, True)])
+def test_beside_a_shelf_it_is_not_backed_first(gap, backs):
+    """진열대에 붙어 있으면 로봇의 보통 검사가 그 후진을 거절한다(12-24 여섯 판에서 12번 모두): 바로 묻는다(사용자 지시 12-24)."""
+    world, m, advisor = driving([(C.WAIT, {"seconds": 1.0})], agent_back_first_m=0.10)
+    x0, y0, x1, _ = world.site.shelves[0]
+    m.x, m.y, m.yaw = (x0 + x1) / 2, y0 - 0.056 - gap, 0.0
+    plan_fails(world, m)
+    out = world.traffic.take_output()
+    assert bool([c for c in out if isinstance(c, RetreatCmd)]) is backs and len(advisor.asked) == (0 if backs else 1)
+    assert backs or any("against a shelf" in text for text in said(out, C.EV_ACT))
+
+
 def test_the_back_before_asking_keeps_the_robots_strict_check():
     """agent_touch는 에이전트가 시킨 움직임에만 쓴다. 묻기 전의 후진은 규칙의 것이다."""
     world, m, _ = driving([], agent_back_first_m=0.10, agent_touch=True)
@@ -156,7 +168,7 @@ def test_no_answer_in_a_spot_of_a_passed_kind_runs_the_escape_at_once(monkeypatc
 def test_no_answer_elsewhere_goes_to_the_rules(monkeypatch, why):
     world, ep, _, out = silent(monkeypatch, ("shelf", "keepout"), C.Decision("", handoff=why, note="no answer"))
     assert not escapes(out) and said(out, C.EV_HANDOFF)[0].startswith(why)
-    assert "not shown to work against a box" in said(out, C.EV_HANDOFF)[0]
+    assert "not for a robot against a box" in said(out, C.EV_HANDOFF)[0]
     assert NAME not in world.traffic._agent_book().eps
 
 

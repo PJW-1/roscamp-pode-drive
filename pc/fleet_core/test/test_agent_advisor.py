@@ -59,8 +59,8 @@ class RecordingGateway:
     def wait(self, robot, seconds):
         return self._do(c.WAIT, robot, seconds)
 
-    def make_way(self, robot, other):
-        return self._do(c.MAKE_WAY, robot, other)
+    def make_way(self, robot, other, to):
+        return self._do(c.MAKE_WAY, robot, other, to)
 
     def relocalize(self, robot):
         return self._do(c.RELOCALIZE, robot)
@@ -113,7 +113,7 @@ def test_server_forwards_each_tool_with_the_current_robot():
     _call(server, c.MOVE_TO, {"x": 1.2, "y": 0.4})
     _call(server, c.DRIVE, {"steps": "back 0.10 left 30"})
     _call(server, c.WAIT, {"seconds": 3})
-    _call(server, c.MAKE_WAY, {"other_robot": "pode3"})
+    _call(server, c.MAKE_WAY, {"other_robot": "pode3", "to": c.LEFT})
     _call(server, c.RELOCALIZE, {})
     _call(server, c.RL_ESCAPE, {})
     _call(server, c.DETOUR, {})
@@ -122,7 +122,7 @@ def test_server_forwards_each_tool_with_the_current_robot():
         (c.MOVE_TO, "pode2", (1.2, 0.4)),
         (c.DRIVE, "pode2", ("back 0.10 left 30",)),
         (c.WAIT, "pode2", (3.0,)),
-        (c.MAKE_WAY, "pode2", ("pode3",)),
+        (c.MAKE_WAY, "pode2", ("pode3", c.LEFT)),
         (c.RELOCALIZE, "pode2", ()),
         (c.RL_ESCAPE, "pode2", ()),
         (c.DETOUR, "pode2", ()),
@@ -165,9 +165,9 @@ def test_fake_picks_make_way_for_a_robot_blocker(make_advisor):
     assert adv.fake and sorted(adv.tool_names) == sorted(c.TOOLS)
     d = adv.decide(snap(blockers=[{"kind": "robot", "robot": "pode2", "x": 1.2, "y": 0.5, "dist_m": 0.2}]))
     assert d.source == c.FROM_FAKE and d.handoff == ""
-    assert d.action == c.Action(c.MAKE_WAY, {"other_robot": "pode2"})
+    assert d.action == c.Action(c.MAKE_WAY, {"other_robot": "pode2", "to": c.PARKING})
     assert d.result.ok and d.calls == 1 and d.cost_usd == 0
-    assert gw.calls == [(c.MAKE_WAY, "pode1", ("pode2",))]
+    assert gw.calls == [(c.MAKE_WAY, "pode1", ("pode2", c.PARKING))]
     assert "pode2" in d.note
 
 
@@ -209,10 +209,10 @@ def test_rejected_first_tool_leads_to_a_second_within_the_decision(make_advisor)
     assert d.action == c.Action(c.BACK_UP, {"distance_m": 0.06}) and d.calls == 2
 
 
-def test_two_rejections_stop_without_a_third_model_call(make_advisor):
-    adv, gw = make_advisor(gateway=RecordingGateway(reject={c.RELOCALIZE, c.BACK_UP}))
+def test_three_rejections_stop_without_a_fourth_model_call(make_advisor):
+    adv, gw = make_advisor(gateway=RecordingGateway(reject=set(c.TOOLS)))
     d = adv.decide(snap(pose_doubt=True, clearance_m={"back": 0.3}))
-    assert len(gw.calls) == 2 and d.calls == 2
+    assert c.MAX_TOOL_CALLS == 3 and len(gw.calls) == 3 and d.calls == 3
     assert d.handoff == c.NO_ACTION and d.result.status == c.REJECTED
 
 

@@ -117,7 +117,7 @@ def test_every_place_a_snapshot_offers_is_accepted_by_move_to(caught):
 def test_f7_a_faulted_robot_ahead_cannot_be_asked_to_make_way(caught):
     _, frame, snap = caught["F7"]
     assert snap["blockers"][0] == {**snap["blockers"][0], "kind": "robot", "robot": "pode2"}
-    assert FrozenGateway(frame).make_way("pode1", "pode2").status == C.REJECTED
+    assert FrozenGateway(frame).make_way("pode1", "pode2", C.PARKING).status == C.REJECTED
 
 
 def test_p1_people_passing_and_p2_a_person_standing(caught):
@@ -233,13 +233,15 @@ def test_the_eight_gaps_show_which_side_is_free_behind(caught):
 
 
 def test_the_state_and_the_prompt_are_those_of_the_fourth_judge(caught):
-    """10초 시험에서 물은 글과 같아야 그 결과를 지금 제품에 댈 수 있다(그 시험은 moves를 비워 보냈다)."""
+    """10초 시험에서 물은 글과 같아야 그 결과를 지금 제품에 댈 수 있다(그 시험은 moves를 비워 보냈다).
+    그 뒤에 더한 것은 다른 로봇이 보는 쪽(others의 yaw_deg, 12-24) 하나다."""
     import json
     from fleet_core.agent_recovery import prompts
     judge = _tool("llm_judge")
     for name in ("F2", "D2", "D3", "D4"):
         asked = json.loads((judge.ROOT / f"results/2026-12-23/agent_free_drive_judge_10s/run1/snapshots/{name}.json").read_text(encoding="utf-8"))
         now = json.loads(json.dumps({**caught[name][2], "moves": []}, default=str))
+        assert all(isinstance(o.pop("yaw_deg"), float) for o in now["others"])
         assert now == asked, name
     assert prompts.SYSTEM_PROMPT.count("around_m (gap from the body to the nearest thing in each of eight\n") == 1
 

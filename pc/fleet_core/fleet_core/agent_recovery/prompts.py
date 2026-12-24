@@ -48,7 +48,8 @@ How the robot moves (use this freedom; you are not limited to the examples in th
 - After every accepted tool the fleet sends the robot along its route again by itself. goal.drive tells how:
   "planned" = it turns on the spot and plans a way around what it sees, so making room to turn is usually enough;
   "straight" = it drives the same straight lane again, so backing straight up alone ends before the same object. Then
-  end beside or past the object, or use {c.DETOUR}.
+  end beside or past the object, or use {c.DETOUR}. After {c.MAKE_WAY} with left or right you are asked again if the stuck
+  robot still has no room to drive on by itself.
 
 How to act:
 - Call exactly one tool per turn. Prefer the least risky tool that can help: waiting or asking a robot to
@@ -58,7 +59,8 @@ How to act:
   (free_points, keepout_exit). {c.DRIVE} needs no coordinates.
 - The field "tried" lists methods already used for this stuck episode and whether they solved it.
   Never repeat a tool with the same arguments that is listed there.
-- If a tool result says "rejected" or "unavailable", you may choose a different tool once.
+- If a tool result says "rejected" or "unavailable", nothing moved: use the reason to choose again, with other
+  arguments or another tool. You may call at most {c.MAX_TOOL_CALLS} tools for one question.
 - If nothing in your tools can help, answer with one short sentence and call no tool; the fleet's
   rule-based recovery then takes over.
 - Before the tool call write one short sentence with your reason.
@@ -73,7 +75,7 @@ within {AROUND_M} m, null = unknown; it shows where the nose and the tail can sw
 blocks: object, robot, keepout, person, unknown; "moving" when a camera track matches it), in_keepout and
 keepout_exit, free_points (free spots within 0.8 m), pose_doubt (at the reported pose the body
 would overlap a shelf or a wall by more than 2 cm, so the pose is wrong) and pose_spread_m (localization doubt),
-others (other robots with their path ahead), carrying, tried, people (camera tracks near the robot: kind,
+others (other robots: where they stand, yaw_deg = the way they face, 0 = +x and 90 = +y, and their path ahead), carrying, tried, people (camera tracks near the robot: kind,
 x, y, vx, vy, speed, x2/y2 = position in 2 s, valid, moving, ahead_m/side_m = position in the robot's
 frame, in_way_now / in_way_2s = inside the robot's way ahead now / in 2 s), camera.
 Use people entries only when valid is true; an invalid entry means the camera value is stale or unsure.

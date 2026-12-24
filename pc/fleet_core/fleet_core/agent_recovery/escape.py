@@ -15,7 +15,7 @@ from fleet_core.fleet_map.keepout import in_keepout, keepout_openings, keepout_r
 
 from . import known_map
 from .contract import UNKNOWN_NEAR
-from .local_map import BODY, _signed_gap
+from .local_map import BODY, TOUCH_M, _signed_gap
 from .view import inside_held
 
 LIMIT_S = 5.0  # 이만큼만 맡긴다. Isaac에서 빠져나온 시간의 가운데값은 0.95 s, 90 %는 2.2 s 안이었다
@@ -28,7 +28,9 @@ INSCRIBED_M, INFLATION_M, SCALING = 0.07, 0.15, 15.0
 ATTACH_M, MIN_WAY_M = 0.30, 0.5
 CLOSED, INSCRIBED = 254.0, 253.0
 SHELF, WALL, BOX, KEEPOUT = known_map.SHELF, known_map.WALL, "box", "keepout"
-KINDS = (SHELF, KEEPOUT)  # 내주는 막힘 종류. 상자는 12-23 Gazebo에서 20번 가운데 7번 닿아 뺐고, 벽은 배운 적도 잰 적도 없다(results/2026-12-23/rl_escape_gz 6절)
+# 내주는 막힘 종류. 상자는 12-23 Gazebo에서 20번 가운데 7번 닿아 뺐고, 벽은 배운 적도 잰 적도 없다(results/2026-12-23/rl_escape_gz 6절).
+# 진열대에 붙은 로봇에게도 내주지 않는다(사용자 지시 12-24: 막힌 자리 판에서 진열대에 닿았다). 금지 구역 안이라도 진열대에 붙었으면 뺀다
+KINDS = (KEEPOUT,)
 ON_MAP_M = 0.04  # 보이는 칸이 지도의 진열대 · 벽에서 이 안이면 그 진열대 · 벽이다(위치 오차 + 칸 크기)
 
 
@@ -63,6 +65,17 @@ def tight_against(f) -> str:
     return WALL if wall[k] <= shelf[k] else SHELF
 
 
+def against_shelf(f) -> bool:
+    """몸이 지도의 진열대에 붙어 섰나(3 cm 안). 지도로도, 보이는 칸으로도 잰다."""
+    if known_map.shelf_gap(f.site, f.pose) <= TOUCH_M:
+        return True
+    if f.near is None or not len(f.near.cells):
+        return False
+    _, shelf = _to_map(f)
+    gaps = _signed_gap(f.near.cells, BODY)[shelf <= ON_MAP_M]
+    return bool(len(gaps)) and float(gaps.min()) - f.near.cell_m <= TOUCH_M
+
+
 def _to_map(f) -> tuple:
     """보이는 칸마다 (지도의 벽까지, 지도의 진열대까지)."""
     x, y = np.array(_seen(f.near)).T
@@ -95,8 +108,8 @@ def check(f) -> tuple[str, tuple]:
     if free(f.site, f.near):
         return "the robot is not in a tight spot (5 cm free all around)", ()
     kind = tight_against(f)
-    if kind not in KINDS:
-        return f"the escape policy was not shown to work against a {kind}", ()
+    if kind not in KINDS or (kind == KEEPOUT and against_shelf(f)):
+        return f"the escape policy is not for a robot against a {SHELF if kind == KEEPOUT else kind}", ()
     why = company(f)
     if why:
         return why, ()

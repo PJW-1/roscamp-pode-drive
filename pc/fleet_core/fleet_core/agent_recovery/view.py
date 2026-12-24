@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.fleet_map.model import SHARED
 
-from . import drive, known_map
+from . import aside, drive, known_map
 from .contract import (
     ACCEPTED,
     BACK_UP,
@@ -19,8 +19,10 @@ from .contract import (
     DETOUR,
     DRIVE,
     MAKE_WAY,
+    MAKE_WAY_TO,
     MOVE_TO,
     MOVE_TO_MAX_M,
+    PARKING,
     REJECTED,
     RELOCALIZE,
     RL_ESCAPE,
@@ -38,10 +40,10 @@ from .local_map import NEARER_M, TOUCH_M
 INSIDE_TOL_M = 0.01  # 쥔 구역 밖 허용(머리 없는 세계의 불변식과 같다)
 SAMPLE_M = 0.02
 BACK_MARGIN_M = 0.01  # 후진 거리에 더해 비어 있어야 할 여유
-# rl_escape를 켰을 때만 모델에 보내는 사실(results/2026-12-23/rl_escape_gz 6절의 진열대 · 금지 구역 40자세, 규칙 켬)
-ESCAPE_FACTS = ("a learned policy drives for at most 5 s, about 1 s when it works; in simulation it got free in 34 of 40 tight "
-                "spots beside a shelf or in a keepout and touched something in the other 6; only 1 of those 40 had a box within "
-                "12 cm of the body; if it does not get free the rules take over and you are not asked again")
+# rl_escape를 켰을 때만 모델에 보내는 사실(results/2026-12-23/rl_escape_gz 6절의 금지 구역 20자세, 규칙 켬)
+ESCAPE_FACTS = ("a learned policy drives for at most 5 s, about 1 s when it works; it is only for a robot inside a keepout that "
+                "does not stand against a shelf: in simulation it got free in 17 of 20 such spots and touched something in the "
+                "other 3; if it does not get free the rules take over and you are not asked again")
 # 행동 뒤 원래 길을 다시 보내려면 제자리에서 돌 때 이만큼 남아야 한다. 길을 다시 보낸 24번을 참 자세로 재니
 # 돌다가 진열대에 닿은 자리의 여유는 -1.5 cm였고, 3.6 cm부터는 모두 돌고도 닿지 않았다. 그 사이의 표본은 없다
 # (results/2026-12-22/agent_gz README 8.3). turn_room은 칸 크기 때문에 실제보다 0 ~ 1.8 cm 좁게 잰다
@@ -49,6 +51,7 @@ TURN_ROOM_M = 0.005
 DOUBT_M = 0.02  # 보고 자세의 몸이 진열대 · 벽에 이보다 깊이 겹치면 위치를 의심한다(사용자 지시 12-24)
 TURN_STEP_M = 0.01  # 몇 cm 물러나면 돌 수 있는지 이 간격으로 찾는다
 MAKE_WAY_REACH_M = 1.2  # 이 안의 로봇만 비키게 한다
+ASIDES_MAX = 2  # 한 막힘에서 다른 로봇을 붙어 서게 하는 횟수(시도 수에는 세지 않으므로 따로 묶는다)
 PATH_AHEAD = 6  # 다른 로봇 길에서 보낼 점 수
 PEOPLE_MAX = 6  # 모델에 보내는 추적 결과 수(판정과 도구 검사는 자르지 않은 목록을 쓴다)
 
@@ -65,6 +68,7 @@ class Other:
     held_by_agent: bool
     path: tuple = ()
     body_m: float = 0.085
+    yaw: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -94,6 +98,9 @@ class Frame:
     ahead: tuple = ()  # 다음 목표들의 (x, y), 가까운 것부터
     sees_people: bool = False  # 이 로봇의 카메라 추적이 지금 오고 있다
     lost: bool = False  # 보고 자세가 지도와 안 맞는다
+    # ---- 다른 로봇을 붙어 서게 하기(make_way의 left · right)만 쓴다 ----
+    asides: dict = field(default_factory=dict)  # 비켜 줄 수 있는 로봇의 이름 -> 그 로봇의 Frame
+    asides_left: int = ASIDES_MAX
 
     @property
     def xy(self) -> tuple:
@@ -118,8 +125,8 @@ def snapshot(f: Frame) -> dict:
         "free_points": free_points(f.pose, can_go), "turn_in_place": turn_in_place(f),
         "moves": drive.suggest(f, inside_held, can_turn),
         "pose_doubt": pose_doubt(f), "pose_spread_m": f.pose_spread_m,
-        "others": [{"robot": o.name, "x": round(o.x, 3), "y": round(o.y, 3), "state": o.state,
-                    "phase": o.phase, "fault": o.fault, "path_ahead": [list(p) for p in o.path]}
+        "others": [{"robot": o.name, "x": round(o.x, 3), "y": round(o.y, 3), "yaw_deg": round(math.degrees(o.yaw), 1),
+                    "state": o.state, "phase": o.phase, "fault": o.fault, "path_ahead": [list(p) for p in o.path]}
                    for o in f.others],
         "carrying": list(f.carrying), "tried": [dict(t) for t in f.tried],
         "people": [dict(p) for p in f.people[:PEOPLE_MAX]],
@@ -321,10 +328,10 @@ class FrozenGateway:
             bad = ActionResult(REJECTED, f"seconds must be {WAIT_MIN_S:g} to {WAIT_MAX_S:g}")
         return self._answer(WAIT, args, bad or ActionResult(ACCEPTED, f"waits {seconds:.0f} s"))
 
-    def make_way(self, robot: str, other: str) -> ActionResult:
-        args = {"other_robot": other}
-        bad = self._mine(robot) or _check_make_way(self.frame, other)
-        return self._answer(MAKE_WAY, args, bad or ActionResult(ACCEPTED, f"asks {other} to go aside"))
+    def make_way(self, robot: str, other: str, to: str) -> ActionResult:
+        args = {"other_robot": other, "to": to}
+        bad = self._mine(robot) or _check_make_way(self.frame, other, to)
+        return self._answer(MAKE_WAY, args, bad or ActionResult(ACCEPTED, _way_made(self.frame, other, to)))
 
     def relocalize(self, robot: str) -> ActionResult:
         bad = self._mine(robot)
@@ -443,12 +450,16 @@ def refusal(f: Frame, action: Action) -> str:
             return str(exc)
     elif action.tool == RL_ESCAPE:
         bad = _check_escape(f)
+    elif action.tool == MAKE_WAY and action.args["to"] != PARKING:
+        bad = _check_make_way(f, action.args["other_robot"], action.args["to"])
     else:
         bad = None
     return bad.detail if bad is not None else ""
 
 
-def _check_make_way(f: Frame, other: str) -> ActionResult | None:
+def _check_make_way(f: Frame, other: str, to: str) -> ActionResult | None:
+    if to not in MAKE_WAY_TO:
+        return ActionResult(REJECTED, "to must be parking, left or right")
     o = next((o for o in f.others if o.name == other), None)
     if o is None:
         return ActionResult(REJECTED, f"{other} is not a robot on the floor")
@@ -462,4 +473,20 @@ def _check_make_way(f: Frame, other: str) -> ActionResult | None:
         return ActionResult(REJECTED, f"{other} is on its way ({o.goal}); wait instead")
     if o.phase in ("DOCKING", "AT_STATION", "CLEANING"):
         return ActionResult(REJECTED, f"{other} is working ({o.phase})")
-    return None
+    if to == PARKING:
+        return None
+    if f.asides_left <= 0:
+        return ActionResult(REJECTED, f"other robots moved over {ASIDES_MAX} times already, that is enough")
+    if other not in f.asides:
+        return ActionResult(REJECTED, f"{other} takes no moves now")
+    why, _ = aside.plan(f.asides[other], to)
+    return ActionResult(REJECTED, f"{other} cannot stand at its {to} side: {why}") if why else None
+
+
+def _way_made(f: Frame, other: str, to: str) -> str:
+    if to == PARKING:
+        return f"sends {other} to a parking place"
+    _, got = aside.plan(f.asides[other], to)
+    x, y, _ = got.spot
+    return (f"{other} goes to ({x:.2f}, {y:.2f}) and stands along its {to} side; {got.beside_m:.2f} m of the aisle stays free "
+            "beside it")

@@ -143,9 +143,10 @@ def shelf_side(gap, *points):
 
 
 def test_rl_escape_knows_it_is_tight_against_a_shelf_it_cannot_see():
+    """진열대에 붙은 로봇에게는 내주지 않는다(사용자 지시 12-24). 진열대가 안 보여도 안다."""
     f = shelf_side(0.01)
     assert not len(f.near.cells) and not escape.free(f.site, f.near) and escape.tight_against(f) == "shelf"
-    assert FrozenGateway(f).rl_escape("pode1").ok
+    assert "shelf" in FrozenGateway(f).rl_escape("pode1").detail
 
 
 def test_rl_escape_is_still_refused_with_5_cm_free_or_when_a_box_is_nearer():

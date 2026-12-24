@@ -162,6 +162,21 @@ def test_every_suggested_move_is_accepted_and_ends_where_it_says():
     assert can_turn(drive.standing(f, (turned["end"]["x"], turned["end"]["y"], 0.0))) == turned["can_turn_after"]
 
 
+def test_ways_forward_are_among_the_ready_examples_when_the_front_is_free():
+    ahead = [m for m in snapshot(hall(with_site=True))["moves"] if m["steps"].startswith("forward")]
+    assert len(ahead) == 3 and [("left" in m["steps"], "right" in m["steps"]) for m in ahead] == [(False, False), (True, False), (False, True)]
+    boxed = snapshot(hall(box_ahead(WIDE, 0.005), with_site=True))["moves"]
+    assert boxed and not [m for m in boxed if m["steps"].startswith("forward")]
+
+
+def test_an_example_that_ends_forward_must_have_room_to_turn_5_cm_short_too():
+    """로봇은 5 cm 안이면 다 온 것으로 보고 선다: 끝에서만 돌 수 있는 보기를 돌 수 있다고 적지 않는다."""
+    f = hall(with_site=True)
+    moves = drive.suggest(f, inside_held, lambda g: g.pose[0] >= f.pose[0] + 0.24)
+    assert not any(m["can_turn_after"] for m in moves if m["steps"].startswith("forward 0.25"))
+    assert not any(m["can_turn_after"] for m in drive.suggest(f, inside_held, lambda g: g.pose[0] < f.pose[0]) if m["steps"].startswith("forward"))
+
+
 def test_the_prompt_says_what_the_code_allows():
     for part in ('"back 0.10 left 30"', '"back 0.08 left 25; back 0.08 right 25"', '"back 0.06; turn left 90; forward 0.25"',
                  '"forward 0.20 right 40"'):

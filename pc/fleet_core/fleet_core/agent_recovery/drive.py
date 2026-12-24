@@ -16,7 +16,8 @@ from . import known_map
 from .contract import BACK_UP_MAX_M, BACK_UP_MIN_M, UNKNOWN_NEAR
 from .local_map import NEARER_M, TOUCH_M
 
-FORWARD_MIN_M, FORWARD_MAX_M = 0.10, 0.45  # 로봇은 5 cm 안이면 다 온 것으로 본다
+FORWARD_MIN_M, FORWARD_MAX_M = 0.10, 0.45
+SHORT_M = 0.05  # 로봇은 5 cm 안이면 다 온 것으로 보고 선다(앞으로 갈 때)
 TOTAL_MAX_M = 0.8
 STEPS_MAX = 4
 TURN_MIN_DEG, TURN_MAX_DEG = 20, 180
@@ -29,6 +30,7 @@ SAMPLE_M, SAMPLE_RAD = 0.01, math.radians(6)
 SUGGEST_FORWARD_M = 0.25
 # 보기로 내는 조금 휘는 후진(m, 도): 좁은 틈에서는 25도를 휘면 닿고 10 ~ 20도라야 나온다(12-24 지그재그 자리)
 SLIGHT = ((0.10, 10), (0.10, 20), (0.13, 10), (0.13, 20))
+AHEAD, AHEAD_SLIGHT = (0.10, 0.15, 0.20, 0.25), ((0.15, 10), (0.20, 10), (0.25, 10), (0.15, 20), (0.20, 20), (0.25, 20))
 
 _SIDE = {"left": 1.0, "right": -1.0}  # 앞(코)이 도는 쪽. 후진하면서 left면 꼬리는 오른쪽으로 간다
 _GO = re.compile(r"(back|forward) (\d*\.?\d+) ?m?(?: (left|right) (\d+(?:\.\d+)?) ?(?:deg|degrees)?)?")
@@ -186,8 +188,8 @@ def _leg_trouble(f, path, inside_held) -> str:
 
 # ---- 보기: 지금 자리에서 관제 검사를 통과한 움직임 몇 가지(모델은 이 밖의 것도 짤 수 있다) ----
 def suggest(f, inside_held, can_turn) -> list:
-    """곧은 후진 · 휘는 후진(양쪽, 조금 휘는 것과 많이 휘는 것) · 옆으로 비켜 서기 · 같은 쪽으로 두 번에 나눠 휘기 · 돌아서 가기.
-    끝 자세와 거기서 한 바퀴 돌 수 있는지를 함께 준다."""
+    """곧은 후진 · 휘는 후진(양쪽, 조금 휘는 것과 많이 휘는 것) · 옆으로 비켜 서기 · 같은 쪽으로 두 번에 나눠 휘기 · 곧은 전진 ·
+    조금 휘는 전진(양쪽) · 돌아서 가기. 끝 자세와 거기서 한 바퀴 돌 수 있는지를 함께 준다(앞으로 끝나는 것은 5 cm 덜 가서 서도 되는지까지)."""
     if f.near is None:
         return []
 
@@ -197,10 +199,11 @@ def suggest(f, inside_held, can_turn) -> list:
             return None
         end = f.pose
         for leg in legs:
-            end = place(end, road(leg)[-1])
+            start, end = end, place(end, road(leg)[-1])
+        stops = [end] if leg.way < 0 else [end, place(start, road(replace(leg, m=leg.m - SHORT_M, bend=leg.bend * (1 - SHORT_M / leg.m)))[-1])]
         return {"steps": text, "end": {"x": round(end[0], 3), "y": round(end[1], 3),
                                        "yaw_deg": round(math.degrees(end[2]))},
-                "can_turn_after": bool(can_turn(standing(f, end)))}
+                "can_turn_after": all(can_turn(standing(f, q)) for q in stops)}
 
     def first(texts):
         """돌 자리가 나는 첫 보기, 없으면 되는 것 가운데 마지막."""
@@ -220,6 +223,8 @@ def suggest(f, inside_held, can_turn) -> list:
         out.append(first(f"back {m:.2f} {side} {deg}" for m, deg in ((0.08, 25), (0.12, 40))))
         out.append(first(f"back {m:.2f} {side} {deg}; back 0.10 {side} {more}" for more in (10, 20) for m, deg in SLIGHT))
         out.append(first(f"back {m:.2f} {side} {deg}; back {m:.2f} {other} {deg}" for m, deg in ((0.08, 25), (0.12, 40))))
+    out.append(first(f"forward {m:.2f}" for m in AHEAD))
+    out += [first(f"forward {m:.2f} {side} {deg}" for m, deg in AHEAD_SLIGHT) for side in _SIDE]
     start = "" if can_turn(f) else f"{back['steps']}; " if back and back["can_turn_after"] else None
     if start is not None:
         turns = [tried(f"{start}turn {side} {deg}; forward {SUGGEST_FORWARD_M:.2f}")

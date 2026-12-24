@@ -157,8 +157,8 @@ def turn_gap(solids, box, spot: Point, enough: float = TURN_CLEAR_M) -> float:
 
 
 def plan(solids, box, here: Point, yaw: float, axis: int, *, clear: float, radius: float,
-         rows: int, max_width: float = AISLE_MAX_M) -> Tuck | None:
-    """here에서 통로(방향 axis)의 좌표가 큰 쪽 면에 clear만큼 띄워 나란히 설 자리. 없으면 None.
+         rows: int, max_width: float = AISLE_MAX_M, low: bool = False) -> Tuck | None:
+    """here에서 통로(방향 axis)의 좌표가 큰 쪽 면에 clear만큼 띄워 나란히 설 자리. 없으면 None. low면 작은 쪽 면이다.
 
     옆에 남는 칸이 rows보다 적으면 없다. 몸 방향 쪽으로 나아가며 붙는다.
     설 자리에서 제자리로 돌 때 몸이 통로 양쪽 면 · 통로 끝 벽 · 진열대 끝에 TURN_CLEAR_M보다 가까워지면 없다
@@ -170,7 +170,7 @@ def plan(solids, box, here: Point, yaw: float, axis: int, *, clear: float, radiu
     across = here[1 - axis]
     forward = math.cos(yaw) if axis == 0 else math.sin(yaw)
     f = 1.0 if forward >= 0.0 else -1.0
-    line = hi - clear - BODY_HALF_M
+    line = lo + clear + BODY_HALF_M if low else hi - clear - BODY_HALF_M
     left = pass_rows(lo, hi, line - MARK_HALF_M, line + MARK_HALF_M)
     if left < rows:
         return None
