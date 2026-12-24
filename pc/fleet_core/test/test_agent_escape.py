@@ -6,6 +6,7 @@ from itertools import pairwise
 import pytest
 from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery import escape
+from fleet_core.agent_recovery.local_map import SteadyView
 from fleet_core.agent_recovery.view import ESCAPE_FACTS, FrozenGateway, Other, refusal, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd
 from fleet_core.fleet_map.keepout import in_keepout
@@ -77,6 +78,16 @@ def test_the_rules_refuse_it(change, why):
 
 def test_a_far_person_or_an_old_track_does_not_stop_it():
     assert asked(tight(people=(person(1.8, 0.24), dict(person(1.1, 0.4, valid=False), age_s=9.0)))).ok
+
+
+def test_it_must_fit_on_every_map_taken_while_the_robot_stood():
+    """물을 때의 둘레는 지도 여러 장이다. 가장 새 장에서만 되는 것은 내주지 않는다."""
+    f = tight()
+    others = [replace(f, near=hall(with_site=True).near), replace(f, near=tight(gap=0.2).near)]
+    for other in others:
+        assert escape.check(other)[0]
+        assert escape.check(replace(f, near=SteadyView([f.near, other.near])))[0]
+    assert escape.check(replace(f, near=SteadyView([f.near, f.near]))) == escape.check(f)
 
 
 def test_a_robot_with_room_around_it_does_not_need_it():

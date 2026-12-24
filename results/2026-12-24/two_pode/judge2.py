@@ -63,7 +63,9 @@ def judge(folder):
         off, turned = math.dist((x, y), at[:2]), abs(math.degrees(math.remainder(at[2] - math.radians(deg), math.tau)))
         bad += [f"{r} started {off * 100:.1f} cm, {turned:.1f} deg off"] if off > START_M or turned > START_DEG else []
     for e in events:
-        if e["code"] == "AGENT_HANDOFF" and j4.REFUSED.match(e["detail"]):
+        # 거절당한 뒤 탈출 RL을 바로 쓰면 넘김이 남지 않는다: 그 결정 글에서 찾는다(judge4.py와 같다)
+        if (e["code"] == "AGENT_HANDOFF" and j4.REFUSED.match(e["detail"])) or (
+                e["code"] == "AGENT_DECISION" and e["detail"].startswith("rule rl_escape") and j4.REFUSED.search(e["detail"])):
             bad.append(f"API refused: {e['detail'][:160]}")
             break
     done = recs.get("solved") or recs.get("fail")

@@ -273,7 +273,7 @@ class NearView:
 class SteadyView:
     """로봇이 서 있는 동안 잇달아 받은 지도 몇 장으로 본 둘레(첫째가 가장 새 것). 움직임은 모든 장에서 되어야 되는 것이고, 거리는 장마다
     잰 것 가운데 가장 짧다. 서 있는 로봇에게도 지도는 한 칸씩 달리 와서, 한 장에서만 되는 움직임은 다음 장에서 거절된다(12-24 두 대 장면).
-    칸을 그대로 쓰는 것(rl_escape)은 가장 새 것을 본다."""
+    칸을 그대로 쓰는 것(rl_escape)은 장마다 따로 본다(escape.check)."""
 
     def __init__(self, views):
         self.views = tuple(views)

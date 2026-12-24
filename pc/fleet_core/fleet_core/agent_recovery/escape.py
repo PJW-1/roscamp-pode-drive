@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import heapq
 import math
+from dataclasses import replace
 from itertools import pairwise
 
 import numpy as np
@@ -103,6 +104,14 @@ def company(f) -> str:
 def check(f) -> tuple[str, tuple]:
     if f.near is None:
         return UNKNOWN_NEAR, ()
+    if len(views := getattr(f.near, "views", ())) > 1:  # 물을 때: 서 있는 동안 받은 지도마다 되어야 한다. 길은 가장 새 것의 것이다
+        first = None
+        for view in views:
+            got = check(replace(f, near=view))
+            if got[0]:
+                return got
+            first = first or got
+        return first
     if f.lost:
         return "the robot's pose does not fit the map, relocalize first", ()
     if free(f.site, f.near):

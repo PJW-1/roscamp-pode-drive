@@ -107,6 +107,14 @@ def test_only_maps_from_while_the_robots_stood_there_count():
     m.x -= 0.05
     o.x, o.y = m.x - 0.40, m.y  # 다른 로봇이 곁으로 왔다: 앞의 지도에는 그 로봇이 없다
     assert not standing(world)
+    t.agent_local_map("pode1", t._agent_book().local["pode1"].lmap, (0.0, 0.0, 0.0))
+    assert len(standing(world)) == 1
+    o.yaw += 0.5  # 곁에서 돌기만 해도 몸이 놓인 자리가 달라진다
+    assert not standing(world)
+    o.yaw -= 0.5
+    o.placed = False  # 자리를 모르게 되었다
+    assert not standing(world)
+    o.placed = True
     o.x, o.y = m.x - 5.0, m.y
     t.agent_local_map("pode1", t._agent_book().local["pode1"].lmap, (0.0, 0.0, 0.0))
     o.x -= 0.5  # 멀리서 움직이는 로봇은 둘레를 바꾸지 않는다
@@ -142,6 +150,48 @@ def test_waiting_for_maps_ends_even_when_they_stop_coming(monkeypatch):
     monkeypatch.setattr("fleet_core.traffic.zone.agent_watch.STEADY_MAPS", 10_000)
     assert world.run_until(lambda: "AGENT_RETRY" in codes(world), 60.0)
     assert world.run_until(lambda: len(advisor.asked) == 2, STEADY_S + 5.0)
+
+
+def retrying():
+    """무엇을 해 본 뒤 막 멈춰서 다시 물으려는 때: 선 자리의 지도가 아직 하나도 없다."""
+    world, advisor = asked([(C.WAIT, {"seconds": 2.0})] * 2, lambda n: False)
+    t = world.traffic
+    m, ep = t._robots["pode1"], t._agent_book().eps["pode1"]
+    ep.tried.append({"tool": C.BACK_UP, "args": {"distance_m": 0.05}, "result": "test", "solved": False, "method": "test", "source": C.FROM_LLM})
+    t._agent_book().maps["pode1"].clear()
+    assert len(advisor.asked) == 1
+    return world, advisor, t, m, ep
+
+
+def test_with_no_map_from_where_it_stands_it_waits_for_them():
+    """가던 중의 지도로 묻지 않는다."""
+    world, advisor, t, m, ep = retrying()
+    t._agent_ask(m, ep, world.now)
+    assert len(advisor.asked) == 1 and ep.gather is not None
+    begun = world.now
+    assert world.run_until(lambda: len(advisor.asked) == 2, STEADY_S + 0.5)  # 이 세계의 지도는 초당 10장이다
+    assert world.now - begun >= 0.5 and len(ep.gate.frame.near.views) == STEADY_MAPS
+
+
+def test_when_no_map_comes_at_all_it_does_not_wait():
+    world, advisor, t, m, ep = retrying()
+    t._agent_book().local.clear()
+    t._agent_ask(m, ep, world.now)
+    assert len(advisor.asked) == 2 and ep.gather is None
+
+
+def test_a_pause_while_it_gathers_maps_does_not_forget_a_living_goal(monkeypatch):
+    """원래 goal이 살아 있으면 PAUSE가 풀린 뒤 이어서 묻는다. 묻고 답을 기다리는 동안과 같다."""
+    world, advisor, t, m, ep = retrying()
+    t._agent_ask(m, ep, world.now)
+    goal, m.goal = m.goal, object()
+    monkeypatch.setattr(type(t), "running", False)
+    t._agent_poll(m, ep, world.now + STEADY_S + 0.1)
+    assert t._agent_book().eps.get("pode1") is ep and len(advisor.asked) == 1
+    monkeypatch.setattr(type(t), "running", True)
+    m.goal = goal
+    t._agent_poll(m, ep, world.now + STEADY_S + 0.2)
+    assert len(advisor.asked) == 2
 
 
 def test_the_robot_is_told_to_go_by_the_newest_map_alone():

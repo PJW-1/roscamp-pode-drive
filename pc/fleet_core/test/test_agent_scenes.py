@@ -243,8 +243,8 @@ def test_the_state_and_the_prompt_are_those_of_the_fourth_judge(caught):
         asked = json.loads((judge.ROOT / f"results/2026-12-23/agent_free_drive_judge_10s/run1/snapshots/{name}.json").read_text(encoding="utf-8"))
         now = json.loads(json.dumps({**caught[name][2], "moves": []}, default=str))
         assert all(isinstance(o.pop("yaw_deg"), float) for o in now["others"])
-        room, was = now.pop("clearance_m"), asked.pop("clearance_m")
-        assert {k for k in was if room[k] < was[k]} == ({"back"} if name in ("F2", "D3") else set()) and all(room[k] <= was[k] for k in was)
+        was = asked.pop("clearance_m")
+        assert now.pop("clearance_m") == {**was, **{"F2": {"back": 0.543}, "D3": {"back": 0.519}}.get(name, {})}, name  # 전에는 0.622 · 0.598
         assert now == asked, name
     assert prompts.SYSTEM_PROMPT.count("around_m (gap from the body to the nearest thing in each of eight\n") == 1
 
