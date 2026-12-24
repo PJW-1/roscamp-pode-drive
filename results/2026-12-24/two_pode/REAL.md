@@ -103,7 +103,7 @@ x는 서쪽 벽에서, y는 남쪽 벽에서 잰 거리다. 로봇의 자리는 
    for r in pode1 pode2; do ros2 topic echo /$r/state --field pose --once --qos-reliability best_effort; done
    ```
 7. 카메라 녹화를 켠다. 위에서 보는 화면에 진열대 사이 통로 전체와 두 로봇이 들어와야 한다.
-8. **③ 관제를 켠다.** 두 로봇 모두 대기 자리 밖에서 시작했으므로 `basket check ['pode1', 'pode2']`가 찍히고 아무도 움직이지 않는다. 이 줄이 안 나오거나 이름이 하나라도 빠지면 정지한다.
+8. **③ 관제를 켠다.** 두 로봇 모두 대기 자리 밖에서 시작했으므로 `basket check ['pode1', 'pode2']`가 찍히고 아무도 움직이지 않는다. 이 줄이 안 나오거나 이름이 하나라도 빠지면 정지한다. LLM 판에서는 관제를 켠 뒤 **30초를 기다렸다가** 다음으로 간다(AI를 준비하는 시간이다. 그 전에 막히면 첫 물음의 답이 늦어 규칙이 이어받는다).
    ```bash
    source real_env.sh rule 1224_rule1
    $K/fleet.sh

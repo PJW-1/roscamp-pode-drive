@@ -23,6 +23,7 @@ sys.path[:0] = [str(OLD / "agent_gz")]
 LIMIT_S = 180.0  # 다시 투입한 때부터. 넘으면 못 푼 것이다
 OUT_X = (0.57, 1.66)  # 막힌 로봇의 중심이 이 밖이면 진열대 사이를 벗어난 것이다(진열대는 x 0.654 ~ 1.574, 몸은 앞 4.0 · 뒤 7.6 cm)
 SETTLE_S = 3.0  # 상자를 놓고 costmap이 따라오기를 기다리는 시간
+READY_S = 30.0  # 진행이 시작된 때부터 이만큼 지나야 투입한다: 관제가 막 떴을 때는 AI를 준비하는 데 13초까지 들어, 첫 물음이 시한을 넘긴다(README 7.2). 모든 칸에 같다
 AFTER_S = 10.0  # 끝난 뒤 접촉을 더 보는 시간
 ASK_S = 2.0  # 다시 투입을 거절당하면 이만큼 뒤에 다시
 FREE_WITHIN_S = 90.0  # 이 안에 다시 투입하지 못하면 판을 끝낸다(무효)
@@ -90,7 +91,7 @@ def main():
                     self.go("boxes", now + 1.0)
                     return
             self.log({"what": "boxes", "names": sorted(self.objects)})
-            self.go("free", now + SETTLE_S)
+            self.go("free", max(now + SETTLE_S, self.t_start + READY_S))
 
         def do_free(self, now):
             """막힌 로봇만 다시 투입한다. 관제가 아직 바구니 확인 대기로 표시하지 않았으면 거절되므로 다시 부른다."""
