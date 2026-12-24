@@ -905,7 +905,7 @@ setup; TRAY_FILTER=0 run start t69k > "$root/out" 2>&1; rc=$?; run stop > /dev/n
 check "TRAY_FILTER=0은 세 대 모두에 넘긴다(rc $rc, $(lean tray))" "$([ $rc = 0 ] && [ "$(lean tray)" = "0|0|0|" ] && echo 0 || echo 1)"
 setup; TRAY_FILTER=no run start t69l > "$root/out" 2>&1; rc=$?
 check "틀린 TRAY_FILTER는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad TRAY_FILTER' "$root/out" && echo 0 || echo 1)"
-for sw in AMCL_ALPHA=0.05 EKF=1 SCAN_DESKEW=1 TRAY_FILTER=0; do
+for sw in AMCL_ALPHA=0.05 EKF=1 SCAN_DESKEW=1 TRAY_FILTER=0 TRAY_FILTER=; do
   setup; sed -i "s/${sw%=*}/LOC_X/g" "$k1/start.sh"; env NO_JSP=1 "$sw" PATH="$root/bin:$PATH" FAKE_ROOT="$root" CONF=/dev/null HOSTS="$ALL" IDLE_POLL=0.2 bash "$target" start t69e > "$root/out" 2>&1; rc=$?
   check "start.sh가 ${sw%=*}를 모르는 로봇이 있으면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q "start.sh는 ${sw%=*}를 쓰지 않는다" "$root/out" && echo 0 || echo 1)"
 done
@@ -1076,7 +1076,7 @@ git -C "$repo" cat-file -e "$rev:pode/pode_turn_band" 2>/dev/null \
   && git -C "$repo" archive "$rev" pode/pode_turn_band | tar -x -C "$h/nav2fleet_ws/src"    # deploy.sh처럼(12-13 15:40)
 git -C "$repo" cat-file -e "$rev:pode/pode_aisle_first" 2>/dev/null \
   && git -C "$repo" archive "$rev" pode/pode_aisle_first | tar -x -C "$h/nav2fleet_ws/src"  # deploy.sh처럼(12-15 판)
-for p in pode/pode_pose_relay pode/pode_cmd_watchdog pode/pode_rpp_center pode/pode_gyro_fix pode/pode_scan_deskew; do  # deploy.sh처럼
+for p in pode/pode_pose_relay pode/pode_cmd_watchdog pode/pode_rpp_center pode/pode_gyro_fix pode/pode_scan_deskew pode/pode_tray_filter; do  # deploy.sh처럼
   git -C "$repo" cat-file -e "$rev:$p" 2>/dev/null && git -C "$repo" archive "$rev" "$p" | tar -x -C "$h/nav2fleet_ws/src"
 done
 git -C "$repo" archive "$rev" tools/real_pode | tar -x -C "$root/x" && cp -a "$root/x/tools/real_pode/." "$h/nav2fleet_real/"

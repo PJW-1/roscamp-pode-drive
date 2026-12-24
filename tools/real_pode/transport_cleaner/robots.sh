@@ -124,8 +124,8 @@ nav_env() {
     [ "${!v:-}" = 1 ] && { NV+="$v=1 "; NVK+=" $v"; }
   done
   [ -z "${AMCL_ALPHA:-}" ] || { NV+="AMCL_ALPHA=$AMCL_ALPHA "; NVK+=" AMCL_ALPHA"; }
-  # 트레이 기둥 지우기는 start.sh 기본이 켬이라 끌 때만 붙인다
-  [ "${TRAY_FILTER:-}" != 0 ] || { NV+="TRAY_FILTER=0 "; NVK+=" TRAY_FILTER"; }
+  # 트레이 기둥 지우기는 start.sh 기본이 켬이라 끌 때만 붙이고, 그 기능이 있는 묶음인지는 늘 본다
+  NVK+=" TRAY_FILTER"; [ "${TRAY_FILTER:-}" != 0 ] || NV+="TRAY_FILTER=0 "
   [ "$1" = "$CLEANER" ] && [ "${CLEANER_NAV:-}" != 1 ] && return 0
   for v in NAV_CTL NAV_PLANNER LOCAL_INFLATION KEEP_TIMED; do
     # 계획기는 운반 로봇만 바꾼다(사용자 12-20). 청소 로봇은 CLEANER_NAV=1이어도 NavFn 그대로다

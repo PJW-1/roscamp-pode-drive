@@ -1225,6 +1225,15 @@ def test_tray_filter_adds_one_component_and_only_the_costmaps_read_its_scan():
     assert amcl["scan_topic"] == "scan", "AMCL keeps the raw scan"
 
 
+def test_a_costmap_that_reads_the_filter_goes_stale_when_its_scan_stops():
+    # 0이면 필터가 안 뜨거나 멈춰도 최신 지도로 보고 계속 달린다
+    for value, rate in (("true", 1.0), ("false", None)):
+        data = _param_files(_expand("true", tray_filter=value)[1][0][0])["pode1"]
+        for c in ("local_costmap", "global_costmap"):
+            scan = data[c][c]["ros__parameters"]["obstacle_layer"]["scan"]
+            assert scan.get("expected_update_rate") == rate, (value, c)
+
+
 def test_tray_filter_without_composition_starts_one_process():
     _, found = _expand("false", tray_filter="true")
     assert _names(found) == [(f"/pode1/{n}", []) for n in NAMES + ["tray_filter"]]
