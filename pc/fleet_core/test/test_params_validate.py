@@ -101,7 +101,7 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "stand_kinds",
                                   # RL 운영(12-23, RL 계획 2): 없으면 끔 · 360 s
                                   "stand_enabled", "stand_timeout_s"})
-    assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m", "swap_timeout_by_arm"}
+    assert set(FIELDS) - set(SHIPPED) == {"zone_clear_m"}
 
 
 # ---- skip_cancel_before_move: 이동 취소 빼기(명령 유실 H1 · H2)는 기본 끔 ----
@@ -535,8 +535,10 @@ def test_clean_order_delay_must_be_a_finite_number_at_least_zero(value):
 
 
 def test_swap_timeout_by_arm_is_optional_and_defaults_to_empty(tmp_path):
-    assert "swap_timeout_by_arm" not in SHIPPED
-    assert load_params(write(tmp_path, SHIPPED)).swap_timeout_by_arm == {}
+    # 기본 파일에는 arm_ship 120 s가 있다(12-23). 줄이 없으면 빈 값
+    assert SHIPPED["swap_timeout_by_arm"] == {"arm_ship": 120.0}
+    without = {k: v for k, v in SHIPPED.items() if k != "swap_timeout_by_arm"}
+    assert load_params(write(tmp_path, without)).swap_timeout_by_arm == {}
     given = load_params(write(tmp_path, {**SHIPPED, "swap_timeout_by_arm": {"arm_ship": 90}}))
     assert given.swap_timeout_by_arm == {"arm_ship": 90}
 
