@@ -57,7 +57,7 @@ diff = {k for k in base if base[k] != mine[k]}
 assert diff <= set(want), diff
 for k, v in want.items():
     got = mine[k]
-    exp = (v == "true") if isinstance(got, bool) else type(got)(v)
+    exp = (v == "true") if isinstance(got, bool) else type(got)(v.strip('"'))  # 글 값은 따옴표를 붙여 썼다
     assert got == exp, (k, got, v)
 PY
 # 같은 TAG로 동시에 띄워도 앞 판의 기록 · 파라미터를 덮지 않게, 기록 파일을 먼저 이 실행만 만든다(set -C)

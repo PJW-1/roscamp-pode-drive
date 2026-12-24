@@ -1,0 +1,16 @@
+# 두 대 장면의 실물 주문(REAL.md): 한 건. 두 로봇 모두 바구니 확인을 기다리며 시작하므로, 사람이 pode1을 다시 투입해야 이 주문이 배정된다
+# 재고는 two.yaml처럼 팔마다 다른 상품이라 같은 작업대가 골라진다. robots의 start는 쓰이지 않는다(실제 자리는 real.conf의 STARTS)
+map: v7
+seed: 67
+speed_factor: 1.0
+timeout_s: 1800
+stock: {arm_left: {mentos: 20, choco_bar: 20}, arm_right: {mygummy: 20, choco_ball: 20}}
+orders:
+  - {at_s: 5, id: R-401, items: {mentos: 1}}
+robots:
+  pode1: {start: P-1}
+  pode2: {start: P-2}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect: {all_orders_finished: false, orders_shipped: 0, orders_partial: 0, orders_held: 0, events_include: []}

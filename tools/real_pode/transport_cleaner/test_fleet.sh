@@ -45,6 +45,8 @@ from pathlib import Path
 
 
 def _v(s):
+    if s[:1] == '"':  # YAML처럼 따옴표를 벗긴다
+        return s.strip('"')
     if s in ("true", "false"):
         return s == "true"
     for t in (int, float):
@@ -119,7 +121,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u AGENT_RECOVERY -u AGENT_TOUCH -u AGENT_FAKE -u AGENT_MEMORY -u AGENT_RUN_ID -u AGENT_ENV_DIR -u ANTHROPIC_API_KEY \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u AGENT_RECOVERY -u AGENT_TOUCH -u AGENT_FAKE -u AGENT_MEMORY -u AGENT_LOG -u AGENT_RUN_ID -u AGENT_ENV_DIR -u ANTHROPIC_API_KEY \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER -u SCENARIO AGENT_VENV="$root/venv_ok" PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -253,10 +255,10 @@ grep -q '^agent_recovery: false' "$root/plain.yaml" || { echo "준비 실패: �
 go plain
 check "AGENT_*가 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" \
   "$(started && [ "$(key agent_recovery)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && ! grep -q 'agent_' <<< "$O" && echo 0 || echo 1)"
-go plain AGENT_RECOVERY=1 AGENT_FAKE=0 AGENT_MEMORY=/tmp/agz/mem.jsonl AGENT_RUN_ID=A1.agent ANTHROPIC_API_KEY=test
-check "AGENT_RECOVERY=1 · 기억 경로 · 판 이름 · .env 폴더를 쓰고 바뀐 줄은 다섯(rc $rc)" \
-  "$(started && [ "$(key agent_recovery)" = true ] && [ "$(key agent_fake)" = false ] && [ "$(key agent_memory_path)" = '"/tmp/agz/mem.jsonl"' ] \
-     && [ "$(key agent_run_id)" = '"A1.agent"' ] && [ "$(key agent_env_dir)" = "\"$root/plain\"" ] && [ "$(ndiff "$root/plain.yaml")" = 5 ] && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=0 AGENT_MEMORY=/tmp/agz/mem.jsonl AGENT_LOG=/tmp/agz/log.jsonl AGENT_RUN_ID=A1.agent ANTHROPIC_API_KEY=test
+check "AGENT_RECOVERY=1 · 기억 경로 · 판단 기록 경로 · 판 이름 · .env 폴더를 쓰고 바뀐 줄은 여섯(rc $rc)" \
+  "$(started && [ "$(key agent_recovery)" = true ] && [ "$(key agent_fake)" = false ] && [ "$(key agent_memory_path)" = '"/tmp/agz/mem.jsonl"' ] && [ "$(key agent_log_path)" = '"/tmp/agz/log.jsonl"' ] \
+     && [ "$(key agent_run_id)" = '"A1.agent"' ] && [ "$(key agent_env_dir)" = "\"$root/plain\"" ] && [ "$(ndiff "$root/plain.yaml")" = 6 ] && echo 0 || echo 1)"
 check "관제에 에이전트 가상환경의 꾸러미 폴더를 PYTHONPATH 끝에 넘긴다" "$([[ $(cat "$root/argv.pyp") == *":$root/venv_ok/lib/$pyv/site-packages" ]] && echo 0 || echo 1)"
 go plain
 check "AGENT_RECOVERY가 비면 PYTHONPATH를 건드리지 않는다(rc $rc)" "$(started && [ "$(cat "$root/argv.pyp")" = "$root/py" ] && echo 0 || echo 1)"
@@ -302,6 +304,8 @@ done
 for v in 'a b' 'x#y' 'p"q' 'm|n'; do
   go plain AGENT_MEMORY="$v"
   check "AGENT_MEMORY='$v' 거절" "$(refused plain && echo 0 || echo 1)"
+  go plain AGENT_LOG="$v"
+  check "AGENT_LOG='$v' 거절" "$(refused plain && echo 0 || echo 1)"
 done
 go plain AGENT_RUN_ID=a/b
 check "AGENT_RUN_ID에 / 거절" "$(refused plain && echo 0 || echo 1)"
@@ -594,6 +598,8 @@ if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params i
   check "진짜 load_params: clean_avoid 없이 CLEAN_AVOID_REMEMBER=true는 거절" "$(refused real && echo 0 || echo 1)"
   PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true CLEAN_AVOID_REMEMBER=true
   check "진짜 load_params: CLEAN_AVOID와 함께면 CLEAN_AVOID_REMEMBER를 받는다(rc $rc)" "$(started && [ "$(key clean_avoid_remember)" = true ] && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real AGENT_RECOVERY=1 AGENT_TOUCH=1 AGENT_FAKE=1 AGENT_MEMORY=/tmp/agz/mem.jsonl AGENT_LOG=/tmp/agz/log.jsonl AGENT_RUN_ID=A1
+  check "진짜 load_params: 에이전트 스위치와 경로를 모두 받는다(rc $rc)" "$(started && [ "$(key agent_touch)" = true ] && echo 0 || echo 1)"
   for E in CLEAN_AVOID_NEAR_SHELF CLEAN_AVOID_EDGE CLEAN_AVOID_HOLD CLEAN_AVOID_SWEEP; do
     PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=false $E=true
     check "진짜 load_params: clean_avoid 없이 $E=true는 거절" "$(refused real && echo 0 || echo 1)"

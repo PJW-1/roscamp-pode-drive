@@ -39,6 +39,7 @@
 #   AGENT_TOUCH     비면 그대로. 0 또는 1을 agent_touch에 쓴다(키가 없으면 거절). 1은 AGENT_RECOVERY=1과 함께만. robots.sh가 같은 변수로 로봇도 켠다
 #   AGENT_FAKE      비면 그대로. 0 또는 1을 agent_fake에 쓴다(1이면 키가 있어도 가짜 응답. 가짜 판은 결과로 세지 않는다)
 #   AGENT_MEMORY    비면 그대로. 에이전트 기억 JSONL 경로를 agent_memory_path에 쓴다(글자 A-Za-z0-9 _ . / ~ -만)
+#   AGENT_LOG       비면 그대로. 에이전트 판단 기록 JSONL 경로를 agent_log_path에 쓴다(모델에 보낸 상태 · 고른 도구와 까닭. 같은 글자만)
 #   AGENT_RUN_ID    비면 그대로. 기억에 적는 판 이름을 agent_run_id에 쓴다(글자 A-Za-z0-9 _ . -만)
 #   AGENT_ENV_DIR   AGENT_RECOVERY=1일 때만 본다. 비면 그대로. .env(LLM 키)를 찾을 폴더를 agent_env_dir에 쓴다(글자 A-Za-z0-9 _ . / ~ -만). fleet.sh는 비면 저장소 맨 위를 준다
 #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
@@ -132,7 +133,7 @@ make_params() {
     sedargs+=(-e "s/^$sk: *[a-z]+( |\$)/$sk: $sv\\1/")
     PARAM_KEYS+=" $sk=$sv"
   done
-  for sw in AGENT_MEMORY:agent_memory_path:'^[A-Za-z0-9_./~-]+$' AGENT_RUN_ID:agent_run_id:'^[A-Za-z0-9_.-]+$' AGENT_ENV_DIR:agent_env_dir:'^[A-Za-z0-9_./~-]+$'; do
+  for sw in AGENT_MEMORY:agent_memory_path:'^[A-Za-z0-9_./~-]+$' AGENT_LOG:agent_log_path:'^[A-Za-z0-9_./~-]+$' AGENT_RUN_ID:agent_run_id:'^[A-Za-z0-9_.-]+$' AGENT_ENV_DIR:agent_env_dir:'^[A-Za-z0-9_./~-]+$'; do
     IFS=: read -r sn sk lo <<< "$sw"
     [ "$sn" != AGENT_ENV_DIR ] || [ "${AGENT_RECOVERY:-}" = 1 ] || continue  # 끄면 보지도 쓰지도 않는다
     sv=${!sn:-}
