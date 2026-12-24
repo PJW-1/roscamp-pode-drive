@@ -17,6 +17,7 @@ USERS = {
     # spot_wait.py: 곧 비워질 대기 자리를 기다리는 동안 _stay처럼 대기 일화를 세운다
     "wait": {"base.py", "goals.py", "silent.py", "spot_wait.py", "turns.py", "views.py"},
     "local_episode": {"blocked.py"},
+    "yielding": {"watch.py"},  # yield_takes_nodes: 비키는 동안 남이 쥔 지점을 한 번만 알린다
     "redock": {"calls.py", "deadlock_watch.py", "drive.py", "redock.py"},
     # stand_wait.py: 막힘이 시작된 시각을 읽기만 한다(물체에 막혔을 때 판정까지 남은 시간)
     "blocked": {"blocked.py", "stand_wait.py", "yard_retreat.py"},

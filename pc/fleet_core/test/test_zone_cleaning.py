@@ -265,6 +265,51 @@ def test_local_yield_is_not_counted():
     assert w.events("CLEAN_DETOUR")
 
 
+@pytest.mark.parametrize("gap", [0.17, 0.19])
+def test_a_dodging_cleaner_does_not_keep_a_node_at_the_edge_of_its_reach(gap):
+    """청소의 놓기는 clean_reach_m(0.18) 안에 들었던 지점만 본다. 그 밖(node_clear_m 0.20 안)에서는 쥐지 않고, 안에서 쥐고
+    다음 보고에 이미 벗어났어도 놓는다."""
+    w = World(params=replace(load_params(), yield_takes_nodes=True))
+    k, a, b, line = w.to_line()
+    grants, me = w.t.grants, CLEANER_NAME
+    node = next(n for n in w.site.nodes_in("HALL") if not grants.node_holder(n) and math.dist(w.site.node_pose(n)[:2], a) > 0.4)
+    x, y = w.site.node_pose(node)[:2]
+    w.t.on_robot_state(me, x + gap, y, 0.0, "RECOVERING", local_yield="backup")
+    w.pos[me] = w.at(a, b, 0.1)
+    for _ in range(10):
+        w.step()
+    assert node not in grants.nodes_of(me)
+
+
+def test_a_node_taken_on_a_route_leg_is_not_marked_as_entered():
+    """경로 다리의 지점은 _release_behind 가 놓는다. 청소의 들어감 기록에 남으면 나중 다리가 그 지점을 닿기 전에 놓는다."""
+    w = World(params=replace(load_params(), yield_takes_nodes=True, clean_route_legs=True))
+    k, a, b, line = w.to_line()
+    grants, me = w.t.grants, CLEANER_NAME
+    node = next(n for n in w.site.nodes_in("HALL") if not grants.node_holder(n) and math.dist(w.site.node_pose(n)[:2], a) > 0.4)
+    w.t._clean_routed = lambda robot: robot == me
+    w.t.on_robot_state(me, *w.site.node_pose(node)[:2], 0.0, "RECOVERING", local_yield="backup")
+    assert node in grants.nodes_of(me) and node not in w.job.entered
+
+
+@pytest.mark.parametrize("takes", [False, True])
+def test_a_dodging_cleaner_holds_the_node_it_stands_by_until_it_leaves(takes):
+    w = World(params=replace(load_params(), yield_takes_nodes=takes))
+    k, a, b, line = w.to_line()
+    grants, me = w.t.grants, CLEANER_NAME
+    zones = grants.held_by(me)
+    far = [n for n in w.site.nodes_in("HALL") if not grants.node_holder(n) and math.dist(w.site.node_pose(n)[:2], a) > 0.4]
+    for _ in range(3):
+        w.now += 0.1
+        w.t.on_robot_state(me, *w.site.node_pose(far[0])[:2], 0.0, "RECOVERING", local_yield="backup")
+        w.out += w.t.tick()
+    assert (far[0] in grants.nodes_of(me)) == takes and grants.held_by(me) == zones  # 구역은 하던 대로 둔다
+    w.pos[me] = w.at(a, b, 0.1)
+    for _ in range(10):
+        w.step()
+    assert far[0] not in grants.nodes_of(me)
+
+
 # ---- 우회 ----
 def test_detour_goes_to_a_return_point_past_the_obstacle_and_leaves_a_gap():
     w = World()

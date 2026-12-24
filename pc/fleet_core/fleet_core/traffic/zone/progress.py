@@ -99,12 +99,14 @@ class Progress:
             m.base_until = 0.0
         elif not m.health.fault and not m.health.comm and robot in self._cleaners:
             self._clean_report(m, now)
+            self._hold_where_it_yields(m)
         elif not m.health.fault and not m.health.comm:
             self._track(m)
             self._note_along(m)
             if m.result_lost_at is None:  # 결과 모름이면 구역을 쥐고 막힘 처리도 하지 않는다
                 self._release_behind(m)
             self._watch_outside(m)
+            self._hold_where_it_yields(m)
             if m.result_lost_at is None:
                 self._watch_blocked(m, now)
         elif m.health.fault == ERROR and not m.health.comm and m.goal is None:

@@ -62,6 +62,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_edge_corner_radius_m", "dock_exit_replan",
                                   # 금지 구역 안에서 막히면 되돌아 나오기(12-17): 없으면 끔
                                   "keepout_backout",
+                                  # 비키는 로봇이 물러나 선 지점 쥐기(12-24): 없으면 끔
+                                  "yield_takes_nodes",
                                   # clean_avoid(12-13): 실물 파일(fleet_params_real.yaml)에는 없어도 끔으로 읽힌다
                                   "clean_avoid", "clean_avoid_look_m", "clean_avoid_margin_m",
                                   "clean_avoid_map_age_s", "clean_avoid_costmap_topic",
