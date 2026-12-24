@@ -49,6 +49,7 @@ from pode_fsm.yield_nav import NavYield
 
 # ---- 관제 에이전트가 보내는 곧은 이동의 target_id와, 그 이동이 믿는 local costmap의 나이 상한 ----
 AGENT_TARGET = "AGENT"
+BACK_TARGET = "AGENT_BACK"  # 에이전트의 후진: 두 점이면 곧은 후진, 더 많으면 그 길을 따라 뒤로
 ESCAPE_TARGET = "AGENT_ESCAPE"  # RL 탈출: 몇 초만 escape_controller_id로 간다
 ESCAPE_ATTACH_M = 0.32  # 막힌 로봇은 길에서 떨어져 있다. 학습 때의 0.30 m에 칸 하나쯤 더한다
 COSTMAP_STALE_S = 2.0
@@ -228,6 +229,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             return [Finish(goal_id, False, NAV_UNAVAILABLE)]
         if pose is None or mode not in MODES:
             return self._end_active(CANCELED, stop=True) + [Finish(goal_id, False, NAV_ABORTED)]
+        if target_id == BACK_TARGET:
+            return self.agent_back(goal_id, now, path, pose)
         if mode == MODE_NAV_GOAL:
             return self._move_nav(goal_id, now, target_id, target, pose)
         escape = target_id == ESCAPE_TARGET
@@ -413,7 +416,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         if g is not None and pose is None:
             cmds += self._end_active(NAV_ABORTED, stop=True)
             g = None
-        if isinstance(g, Move) and g.guarded and self._costmap_stale(now):
+        if isinstance(g, (Move, Retreat)) and g.guarded and self._costmap_stale(now):
             cmds += self._end_active(NAV_ABORTED, stop=True)
             g = None
         if isinstance(g, Move) and g.escape_until is not None and now >= g.escape_until:

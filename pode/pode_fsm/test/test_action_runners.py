@@ -417,6 +417,14 @@ def test_a_guarded_path_always_goes_to_the_guarded_controller(final, free, monke
     runner._escape_id = "Escape"
     assert runner.send(4, path, final, False, free, guarded=True, escape=True)
     assert runner._client.goals[-1].controller_id == "Escape"
+    # 에이전트의 휘는 후진: 검사하는 후진 controller로만, 도착 검사는 보통 후진과 같다
+    assert runner.send(5, path, final, True, free, guarded=True) is False
+    runner._guarded_reverse_id = "GuardedReverse"
+    assert runner.send(6, path, final, True, free, guarded=True)
+    goal = runner._client.goals[-1]
+    assert (goal.controller_id, goal.goal_checker_id) == ("GuardedReverse", "back")
+    assert runner.send(7, path, final, True, free)
+    assert runner._client.goals[-1].controller_id == "Reverse"
 
 
 # ---- 명령 유실 감지용: 수락 알림과 seq마다 첫 피드백 ----

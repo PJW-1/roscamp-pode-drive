@@ -79,6 +79,8 @@ class FsmParams:
     plan_fail_max: int = 3  # 기다렸다 다시 짜는 상한
     # 관제 에이전트의 곧은 이동을 받을 충돌 검사 controller가 있다. 없으면 그 이동은 거절한다
     agent_guard: bool = False
+    # 관제 에이전트의 후진(target_id "AGENT_BACK")을 받을 후진 동작과 후진 controller가 둘 다 있다. 없으면 거절한다
+    agent_back: bool = False
     # 관제 에이전트의 RL 탈출(target_id "AGENT_ESCAPE")을 받을 controller가 있다. 없으면 거절한다
     agent_escape: bool = False
     agent_escape_s: float = 6.0  # 관제(5 s)가 못 세워도 이만큼 뒤에는 로봇이 스스로 멈춘다

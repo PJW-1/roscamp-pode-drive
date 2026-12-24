@@ -45,6 +45,14 @@ def generate_launch_description():
                               description="관제 에이전트의 RL 탈출(target_id AGENT_ESCAPE)을 보낼 Nav2"
                                           " controller(정책 store_arena_escape_E1). 비면 NAV_UNAVAILABLE로 거절."
                                           " 시뮬에서만 켠다"),
+        DeclareLaunchArgument("guarded_backup_action", default_value="",
+                              description="관제 에이전트의 곧은 후진(target_id AGENT_BACK)을 보낼 후진 동작"
+                                          "(nav2.launch.py agent_touch:=true의 backup_guarded)."
+                                          " 비면 그 후진을 NAV_UNAVAILABLE로 거절. 시뮬에서만 켠다"),
+        DeclareLaunchArgument("guarded_reverse_controller_id", default_value="",
+                              description="관제 에이전트의 휘는 후진을 보낼 후진 controller"
+                                          "(agent_touch:=true의 FollowPathReverseGuarded)."
+                                          " 비면 AGENT_BACK을 모두 거절"),
         DeclareLaunchArgument("horizon_cap_mps", default_value=str(FsmParams().horizon_cap_mps),
                               description="잠금 경계 속도 제한의 상한(m/s). RPP는 그 제한을"
                                           " 속도로 쓰므로 Nav2 desired_linear_vel 이하로"),
@@ -128,6 +136,10 @@ def generate_launch_description():
                     LaunchConfiguration("guarded_controller_id"), value_type=str),
                 "escape_controller_id": ParameterValue(
                     LaunchConfiguration("escape_controller_id"), value_type=str),
+                "guarded_backup_action": ParameterValue(
+                    LaunchConfiguration("guarded_backup_action"), value_type=str),
+                "guarded_reverse_controller_id": ParameterValue(
+                    LaunchConfiguration("guarded_reverse_controller_id"), value_type=str),
                 "horizon_cap_mps": ParameterValue(
                     LaunchConfiguration("horizon_cap_mps"), value_type=float),
                 "battery_topic": ParameterValue(

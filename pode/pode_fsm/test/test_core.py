@@ -3,7 +3,7 @@ import math
 from itertools import pairwise
 
 import pytest
-from pode_fsm.backup import BackUp, CancelBackUp
+from pode_fsm.backup import OBSTACLE_BEHIND, BackUp, CancelBackUp
 from pode_fsm.core import (
     BLOCKED,
     CANCELED,
@@ -25,6 +25,7 @@ from pode_fsm.core import (
     PodeFsm,
     SendPath,
 )
+from pode_fsm.order_fsm import OrderFsm
 
 P3, P4, P5, P6 = (0.35, 1.55), (0.35, 1.95), (0.80, 2.05), (1.20, 2.05)
 NORTH = math.pi / 2
@@ -40,10 +41,10 @@ def obstacle(_points):
     return True
 
 
-def ready(t=0.0, pose=(*P3, NORTH), **params):
+def ready(t=0.0, pose=(*P3, NORTH), kind=PodeFsm, **params):
     # 로봇단 교착 처리를 끈 자가 복구를 본다(켠 것은 test_yield_core.py)
     params.setdefault("local_yield", False)
-    fsm = PodeFsm(FsmParams(**params))
+    fsm = kind(FsmParams(**params))
     fsm.tick(t, pose, STILL, no_obstacle)
     return fsm
 
@@ -1793,6 +1794,74 @@ def test_the_robot_ends_an_escape_by_itself_after_the_limit():
     cmds = fsm.tick(4.0, pose, DRIVING, obstacle)
     assert Finish("e1", False, TIMEOUT) in cmds and CancelNav() in cmds
     assert fsm.state() == IDLE
+
+
+# ---- 에이전트의 후진(target_id "AGENT_BACK"): 검사하는 후진 동작 · 후진 controller로만 ----
+def backing(costmap_at=1.0, **params):
+    fsm = ready(agent_back=True, **params)
+    if costmap_at is not None:
+        fsm.see_costmap(costmap_at)
+    return fsm
+
+
+def back_way(*points):  # P3에서 북쪽을 보고 선 로봇의 뒤(남쪽)
+    return [(P3[0] + dx, P3[1] - back) for back, dx in points]
+
+
+STRAIGHT, CURVED = back_way((0, 0), (0.10, 0)), back_way((0, 0), (0.05, 0.002), (0.10, 0.01), (0.15, 0.03))
+
+
+def agent_back(fsm, way, gid="b1", t=1.0):
+    return fsm.move(gid, t, "AGENT_BACK", (*way[-1], NORTH), way, (*P3, NORTH), mode="follow_path")
+
+
+@pytest.mark.parametrize("kind", [PodeFsm, OrderFsm])  # 노드가 쓰는 것은 OrderFsm이다
+def test_a_straight_agent_back_goes_to_the_guarded_back_up_only(kind):
+    fsm = backing(kind=kind)
+    cmds = agent_back(fsm, STRAIGHT)
+    [back] = [c for c in cmds if isinstance(c, BackUp)]
+    assert back.guarded and back.distance_m == pytest.approx(0.10) and back.speed_mps == 0.05
+    assert sends(cmds) == [] and fsm.is_running("b1")
+    assert Finish("b1", True, "") in fsm.backup_result(back.seq, "succeeded", 3.0, (*P3, NORTH))
+
+
+@pytest.mark.parametrize("kind", [PodeFsm, OrderFsm])
+def test_a_curved_agent_back_drives_backwards_with_the_guarded_controller(kind):
+    fsm = backing(kind=kind)
+    [send] = sends(agent_back(fsm, CURVED))
+    assert send.reverse and send.guarded
+    assert Finish("b1", False, OBSTACLE_BEHIND) in fsm.nav_result(
+        send.seq, "aborted", 2.0, (*P3, NORTH), obstacle, 106)
+
+
+def test_other_retreats_are_not_guarded():
+    fsm = backing()
+    [back] = [c for c in fsm.retreat("r1", 1.0, 0.10, 0.05) if isinstance(c, BackUp)]
+    assert back.guarded is False
+    [send] = sends(backing().retreat("r1", 1.0, 0.15, 0.05, CURVED, (*P3, NORTH)))
+    assert send.reverse and not send.guarded
+
+
+@pytest.mark.parametrize("fsm, way, why", [
+    (ready(), STRAIGHT, NAV_UNAVAILABLE), (ready(), CURVED, NAV_UNAVAILABLE),
+    (backing(costmap_at=None), STRAIGHT, NAV_ABORTED), (backing(), STRAIGHT[:1], NAV_ABORTED),
+    (backing(), [P3, P4], NAV_ABORTED)])  # 마지막: 길이 앞쪽이다
+def test_an_agent_back_that_cannot_be_checked_does_not_move(fsm, way, why):
+    if why == NAV_UNAVAILABLE:
+        fsm.see_costmap(1.0)
+    cmds = agent_back(fsm, way)
+    assert kinds(cmds) == ["Finish"] and Finish("b1", False, why) in cmds and fsm.state() == IDLE
+
+
+@pytest.mark.parametrize("way, stop", [(STRAIGHT, "CancelBackUp"), (CURVED, "CancelNav")])
+def test_an_agent_back_stops_when_the_costmap_goes_silent(way, stop):
+    fsm = backing()
+    agent_back(fsm, way)
+    fsm.heartbeat(1.5)
+    assert "Finish" not in kinds(fsm.tick(1.5, (*P3, NORTH), DRIVING, obstacle))
+    fsm.heartbeat(4.0)
+    cmds = fsm.tick(4.0, (*P3, NORTH), DRIVING, obstacle)
+    assert "Finish" in kinds(cmds) and stop in kinds(cmds) and fsm.state() == IDLE
 
 
 def test_a_guarded_line_does_not_inherit_a_blocked_report():

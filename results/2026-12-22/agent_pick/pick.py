@@ -87,9 +87,8 @@ class Picker(base.Injector):
 
     def try_case(self, f):
         case = self.cases[f["kind"]]
-        if f.get("undo"):  # 되돌려 알린 참 자리를 로봇이 보고할 때까지 세워 둔다
-            r, until = f["hold"]
-            if near_pose(self.said.get(r), f["told"]) or self.now() >= until:
+        if f.get("undo"):  # 되돌려 알린 참 자리를 로봇이 쓸 때까지 세워 둔다. 새 자리를 보고하기 전이면 옛 보고가 참 자리와 같으므로 보고로는 가를 수 없다: 시간을 다 기다린다
+            if self.now() >= f["hold"][1]:
                 f["hold"] = f["told"] = f["undo"] = None
                 self.freeze("")
             return False
@@ -141,7 +140,7 @@ class Picker(base.Injector):
         return False
 
     def let_go(self, f):
-        """넣지 못하고 놓아준다. 새 자리를 이미 알렸으면 참 자리로 되돌려 알리고, 로봇이 그 자리를 보고한 뒤에 놓아준다."""
+        """넣지 못하고 놓아준다. 새 자리를 이미 알렸으면 참 자리로 되돌려 알리고, 로봇이 그 자리를 쓰기까지의 시간(TELL_S)을 다 기다린 뒤에 놓아준다."""
         r = f["hold"][0]
         if f.get("told"):
             f["told"], f["hold"], f["undo"] = self.pose(r), (r, self.now() + TELL_S), True

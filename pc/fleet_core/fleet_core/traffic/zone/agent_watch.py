@@ -631,10 +631,16 @@ class AgentWatch:
 
     def _agent_back(self, m, ep: Episode, d: float, now: float, path: tuple = ()) -> None:
         """길 없이 거리만 보내면 로봇은 Nav2 BackUp으로 뒤의 물체를 보며 곧게 간다. 휘는 후진만 길을 준다(로봇의
-        FollowPathReverse. 실물 설정은 그 충돌 검사를 끄므로 관제가 가는 동안 새 지도로 남은 길을 본다)."""
+        FollowPathReverse. 실물 설정은 그 충돌 검사를 끄므로 관제가 가는 동안 새 지도로 남은 길을 본다). agent_touch를 켜면
+        에이전트가 시킨 후진만 AGENT_BACK 이동으로 보낸다(점 둘이면 곧은 후진). 묻기 전의 후진(규칙)은 그대로다."""
         speed = self.params.retreat_speed_mps
         ep.goal_id = self._next_goal_id()
-        self._out.append(RetreatCmd(m.name, ep.goal_id, d, speed, path))
+        if self.params.agent_touch and ep.source != C.FROM_RULE:
+            at = (m.x, m.y, m.yaw)
+            path = path or (at, (*back_point(at, d), m.yaw))
+            self._out.append(MoveCmd(m.name, ep.goal_id, "AGENT_BACK", *path[-1], path, True, FOLLOW_PATH, self._goal_priority(m)))
+        else:
+            self._out.append(RetreatCmd(m.name, ep.goal_id, d, speed, path))
         self._agent_goal(m, ep.goal_id, RETREAT_MODE)
         ep.until = now + d / max(speed, 0.01) + ACT_SLACK_S
 

@@ -9,7 +9,7 @@ from pode_fsm.backup import FAILED, OBSTACLE_BEHIND, BackUp
 from pode_fsm.commands import SendPath
 from pode_fsm.geometry import Polyline, poses_backing, rounded_rest
 from pode_fsm.recovery import Obstacle
-from pode_fsm.results import CANCELED, ESTOP, NAV_UNAVAILABLE, TIMEOUT, Finish
+from pode_fsm.results import CANCELED, ESTOP, NAV_ABORTED, NAV_UNAVAILABLE, TIMEOUT, Finish
 
 # ---- 물러나기 결과 사유와 물러나기 기록 자료형 ----
 RETREAT_REASONS = (OBSTACLE_BEHIND, TIMEOUT, CANCELED, FAILED, ESTOP)
@@ -25,13 +25,14 @@ class Retreat:
     speed_mps: float = 0.0
     route: Polyline | None = None
     resends: int = 0  # 피드백이 없어 경로를 다시 보낸 수
+    guarded: bool = False  # 관제 에이전트의 후진: 검사하는 동작 · controller로만 보낸다
 
 
 # ---- 물러나기 요청 검사와 시작 ----
 class RetreatMoves:
     def retreat(self, goal_id: Hashable, now: float, distance_m: float,
                 speed_mps: float, path: Sequence[Sequence[float]] = (),
-                pose: Sequence[float] | None = None) -> list:
+                pose: Sequence[float] | None = None, guarded: bool = False) -> list:
         self._alive = max(self._alive, now)
         if self._estop:
             return [Finish(goal_id, False, ESTOP)]
@@ -53,10 +54,27 @@ class RetreatMoves:
         self._stopped_since = None
         if was_driving:
             self._active = Retreat(goal_id, 0, now, self.p.retreat_stop_wait_s,
-                                    float(distance_m), float(speed_mps), route)
+                                    float(distance_m), float(speed_mps), route, guarded=guarded)
             return cmds
-        self._active = Retreat(goal_id, 0, now, 0.0, float(distance_m), float(speed_mps), route)
+        self._active = Retreat(goal_id, 0, now, 0.0, float(distance_m), float(speed_mps), route,
+                               guarded=guarded)
         return cmds + self._start_retreat(self._active, now, pose)
+
+    # ---- 관제 에이전트의 후진(MoveTo target_id "AGENT_BACK") ----
+    def agent_back(self, goal_id: Hashable, now: float, path: Sequence[Sequence[float]],
+                   pose: Sequence[float]) -> list:
+        """두 점이면 그 길이만큼 곧은 후진(odom 틀이라 가는 중 AMCL이 고쳐져도 휘지 않는다), 더 많으면 그 길을 따라 뒤로.
+        검사하는 동작이 없거나 local costmap이 낡았거나 길이 뒤쪽이 아니면 움직이지 않는다."""
+        points = [(float(q[0]), float(q[1])) for q in path]
+        back = len(points) >= 2 and (
+            (points[1][0] - points[0][0]) * math.cos(pose[2])
+            + (points[1][1] - points[0][1]) * math.sin(pose[2])) < 0.0
+        if not self.p.agent_back or self._costmap_stale(now) or not back:
+            why = NAV_ABORTED if self.p.agent_back else NAV_UNAVAILABLE
+            return self._end_active(CANCELED, stop=True) + [Finish(goal_id, False, why)]
+        # move()의 안쪽이다: 주문 처리로 감싼 retreat()(order_fsm.py)를 다시 거치지 않는다
+        return RetreatMoves.retreat(self, goal_id, now, Polyline(points).length, self.p.reverse_speed_mps,
+                                    points if len(points) > 2 else (), pose, guarded=True)
 
     # ---- BackUp 후진 또는 지나온 길 거꾸로 물러나기 시작 ----
     def _start_retreat(self, g: Retreat, now: float, pose: Sequence[float] | None) -> list:
@@ -67,7 +85,7 @@ class RetreatMoves:
         g.seq, g.since, g.allowance_s = self._bseq, now, allowance
         self._backup_running = True
         self._backup_unanswered[g.seq] = now + allowance + self.p.backup_result_grace_s
-        return [BackUp(g.seq, g.distance_m, g.speed_mps, allowance)]
+        return [BackUp(g.seq, g.distance_m, g.speed_mps, allowance, g.guarded)]
 
     def _start_reverse_path(self, g: Retreat, now: float, pose: Sequence[float] | None) -> list:
         if pose is not None and self._too_short(g.route, pose):
@@ -81,7 +99,8 @@ class RetreatMoves:
         self._nav_running = True
         self._nav_live[g.seq] = math.inf
         poses = poses_backing(rounded_rest(g.route, s, self.p.turn_radius_m), self.p.path_step_m)
-        return self._limit_speed() + [SendPath(g.seq, poses, final_goal=True, reverse=True)]
+        return self._limit_speed() + [SendPath(g.seq, poses, final_goal=True, reverse=True,
+                                               guarded=g.guarded)]
 
     def _too_short(self, route: Polyline, pose: Sequence[float]) -> bool:
         return route.length - route.project(pose[:2])[0] < self.p.backup_min_m

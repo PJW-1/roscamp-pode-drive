@@ -175,6 +175,32 @@ def with_agent_guard(data: dict) -> dict:
     return data
 
 
+# ---- 에이전트 움직임의 충돌 검사 바꾸기(agent_touch): 이미 겹쳐 보이는 물체에 더 가까워지지 않으면 보낸다(pode_touch_guard) ----
+# 진열대에 붙어 선 로봇은 칸 크기 때문에 늘 겹쳐 보여, 보통 검사로는 나란히 물러나지도 못한다. 실물 키트에는 없다(시뮬만)
+TOUCH_SHIM = "pode_touch_guard::TouchShim"
+TOUCH_REVERSE = "FollowPathReverseGuarded"  # 휘는 후진
+TOUCH_BACK = "backup_guarded"  # 곧은 후진(behavior_server)
+
+
+def with_agent_touch(data: dict) -> dict:
+    """FollowPathGuarded의 검사를 바꾸고, 에이전트의 후진용 controller와 후진 동작을 하나씩 더한다. 다른 것은 그대로다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    if GUARDED not in controllers["controller_plugins"]:
+        raise ValueError("agent_touch:=true needs agent_guard:=true")
+    behaviors = data["behavior_server"]["ros__parameters"]
+    ahead = {GUARDED: (controllers[GUARDED], GUARDED_KEYS["max_allowed_time_to_collision_up_to_carrot"]),
+             TOUCH_REVERSE: (controllers["FollowPathReverse"], behaviors["simulate_ahead_time"])}
+    for name, (block, look_s) in ahead.items():
+        controllers[name] = {**copy.deepcopy(block), "plugin": TOUCH_SHIM, "touch_inner_controller": block["plugin"],
+                             "touch_look_s": float(look_s), "use_collision_detection": False}
+    controllers["controller_plugins"] = [*controllers["controller_plugins"], TOUCH_REVERSE]
+    body = data["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"]
+    behaviors[TOUCH_BACK] = {"plugin": "pode_touch_guard::TouchBackUp", "footprint": body,
+                             "patience_s": float(controllers["failure_tolerance"])}
+    behaviors["behavior_plugins"] = [*behaviors["behavior_plugins"], TOUCH_BACK]
+    return data
+
+
 # ---- 관제 에이전트의 RL 탈출(agent_escape): 끼인 자리에서 빠져나오는 정책. 몇 초만 쓰고 원래 주행으로 돌아간다 ----
 ESCAPE = "FollowPathRLEscape"
 ESCAPE_BLOCK = {

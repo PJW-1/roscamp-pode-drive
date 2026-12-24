@@ -359,6 +359,46 @@ def test_the_check_before_the_main_runs(tmp_path, capsys, rule, hand, x, doubt, 
     assert ("점검 통과" in capsys.readouterr().out) is (ok == 0)
 
 
+def test_the_check_fails_when_a_fault_was_not_counted(tmp_path, capsys):
+    for name in ("R1", "R2"):
+        run(tmp_path, name, "rule", [("F", 0), ("Z", 0)])
+    for name in ("H1", "H2"):
+        ask_rows(run(tmp_path, name, "hand", [("F", 1), ("Z", 1)]), {"x": 1.14, "y": 0.695, "yaw_deg": 0.0}, [False])
+    assert j.ready(tmp_path) == 0
+    f = tmp_path / "H2" / "pick.json"
+    pick = json.loads(f.read_text(encoding="utf-8"))
+    pick["faults"].append({**pick["faults"][0], "id": "F-2", "outcome": "no_effect"})
+    f.write_text(json.dumps(pick), encoding="utf-8")
+    assert j.ready(tmp_path) == 1 and "F-2 no_effect" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("x", "yaw_deg", "right"), [(1.1499, 0.0, True), (1.1504, 0.0, False), (1.13, 4.99, True), (1.13, 5.04, False)])
+def test_the_error_is_compared_before_it_is_rounded(tmp_path, x, yaw_deg, right):
+    """1.1504는 오차 2.04 cm, 반올림하면 2.0 cm이다."""
+    for name in ("R1", "R2"):
+        run(tmp_path, name, "rule", [("F", 0), ("Z", 0)])
+    for name in ("H1", "H2"):
+        ask_rows(run(tmp_path, name, "hand", [("F", 1), ("Z", 1)]), {"x": x, "y": 0.695, "yaw_deg": yaw_deg}, [False])
+    assert j.ready(tmp_path) == (0 if right else 1)
+
+
+@pytest.mark.parametrize("arm", ["hand", "choose"])
+def test_the_ai_arms_need_the_robots_own_check_and_the_rule_arm_does_not(tmp_path, arm):
+    import fault_judge as fj
+    rule = run(tmp_path, "R1", "rule", [("F", 0)])
+    assert not [b for b in fj.live_check(rule) if "Guarded" in b or "backup" in b]
+    d = run(tmp_path, f"{'H' if arm == 'hand' else 'C'}1", arm, [("F", 0)])
+    (d / "fleet_events.csv").write_text("t,robot,level,code,detail\n", encoding="utf-8")
+    (d / "launch.log").write_text("", encoding="utf-8")
+    missing = fj.live_check(d)
+    assert {k for k in ("guarded_backup_action", "guarded_reverse_controller_id", "backup_guarded.plugin", "FollowPathGuarded.plugin",
+                        "FollowPathReverseGuarded.plugin") if any(f"pode1 {k} not recorded" in b for b in missing)} == {
+        "guarded_backup_action", "guarded_reverse_controller_id", "backup_guarded.plugin", "FollowPathGuarded.plugin", "FollowPathReverseGuarded.plugin"}
+    with (d / "live_params.txt").open("a", encoding="utf-8") as f:
+        f.write("pode1 controller_server FollowPathGuarded.plugin String value is: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController\n")
+    assert any(b.startswith("live pode1 FollowPathGuarded.plugin: String value is: nav2_reg") for b in fj.live_check(d))
+
+
 @pytest.fixture
 def no_track(monkeypatch):
     """움직임 기록(truth.csv)이 없는 판: 움직인 동안의 새 접촉만 pick.json에서 센다."""

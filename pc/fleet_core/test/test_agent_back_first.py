@@ -56,6 +56,15 @@ def test_a_plan_failure_backs_straight_before_anyone_is_asked():
     assert ep.phase == "acting" and ep.source == C.FROM_RULE and not advisor.asked
 
 
+def test_the_back_before_asking_keeps_the_robots_strict_check():
+    """agent_touch는 에이전트가 시킨 움직임에만 쓴다. 묻기 전의 후진은 규칙의 것이다."""
+    world, m, _ = driving([], agent_back_first_m=0.10, agent_touch=True)
+    plan_fails(world, m)
+    out = world.traffic.take_output()
+    assert len([c for c in out if isinstance(c, RetreatCmd)]) == 1
+    assert not [c for c in out if isinstance(c, MoveCmd) and c.target_id == "AGENT_BACK"]
+
+
 def test_a_back_up_that_works_never_asks_and_is_not_a_memory_of_the_model():
     world, m, advisor = driving([], agent_back_first_m=0.10)
     ep = plan_fails(world, m)

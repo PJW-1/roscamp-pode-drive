@@ -12,8 +12,9 @@ from conftest import CONTRACT, wait_until  # noqa: E402
 from fake_nav import FakeNav  # noqa: E402
 from fleet_interfaces.action import Dock, MoveTo  # noqa: E402
 from fleet_interfaces.msg import RobotState  # noqa: E402
-from probe import WAYPOINTS, Probe, lane_goal  # noqa: E402
+from geometry_msgs.msg import Pose, Pose2D  # noqa: E402
 from pode_fsm.contract import load_contract
+from probe import WAYPOINTS, Probe, lane_goal  # noqa: E402
 
 
 def start(harness, heartbeat_timeout_s=0.0, nav=True, beat_hz=0.0, mode="NORMAL",
@@ -401,7 +402,6 @@ def test_the_lock_does_not_change_while_a_retreat_runs(harness):
 
 
 def _back_path(*ids):
-    from geometry_msgs.msg import Pose
     out = []
     for i in ids:
         p = Pose()
@@ -676,6 +676,37 @@ def test_an_agent_line_stops_before_an_obstacle_and_ends_without_backing_up(harn
     time.sleep(1.5)
     assert fake.backups == [] and fake.clears == [] and set(fake.controller_ids) == {GUARDED}
     assert all(v == 0.0 for t, v in list(fake.speed_log) if t > ended)
+
+
+def back_goal(fake, *spots):
+    """로봇에서 뒤로 d m, 옆으로 side m인 점들을 지나는 에이전트의 후진."""
+    (x, y, yaw), points = fake.pose, []
+    for d, side in spots:
+        p = Pose()
+        p.position.x = x - d * math.cos(yaw) - side * math.sin(yaw)
+        p.position.y = y - d * math.sin(yaw) + side * math.cos(yaw)
+        points.append(p)
+    end = points[-1].position
+    return MoveTo.Goal(target_id="AGENT_BACK", target_pose=Pose2D(x=end.x, y=end.y, theta=yaw), path=points,
+                       mode="follow_path", final_goal=True)
+
+
+def test_an_agent_back_uses_its_own_back_up_action_and_reverse_controller(harness, monkeypatch):
+    monkeypatch.setattr("fake_nav.REVERSE_CONTROLLER", "ReverseGuarded")
+    fake, probe = start(harness, guarded_backup_action="backup", guarded_reverse_controller_id="ReverseGuarded")
+    assert probe.result(probe.send(back_goal(fake, (0.0, 0.0), (0.10, 0.0)))).result.success is True
+    assert [round(d, 3) for _, d, _ in fake.backups] == [0.10] and fake.controller_ids == []
+    curve = [(0.0, 0.0), (0.05, 0.002), (0.10, 0.01), (0.15, 0.03)]
+    assert probe.result(probe.send(back_goal(fake, *curve))).result.success is True
+    assert fake.controller_ids == ["ReverseGuarded"] and len(fake.backups) == 1
+
+
+@pytest.mark.parametrize("more", [{}, {"guarded_backup_action": "backup"}, {"guarded_reverse_controller_id": "ReverseGuarded"}])
+def test_an_agent_back_is_refused_without_both_names(harness, more):
+    fake, probe = start(harness, **more)
+    result = probe.result(probe.send(back_goal(fake, (0.0, 0.0), (0.10, 0.0)))).result
+    assert result.success is False and result.reason == "NAV_UNAVAILABLE"
+    assert fake.backups == [] and fake.controller_ids == []
 
 
 def test_an_agent_line_ends_when_the_local_costmap_goes_silent(harness):

@@ -11,7 +11,8 @@ judge4.py --left <9판의 뿌리> <plan9.txt> <쓸 plan>   README 7절: 지금 �
 judge4.py --nine <9판의 뿌리>        지금 규칙 · 탈출 RL만 · 10 cm 후진 뒤 AI가 고름의 표와 판정
 judge4.py --check <점검 판의 뿌리>   README 8절: 본 판 전 점검(손 답이 푸나 · 규칙은 못 푸나 · 위치가 맞을 때 의심이 꺼지나 · 적용된 값). 어긋나면 exit 1
 judge4.py --redo <6판의 뿌리>        README 8절: 지금 규칙과 10 cm 후진 뒤 AI가 고름의 표와 판정
-12-24 오후부터는 스캔 거르개를 끄고 시한 12 s인 판만 유효하다: 그 앞의 판은 그때 커밋(b260eddee)의 이 파일로 읽는다"""
+12-24 오후부터는 스캔 거르개를 끄고 시한 12 s인 판만 유효하다: 그 앞의 판은 그때 커밋(b260eddee)의 이 파일로 읽는다.
+점검 2회차까지의 판(agent_touch가 없던 때)은 3a512473f의 이 파일로 읽는다"""
 import csv
 import json
 import math
@@ -40,11 +41,11 @@ RUNS = {"R": 3, "M": 3, "G": 6, "E": 6, "C": 6}  # 12-24에 사용자가 줄인 
 LETTERS = {**ARMS, **MORE, "K": "back", "S": "back", "H": "hand"}  # 판 이름의 첫 글자
 ASKS = ("agent", "choose")  # 모델에 묻는 칸
 # 칸마다 관제가 실제로 읽은 값(판 폴더의 fleet_params.yaml). 다르면 그 칸이 아니다
-SWITCH_KEYS = ("plan_fail_backup_m", "agent_recovery", "agent_by_rule", "agent_back_first_m", "agent_rl_only", "agent_rl_policy")
-SWITCHES = {"rule": ("0", "false", "false", "0", "false", '""'), "back": ("0.10", "false", "false", "0", "false", '""'),
-            "moves": ("0", "true", "true", "0", "false", '""'), "agent": ("0", "true", "false", "0", "false", '""'),
-            "hand": ("0", "true", "false", "0", "false", '""'), "rl": ("0", "true", "false", "0", "true", "store_arena_escape_E1"),
-            "choose": ("0", "true", "false", "0.10", "false", "store_arena_escape_E1")}
+SWITCH_KEYS = ("plan_fail_backup_m", "agent_recovery", "agent_by_rule", "agent_back_first_m", "agent_rl_only", "agent_rl_policy", "agent_touch")
+SWITCHES = {"rule": ("0", "false", "false", "0", "false", '""', "false"), "back": ("0.10", "false", "false", "0", "false", '""', "false"),
+            "moves": ("0", "true", "true", "0", "false", '""', "false"), "agent": ("0", "true", "false", "0", "false", '""', "false"),
+            "hand": ("0", "true", "false", "0", "false", '""', "true"), "rl": ("0", "true", "false", "0", "true", "store_arena_escape_E1", "false"),
+            "choose": ("0", "true", "false", "0.10", "false", "store_arena_escape_E1", "true")}
 AI_VALUES = {"agent_timeout_s": "12.0", "agent_pose_fit": "0.18", "agent_model": "claude-opus-5-5", "agent_effort": "low", "agent_fake": "false"}
 LIVE = ("progress_checker.plugin", "progress_checker.movement_time_allowance", "GridBased.plugin", "GridBased.cost_travel_multiplier")
 NAME = {"R": "지금 규칙", "K": "10 cm 후진", "M": "정해 둔 움직임", "G": "AI", "E": "탈출 RL만", "C": "후진 뒤 AI가 고름"}
@@ -339,7 +340,7 @@ def asked(folder):
 
 
 def doubts(run):
-    """고장마다 모든 물음의 (고장, 보낸 자세가 그때의 참 자세에서 어긋난 cm, 도, 위치 의심). 참 자세는 truth.csv의 것이다."""
+    """고장마다 모든 물음의 (고장, 보낸 자세가 그때의 참 자세에서 어긋난 cm, 도, 위치 의심). 참 자세는 truth.csv의 것이다. 값은 반올림하지 않는다."""
     true = {}
     with (run["folder"] / "truth.csv").open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
@@ -350,7 +351,7 @@ def doubts(run):
             if r["robot"] == f.get("robot") and f["injected"] <= r["asked_at"] <= f["cleared"]:
                 told, (_, x, y, yaw) = r["sent"]["pose"], min(true[r["robot"]], key=lambda p: abs(p[0] - r["asked_at"]))
                 off = math.degrees(math.remainder(math.radians(told["yaw_deg"]) - yaw, math.tau))
-                out.append((f["id"], round(100 * math.dist((told["x"], told["y"]), (x, y)), 1), round(off, 1), r["sent"]["pose_doubt"]))
+                out.append((f["id"], 100 * math.dist((told["x"], told["y"]), (x, y)), off, r["sent"]["pose_doubt"]))
     return out
 
 
@@ -358,7 +359,8 @@ RIGHT_M, RIGHT_DEG = 2.0, 5.0  # 보낸 자세가 이 안이면 위치가 맞은
 
 
 def ready(root):
-    """본 판에 가도 되는가. 자리마다: 손 답이 넣은 만큼 모두 풀고(둘 이상) 그동안 새 접촉 0, 지금 규칙은 넣은 만큼 모두 못 풂(둘 이상), 위치가 맞은 물음에서 의심이 꺼짐."""
+    """본 판에 가도 되는가. 자리마다: 손 답이 넣은 만큼 모두 풀고(둘 이상) 그동안 새 접촉 0, 지금 규칙은 넣은 만큼 모두 못 풂(둘 이상), 위치가 맞은 물음에서 의심이 꺼짐.
+    세지 않은 고장(효과 없음 · 짧게 끝남)이 하나라도 있으면 어긋남이다: 본 판에서도 그렇게 빠질 수 있다."""
     hands, rules, fine = valid(root, "H"), valid(root, "R"), True
     for r in hands[1] + rules[1]:
         print(r["name"], "무효:", "; ".join(r["bad"]))
@@ -372,11 +374,12 @@ def ready(root):
     right_at = set()  # 위치가 맞은 물음이 있던 자리
     for r in rules[0] + hands[0]:
         print(r["name"], "세지 않음", r["others"], "| 적용된 값", " ".join((r["folder"] / "applied.txt").read_text(encoding="utf-8").split("\n")))
+        fine &= not r["others"]
         for row in doubts(r) if r["arm"] == "hand" else ():  # 규칙 칸은 묻지 않는다
             right = row[1] <= RIGHT_M and abs(row[2]) <= RIGHT_DEG
             fine &= not (right and row[3])
             right_at |= {row[0].split("-")[0]} if right else set()
-            print("   ", *row[:1], f"보낸 자세의 오차 {row[1]} cm {row[2]}도, 위치 의심 {row[3]}", "" if right else "(위치가 틀려 이 점검에 세지 않음)")
+            print("   ", *row[:1], f"보낸 자세의 오차 {row[1]:.2f} cm {row[2]:.2f}도, 위치 의심 {row[3]}", "" if right else "(위치가 틀려 이 점검에 세지 않음)")
         limits = {v for v in re.findall(r"(?m)^agent_timeout_s: (\S+)", (r["folder"] / "fleet_params.yaml").read_text(encoding="utf-8"))}
         fine &= limits == {AI_VALUES["agent_timeout_s"]}
     if right_at != {"F", "Z"}:

@@ -333,9 +333,10 @@ def test_the_robot_is_told_first_and_moved_when_it_says_so(reports, changes, end
     s.t = 1.7 if reports else 3.2
     assert s.try_case(f) is (end == [("place",)])
     assert s.did[2:] == end
-    if end != [("place",)]:  # 되돌린 자리를 보고할 때까지는 세워 둔다
-        s.said["pode1"] = (1.131, 0.708, 0.01)
-        assert not s.try_case(f) and s.did[-1] == ("gave_up_after_telling",)
-        s.said["pode1"] = (1.0, 0.6, 0.3)
+    if end != [("place",)]:  # 되돌린 자리를 쓸 때까지 세워 둔다. 옛 보고가 참 자리와 같아도 일찍 놓지 않는다
+        for said, later in (((1.131, 0.708, 0.01), 0.1), ((1.0, 0.6, 0.3), pick.TELL_S - 0.2)):
+            s.said["pode1"], s.t = said, s.t + later
+            assert not s.try_case(f) and s.did[-1] == ("gave_up_after_telling",)
+        s.t += 0.2
         assert not s.try_case(f) and s.did[-1] == ("freeze", "")
     assert not f["hold"] and not f["told"] and not f.get("undo")

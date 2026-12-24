@@ -29,7 +29,7 @@ class FollowPathRunner(GoalRunner):
                  on_result: OnResult, on_cancel_accepted: OnCancelAccepted,
                  callback_group=None, client_node=None,
                  on_accepted: OnSeq | None = None, on_feedback: OnSeq | None = None,
-                 guarded_id: str = "", escape_id: str = ""):
+                 guarded_id: str = "", escape_id: str = "", guarded_reverse_id: str = ""):
         # on_feedback은 seq마다 첫 피드백에만 부른다(20 Hz 피드백이 잠금을 잡지 않게)
         super().__init__(node, FollowPath, action_name, callback_group, client_node)
         self._on_accepted, self._on_feedback = on_accepted, on_feedback
@@ -40,6 +40,7 @@ class FollowPathRunner(GoalRunner):
         self._free_id = free_id
         self._guarded_id = guarded_id  # 충돌 검사를 켠 controller. 비면 guarded 경로를 보내지 않는다
         self._escape_id = escape_id  # RL 탈출 controller. 비면 escape 경로를 보내지 않는다
+        self._guarded_reverse_id = guarded_reverse_id  # 그 검사를 하는 후진 controller
         self._reverse_id = reverse_id
         self._on_rejected, self._on_result = on_rejected, on_result
         self._on_cancel_accepted = on_cancel_accepted
@@ -47,7 +48,8 @@ class FollowPathRunner(GoalRunner):
     # ---- Path 메시지를 만들고 컨트롤러를 골라 goal 보내기 ----
     def send(self, seq: int, poses, final_goal: bool, reverse: bool,
              free_heading: bool = False, guarded: bool = False, escape: bool = False) -> bool:
-        agent_id = self._escape_id if escape else self._guarded_id
+        agent_id = (self._escape_id if escape else self._guarded_reverse_id if reverse
+                    else self._guarded_id)
         if not self._client.server_is_ready() or ((guarded or escape) and not agent_id):
             return False
         path = Path()
@@ -67,7 +69,7 @@ class FollowPathRunner(GoalRunner):
         if reverse:
             controller, checker = self._reverse_id[0], self._reverse_id[1] or checker
         if guarded or escape:
-            controller, checker = agent_id, self._nav_ids[1]
+            controller, checker = agent_id, checker if reverse else self._nav_ids[1]
         goal = FollowPath.Goal(path=path, controller_id=controller, goal_checker_id=checker,
                                progress_checker_id=progress)
         if self._on_feedback is None:

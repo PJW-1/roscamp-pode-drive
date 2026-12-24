@@ -235,6 +235,7 @@ def gzip_or_text(path):
     return (gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw).decode("utf-8", "replace")
 
 
+TOUCH = ("hand", "choose")  # 로봇의 agent_touch를 켠 칸(run.sh)
 NO_AGENT = ("rule", "back")  # 에이전트 복구를 끈 칸(back = 10 cm 후진 규칙, 12-23)
 
 
@@ -255,6 +256,12 @@ def live_check(folder):
     if arm_of(folder) not in NO_AGENT:  # 에이전트 칸: 에이전트의 곧은 이동은 충돌 검사를 켠 controller로(실물 AGENT_GUARD)
         want.update({("carrier", "guarded_controller_id"): "FollowPathGuarded",
                      ("carrier", "FollowPathGuarded.use_collision_detection"): "True"})
+    if arm_of(folder) in TOUCH:  # 에이전트 움직임의 검사를 바꾼 칸(12-24). 보통 검사는 그 controller 안에서 끈다
+        shim = "pode_touch_guard::TouchShim"
+        want.update({("carrier", k): v for k, v in {
+            "FollowPathGuarded.use_collision_detection": "False", "FollowPathGuarded.plugin": shim, "FollowPathGuarded.touch_look_s": "1.0",
+            "FollowPathReverseGuarded.plugin": shim, "FollowPathReverseGuarded.touch_look_s": "2.0", "backup_guarded.plugin": "pode_touch_guard::TouchBackUp",
+            "guarded_backup_action": "backup_guarded", "guarded_reverse_controller_id": "FollowPathReverseGuarded"}.items()})
     if arm_of(folder) in ("rl", "choose"):  # 에이전트의 RL 탈출을 켠 칸(results/2026-12-23/backup_then_ai)
         want.update({("carrier", "escape_controller_id"): "FollowPathRLEscape", ("carrier", "FollowPathRLEscape.policy"): "store_arena_escape_E1"})
     bad, log, seen = [], None, set()

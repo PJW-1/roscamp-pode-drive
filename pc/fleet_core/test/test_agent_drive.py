@@ -10,6 +10,7 @@ from fleet_core.agent_recovery.memory import action_of, method_of
 from fleet_core.agent_recovery.prompts import SYSTEM_PROMPT
 from fleet_core.agent_recovery.view import FrozenGateway, can_turn, inside_held, refusal, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
+from fleet_core.common.params import load_params
 from fleet_core.common.validate import RUN_MODES
 from fleet_core.traffic.zone.agent_watch import GO_ON_S, GO_ON_WAIT_S, Episode
 from test_agent_local_map import BOX_R, FRONT_M, box_behind, disc, frame
@@ -174,9 +175,9 @@ def test_a_driven_method_is_remembered_as_it_is():
 
 
 # ---- 관제 안에서: 단계마다 goal 하나 ----
-def driving(steps, box=True):
+def driving(steps, box=True, **kw):
     """pode1을 넓은 구역의 상자 바로 앞에 세우고 drive를 시작한다."""
-    world, _ = start(on())
+    world, _ = start(on(**kw))
     give(world, [(C.WAIT, {"seconds": 2.0})] * 3)
     traffic = world.traffic
     if box:
@@ -234,6 +235,36 @@ def test_a_bend_backward_is_a_retreat_along_a_path():
     assert x < WIDE[0] - 0.1 and y < WIDE[1] - 0.03 and yaw == pytest.approx(math.radians(40))
     finish_leg(world, traffic, ep)
     assert ep.phase == "verifying"
+
+
+# ---- agent_touch: 에이전트의 후진만 로봇의 다른 검사로 보낸다(기본 끔) ----
+def test_with_agent_touch_the_agents_backs_ask_for_the_robots_own_check():
+    world, traffic, m, ep = driving("back 0.07; back 0.12 left 40", agent_touch=True)
+    straight, = [c for c in traffic._out if isinstance(c, MoveCmd)]
+    assert straight.target_id == "AGENT_BACK" and straight.mode == "follow_path" and len(straight.path) == 2
+    assert straight.path[0] == pytest.approx(WIDE)
+    assert (straight.x, straight.y, straight.yaw) == straight.path[-1] == pytest.approx((WIDE[0] - 0.07, *WIDE[1:]))
+    finish_leg(world, traffic, ep)
+    traffic._agent_acting(m, ep, world.now + GO_ON_S)
+    curved = [c for c in traffic._out if isinstance(c, MoveCmd)][-1]
+    assert curved.target_id == "AGENT_BACK" and len(curved.path) > 4 and curved.path[-1][2] == pytest.approx(math.radians(40))
+    assert not [c for c in traffic._out if isinstance(c, RetreatCmd)]
+    finish_leg(world, traffic, ep)
+    assert ep.phase == "verifying" and ep.tries == 0
+
+
+def test_a_back_the_robot_refuses_is_a_failed_try():
+    world, traffic, m, ep = driving("back 0.07; back 0.12 left 40", agent_touch=True)
+    assert traffic._agent_result("pode1", ep.goal_id, False, "OBSTACLE_BEHIND")
+    assert ep.tries == 1 and "OBSTACLE_BEHIND" in str(ep.tried[-1])
+
+
+@pytest.mark.parametrize("more", [{"agent_recovery": False}, {"agent_by_rule": True},
+                                  {"agent_rl_only": True, "agent_rl_policy": "store_arena_escape_E1"}])
+def test_agent_touch_is_only_for_the_agents_own_moves(more):
+    with pytest.raises(ValueError, match="agent_touch"):
+        replace(load_params(), **{"agent_recovery": True, "agent_touch": True, **more})
+    assert load_params().agent_touch is False
 
 
 def old_map(traffic, at):

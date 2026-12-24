@@ -1300,6 +1300,45 @@ def test_the_guarded_controller_never_drives_faster_than_the_checked_speed(tmp_p
     assert (ctl[GUARDED]["desired_linear_vel"], ctl["FollowPath"]["desired_linear_vel"]) == (0.12, 0.2)
 
 
+# ---- 에이전트 움직임의 검사 바꾸기(agent_touch): 기본 끔. 에이전트의 controller 둘과 후진 동작 하나만 바뀐다 ----
+@pytest.mark.parametrize("extra", [{}, {"rpp_center": "true"}])
+def test_agent_touch_changes_only_what_the_agent_uses(tmp_path, extra):
+    params = _real_params(tmp_path)
+    nodes = [NAMES.index("controller_server"), NAMES.index("behavior_server")]
+    plain, off, on = ([_param_files([n for n, _ in _expand(
+        "false", params_file=params, agent_guard="true", **extra, **more)[1]][i])["pode1"] for i in nodes]
+        for more in ({}, {"agent_touch": "false"}, {"agent_touch": "true"}))
+    assert off == plain
+    was, ctl = (d[0]["controller_server"]["ros__parameters"] for d in (plain, on))
+    reverse, guarded = ctl.pop("FollowPathReverseGuarded"), ctl[GUARDED]
+    assert ctl["controller_plugins"].pop() == "FollowPathReverseGuarded"
+    for block, name, look in ((guarded, GUARDED, 1.0), (reverse, "FollowPathReverse", 2.0)):
+        assert block == {**was[name], "plugin": "pode_touch_guard::TouchShim", "touch_inner_controller": was[name]["plugin"],
+                         "touch_look_s": look, "use_collision_detection": False}
+    ctl[GUARDED] = was[GUARDED]
+    beh = on[1]["behavior_server"]["ros__parameters"]
+    back = beh.pop("backup_guarded")
+    assert beh["behavior_plugins"].pop() == "backup_guarded"
+    assert back["plugin"] == "pode_touch_guard::TouchBackUp" and back["patience_s"] == ctl["failure_tolerance"]
+    assert back["footprint"] == on[0]["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"]
+    # 보통 후진 · 고정 경로 · 도착 검사까지 그대로
+    assert ctl == was and beh == plain[1]["behavior_server"]["ros__parameters"]
+
+
+def test_agent_touch_needs_the_guarded_controller_and_a_true_or_false():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="agent_touch:=true needs agent_guard:=true"):
+        _expand("false", agent_touch="true")
+    with pytest.raises((ValueError, SubstitutionFailure), match="agent_touch must be true or false"):
+        _expand("false", agent_guard="true", agent_touch="yes")
+
+
+def test_the_real_kit_has_no_agent_touch_switch():
+    kit = PKG.parents[1] / "tools" / "real_pode"
+    assert not [p.name for p in kit.rglob("*") if p.is_file() and p.suffix in (".py", ".sh", ".conf", ".yaml")
+                and "agent_touch" in p.read_text(encoding="utf-8", errors="ignore")]
+
+
 @pytest.mark.parametrize("extra", [{}, {"agent_guard": "true"}])
 def test_agent_escape_adds_one_controller_that_stops_for_what_comes_near(tmp_path, extra):
     params = _real_params(tmp_path)

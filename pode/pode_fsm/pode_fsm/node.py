@@ -128,6 +128,10 @@ class PodeFsmNode(Node):
         declare("guarded_controller_id", "")
         # 관제 에이전트의 RL 탈출(target_id "AGENT_ESCAPE")을 보낼 controller. 비면 거절한다(기본)
         declare("escape_controller_id", "")
+        # 관제 에이전트의 후진(target_id "AGENT_BACK")을 보낼 후진 동작(곧은 것)과 후진 controller(휘는 것).
+        # 하나라도 비면 그 후진을 거절한다(기본)
+        declare("guarded_backup_action", "")
+        declare("guarded_reverse_controller_id", "")
         declare("goal_checker_id", "general_goal_checker")
         declare("reverse_goal_checker_id", "retreat_goal_checker")
         declare("free_heading_goal_checker_id", "free_heading_goal_checker")
@@ -172,13 +176,16 @@ class PodeFsmNode(Node):
         fsm_params, order_params = declare_fsm_params(self)
         fsm_params = dataclasses.replace(
             fsm_params, agent_guard=bool(self.get_parameter("guarded_controller_id").value),
-            agent_escape=bool(self.get_parameter("escape_controller_id").value))
+            agent_escape=bool(self.get_parameter("escape_controller_id").value),
+            agent_back=bool(self.get_parameter("guarded_backup_action").value
+                            and self.get_parameter("guarded_reverse_controller_id").value))
         person_params = declare_person_params(self)
         start_cfg = declare_loc_trust(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보 · 닿기 전 양보)는 끈다
             fsm_params = dataclasses.replace(fsm_params, local_yield=False,
-                                             plan_fail_retry=False, early_yield=False)
+                                             plan_fail_retry=False, early_yield=False,
+                                             agent_back=False)
             person_params = dataclasses.replace(person_params, enabled=False)
             start_cfg = None  # 라이다 · AMCL이 없어 시작 자리 확인도 끈다
         # ---- 파라미터 읽기와 상태 기계, 주문 지도, 마커 만들기 ----
@@ -226,6 +233,7 @@ class PodeFsmNode(Node):
         self._alive = True
         self._late: list[tuple[int, str]] = []
         self._late_backup: list[tuple[int, str]] = []
+        self._backup_guarded = None  # 관제 에이전트의 후진 동작(guarded_backup_action을 준 때만)
         self._late_goal: list[int] = []
         self._speed = (0.0, 0.0)
         self._costmap: tuple[Grid, str, float] | None = None
@@ -376,9 +384,13 @@ class PodeFsmNode(Node):
             self._on_follow_result, self._on_follow_cancel, client_node=side,
             on_accepted=self._on_follow_accepted, on_feedback=self._on_follow_feedback,
             guarded_id=get("guarded_controller_id").value,
-            escape_id=get("escape_controller_id").value)
+            escape_id=get("escape_controller_id").value,
+            guarded_reverse_id=get("guarded_reverse_controller_id").value)
         self._backup = BackUpRunner(self, name("backup_action"), self._on_backup_result,
                                     client_node=side)
+        if get("guarded_backup_action").value:
+            self._backup_guarded = BackUpRunner(self, name("guarded_backup_action"),
+                                                self._on_backup_result, client_node=side)
         self._goals = NavGoalRunner(self, name("navigate_to_pose_action"), self._map_frame,
                                     self._on_goal_feedback, self._on_goal_result,
                                     self._on_goal_cancel, client_node=side)
@@ -491,7 +503,8 @@ class PodeFsmNode(Node):
         with self._lock:
             self._alive = False
             self._follow.cancel_all()
-            self._backup.cancel_all()
+            for backup in self._backups():
+                backup.cancel_all()
             self._goals.cancel_all()
 
     def destroy_node(self):
@@ -502,7 +515,8 @@ class PodeFsmNode(Node):
         if self._actions is not None:
             self._actions.shutdown()
         self._follow.destroy()
-        self._backup.destroy()
+        for backup in self._backups():
+            backup.destroy()
         self._goals.destroy()
         if self._actions is not None:
             self._actions.destroy()
@@ -546,7 +560,10 @@ class PodeFsmNode(Node):
         self._run(cmds)
 
     def _runners(self) -> tuple:
-        return self._follow, self._goals, self._backup
+        return self._follow, self._goals, *self._backups()
+
+    def _backups(self) -> tuple:
+        return tuple(b for b in (self._backup, self._backup_guarded) if b is not None)
 
     def _held(self) -> bool:
         return self._admin.estopped or self._admin.error is not None
@@ -761,12 +778,14 @@ class PodeFsmNode(Node):
                 self.get_logger().info(
                     f"backup #{cmd.seq} {cmd.distance_m:.3f} m (self-recovery attempts "
                     f"{self._fsm.recovery_attempts_used})")
-                if not self._backup.send(cmd.seq, cmd.distance_m, cmd.speed_mps,
-                                         cmd.time_allowance_s):
+                backup = self._backup_guarded if cmd.guarded else self._backup
+                if backup is None or not backup.send(cmd.seq, cmd.distance_m, cmd.speed_mps,
+                                                     cmd.time_allowance_s):
                     self.get_logger().warn("backup server is not available")
                     self._late_backup.append((cmd.seq, "unavailable"))
             elif isinstance(cmd, CancelBackUp):
-                self._backup.cancel_all()
+                for backup in self._backups():
+                    backup.cancel_all()
             elif isinstance(cmd, SendNavGoal):
                 if not self._goals.send(cmd.seq, cmd.pose):
                     self.get_logger().warn("navigate_to_pose server is not available")
