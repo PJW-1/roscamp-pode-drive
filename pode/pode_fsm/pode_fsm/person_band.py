@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 
 FOOT_X, FOOT_Y = (-0.0745, 0.0387), (-0.047, 0.047)
+WHEELS = (-0.029, 0.029, 0.056)  # 바퀴가 몸 옆으로 나온 곳(x 처음, x 끝, 반폭): Nav2 발자국과 같은 값
 FAR = 5.0
 
 
@@ -30,6 +31,7 @@ class BandSpec:
     min_cross_deg: float = 30.0
     reach_m: float = 0.9
     step_m: float = 0.02
+    wheels: tuple | None = None  # 원래 규칙은 몸통만 본다. 로봇에서는 WHEELS를 준다
     slow_gain: float = 0.25  # 지금보다 느린 속력은 이 비율만큼만 반영(돌아서는 동안의 느린 값이 섞이지 않게)
 
 
@@ -40,11 +42,17 @@ def _to_box(p, xy, yaw):
     return np.stack((c * dx + s * dy, -s * dx + c * dy), -1)
 
 
-def segment_clearance(xy, yaw, a, b):
-    """자세 xy (..., 2), yaw (...)의 발자국에서 선분 a-b까지 거리, 겹치면 0."""
+def segment_clearance(xy, yaw, a, b, wheels=None):
+    """자세 xy (..., 2), yaw (...)의 발자국에서 선분 a-b까지 거리, 겹치면 0. wheels를 주면 바퀴까지 본다."""
     pa, pb = _to_box(a, xy, yaw), _to_box(b, xy, yaw)
+    gap = _box_clearance(pa, pb, np.array((FOOT_X[0], FOOT_Y[0])), np.array((FOOT_X[1], FOOT_Y[1])))
+    if wheels is None:
+        return gap
+    return np.minimum(gap, _box_clearance(pa, pb, np.array((wheels[0], -wheels[2])), np.array((wheels[1], wheels[2]))))
+
+
+def _box_clearance(pa, pb, lo, hi):
     d = pb - pa
-    lo, hi = np.array((FOOT_X[0], FOOT_Y[0])), np.array((FOOT_X[1], FOOT_Y[1]))
     safe = np.where(np.abs(d) < 1e-9, 1e-9, d)
     t0, t1 = (lo - pa) / safe, (hi - pa) / safe
     enter = np.maximum(np.minimum(t0, t1).max(-1), 0.0)
@@ -196,9 +204,9 @@ class BandRule:
         back = free_length(self.p, -self.u, self.walls, sp.person_r)
         a, b = self.p - back * self.u, self.p + fwd * self.u
         near = sp.person_r + sp.strip_m
-        self.inside = bool(segment_clearance(xy, yaw, a, b) < near)
+        self.inside = bool(segment_clearance(xy, yaw, a, b, sp.wheels) < near)
         pos, ang = path_poses(path, cum, path_arc(path, cum, xy) + self.ahead)
-        touch = segment_clearance(pos, ang, a, b) < near
+        touch = segment_clearance(pos, ang, a, b, sp.wheels) < near
         found = bool(touch.any())
         first = int(touch.argmax()) if found else len(touch) - 1
         run = touch.copy()
@@ -210,7 +218,7 @@ class BandRule:
         t = self.ahead / (sp.pass_frac * v_cap) + sp.start_s + self.unseen_s
         near_end, far_end, back = self._ends(fwd, back)
         self.rested = self.rested + self.dt if self.has and self.moving and near_end <= 0.02 else 0.0
-        gap = segment_clearance(pos, ang, *self._reach(t, near_end, far_end, back))
+        gap = segment_clearance(pos, ang, *self._reach(t, near_end, far_end, back), sp.wheels)
         clear = bool(((gap >= sp.person_r + sp.pass_m) | ~run).all())
         left = float(self.ahead[first])
         good = clear or (self.going and left <= 0.0)

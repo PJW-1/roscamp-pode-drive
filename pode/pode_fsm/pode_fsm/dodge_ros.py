@@ -14,7 +14,9 @@ from tf2_ros import TransformException
 
 from pode_fsm.dodge_moves import DodgeParams
 from pode_fsm.geometry import quaternion_yaw
+from pode_fsm.person_band import WHEELS
 from pode_fsm.person_pilot import PersonPilot, boxes_from_grid
+from pode_fsm.person_table import TableCfg
 
 WAIT_S = 0.15  # 찍은 때의 자세가 아직 안 왔으면 이만큼까지 기다린다. 넘으면 버린다
 
@@ -76,16 +78,16 @@ class DodgeIO:
             if not len(boxes):
                 self._node.get_logger().error("person dodge: the map has no occupied cell")
                 return
-            self._fsm.pilot = PersonPilot(boxes, self._dt, self._fsm.p.horizon_cap_mps)
+            self._fsm.pilot = PersonPilot(boxes, self._dt, self._fsm.p.horizon_cap_mps, TableCfg(wheels=WHEELS))
             self._node.get_logger().info(f"person dodge on: {len(boxes)} map boxes, cap {self._fsm.pilot.cap:.2f} m/s")
         pilot = self._fsm.pilot
         if pilot is None:
             return
         t = self._node.get_clock().now().nanoseconds * 1e-9
         pilot.robots = list(robots)
-        scanned = self._scans_in(pilot, t)
+        scan_age = self._scans_in(pilot, t)
         self._dets_in(pilot, t)
-        self._fsm.dodge_input(now, t, self._at(self._odom, self._base, Time()), scanned)
+        self._fsm.dodge_input(now, t, self._at(self._odom, self._base, Time()), scan_age)
 
     def _at(self, parent: str, child: str, when):
         try:
@@ -109,8 +111,9 @@ class DodgeIO:
             if odom is not None:
                 yield item, seconds(stamp), when, odom
 
-    def _scans_in(self, pilot, t: float) -> bool:
-        done = False
+    def _scans_in(self, pilot, t: float) -> float | None:
+        """넣은 가장 새 스캔이 찍힌 지 지난 시간. 하나도 못 넣었으면 None."""
+        age = None
         for msg, at, when, odom in self._due(self._scans, t, lambda m: m.header.stamp):
             if self._lidar is None:
                 self._lidar = self._at(self._base, msg.header.frame_id, Time())
@@ -119,8 +122,8 @@ class DodgeIO:
                 continue
             r = [v if msg.range_min <= v <= msg.range_max else math.inf for v in msg.ranges]
             pilot.scan(at, odom, here, r, msg.angle_min, msg.angle_increment, self._lidar)
-            done = True
-        return done
+            age = t - at
+        return age
 
     def _dets_in(self, pilot, t: float) -> None:
         for (_, items), at, _when, odom in self._due(self._dets, t, lambda d: d[0]):

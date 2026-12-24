@@ -17,6 +17,7 @@ from fleet_interfaces.msg import RobotState  # noqa: E402
 from geometry_msgs.msg import Pose, Pose2D, PoseStamped, TransformStamped, Twist  # noqa: E402
 from nav_msgs.msg import OccupancyGrid, Path  # noqa: E402
 from probe import Probe  # noqa: E402
+from rclpy.duration import Duration  # noqa: E402
 from rclpy.node import Node  # noqa: E402
 from rclpy.qos import (  # noqa: E402
     DurabilityPolicy,
@@ -24,6 +25,7 @@ from rclpy.qos import (  # noqa: E402
     ReliabilityPolicy,
     qos_profile_sensor_data,
 )
+from rclpy.time import Time  # noqa: E402
 from sensor_msgs.msg import LaserScan  # noqa: E402
 from tf2_ros import StaticTransformBroadcaster  # noqa: E402
 from vision_msgs.msg import Detection3D, Detection3DArray, ObjectHypothesisWithPose  # noqa: E402
@@ -38,6 +40,7 @@ class World(Node):
     def __init__(self, fake):
         super().__init__("dodge_world")
         self.fake, self.person, self.cmd, self.cmds, self.gap = fake, None, (0.0, 0.0), [], math.inf
+        self.late = 0.0  # 스캔을 이만큼 전에 찍은 것으로 낸다
         latched = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.map = self.create_publisher(OccupancyGrid, "map_fine", latched)
         self.scan = self.create_publisher(LaserScan, "scan", qos_profile_sensor_data)
@@ -84,7 +87,8 @@ class World(Node):
         who = None if self.person is None else np.array(self.person)
         at = np.array(ds.compose((x, y, yaw), LIDAR)[:2])
         m = LaserScan(angle_min=-math.pi, angle_increment=math.radians(1), range_min=0.05, range_max=12.0)
-        m.header.stamp, m.header.frame_id = stamp, "rplidar_link"
+        when = Time.from_msg(stamp) - Duration(seconds=self.late)
+        m.header.stamp, m.header.frame_id = when.to_msg(), "rplidar_link"
         m.ranges = [float(r) for r in ds.raycast(at, yaw + np.radians(np.arange(-180, 180)), ds.BOXES, who)]
         self.scan.publish(m)
         msg = Detection3DArray()
@@ -165,6 +169,14 @@ def test_it_moves_away_from_a_person_who_walks_up(harness):
     world.create_timer(0.05, lambda: setattr(world, "person", (max(world.person[0] - 0.003, 0.9), 0.58)))
     assert wait_until(lambda: (RobotState.STATE_RECOVERING, "backup") in steps(probe), 15.0)
     assert wait_until(lambda: min(v for v, _ in world.cmds) < -0.05, 3.0)
+
+
+def test_scans_taken_long_ago_leave_the_old_wait_in_charge(harness):
+    fake, fsm, world, probe = start(harness)
+    world.late, world.person = 0.7, SPOT
+    probe.send(goal(""))
+    assert wait_until(lambda: (RobotState.STATE_BLOCKED, "") in steps(probe), 15.0)
+    assert fsm._fsm.pilot is not None and not world.cmds and not [s for _, s in steps(probe) if s]
 
 
 def test_off_neither_listens_nor_drives(harness):

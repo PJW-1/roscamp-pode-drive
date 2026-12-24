@@ -59,10 +59,11 @@ class DodgeMoves:
 
     # ---- 노드가 tick 앞에 넣는 입력: 스캔과 같은 시계의 시각, odom 자세(없으면 None) ----
     def dodge_input(self, now: float, t: float, odom: Sequence[float] | None,
-                    scanned: bool) -> None:
+                    scan_age: float | None) -> None:
+        """scan_age: 이번에 넣은 가장 새 스캔이 찍힌 지 지난 시간. 없으면 None."""
         self._dodge_input = (t, odom) if odom is not None else None
-        if scanned:
-            self._dodge_scan_at = now
+        if scan_age is not None:  # 온 때가 아니라 찍은 때로 센다: 밀려서 온 스캔으로 몰지 않는다
+            self._dodge_scan_at = max(self._dodge_scan_at, now - max(scan_age, 0.0))
 
     # ---- 보고 ----
     def _dodge_step(self) -> str:

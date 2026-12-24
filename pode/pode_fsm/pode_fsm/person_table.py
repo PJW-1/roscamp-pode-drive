@@ -44,6 +44,7 @@ class TableCfg:
     person_r: float = 0.04
     foot_x: tuple = (-0.0745, 0.0387)
     foot_y: float = 0.047
+    wheels: tuple | None = None  # person_band.WHEELS를 주면 몸 옆으로 나온 바퀴까지 본다(판정한 규칙은 몸통만)
     points: int = 90  # 라이다를 이 수의 부채꼴로 줄인다
     path_n: int = 64  # 앞쪽 경로점만 본다(0.025 m 간격이면 1.6 m)
 
@@ -65,7 +66,12 @@ def box_gap(px, py, x, y, yaw, c: TableCfg):
     co, si = np.cos(yaw), np.sin(yaw)
     dx, dy = px - x, py - y
     lx, ly = co * dx + si * dy, -si * dx + co * dy
-    ex, ey = np.maximum(c.foot_x[0] - lx, lx - c.foot_x[1]), np.abs(ly) - c.foot_y
+    gap = _rect_gap(lx, ly, *c.foot_x, c.foot_y)
+    return gap if c.wheels is None else np.minimum(gap, _rect_gap(lx, ly, *c.wheels))
+
+
+def _rect_gap(lx, ly, x0, x1, half):
+    ex, ey = np.maximum(x0 - lx, lx - x1), np.abs(ly) - half
     return np.hypot(np.maximum(ex, 0.0), np.maximum(ey, 0.0)) + np.minimum(np.maximum(ex, ey), 0.0)
 
 
@@ -100,7 +106,7 @@ class PersonTable:
     def __init__(self, dt: float, walls, cfg: TableCfg | None = None, band: BandSpec | None = None):
         """walls (B, 4): 로봇이 아는 지도의 벽과 진열대."""
         self.cfg = cfg = cfg or TableCfg()
-        self.dt, self.band = float(dt), BandRule(float(dt), walls, band)
+        self.dt, self.band = float(dt), BandRule(float(dt), walls, band or BandSpec(wheels=cfg.wheels))
         side = [max(v, -cfg.back_v) for v in cfg.side_v]  # 후진은 back_v보다 빠르지 않게
         self.cand = np.array([(-cfg.back_v, 0.0)] + [(v, w) for v in side for w in cfg.side_w
                                                      if (v, w) != (-cfg.back_v, 0.0)])  # 0번이 곧은 후진
@@ -201,7 +207,8 @@ class PersonTable:
         q = xy - person
         along = abs(u[0] * d[1] - u[1] * d[0]) < 0.5 and speed > 0.02  # 30도 안
         off = abs(q[0] * u[1] - q[1] * u[0])
-        return along, along and float(q @ u) > 0 and off < c.foot_y + c.person_r + c.touch_m
+        half = c.foot_y if c.wheels is None else max(c.foot_y, c.wheels[2])
+        return along, along and float(q @ u) > 0 and off < half + c.person_r + c.touch_m
 
     def _coming(self, path, cum, xy, person, vel) -> bool:
         """지금은 길 밖이지만 slow_look_s 안에 길(slow_reach_m 앞까지)로 들어올 것 같은지."""

@@ -6,7 +6,9 @@ from pathlib import Path
 import dodge_scenes as ds
 import numpy as np
 import pytest
+from pode_fsm.person_band import WHEELS, segment_clearance
 from pode_fsm.person_pilot import PersonPilot, boxes_from_grid
+from pode_fsm.person_table import TableCfg, box_gap
 
 GOLDEN = json.loads((Path(__file__).parent / "dodge_golden.json").read_text(encoding="utf-8"))["scenes"]
 
@@ -73,6 +75,21 @@ def test_the_boxes_of_a_grid_cover_its_occupied_cells_once():
         seen[y0:y1, x0:x1] += 1
     assert (seen == (g == 100)).all()
     assert len(boxes_from_grid(np.zeros(12), 4, 3, 0.05, 0.0, 0.0)) == 0
+
+
+def test_the_wheels_stick_out_of_the_body_only_beside_the_axle():
+    body, real = TableCfg(), TableCfg(wheels=WHEELS)
+
+    def gaps(x, y):
+        a, b = np.array((x, y - 0.2)), np.array((x, y))
+        at = np.zeros(2), np.array(0.0)
+        return [(float(box_gap(x, y, 0.0, 0.0, 0.0, c)), float(segment_clearance(*at, a, b, c.wheels) if y < 0 else segment_clearance(*at, b, b, c.wheels)))
+                for c in (body, real)]
+
+    for y in (0.10, -0.10):
+        assert np.allclose(gaps(0.0, y), [(0.053,) * 2, (0.044,) * 2])
+    assert np.allclose(gaps(0.10, 0.0), [(0.0613,) * 2] * 2)  # 앞은 그대로
+    assert PersonPilot(ds.BOXES, cfg=real).table.band.spec.wheels == WHEELS and PersonPilot(ds.BOXES).table.band.spec.wheels is None
 
 
 def test_a_box_that_is_not_on_the_map_closes_the_way_ahead():

@@ -13,7 +13,9 @@ from pode_fsm.local_yield import Peer
 from pode_fsm.nav_goal import MODE_NAV_GOAL, CancelNavGoal, SendNavGoal
 from pode_fsm.order_fsm import OrderFsm
 from pode_fsm.order_queue import OrderGoal, Seg
+from pode_fsm.person_band import WHEELS
 from pode_fsm.person_pilot import Answer, PersonPilot
+from pode_fsm.person_table import TableCfg, box_gap
 from pode_fsm.person_watch import PersonParams, Seen
 
 START, END = (0.55, 0.58), (1.75, 0.58)
@@ -67,7 +69,8 @@ def go(f, mode="", t=0.0):
     return cmds
 
 
-def run(f, t0, t1, speed=DRIVING, scan=True, obstacle=clear, pose=POSE):
+def run(f, t0, t1, speed=DRIVING, scan=0.0, obstacle=clear, pose=POSE):
+    """scan: 스텝마다 온 스캔이 찍힌 지 지난 시간. None이면 스캔이 없다."""
     out = []
     for i in range(round((t1 - t0) / 0.05) + 1):
         t = t0 + i * 0.05
@@ -209,6 +212,17 @@ def test_a_new_goal_keeps_what_the_rule_knows():
     assert f.pilot.resets == 2  # 5초 넘게 쉬었으면 처음부터
 
 
+def test_a_scan_taken_long_ago_does_not_count_as_a_new_one():
+    f = make()
+    go(f)
+    f.pilot.say("stop")
+    out = run(f, 0.05, 1.0, scan=0.7)  # 스캔은 계속 오지만 모두 0.7초 전에 찍힌 것
+    assert not kinds(out, Drive) and f._drive is None and not f._dodge_live
+    assert kinds(run(f, 1.05, 1.1, scan=0.2), Drive)
+    run(f, 1.15, 1.9, scan=0.7)
+    assert f._drive is None
+
+
 # ---- 다른 감시보다 먼저 ----
 def test_it_takes_over_from_waiting_for_a_robot():
     f = make(OrderFsm, fsm={"early_yield": True}, robot_id="pode3")
@@ -264,10 +278,10 @@ def test_an_order_with_the_finish_policy_stops_when_contact_is_lost_while_dodgin
 @pytest.mark.parametrize("mode", LEGS)
 def test_without_scans_the_old_wait_is_used(mode):
     f = driving(mode)
-    out = run(f, 0.55, 1.2, STILL, scan=False)
+    out = run(f, 0.55, 1.2, STILL, scan=None)
     assert Drive(0.0, 0.0) in out and len(sent(out)) == 1
     f.see(1.25, [Seen("person", *WHO)])
-    run(f, 1.25, 1.25, scan=False)
+    run(f, 1.25, 1.25, scan=None)
     assert f.state() == BLOCKED and f.local_yield_step() == ""
 
 
@@ -290,7 +304,8 @@ def test_off_is_the_old_wait():
 
 # ---- 진짜 규칙으로 닫은 고리: Nav2 대역은 길을 0.12 m/s로 따라간다 ----
 def drive(person, seconds, path=(START, END), mode="", again=None):
-    f = make(pilot=PersonPilot(ds.BOXES, 0.05, 0.12))
+    body = TableCfg(wheels=WHEELS)  # 로봇이 쓰는 값
+    f = make(pilot=PersonPilot(ds.BOXES, 0.05, 0.12, body))
     pose, cmd, nav, log = (*START, 0.0), (0.0, 0.0), True, []
     f.move("g", 0.0, "T", (*path[-1], 0.0), list(path), pose, mode=mode)
     f.nav_path(list(path))
@@ -302,7 +317,7 @@ def drive(person, seconds, path=(START, END), mode="", again=None):
             b = ds.compose(ds.inverse(pose), (*who, 0.0))
             if abs(math.atan2(b[1], b[0])) < 0.54 and math.hypot(*b[:2]) < 1.0:
                 f.pilot.det(t, pose, [("person", b[0] * 0.9, b[1] * 0.9)])
-        f.dodge_input(t, t, pose, i % 2 == 0)
+        f.dodge_input(t, t, pose, 0.0 if i % 2 == 0 else None)
         cmds = []
         if again is not None and f.state() == BLOCKED and not any(row[1] == "again" for row in log):
             log.append((t, "again"))
@@ -318,7 +333,8 @@ def drive(person, seconds, path=(START, END), mode="", again=None):
         if nav:
             cmd = (0.12, max(-1.0, min(1.0, 2.5 * (math.atan2(path[-1][1] - pose[1], 0.3) - pose[2]))))
         pose = (pose[0] + 0.05 * cmd[0] * math.cos(pose[2]), pose[1] + 0.05 * cmd[0] * math.sin(pose[2]), pose[2] + 0.05 * cmd[1])
-        log.append((t, f.state(), f.local_yield_step(), math.dist(pose[:2], who), pose[0]))
+        gap = float(box_gap(*ds.compose(ds.inverse(pose), (*who, 0.0))[:2], 0.0, 0.0, 0.0, body)) - ds.PERSON_R  # 바퀴까지 본 몸과의 틈
+        log.append((t, f.state(), f.local_yield_step(), gap, pose[0]))
         if math.dist(pose[:2], path[-1]) < 0.05:
             break
     return log
@@ -327,7 +343,7 @@ def drive(person, seconds, path=(START, END), mode="", again=None):
 @pytest.mark.parametrize("mode", LEGS)
 def test_it_gets_past_a_person_pacing_across_the_way(mode):
     log = drive(ds.pacing((1.139, 0.31), (1.139, 0.70), 0.06, 0.3, 1.0), 40.0, mode=mode)
-    assert log[-1][4] > 1.65 and min(row[3] for row in log) > 0.09
+    assert log[-1][4] > 1.65 and min(row[3] for row in log) > 0.005
     assert {row[2] for row in log} >= {"wait", "retry"}
 
 
