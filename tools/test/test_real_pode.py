@@ -1318,7 +1318,7 @@ PACKAGES = ("interfaces/fleet_interfaces", "pode/pode_fsm", "pode/pode_nav_confi
             "pode/pode_dock", "pode/pode_plan_keep", "pode/pode_timing_shim",
             "pode/pode_delay_comp", "pode/pode_turn_band", "pode/pode_aisle_first",
             "pode/pode_pose_relay", "pode/pode_cmd_watchdog", "pode/pode_rpp_center",
-            "pode/pode_gyro_fix", "pode/pode_scan_deskew")
+            "pode/pode_gyro_fix", "pode/pode_scan_deskew", "pode/pode_touch_guard")
 
 
 def _fake_repo(tmp_path, extra=()):
@@ -3007,3 +3007,69 @@ def test_launch_agent_guard_is_off_by_default_and_one_switch_turns_both_sides_on
     assert "agent_guard" in _constant("NAV2_ARGS")
     assert _fsm_given()["guarded_controller_id"] == ""
     assert _fsm_given(agent_guard="true")["guarded_controller_id"] == "FollowPathGuarded"
+
+
+# ---- 에이전트 움직임의 충돌 검사 바꾸기: AGENT_TOUCH=1 -> agent_touch:=true (기본 끔, AGENT_GUARD=1과 함께만) ----
+TOUCH_LIBS = ("lib/libpode_touch_guard_controller.so", "lib/libpode_touch_guard_behavior.so")
+TOUCH_LAUNCHES = {"share/pode_fsm/launch/pode_fsm.launch.py": "guarded_backup_action",
+                  "share/pode_nav_config/launch/nav2.launch.py": "agent_touch"}
+
+
+def _touch_prefix(tmp_path, *missing):
+    """pode_touch_guard와 그것을 아는 pode_fsm · pode_nav_config가 빌드된 설치 폴더 대역(missing은 뺀다)."""
+    prefix = tmp_path / "touch"
+    for rel, text in {**dict.fromkeys(TOUCH_LIBS, "x"), **TOUCH_LAUNCHES}.items():
+        (prefix / rel).parent.mkdir(parents=True, exist_ok=True)
+        if rel not in missing:
+            (prefix / rel).write_text(text)  # 진짜 .so처럼 실행 권한이 없다
+    return {"AMENT_PREFIX_PATH": f"/nonexistent:{prefix}"}
+
+
+@pytest.mark.parametrize("extra, want", [
+    ({}, []), ({"AGENT_TOUCH": ""}, []), ({"AGENT_TOUCH": "0"}, []), ({"AGENT_GUARD": "1"}, []),
+    ({"AGENT_GUARD": "1", "AGENT_TOUCH": "0"}, []),
+    ({"AGENT_GUARD": "1", "AGENT_TOUCH": "1"}, ["agent_touch:=true"])])
+def test_start_agent_touch(tmp_path, extra, want):
+    run, args = _start_args(tmp_path, {**_touch_prefix(tmp_path), **extra})
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert [a for a in args if a.startswith("agent_touch:=")] == want
+
+
+@pytest.mark.parametrize("extra, why", [
+    ({"AGENT_GUARD": "1", "AGENT_TOUCH": "yes"}, "bad AGENT_TOUCH"),
+    ({"AGENT_TOUCH": "1"}, "AGENT_TOUCH=1 needs AGENT_GUARD=1"),
+    ({"AGENT_TOUCH": "1", "AGENT_GUARD": "0"}, "AGENT_TOUCH=1 needs AGENT_GUARD=1"),
+    ({"AGENT_TOUCH": "1", "CLEANER": "1"}, "AGENT_TOUCH=1 does not take CLEANER=1")])
+def test_start_refuses_agent_touch(tmp_path, extra, why):
+    run, args = _start_args(tmp_path, {**_touch_prefix(tmp_path), **extra})
+    assert run.returncode == 2 and why in run.stdout and args is None
+
+
+@pytest.mark.parametrize("missing", [*TOUCH_LIBS, *TOUCH_LAUNCHES])
+def test_start_agent_touch_needs_the_built_packages(tmp_path, missing):
+    # 플러그인이 없으면 controller_server가 안 뜨고, 옛 pode_fsm은 AGENT_BACK을 앞으로 가는 이동으로 받는다
+    run, args = _start_args(tmp_path, {**_touch_prefix(tmp_path, missing), "AGENT_GUARD": "1", "AGENT_TOUCH": "1"})
+    assert run.returncode == 1 and args is None
+    pkg = "pode_touch_guard" if missing in TOUCH_LIBS else missing.split("/")[1]
+    assert f"AGENT_TOUCH=1 needs {pkg} built" in run.stdout
+
+
+def test_start_without_agent_touch_does_not_need_the_package(tmp_path):
+    run, args = _start_args(tmp_path, {"AGENT_GUARD": "1", "AMENT_PREFIX_PATH": "/nonexistent"})
+    assert run.returncode == 0 and "agent_guard:=true" in args
+
+
+def test_no_motion_start_refuses_agent_touch(tmp_path):
+    run, argv = _no_motion_start(tmp_path, ["pode1"], NO_MOTION="1", AGENT_TOUCH="1")
+    assert run.returncode == 2 and argv == []
+    assert "NO_MOTION=1 does not take AGENT_TOUCH" in run.stdout
+
+
+def test_launch_agent_touch_is_off_by_default_and_one_switch_turns_both_sides_on():
+    assert _declared_default("agent_touch") == "false"
+    assert "agent_touch" in _constant("NAV2_ARGS")
+    guard, both = _fsm_given(agent_guard="true"), _fsm_given(agent_guard="true", agent_touch="true")
+    # 끄면 pode_fsm이 받는 인자가 하나도 늘지 않는다
+    assert guard == _fsm_given(agent_guard="true", agent_touch="false")
+    assert both == {**guard, "guarded_backup_action": "backup_guarded",
+                    "guarded_reverse_controller_id": "FollowPathReverseGuarded"}

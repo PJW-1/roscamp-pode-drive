@@ -19,7 +19,7 @@
 ## 1. 준비
 
 1. 설정: `run.conf.example`을 `~/.config/iponic/transport_cleaner.conf`로 복사하고 로봇 주소를 채웁니다. PC에서 세 로봇에 키로 ssh가 돼야 합니다.
-2. 배포: 로봇마다 `tools/real_pode/deploy.sh pinky@<주소>` 뒤 로봇에서 `cd ~/nav2fleet_ws && colcon build --parallel-workers 2 --packages-skip pode_turn_band`, 이어서 `NAV_CTL=tb`를 쓸 로봇이면 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`(실패해도 첫째와 `NAV_CTL=a3g`는 그대로, 그때는 tb를 쓰지 않음). `MovePlan` 메시지가 생겼으므로 `fleet_interfaces`와 `pode_fsm`이 다시 빌드돼야 합니다.
+2. 배포: 로봇마다 `tools/real_pode/deploy.sh pinky@<주소>` 뒤 로봇에서 `cd ~/nav2fleet_ws && colcon build --parallel-workers 2 --packages-skip pode_turn_band --packages-ignore pode_touch_guard`, 이어서 `NAV_CTL=tb`를 쓸 로봇이면 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`(실패해도 첫째와 `NAV_CTL=a3g`는 그대로, 그때는 tb를 쓰지 않음). `AGENT_TOUCH=1`을 쓸 로봇은 7절의 빌드도 합니다. `MovePlan` 메시지가 생겼으므로 `fleet_interfaces`와 `pode_fsm`이 다시 빌드돼야 합니다.
 3. 확인: `md5_check.sh HEAD pinky@<pode1 주소> pinky@<pode2 주소> pinky@<pode3 주소>`가 세 대 모두 "같음"이어야 합니다.
 4. PC: 팀 저장소를 `colcon build`한 작업 공간과 디스커버리 서버(`tools/real_pode/discovery_server.sh`, 통신 값은 `tools/real_pode/net.sh`).
 5. 시작 자리(v7, 모두 북쪽): 청소 로봇은 집 **P-1**, 운반 로봇 둘은 `HOSTS`에 적은 순서대로 **P-2 · P-3**에 놓습니다. 청소 로봇이 P-1에 없으면 관제가 `CLEAN_NOT_HOME`으로 청소를 시작하지 않습니다.
@@ -140,6 +140,7 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `PLAN_FAIL_RETRY` (로봇) | `1` (12-16) | `0` · 비움 | 운반 로봇 `start.sh`의 길 만들기 실패 재시도 스위치. `1`일 때만 운반 로봇 명령 앞에 붙이고 청소 로봇에는 붙이지 않는다. 헤드리스와 bag 재생으로 확인했고(`results/2026-12-16/plan_fail_retry`), 실물 na6에서는 켰지만 쓰인 적이 없다(`results/2026-12-16/real_1216`) |
 | `KEEPOUT_ESCAPE` (로봇) | 비움(끔) | `1` | 운반 로봇 `start.sh`의 금지 구역 탈출 스위치. 로봇이 keepout 안에 선 동안만 Nav2가 그 칸들을 막힘 대신 가장 비싼 칸으로 보고 길을 만든다(`KeepoutFilter`의 `override_lethal_cost`). 실물은 아직(`results/2026-12-17/keepout_start`) |
 | `AGENT_RECOVERY` (관제 · 로봇) | 비움(끔) | `1` | 에이전트 복구 스위치. `fleet.sh`는 관제 `agent_recovery`에 쓰고, `robots.sh`는 `1`이면 운반 로봇 `start.sh`에 `AGENT_GUARD=1`을 붙인다: 에이전트가 보내는 곧은 이동만 충돌 검사를 켠 controller로 달려, 앞에 물체가 보이면 선다. 평소 고정 경로는 그대로다. 로봇 쪽 정지는 Gazebo에서 접촉 0으로 합격했다(로봇 한 대, `results/2026-12-22/agent_guard_gz`). 에이전트까지 켠 Gazebo 판과 실물은 아직이다 |
+| `AGENT_TOUCH` (관제 · 로봇) | 비움(끔) | `1` (`AGENT_RECOVERY=1`과 함께만) | 에이전트의 움직임에만 쓰는 충돌 검사(7절). 실물은 아직이다 |
 | `AGENT_ENV_DIR` · `AGENT_VENV` (관제) | 비움(저장소 맨 위 · `~/.venvs/agent-recovery`) | 폴더 경로 | `AGENT_RECOVERY=1`일 때만 쓴다. LLM 키가 든 `.env`의 폴더와, 에이전트 파이썬 꾸러미가 든 가상환경. `fleet.sh`가 관제를 띄우기 전에 확인하고(`agent_env.sh`), 꾸러미가 없거나, `AGENT_FAKE=1`이 아닌데 키가 없거나 `brotli`가 1.2보다 옛것이면 띄우지 않는다. 가상환경 만들기: `python3 -m venv --system-site-packages ~/.venvs/agent-recovery && ~/.venvs/agent-recovery/bin/pip install strands-agents==1.70.0 mcp==2.3.0 anthropic==2.23.0 python-dotenv==1.2.4 brotli==1.2.1`(`brotli`를 빼면 Ubuntu 24.04의 apt판 1.1.0이 잡히고, 그러면 키가 맞아도 LLM 호출이 모두 `APIConnectionError`로 실패하므로 거절한다) |
 | `AGENT_FAKE` · `AGENT_MEMORY` · `AGENT_RUN_ID` (관제) | 비움(그대로) | `1` · 파일 경로 · 판 이름 | 관제 `agent_fake`(가짜 응답, 결과로 세지 않음) · `agent_memory_path`(기억 JSONL) · `agent_run_id`(기억에 적는 판 이름)에 쓴다. `AGENT_RECOVERY=1`일 때만 뜻이 있다 |
 | `RPP_CENTER` (로봇) | `1` (12-16) | `0` · 비움 | 통로 가운데 맞추기(`pode/pode_rpp_center/README.md`). `AISLE_FIRST`처럼 운반 로봇 명령 앞에만 붙이고, 로봇에 `pode_rpp_center`가 빌드돼 있어야 한다. 실물 na6 급행 4번 통과(`results/2026-12-16/real_1216`) |
@@ -173,3 +174,18 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 - 카메라 수신(`vision.launch.py`)은 `$IPONIC_REPO/config/robots.yaml`에서 로봇별 `udp_port` · 보정 파일을 읽는다. 키트는 카메라를 띄우지 않지만 따로 띄울 때 `IPONIC_REPO`가 이 저장소를 가리켜야 한다.
 - PC 대역(`dock_wait_robots`, fake_robots real_dock_wait_node)은 기다린 뒤 자세가 0.15 m 안인지만 보고, 주차 Dock("P-x")은 도킹 자리가 아니라서 중단시킨다.
 - 그래서 `dock_front: false`(주차는 보통 nav goal, W · O 도킹만 대역)로 둔다. 팀 dev 동기화 뒤 `fleet_params.yaml`에 `dock_front: true`(시뮬 기본)가 들어와도 `fleet.sh`가 사본에서 끈다.
+
+## 7. 에이전트 움직임의 충돌 검사 바꾸기(`AGENT_TOUCH`, 기본 끔)
+
+진열대에 붙어 선 로봇은 costmap에서 늘 "이미 닿음"으로 보여, 보통 검사로는 에이전트가 시킨 움직임이 모두 거절됩니다. `AGENT_TOUCH=1`이면 **에이전트가 시킨 움직임만** 이미 겹쳐 보이는 물체에 더 가까워지지 않을 때 보냅니다. 평소 주행과 규칙의 후진은 그대로입니다(`pode/pode_touch_guard/README.md`). Gazebo에서만 써 봤고 실물은 아직입니다.
+
+1. 빌드: `deploy.sh`로 보낸 뒤, 1절 2번의 빌드를 끝내고 운반 로봇마다 한 번(로봇 메모리가 작아 이것만 따로)
+
+   ```bash
+   cd ~/nav2fleet_ws && MAKEFLAGS=-j1 colcon build --packages-select pode_touch_guard --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF
+   ```
+
+   실패해도 다른 패키지는 그대로이고, 그때는 `AGENT_TOUCH`를 쓰지 않습니다. 1절 2번에서 `--packages-ignore pode_touch_guard`를 `--packages-skip`으로 바꾸면 이 패키지를 의존으로 적은 `pode_nav_config`의 빌드가 멈춥니다.
+2. 켜기: 설정 파일이나 프로필에 `AGENT_RECOVERY=1`과 `AGENT_TOUCH=1`을 적습니다. `robots.sh start`는 운반 로봇 `start.sh`에 `AGENT_GUARD=1 AGENT_TOUCH=1`을 붙이고, `fleet.sh`는 관제 `agent_touch`를 `true`로 씁니다. 명령행으로 줄 때는 **두 명령에 같은 값**을 줍니다. 관제만 켜져 있으면 로봇이 에이전트의 후진을 거절합니다.
+3. 확인: `robots.sh start`의 시작 줄에 `에이전트 움직임 검사 바꾸기 1`, 로봇 `start.sh` 출력에 `agent_touch:=true`가 찍힙니다. 패키지가 빌드돼 있지 않거나 로봇의 `pode_fsm` · `pode_nav_config`가 옛것이면 로봇이 뜨지 않습니다.
+4. 끄기: `AGENT_TOUCH`를 `0`으로 하거나 지우고 로봇과 관제를 다시 띄웁니다. 돌고 있는 중에는 바꿀 수 없습니다.

@@ -20,7 +20,7 @@ packages=(interfaces/fleet_interfaces pode/pode_fsm pode/pode_nav_config
   pode/pode_plan_keep pode/pode_timing_shim pode/pode_delay_comp pode/pode_turn_band
   pode/pode_aisle_first pode/pode_pose_relay pode/pode_cmd_watchdog
   pode/pode_rpp_center pode/pode_gyro_fix
-  pode/pode_scan_deskew)
+  pode/pode_scan_deskew pode/pode_touch_guard)
 kit=tools/real_pode
 # WITH_RL은 1이면 켜고, 비었거나 0이면 끈다. 그 밖의 값은 거절한다
 with_rl=${WITH_RL:-0}
@@ -98,6 +98,9 @@ if [ -n "$with_rl" ]; then
 fi
 
 # pode_turn_band(NAV_CTL=tb)는 따로 빌드한다: 그것이 실패해도 나머지 패키지와 NAV_CTL=a3g는 그대로다(사용자 12-13 15:40)
-echo "복사 끝. 로봇에서 두 번 나눠 빌드한다(1이 나머지 전부, 2가 NAV_CTL=tb용. 2가 실패해도 1과 NAV_CTL=a3g는 그대로):"
-echo "  1) cd $base/nav2fleet_ws && colcon build --packages-skip pode_turn_band"
+# pode_touch_guard(AGENT_TOUCH=1)도 따로 빌드한다. pode_nav_config가 의존으로 적으므로 1에서는 --packages-ignore로 뺀다
+# (--packages-skip이면 pode_nav_config 빌드가 그 설치를 찾다 멈춘다)
+echo "복사 끝. 로봇에서 나눠 빌드한다(1이 나머지 전부, 2가 NAV_CTL=tb용, 3이 AGENT_TOUCH=1용. 2 · 3이 실패해도 1과 NAV_CTL=a3g는 그대로):"
+echo "  1) cd $base/nav2fleet_ws && colcon build --packages-skip pode_turn_band --packages-ignore pode_touch_guard"
 echo "  2) cd $base/nav2fleet_ws && MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF"
+echo "  3) cd $base/nav2fleet_ws && MAKEFLAGS=-j1 colcon build --packages-select pode_touch_guard --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF"

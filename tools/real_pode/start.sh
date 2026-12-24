@@ -42,6 +42,8 @@
 #   그 칸들을 막힘 대신 가장 비싼 칸으로 보고 길을 만든다. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 # 에이전트 곧은 이동의 충돌 검사는 AGENT_GUARD=1 start.sh ...  (agent_guard:=true, 기본 끔, 운반 로봇만. 관제 에이전트(AGENT_RECOVERY=1)가
 #   보내는 곧은 이동만 충돌 검사하는 controller로 달린다. 끄면 그 이동을 거절한다. 평소 고정 경로는 그대로다. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
+# 에이전트 움직임의 충돌 검사 바꾸기는 AGENT_GUARD=1 AGENT_TOUCH=1 start.sh ...  (agent_touch:=true, 기본 끔, 운반 로봇만. 이미 겹쳐 보이는 물체에
+#   더 가까워지지 않으면 보낸다. pode_touch_guard가 깔려 있어야. 관제 agent_touch와 함께 켠다. CLEANER=1 · NO_MOTION=1과는 함께 받지 않는다)
 # 마지막 자세 보내기는 POSE_HOLD=1 start.sh ...  (hold_last_pose:=true, 기본 끔. 자세가 낡으면 빈 자세 대신 마지막 자세를
 #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # 닿기 전 양보는 EARLY_YIELD=1 start.sh ...  (early_yield:=true, 기본 끔. 다른 로봇이 앞길 가까이에서 다가오면 낮은 쪽(청소 로봇은
@@ -79,7 +81,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${AMCL_ALPHA:-}${NAV_PROGRESS_S:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA/NAV_PROGRESS_S (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED RL_SCAN_MASK_FILL CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE AGENT_GUARD POSE_HOLD EARLY_YIELD EKF SCAN_DESKEW VISION_LINK \
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE AGENT_GUARD AGENT_TOUCH POSE_HOLD EARLY_YIELD EKF SCAN_DESKEW VISION_LINK \
       AMCL_REFRESH MPPI_REGEN; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
@@ -260,6 +262,12 @@ lean_on AGENT_GUARD "${AGENT_GUARD:-0}" agent_guard:=true
 if [ "${AGENT_GUARD:-}" = 1 ] && [ -n "$wall" ]; then
   echo "AGENT_GUARD=1 does not take CLEANER=1 (transport robots only)"; exit 2
 fi
+# 에이전트 움직임의 충돌 검사 바꾸기도 launch 인자 하나만 더한다
+lean_on AGENT_TOUCH "${AGENT_TOUCH:-0}" agent_touch:=true
+if [ "${AGENT_TOUCH:-}" = 1 ]; then
+  [ -z "$wall" ] || { echo "AGENT_TOUCH=1 does not take CLEANER=1 (transport robots only)"; exit 2; }
+  [ "${AGENT_GUARD:-}" = 1 ] || { echo "AGENT_TOUCH=1 needs AGENT_GUARD=1 (it changes only the check of that controller)"; exit 2; }
+fi
 # 마지막 자세 보내기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on POSE_HOLD "${POSE_HOLD:-0}" hold_last_pose:=true
 # 닿기 전 양보도 launch 인자 하나만 더한다(청소 로봇도 받는다)
@@ -396,6 +404,19 @@ for need in $leanpkg; do
   [ -n "$found" ] || { echo "${need%%:*}=1 needs $pkg built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select $pkg); not started"; exit 1; }
 done
+# AGENT_TOUCH: 플러그인 .so 둘(실행 권한이 없어 위 검사로는 못 본다)과, 이 스위치를 아는 pode_fsm · pode_nav_config가 깔려 있어야 한다
+# (옛 pode_fsm은 에이전트의 후진 AGENT_BACK을 앞으로 가는 이동으로 받는다)
+if [ "${AGENT_TOUCH:-}" = 1 ]; then
+  for need in pode_touch_guard:lib/libpode_touch_guard_controller.so: pode_touch_guard:lib/libpode_touch_guard_behavior.so: \
+      pode_fsm:share/pode_fsm/launch/pode_fsm.launch.py:guarded_backup_action \
+      pode_nav_config:share/pode_nav_config/launch/nav2.launch.py:agent_touch; do
+    IFS=: read -r pkg file word <<< "$need"
+    found=
+    for p in "${prefixes[@]}"; do grep -qs -- "$word" "$p/$file" && found=1; done
+    [ -n "$found" ] || { echo "AGENT_TOUCH=1 needs $pkg built on this robot (cd ~/nav2fleet_ws &&" \
+      "colcon build --packages-select $pkg); not started"; exit 1; }
+  done
+fi
 # IMU는 녹화만 하므로 없어도 판을 막지 않는다: 까닭을 찍고 IMU 없이 띄운다
 if [ -n "$imu" ]; then
   why="pinky_imu_bno055 is not installed on this robot"

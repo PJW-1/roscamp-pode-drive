@@ -35,7 +35,7 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
 ## 첫 실행 순서 (한 대, 0.12 m/s)
 
 1. PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>` (커밋된 것만 간다).
-2. 로봇에서 `cd ~/nav2fleet_ws && colcon build --packages-skip pode_turn_band` 다음에 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`. 둘째는 `NAV_CTL=tb`(감속 회전)용 `pode_turn_band`만 따로 빌드한다. 실패해도 첫째와 `NAV_CTL=a3g`는 그대로다(그때는 tb를 쓰지 않는다).
+2. 로봇에서 `cd ~/nav2fleet_ws && colcon build --packages-skip pode_turn_band --packages-ignore pode_touch_guard` 다음에 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`. 둘째는 `NAV_CTL=tb`(감속 회전)용 `pode_turn_band`만 따로 빌드한다. 실패해도 첫째와 `NAV_CTL=a3g`는 그대로다(그때는 tb를 쓰지 않는다). `AGENT_TOUCH=1`을 쓸 로봇만 `MAKEFLAGS=-j1 colcon build --packages-select pode_touch_guard --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`도 한다.
 3. 로봇을 아는 자리에 놓는다. 예: P-1 = (0.12, 0.103), 북쪽(yaw 1.5708). 주차 마커 도킹이 끝나는 자리다(관제 지도 v7 `dock_markers`).
 4. 로봇 옆에 들어 올릴 사람을 둔다.
 5. PC에서 디스커버리 서버를 먼저 켜 둔다(`tools/real_pode/discovery_server.sh`). 기본 설정의 `start.sh`는 서버에 붙으므로 서버가 없으면 로봇과 PC가 서로 못 찾는다. 서버를 안 쓰려면 로봇과 PC 양쪽 모두 `DISCOVERY_SERVER=off`로 한다. 자세한 것은 아래 "디스커버리 서버 (기본)".
@@ -88,7 +88,8 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
   다른 값은 start.sh가 거절한다(종료 2). 위험: 고정 경로에서는 앞의 충돌을 미리 알아채는 곳이 없어진다. 로봇 사이 간격은 관제에 맡긴다.
 - 관제 에이전트의 곧은 이동(`target_id`가 `AGENT`)만은 `AGENT_GUARD=1 ./start.sh ...`(`agent_guard:=true`, 기본 끔)로 충돌 검사를 켠
   `FollowPathGuarded`로 달린다. 앞에 물체가 보이면 그 자리에 서고 `NAV_ABORTED`로 끝낸다(후진 · 다시 보내기 없음). 끄면 그 이동을 `NAV_UNAVAILABLE`로
-  거절한다. 위 고정 경로 설정은 그대로다. `CLEANER=1` · `NO_MOTION=1`과는 함께 받지 않는다.
+  거절한다. 위 고정 경로 설정은 그대로다. `CLEANER=1` · `NO_MOTION=1`과는 함께 받지 않는다. `AGENT_TOUCH=1`(기본 끔)을 더하면 에이전트의 움직임만
+  이미 겹쳐 보이는 물체에 더 가까워지지 않는지로 검사한다(`pode_touch_guard`, `transport_cleaner/README.md` 7절).
 - 속도 상한 없음: `params/` 사본의 값이 곧 최고 속도다.
 - keepout은 `keepout_mask`를 줄 때만 켜진다. 이 묶음은 기본으로 `maps/arena_v7_keepout.yaml`을 준다.
 - 스캔 거르개 꺼짐(`narrow_strips` 비움).

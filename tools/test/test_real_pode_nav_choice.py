@@ -565,6 +565,18 @@ def test_deploy_sends_the_turn_band_package_and_builds_it_apart():
     assert text.index("--packages-skip pode_turn_band") < text.index("--packages-select pode_turn_band")
 
 
+def test_deploy_builds_the_touch_guard_apart_and_the_rest_does_not_need_it():
+    # pode_nav_config가 pode_touch_guard를 의존으로 적는다. --packages-skip이면 그 빌드가 멈추고 --packages-ignore면 지나간다
+    text = (KIT / "deploy.sh").read_text(encoding="utf-8")
+    rest = "colcon build --packages-skip pode_turn_band --packages-ignore pode_touch_guard"
+    alone = ("MAKEFLAGS=-j1 colcon build --packages-select pode_touch_guard --parallel-workers 1"
+             " --cmake-args -DBUILD_TESTING=OFF")
+    assert text.index(rest) < text.index(alone)
+    for doc in ("README.md", "transport_cleaner/README.md"):
+        assert "--packages-ignore pode_touch_guard" in (KIT / doc).read_text(encoding="utf-8"), doc
+        assert alone in (KIT / doc).read_text(encoding="utf-8"), doc
+
+
 def test_md5_check_looks_at_the_turn_band_package_when_the_commit_has_it():
     text = (KIT / "transport_cleaner" / "md5_check.sh").read_text(encoding="utf-8")
     assert '"$rev:pode/pode_turn_band"' in text and "pkgs+=(pode/pode_turn_band)" in text
