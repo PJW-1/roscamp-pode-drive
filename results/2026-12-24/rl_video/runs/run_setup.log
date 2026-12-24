@@ -1,0 +1,9 @@
+19:37:43 pode2를 누가 쓰고 있다(11개). 먼저 시작한 셋:
+19:37:24 2026 /home/pinky/ifp_it1224/nav2fleet_ws/install/pode_cmd_watchdog/lib/pode_cmd_watchdog/cmd_watchdog /pode2/cmd_vel --ros-args
+19:37:24 2026 /home/pinky/ifp_it1224/pinky_pro/install/sllidar_ros2/lib/sllidar_ros2/sllidar_node --ros-args -r __node:=sllidar_node -r __n
+19:37:24 2026 /opt/ros/jazzy/lib/rclcpp_components/component_container_isolated --ros-args --log-level warn --ros-args -r __node:=nav2_cont
+onnxruntime_vendor 있음
+nav2_rotation_shim_controller 있음
+남은 공간   29G, temp=79.8'C, throttled=0x80000, 받기 버퍼 8388608
+~/ifp_rl1224: 아직 없음
+19:37:49 == 확인: 쓰는 중. 배포하지 않는다
