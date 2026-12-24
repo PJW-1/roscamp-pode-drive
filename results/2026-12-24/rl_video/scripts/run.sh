@@ -25,13 +25,15 @@ busy() {  # 0: 비어 있음, 1: 누가 씀, 2: 접속 안 됨
 
 stop_now() {  # 열어 둔 연결과 새 연결로 함께 보낸다. 둘 중 하나만 닿아도 된다
   # 늦게 닿은 쪽은 앞의 것이 끝나기를 기다린다: 바퀴를 세우는 중인 bringup에 신호를 또 보내지 않게
-  local c="export HOME=\"\$HOME/$DIR\"; cd ~/nav2fleet_real || exit 1; mkdir -p logs; date +%s >> logs/estop.log; echo '정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)'; flock -w 30 logs/stop.lock ./stop.sh" p=() d
-  ssh "${SSH[@]}" -S "$MUX" -o ControlMaster=no "$R" "$c" & p+=($!)
-  ssh "${SSH[@]}" -S none "$R" "$c" & p+=($!)
-  for _ in 1 2; do   # 먼저 끝난 쪽이 성공이면 다른 쪽은 기다리지 않는다
-    wait -n -p d "${p[@]}" && { say "== 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다"; return 0; }
-    for i in "${!p[@]}"; do [ "${p[i]}" != "${d:-}" ] || unset "p[i]"; done
+  local c="export HOME=\"\$HOME/$DIR\"; cd ~/nav2fleet_real || exit 1; mkdir -p logs; date +%s >> logs/estop.log; echo '정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)'; flock -w 30 logs/stop.lock ./stop.sh" f
+  f=$(mktemp)   # 연결마다 끝 코드를 한 줄씩 쓴다
+  (ssh "${SSH[@]}" -S "$MUX" -o ControlMaster=no "$R" "$c"; echo $? >> "$f") &
+  (ssh "${SSH[@]}" -S none "$R" "$c"; echo $? >> "$f") &
+  for _ in $(seq 400); do   # 하나라도 성공하면 다른 쪽은 기다리지 않는다
+    ! grep -qx 0 "$f" && [ "$(wc -l < "$f")" -lt 2 ] || break; sleep 0.1
   done
+  if grep -qx 0 "$f"; then rm -f "$f"; say "== 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다"; return 0; fi
+  rm -f "$f"
   say "!!! 정지가 닿지 않았다. 로봇을 들어 올리고 전원을 끈다 !!!"; return 1
 }
 
@@ -50,12 +52,14 @@ case $cmd in
     others="find ~/nav2fleet_ws/src ~/nav2fleet_real ~/ifp_it*/nav2fleet_ws/src ~/ifp_it*/nav2fleet_real -type f -printf '%p %s %T@\n' 2> /dev/null | grep -v '/logs/\|/bags/' | sort | md5sum"
     before=$(raw "$others")
     # 안쪽이 다른 폴더로 가는 링크면 그 폴더에 쓰게 된다
-    raw "for p in . nav2fleet_real nav2fleet_ws nav2fleet_ws/src nav2fleet_ws/src/pode nav2fleet_ws/build nav2fleet_ws/install; do [ ! -L ~/$DIR/\$p ] || exit 1; done; [ ! -L ~/$DIR ] && rm -f ~/$DIR/nav2fleet_ws/src/SOURCE_COMMIT" || { say "~/$DIR가 링크이거나 접속이 안 된다"; exit 1; }
-    WITH_RL=1 "$KIT/deploy.sh" "$R:$DIR" > "$runs/deploy.log" 2>&1 || { say "복사 · RL 빌드 실패: $(tail -1 "$runs/deploy.log")"; exit 1; }
-    busy || { say "== 빌드를 멈춤: 그 사이 다른 시험이 시작했다. 비면 deploy를 다시 한다"; exit 1; }
-    say "복사와 RL 빌드 끝. 나머지를 빌드한다"
+    raw "[ ! -L ~/$DIR/nav2fleet_ws ] && [ -z \"\$(find ~/$DIR/nav2fleet_ws ~/$DIR/nav2fleet_real ~/$DIR/nav2fleet_ws/src/ -maxdepth 4 -type l -not -path '*/log/*' -not -path '*/build/*/*' -not -path '*/install/*/*' 2> /dev/null)\" ] && [ ! -L ~/$DIR ] && rm -f ~/$DIR/nav2fleet_ws/src/SOURCE_COMMIT" || { say "~/$DIR가 링크이거나 접속이 안 된다"; exit 1; }
+    # 기대는 패키지를 먼저 둘씩 빌드한다. RL 패키지는 메모리를 많이 써서 deploy.sh가 코어 하나로 빌드한다
+    timeout 300 "$KIT/deploy.sh" "$R:$DIR" > "$runs/deploy.log" 2>&1 || { say "복사 실패: $(tail -1 "$runs/deploy.log")"; exit 1; }
+    say "복사 끝. 빌드한다"
     on "cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash && nice -n 5 colcon build --parallel-workers 2 --packages-select $PKGS --cmake-args -DBUILD_TESTING=OFF" > "$runs/build.log" 2>&1
     rc=$?; say "빌드: $(grep -E '^Summary|^Failed' "$runs/build.log" | tr '\n' ' ')"; [ $rc = 0 ] || exit 1
+    busy || { say "== 멈춤: 그 사이 다른 시험이 시작했다. 비면 deploy를 다시 한다(빌드한 것은 남는다)"; exit 1; }
+    WITH_RL=1 timeout 1200 "$KIT/deploy.sh" "$R:$DIR" >> "$runs/deploy.log" 2>&1 || { say "RL 빌드 실패: $(tail -1 "$runs/deploy.log")"; exit 1; }
     bad=0
     "$KIT/transport_cleaner/md5_check.sh" "$rev" "$R:$DIR" 2>&1 | tee -a "$runs/run_setup.log"; [ "${PIPESTATUS[0]}" = 0 ] || bad=1
     # md5_check.sh는 RL 패키지를 보지 않는다. 소스와 설치된 정책을 따로 본다
@@ -112,10 +116,11 @@ case $cmd in
   go)
     need_tag; pcenv || exit 1
     exec 9> "$runs/go.lock"; flock -n 9 || { say "go가 이미 돌고 있다"; exit 1; }
-    trap : INT TERM HUP   # Ctrl+C는 go.py가 먼저 받아 goal을 취소하고, 끝나면 아래에서 내린다
+    cut=; trap 'cut=1' INT TERM HUP   # Ctrl+C는 go.py가 먼저 받아 goal을 취소하고, 끝나면 아래에서 내린다
     if [ "${SKIP_WHERE:-0}" != 1 ]; then
       python3 "$HERE/where.py" "$NS" "$START" "$BOXES" 2>&1 | tee -i -a "$runs/run_$TAG.log"
-      [ "${PIPESTATUS[0]}" = 0 ] || { say "== 출발하지 않음: 자리가 다르다. 고쳐 놓고 다시 친다(그래도 가려면 SKIP_WHERE=1 run.sh go)"; exit 1; }
+      ok=${PIPESTATUS[0]}; [ -z "$cut" ] || { say "Ctrl+C: 출발하기 전이다"; stop_now; exit 130; }
+      [ "$ok" = 0 ] || { say "== 출발하지 않음: 자리가 다르다. 고쳐 놓고 다시 친다(그래도 가려면 SKIP_WHERE=1 run.sh go)"; exit 1; }
     fi
     rl_lines() { on 'grep -c "| policy goal" "$(ls -t logs/launch_*.log | head -1)"'; }   # 회전이 아니라 정책이 몬 줄만
     n0=$(rl_lines)
