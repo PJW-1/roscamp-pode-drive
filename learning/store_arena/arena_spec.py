@@ -102,6 +102,8 @@ class ArenaSpec:
     mover_splus_prob: float = 0.0
     # 1: 평가 칸 x_cross, S+ 를 쓸 수 있는 경로만 고르고 모든 에피소드가 S+ (mover_splus_prob 1 필요)
     mover_splus_only: int = 0
+    # mover_splus_only 일 때 이 비율의 에피소드는 건너는 사람 대신 경로를 거슬러 마주 걸어오는 사람 (mover_spec.along_*)
+    mover_along_prob: float = 0.0
     # ---- 벽 스침: 0 이면 끔. 접촉력 임계값이 못 잡는 mm 단위 스침을 막는다 ----
     # 우리 로봇 몸체 (base_link 기준)
     footprint_x: tuple[float, float] = (-0.0745, 0.0387)
@@ -190,6 +192,8 @@ class ArenaSpec:
     # d 안에 처음 올 때 걷기 시작한다 (청소 줄은 같은 틈을 여러 번 지난다)
     # 2: 학습 섞음. 에피소드의 반은 운반 경로, 반은 청소 토막 (그 반은 S+ 사람을 만날 수 있는 토막, clean_routes.draw)
     ego_cleaner: int = 0
+    # 1: 정책의 행동은 원래 주행 (경로만 따라감) + 사람 대응표의 명령에 더하는 작은 보정 (person_residual.py). fusion_obs 1 필요
+    person_residual: int = 0
     # ---- 자기 대국 (ghost_spec): 1 = env 2k, 2k+1 짝, 로봇 칸 0 이 짝 env 의 학습 로봇 ----
     # 짝 에피소드는 박스 없는 배치 0, 같은 속도 상한, 같이 리셋. 짝 종류: 정면, tee/entry 짝 시나리오, 나머지 무작위
     ghost_pairs: int = 0

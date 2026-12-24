@@ -161,6 +161,8 @@ def main():
         )
 
         agent_cfg = GoalReachPPORunnerCfg()
+        if args_cli.device:  # GPU 없이 CPU 로 배선을 볼 때 (train.py 와 같음)
+            agent_cfg.device = args_cli.device
         if arena.ts.make_spec(task_over).critic_privileged:
             agent_cfg.obs_groups = {"actor": ["policy"], "critic": ["policy", "critic"]}
         agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, check_rsl_rl_version())
@@ -222,6 +224,8 @@ def main():
         if len(stop_on) > 1:
             raise SystemExit("one of --front_stop, --closing_stop, --person_stop, --person_path_stop, --person_band, --person_table at a time")
         stop_kind = stop_on[0] if stop_on else None
+        if raw.arena.person_residual and (stop_on or args_cli.still or args_cli.capped or args_cli.policy != "net"):
+            raise SystemExit("person_residual=1 already runs the person table under a residual checkpoint")
         if args_cli.closing_tune and stop_kind != "closing_stop":
             raise SystemExit("--closing_tune changes --closing_stop: give that too")
         stop_cfg = None
@@ -561,6 +565,13 @@ def main():
             tab = np.array(tables)
             names = (*person_pilot.pt.NAMES, "handed_over")
             report["person_table_use"] = {k: round(float(v), 3) for k, v in zip(names, tab.mean(0), strict=True)}
+        if raw.arena.person_residual:
+            import person_residual
+
+            report["person_residual"] = {
+                "step": person_residual.STEP, "look_s": person_residual.LOOK_S,
+                **dict(zip(person_residual.STATS, raw.person_table.stats.tolist(), strict=True)),
+            }
         if raw.stuck is not None:
             import stuck_spec
 

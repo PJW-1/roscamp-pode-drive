@@ -136,6 +136,9 @@ def main():
     if args_cli.imitate_table and not task_over.get("fusion_obs"):
         raise SystemExit("--imitate_table needs --set fusion_obs=1")
     imitate = bool(band) or args_cli.imitate_table
+    residual = bool(arena_over.get("person_residual"))
+    if residual and (imitate or caps_settings or args_cli.init or args_cli.resume):
+        raise SystemExit("person_residual=1 learns from zero: no --init, --resume, --imitate_* or --caps_*")
     env_cfg = sae.StoreArenaEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
     env_cfg.seed = args_cli.seed
@@ -186,6 +189,8 @@ def main():
         if imitate:
             agent_cfg.algorithm.class_name = run_config.IMITATE_CLASS_NAME
             agent_cfg.algorithm.learning_rate = run_config.IMITATE_LR
+        if residual:
+            agent_cfg.algorithm.class_name = run_config.RESIDUAL_CLASS_NAME
         agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, check_rsl_rl_version())
         env_cfg.metrics_every = agent_cfg.num_steps_per_env
         # 설정 스냅샷: 학습 전에 써서 중간에 멈춘 실행도 무엇으로 돌았는지 남는다
@@ -238,6 +243,8 @@ def main():
                 )
         if imitate:
             runner.alg.start(env.unwrapped, args_cli.max_iterations, args_cli.imitate_huber, args_cli.imitate_table)
+        if residual:
+            runner.alg.start(env.unwrapped, run_config.RESIDUAL_BURN_IN)
         t1 = time.time()
         runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
         gpu = "cuda" in str(env.unwrapped.device)
@@ -259,6 +266,8 @@ def main():
             "imitate_huber": args_cli.imitate_huber,
             "imitate_table": args_cli.imitate_table,
             "imitation_log": runner.alg.log if imitate else None,
+            "residual_log": runner.alg.log if residual else None,
+            "residual_stats": env.unwrapped.person_table.stats.tolist() if residual else None,
             "run_config_sha256": config_sha,
             "spec_overrides": task_over,
             "arena_overrides": arena_over,

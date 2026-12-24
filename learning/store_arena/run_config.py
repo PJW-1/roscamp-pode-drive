@@ -27,6 +27,8 @@ MIRROR_LOSS_COEFF = 1.0
 CAPS_CLASS_NAME = "caps_ppo:CapsPPO"
 # --imitate_band: 띠 규칙을 선생으로 따라 배우기 (band_imitation.py). 학습률은 처음 값, 끝까지 곧게 1/10 로 줄임
 IMITATE_CLASS_NAME = "band_imitation:BandImitation"
+RESIDUAL_CLASS_NAME = "residual_ppo:ResidualPPO"  # 규칙 위의 보정 (--set person_residual=1)
+RESIDUAL_BURN_IN = 10  # 처음 이만큼은 가치만 배움
 IMITATE_LR = 1.0e-3
 
 

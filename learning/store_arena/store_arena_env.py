@@ -38,6 +38,7 @@ import vision_sim as vsim  # noqa: E402
 import clean_routes  # noqa: E402
 import person_band as pb  # noqa: E402
 import person_pilot  # noqa: E402
+import person_residual  # noqa: E402
 import person_memory as pmem  # noqa: E402
 import person_rule as pr  # noqa: E402
 import person_velocity_torch as pvt  # noqa: E402
@@ -250,6 +251,11 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             raise ValueError("mover_splus_only needs mover_splus_prob=1, no robot_scenario, no ghost")
         if a.mover_splus_only and not ms.kind_on(a, ms.MOVERS[0]):
             raise ValueError("mover_splus_only needs the person in mover_kinds")
+        if a.mover_along_prob > 0 and not a.mover_splus_only:
+            raise ValueError("mover_along_prob needs mover_splus_only=1")
+        self.along = self._new_along = None  # 마주 걸어오는 사람 (mover_along_prob): 경로별 자리, env 별 켬 / 처음 호장 / 치우친 거리
+        self.along_on = torch.zeros(n, dtype=torch.bool, device=dev)
+        self.along_from, self.along_side = torch.zeros(n, **f32), torch.zeros(n, **f32)
         self.splus = None
         if a.mover_splus_prob > 0:
             sizes = torch.tensor(r.obstacle_sizes, **f32)
@@ -267,6 +273,9 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
                 ms.MOVERS[0].radius, a,
             )
             print(f"[ARENA] S+ routes {int(self.splus['ok'].sum())} of {r.count}")
+            if a.mover_along_prob > 0:
+                self.along = ms.along_table(self.r_path, self.r_cum, self.r_npts, rects, ms.MOVERS[0].radius)
+                print(f"[ARENA] along routes {int(self.along['ok'].sum())} of {r.count}")
         self.splus_on = torch.zeros(n, dtype=torch.bool, device=dev)
         self.splus_wait = torch.zeros(n, dtype=torch.bool, device=dev)
         self.splus_d = torch.zeros(n, **f32)
@@ -428,7 +437,11 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             self.person_mem = pmem.PersonMemory(n, self.step_dt, self.vision.slots, dev)
             self.person_mem_out = torch.zeros(n, ts.PERSON_MEM_DIM, **f32)
         self._vision_due = True
-        if s.fusion_obs:  # 관측만: 표의 답은 적기만 하고 로봇은 정책대로 간다
+        if a.person_residual:
+            if not s.fusion_obs:
+                raise ValueError("person_residual needs fusion_obs=1")
+            self.person_table = person_residual.ResidualPilot(self, int(self.cfg.seed or 0))
+        elif s.fusion_obs:  # 관측만: 표의 답은 적기만 하고 로봇은 정책대로 간다
             self.person_table = person_pilot.PersonPilot(self, "track", person_pilot.pt.TableCfg(), int(self.cfg.seed or 0), act=False)
         self._stuck_init(site, static)  # 막힘 시작 (escape_env): stuck_start_prob 0 이면 끔
         self._routes_ready = True
@@ -475,9 +488,24 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         if self.arena.mover_splus_only:  # x_cross: d 를 먼저 뽑고 틈 앞 경로가 d 이상인 경로를 고름
             lo, hi = ms.SPLUS_TRIGGER_M
             d = lo + torch.rand(n, device=self.device) * (hi - lo)
-            self._new_route = ms.splus_pick(
-                self.splus["ok"], self.splus["s_gap"], d, torch.rand(n, device=self.device)
-            )
+            u = torch.rand(n, device=self.device)
+            both = self.arena.ego_cleaner == 2
+            lane = torch.rand(n, device=self.device) < clean_routes.SHARE if both else None
+
+            def pick(draw):  # draw(고를 수 있는 경로) -> (경로, ...). 학습 섞음이면 lane 은 청소 토막, 나머지는 운반 경로에서
+                if not both:
+                    return draw(torch.ones_like(self.r_clean))
+                return tuple(torch.where(lane, x, y) for x, y in zip(draw(self.r_clean), draw(~self.r_clean), strict=True))
+
+            (self._new_route,) = pick(lambda may: (ms.splus_pick(self.splus["ok"] & may, self.splus["s_gap"], d, u),))
+            if self.along is not None:
+                on = torch.rand(n, device=self.device) < self.arena.mover_along_prob
+                w = torch.rand(n, 18, device=self.device)
+                route, start, side = pick(
+                    lambda may: ms.along_draw(self.along, self.r_path, self.r_cum, self.r_npts, w[:, 0], w[:, 1], w[:, 2:], may)
+                )
+                self._new_route = torch.where(on, route, self._new_route)
+                self._new_along = (on, start, side)
             self._new_splus_d = d
             yaw = arena.path_heading(self.r_path[self._new_route])
             self._new_corner = torch.zeros_like(self._new_corner)
@@ -954,6 +982,9 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         if self._new_splus_d is not None:
             d = self._new_splus_d
             on = torch.ones(n_, dtype=torch.bool, device=dev)
+            if self._new_along is not None:
+                along, self.along_from[env_ids], self.along_side[env_ids] = self._new_along
+                self.along_on[env_ids], on = along, ~along
         else:  # 학습 섞기: 쓸 수 있는 에피소드의 mover_splus_prob 비율 (mover_spec.splus_mix)
             u_d = torch.rand(n_, device=dev)
             u_on = torch.rand(n_, device=dev)
@@ -969,11 +1000,13 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         phase = ms.splus_phase(pa, pb, speed, legs["pause"][env_ids])
         for key, v in (("a", pa), ("b", pb)):
             legs[key][env_ids] = torch.where(on[:, None], v, legs[key][env_ids])
-        for key, v in (("speed", speed), ("phase", phase)):
-            legs[key][env_ids] = torch.where(on, v, legs[key][env_ids])
-        for key in ("active", "cross", "cross_path"):
-            legs[key][env_ids] = legs[key][env_ids] | on
-        self.mover_yield[0, env_ids] = torch.where(on, 0.0, self.mover_yield[0, env_ids])
+        made = on | self.along_on[env_ids]
+        legs["speed"][env_ids] = torch.where(made, speed, legs["speed"][env_ids])
+        legs["phase"][env_ids] = torch.where(on, phase, legs["phase"][env_ids])
+        legs["active"][env_ids] = legs["active"][env_ids] | made
+        for key in ("cross", "cross_path"):
+            legs[key][env_ids] = (legs[key][env_ids] & ~self.along_on[env_ids]) | on
+        self.mover_yield[0, env_ids] = torch.where(made, 0.0, self.mover_yield[0, env_ids])
         self.splus_on[env_ids] = on
         self.splus_wait[env_ids] = on
         self.splus_d[env_ids] = d
@@ -992,11 +1025,22 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             sub = {k: v[ids] for k, v in legs.items()}
             pos, yaw, vel = ms.mover_pose(sub, self.mover_t[i, ids])
             act = sub["active"]
+            if i == 0 and self.along is not None:
+                pos, yaw, vel, act = self._along_state(ids, pos, yaw, vel, act)
             pos = torch.where(act[:, None], pos, self.mover_park[i].expand_as(pos))
             moving = act & ~self.mover_held[i, ids]
             vel = torch.where(moving[:, None], vel, torch.zeros_like(vel))
             out.append((pos, yaw, vel, act))
         return out
+
+    def _along_state(self, ids, pos, yaw, vel, act):
+        """마주 걸어오는 사람인 env 의 자리로 바꿈. 출발점에 닿은 스텝까지는 있고 다음 스텝에 사라진다 (그 스텝의 충돌도 센다)."""
+        on, r, speed = self.along_on[ids], self.route[ids], self.mover_legs[0]["speed"][ids]
+        walk = self.along_from[ids] - speed * self.mover_t[0, ids]
+        p, y, v = ms.along_pose(self.r_path[r], self.r_cum[r], self.r_npts[r], walk.clamp(min=0.0), self.along_side[ids], speed)
+        here = walk + speed * self.step_dt > 0
+        w = on[:, None]
+        return torch.where(w, p, pos), torch.where(on, y, yaw), torch.where(w, v, vel), torch.where(on, here, act)
 
     def moving_things(self) -> list:
         """사람 위치를 아는 막기 (play.py --person_stop) 가 보는 mover 별 (위치, 속도, 활성)."""
@@ -1063,6 +1107,9 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
         return gap
 
     def action_target(self, actions: torch.Tensor) -> torch.Tensor:
+        if self.arena.person_residual and self._routes_ready:  # 행동은 보정이고, 목표는 원래 주행 (표와 보정은 person_table.step 에서)
+            self.person_table.action = actions
+            return person_pilot.track_target(self)
         if not (self._routes_ready and self.cap_active):
             return super().action_target(actions)  # ppo_k 변환 그대로
         return ts.action_to_target(actions, v_cap=self.v_cap)
@@ -1373,6 +1420,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
                  self.robot_t.T, self.robot_active.T, self.robot_priority.T, self.mover_yield.T,
                  self.mover_t.T, self.lidar_scale, self.handover_start, self.corner_start,
                  self.cmd]  # cmd: 인계 출발의 초기 (0, w0) (_spin_up)
+        if self.along is not None:
+            parts += [self.along_on, self.along_from, self.along_side]
         for legs in self.mover_legs:
             parts += [legs[k_] for k_ in sorted(legs)]
         for route in self.robot_routes:

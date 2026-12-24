@@ -1,0 +1,66 @@
+"""docs/rl_person_residual_2026-12-24/judge.py 의 판정 시험."""
+
+import importlib.util
+import os
+
+import numpy as np
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("residual_judge", os.path.join(HERE, "../../docs/rl_person_residual_2026-12-24/judge.py"))
+R = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(R)
+N = 2048
+
+
+def run(person, wall=0.0, timeout=0.0):
+    """앞에서부터 그 비율만큼 부딪힌 판."""
+    k = np.arange(N) / N
+    out = {"person": k < person, "wall": (k >= person) & (k < person + wall), "timeout": k >= 1 - timeout}
+    out = {a: b.astype(float) for a, b in out.items()}
+    return out | {"success": 1.0 - out["person"] - out["wall"] - out["timeout"], "scene": np.arange(N)}
+
+
+def data(along=0.10, cross=0.05, wall=0.01, late=0.01, bad_seed=None):
+    d = {}
+    for s in (11, 12):
+        for r in R.ROBOTS:
+            good = s != bad_seed
+            d[f"{r}_along", "table", s], d[f"{r}_xcross", "table", s] = run(0.24), run(0.05, 0.01, 0.01)
+            d[f"{r}_along", "res", s] = run(along if good else 0.24)
+            d[f"{r}_xcross", "res", s] = run(cross, wall, late)
+    return d
+
+
+def ok(d, robot="carry"):
+    return all(row[-1] for row in R.verdict(d, robot))
+
+
+def test_fewer_hits_ahead_and_no_loss_elsewhere_passes():
+    assert ok(data()) and ok(data(), "clean") and len(R.verdict(data(), "carry")) == 8
+
+
+@pytest.mark.parametrize("change", [{"along": 0.24}, {"along": 0.239}, {"cross": 0.07}, {"wall": 0.03}, {"late": 0.03}, {"bad_seed": 12}])
+def test_any_missed_condition_in_either_seed_fails(change):
+    assert not ok(data(**change))
+
+
+def test_a_loss_within_half_a_point_is_allowed():
+    assert ok(data(cross=0.054, wall=0.013, late=0.013))
+
+
+def test_the_untrained_correction_must_repeat_the_rule():
+    d = data() | {(c, "zero", 11): run(0.24 if "along" in c else 0.05, 0.0 if "along" in c else 0.01, 0.0 if "along" in c else 0.01) for c in R.CELLS}
+    assert all(row[-1] and row[1] == 1.0 for row in R.zero_rows(d))
+    d["clean_along", "zero", 11] = run(0.20)
+    assert [row[-1] for row in R.zero_rows(d)] == [True, False, True, True]
+
+
+def test_the_settings_of_a_run_are_checked():
+    ev = {"num_envs": N, "episodes": N, "policy": "net", "person_residual": {"step": [0.06, 0.5]}, "person_table": None,
+          "person_path_stop": None, "checkpoint": "D:\\x\\runs\\res_s1\\model_499.pt"}
+    assert R.wrong("carry_along_res_s11", ev) == ""
+    assert R.wrong("carry_along_res_s12", ev) and R.wrong("carry_along_zero_s11", ev)
+    assert R.wrong("carry_along_res_s11", ev | {"person_residual": None})
+    assert R.wrong("carry_along_res_s11", ev | {"checkpoint": "D:/x/runs/res_s1/model_450.pt"})
+    assert R.wrong("clean_xcross_zero_s11", ev | {"checkpoint": "D:/x/runs/chk/model_0.pt"}) == ""
