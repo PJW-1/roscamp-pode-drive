@@ -20,7 +20,6 @@ from fake_robots.common import (
     load_contract_param,
     load_site_param,
 )
-from fake_robots.dock_front import DOCK_AT_M
 from fleet_core.common.contract import to_ros_qos
 from fleet_interfaces.action import Dock
 from fleet_interfaces.msg import EStop, RobotState
@@ -44,6 +43,7 @@ from fleet_gz_sim.dock_stand_in import (
     dock_done,
     dock_outcome,
     dock_phase,
+    on_the_dock,
     park_feedback,
     park_plan,
     park_step,
@@ -203,9 +203,10 @@ class SimStandIn(Node):
         plan = side_plan(self._site, station.dock)
         with self._lock:
             pose = self._pose.get(robot)
-        # 이미 도크 자리면(앞 자리를 끈 관제가 거기까지 몰고 왔다) 움직이지 않고 재기만 한다
-        if plan is not None and pose is not None and math.dist(pose[:2], target) > DOCK_AT_M:
-            return self._park(robot, handle, turn, plan)
+        if plan is not None and pose is not None:
+            front = self._site.node_pose(self._site.fronts[station.dock].node)
+            if not on_the_dock(plan, pose, front):  # 도크 자리까지 이미 왔으면 움직이지 않고 재기만 한다
+                return self._park(robot, handle, turn, plan)
         start, phase = self._now(), ""
         watch = ClockWatch(CLOCK_STALL_S)
         while rclpy.ok():

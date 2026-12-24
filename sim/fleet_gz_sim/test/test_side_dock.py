@@ -6,6 +6,7 @@ from fleet_core.traffic.site import load_site
 from fleet_gz_sim.dock_stand_in import (
     SIDE_FAILED,
     dock_outcome,
+    on_the_dock,
     park_feedback,
     side_plan,
     side_step,
@@ -116,3 +117,29 @@ def test_a_robot_closer_to_the_wall_than_the_dock_fails(site):
 def test_feedback_uses_the_same_words():
     assert park_feedback("approach") == "APPROACH"
     assert {park_feedback(p) for p in ("face", "wall", "side", "step")} == {"ALIGN"}
+
+
+def test_a_robot_the_manager_drove_to_the_dock_itself_is_only_measured(site):
+    """앞 자리를 끈 관제는 도크 자리까지 끝 방향으로 몰고 온다. 그때는 옛 대역처럼 자리만 잰다."""
+    for dock in ("O", "W"):
+        plan, (x, y) = side_plan(site, dock), site.node_pose(dock)
+        front = _front(site, dock)
+        assert on_the_dock(plan, (x, y - 0.06, plan.end_yaw), front[:2])
+        assert not on_the_dock(plan, front, front[:2])
+        assert not on_the_dock(plan, (*front[:2], front[2] + math.radians(60.0)), front[:2])
+    # W와 W_F는 7 cm 사이라 앞 자리에서 W 쪽으로 벗어나 서도 마커를 보고 있으면 몬다
+    assert not on_the_dock(side_plan(site, "W"), (1.86, 0.50, 0.1), site.node_pose("W_F"))
+
+
+def test_every_pose_the_manager_may_dock_from_keeps_clear_of_the_wall(site):
+    """앞 자리에서 8 cm · 관제가 허락하는 15도까지."""
+    for dock in ("O", "W"):
+        plan, (x, y, yaw) = side_plan(site, dock), _front(site, dock)
+        for r in (0.04, 0.08):
+            for k in range(8):
+                for turn in (-15.0, 0.0, 15.0):
+                    start = (x + r * math.cos(k * math.pi / 4), y + r * math.sin(k * math.pi / 4), yaw + math.radians(turn))
+                    end, _took, seen, gap = _drive(plan, start)
+                    assert gap > 0.0, (dock, start, gap)
+                    assert seen[-1] in ("done", "hidden", "too_close"), (dock, start, seen)
+                    assert seen[-1] != "done" or math.dist(end[:2], plan.end) < 0.02, (dock, start, end)

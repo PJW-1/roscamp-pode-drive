@@ -91,6 +91,11 @@ def test_dodges_count_only_the_lines_of_the_rule():
     assert ps.dodges(log, "pode2")["n"] == 1 and ps.dodges("", "pode1")["n"] == 0
 
 
+def test_covers_needs_the_record_to_start_before_the_robots_move():
+    times = [10.0 + k for k in range(11)]
+    assert ps.covers(times, 20.0) and ps.covers(times, 20.0, start=10.5) and not ps.covers(times, 20.0, start=9.0)
+
+
 def test_covers_finds_a_late_end_and_a_hole():
     assert ps.covers([0, 1, 2, 3], 4) and not ps.covers([0, 1], 10) and not ps.covers([0, 9], 10) and not ps.covers([], 1)
 
@@ -162,3 +167,34 @@ def test_shipped_orders_are_read_from_the_fleet_record(tmp_path):
         {"t": 76.7, "out": "ReportOrderCmd", "order_id": "R-001", "status": "SHIPPED"},
         {"t": 80.0, "out": "ReportOrderCmd", "order_id": "R-001", "status": "SHIPPED"})) + '\n{"t": 9', encoding="utf-8")
     assert ps.shipped(f) == {"R-001": 76.7} and ps.shipped(tmp_path / "none.jsonl") == {}
+
+
+def test_a_person_record_that_starts_after_the_robots_move_is_flagged(tmp_path):
+    truth = folder_of(tmp_path, 20)
+    truth["pode1"] = [(t, x + (0.5 if t >= 1002.0 else 0.0), y, yaw) for t, x, y, yaw in truth["pode1"]]
+    assert jd.person_part(tmp_path, truth)["problems"] == []
+    lines = (tmp_path / "person.csv").read_text(encoding="utf-8").splitlines()
+    (tmp_path / "person.csv").write_text("\n".join([lines[0], *lines[10:]]) + "\n", encoding="utf-8")
+    assert jd.person_part(tmp_path, truth)["problems"] == ["person track missing or stops"]
+
+
+def verdict(**change):
+    base = {"valid": True, "why": [], "contacts": [], "isolated": 0, "shipped_s": {f"R-00{k}": 90.0 * k for k in range(1, 7)},
+            "person_near": {r: {"touches": 0} for r in jd.ROBOTS}}
+    return base | change
+
+
+def test_the_rerun_is_judged_by_its_three_rows_only():
+    """README의 dock_1 표: 주문 6개, 사람과 닿음 0, 물건 · 로봇끼리 닿음 0. 격리는 기록만 한다."""
+    assert jd.rerun(verdict()) == {"judged": True, "passed": True, "broke": []}
+    assert jd.rerun(verdict(isolated=1))["passed"]
+    assert jd.rerun(verdict(shipped_s={"R-001": 76.7}))["broke"] == ["주문"]
+    touched = {r: {"touches": int(r == "pode3")} for r in jd.ROBOTS}
+    assert jd.rerun(verdict(person_near=touched, contacts=["pode1:walls"]))["broke"] == ["사람과 닿음", "물건 · 로봇끼리 닿음"]
+
+
+def test_a_run_stopped_by_a_limit_counts_only_after_every_order_shipped():
+    stopped = {"valid": False, "why": ["no summary"]}
+    assert jd.rerun(verdict(**stopped))["passed"]
+    assert jd.rerun(verdict(**stopped, shipped_s={"R-001": 76.7})) == {"judged": False, "passed": False, "broke": ["주문"]}
+    assert not jd.rerun(verdict(valid=False, why=["no summary", "person track missing or stops"]))["judged"]

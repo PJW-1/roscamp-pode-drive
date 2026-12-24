@@ -80,6 +80,13 @@ def side_plan(site, node: str) -> SidePlan | None:
                     end=site.node_pose(node), end_yaw=end_yaw)
 
 
+def on_the_dock(plan: SidePlan, pose, front_xy) -> bool:
+    """앞 자리를 끈 관제가 도크 자리까지 몰고 왔는지: 앞 자리보다 도크에 가깝고 마커보다 끝 방향을 본다."""
+    aim = math.atan2(plan.marker[1] - front_xy[1], plan.marker[0] - front_xy[0])
+    off = [abs(math.remainder(pose[2] - yaw, math.tau)) for yaw in (plan.end_yaw, aim)]
+    return math.dist(pose[:2], plan.end) < math.dist(pose[:2], front_xy) and off[0] < off[1]
+
+
 def _clamp(value: float, top: float) -> float:
     return max(-top, min(top, value))
 

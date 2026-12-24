@@ -38,10 +38,10 @@ class SimClock:
         return s0 + (s1 - s0) * (wall - w0) / (w1 - w0) if w1 > w0 else s0
 
 
-def covers(times, end, hole=5.0):
-    """기록이 end까지 hole 초 넘는 빈틈 없이 이어졌는지."""
+def covers(times, end, hole=5.0, start=None):
+    """기록이 start(주면) 전에 시작해 end까지 hole 초 넘는 빈틈 없이 이어졌는지."""
     near = [t for t in times if t <= end]
-    return bool(near) and all(b - a <= hole for a, b in zip(near, [*near[1:], end], strict=True))
+    return bool(near) and (start is None or near[0] <= start) and all(b - a <= hole for a, b in zip(near, [*near[1:], end], strict=True))
 
 
 # ---- 사람 ----

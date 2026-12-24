@@ -256,8 +256,8 @@ def _docking_stub(ros, monkeypatch, sim_of_wall, duration=0.0):
                         SimpleNamespace(monotonic=wall.monotonic, sleep=wall.sleep))
     monkeypatch.setattr(stand_in_node, "stub_may_answer", lambda active, now: True)
     monkeypatch.setattr(node, "_now", lambda: sim_of_wall(wall.t))
-    x, y = node._site.node_pose(node._site.stations["WORK"].dock)[:2]
-    node._pose["pode1"] = (x, y, 0.0)
+    dock = node._site.nodes[node._site.stations["WORK"].dock]
+    node._pose["pode1"] = (dock.x, dock.y, dock.yaw)  # 도크에 선 로봇은 움직이지 않고 재기만 한다
     return node, wall
 
 

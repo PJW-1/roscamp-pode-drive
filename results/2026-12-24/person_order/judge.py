@@ -30,6 +30,7 @@ CARRIERS = tuple(r for r in ROBOTS if r != CLEANER)
 LOG = re.compile(r"\[(\d+\.\d+)\] \[(pode\d)\.(plan_keep|planner_server)\]: (.*)")
 AISLES = {"middle": (0.404, 0.754), "south": (0.0, 0.364), "express": (0.794, 0.98)}
 AISLE_X = (0.704, 1.574)  # 진열대 옆 구간. 틈으로 건너가면 "south+middle"처럼 둘이 적힌다
+ORDERS = 6  # gz_v7_6.yaml의 주문 수
 LAPS = 2  # 청소 바퀴(hosts.conf CLEAN_MAX_LAPS)
 
 
@@ -237,9 +238,11 @@ def person_part(folder, truth):
     problems = ps.live_problems(live.read_text(encoding="utf-8") if live.exists() else "", dodge and dodge[1] == "1")
     # 모니터가 판을 끝낸 때까지 사람과 검출이 이어졌는지(정리하며 끈 뒤의 빈 기록은 보지 않는다)
     done = ended(folder)
-    if done and not ps.covers([p[0] for p in track], sim(done)):
+    # 로봇이 처음 움직이기 전부터 있어야 한다: 늦게 시작한 기록은 그전의 접촉을 놓친다
+    start = min((sim(p[0]) for r in ROBOTS for p in truth[r] if math.dist(p[1:3], truth[r][0][1:3]) > 0.02), default=None)
+    if done and not ps.covers([p[0] for p in track], sim(done), start=start):
         problems.append("person track missing or stops")
-    problems += [f"vision/detections of {r} missing or stops" for r in ROBOTS if done and not ps.covers(seen[r], sim(done))]
+    problems += [f"vision/detections of {r} missing or stops" for r in ROBOTS if done and not ps.covers(seen[r], sim(done), start=start)]
     if missed > 0.01 * max(1, len(track) + missed):
         problems.append(f"person pose requests failed {missed} times")
     return {"person_dodge": bool(dodge and dodge[1] == "1"), "person_near": near, "person_pose_failed": missed,
@@ -334,10 +337,20 @@ def judge(folder):
     return v, rows
 
 
+def rerun(v):
+    """README의 dock_1 표로 한 판을 판정한다. 상한에 걸려 요약만 없는 판은 주문이 모두 출고됐을 때만 판정한다."""
+    done = len(v["shipped_s"]) == ORDERS
+    broke = [n for n, bad in (("주문", not done), ("사람과 닿음", any(p["touches"] for p in v["person_near"].values())),
+                              ("물건 · 로봇끼리 닿음", v["contacts"])) if bad]
+    judged = v["valid"] or (v["why"] == ["no summary"] and done)
+    return {"judged": judged, "passed": judged and not broke, "broke": broke}
+
+
 def main():
     args = sys.argv[1:]
     folder = Path(args[0])
     verdict, rows = judge(folder)
+    verdict["rerun"] = rerun(verdict)
     (folder / "verdict.json").write_text(json.dumps(verdict, ensure_ascii=False, indent=1))
     if rows:
         with open(folder / "legs.csv", "w", newline="") as f:
