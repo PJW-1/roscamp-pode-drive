@@ -121,7 +121,7 @@ def table(root):
         print(f"{NAME[x]}: 유효한 판 {len(rows)}/{RUNS[x]}, 푼 판 {len(took)}, 접촉이 난 판 {sum(bool(r['contacts']) for r in rows)} {[(r['run'], r['contacts']) for r in rows if r['contacts']]}, "
               f"격리된 판 {sum(bool(r['isolated']) for r in rows)}, 푼 시간 가운데값 {statistics.median(took) if took else '-'} s, 요청 {sum(r['usage'].get('calls', 0) for r in rows):.0f}번")
         for r in rows:
-            print(f"   {r['run']} {r['outcome']} {r['why']} {r['took_s']} s, 틱이 가장 길게 멈춘 시간 {r['stalls']['longest_s']} s")
+            print(f"   {r['run']} {r['outcome']} {r['why']} {r['took_s']} s, 틱이 가장 길게 멈춘 시간 {r.get('stalls', {}).get('longest_s', '-')} s")
             for t, robot, code, said in r["steps"]:
                 if code in ("AGENT_ACT", "AGENT_REFUSED", "AGENT_RETRY", "AGENT_HANDOFF"):
                     print(f"      {t:6.1f} {robot} {code[6:]} {said[:200]}")

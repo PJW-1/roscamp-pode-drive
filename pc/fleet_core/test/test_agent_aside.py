@@ -17,7 +17,7 @@ from fleet_core.agent_recovery.memory import action_of, method_of
 from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, inside_held, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
 from fleet_core.fleet_map import load_fleet_map
-from fleet_core.traffic.zone.agent_watch import PASS_HOLD_S, STOP_GAP_M
+from fleet_core.traffic.zone.agent_watch import PASS_HOLD_S, STOP_GAP_M, Episode
 from test_agent_watch import codes, give, on
 
 V7 = load_fleet_map("v7")
@@ -161,6 +161,21 @@ def two_robots(plan, a=(1.130, 0.709, 0.0), waits=True, **kw):
 
 def moves(world, robot):
     return [c for c in world.sent(MoveCmd, robot) if c.target_id == "AGENT"]
+
+
+@pytest.mark.parametrize("what", ["fault", "comm"])
+@pytest.mark.parametrize("to", [C.PARKING, C.RIGHT])
+def test_a_robot_that_broke_down_after_the_question_is_not_sent_away(to, what):
+    """물을 때는 멀쩡하던 로봇이 답이 오기 전에 고장 나거나 끊겼다: 주차 칸으로도, 한쪽으로도 보내지 않는다."""
+    world, advisor, book = two_robots([(None, {})])
+    assert world.run_until(lambda: advisor.asked, 10.0)
+    t, m, other = world.traffic, world.traffic._robots["pode1"], world.traffic._robots["pode2"]
+    ep = Episode("pode1", C.PLAN_FAIL, "", world.now, (m.x, m.y, m.yaw), 0)
+    book.eps["pode1"], sent = ep, len(world.sent(MoveCmd, "pode2"))
+    setattr(other.health, what, "MOTOR_FAULT" if what == "fault" else "COMM_LOST")
+    t._agent_apply(m, ep, C.Action(C.MAKE_WAY, {"other_robot": "pode2", "to": to}), C.FROM_LLM, world.now)
+    assert len(world.sent(MoveCmd, "pode2")) == sent and other.goal is None and other.route is None
+    assert "nothing moved" in ep.tried[-1]["result"] and ep.action is None
 
 
 def test_the_other_robot_moves_over_and_the_stuck_one_is_asked_again_without_a_lost_try():

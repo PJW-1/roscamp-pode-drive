@@ -454,7 +454,7 @@ def refusal(f: Frame, action: Action) -> str:
             return str(exc)
     elif action.tool == RL_ESCAPE:
         bad = _check_escape(f)
-    elif action.tool == MAKE_WAY and action.args["to"] != PARKING:
+    elif action.tool == MAKE_WAY:
         bad = _check_make_way(f, action.args["other_robot"], action.args["to"])
     else:
         bad = None

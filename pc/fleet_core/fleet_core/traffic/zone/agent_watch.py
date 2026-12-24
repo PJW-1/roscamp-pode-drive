@@ -711,7 +711,7 @@ class AgentWatch:
     def _agent_late(self, m, ep: Episode, now: float, note: str, talk=()) -> None:
         """답이 시한 안에 오지 않았다(뒤에 온 답은 따르지 않는다)."""
         self._agent_log(m, ep, now, "decision", sent=ep.sent, source="", tools=_calls(ep.gate), chosen=None, handoff=C.TIMEOUT,
-                        note=note, talk=list(talk), latency_s=round(now - ep.asked_at, 3))
+                        note=note, talk=list(talk), latency_s=round(now - ep.asked_at, 3), looked_s=round(ep.asked_at - ep.looked_at, 3))
         self._agent_no_answer(m, ep, now, C.TIMEOUT, note)
 
     def _agent_log(self, m, ep: Episode, now: float, what: str, **more) -> None:
