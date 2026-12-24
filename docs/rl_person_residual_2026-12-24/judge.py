@@ -20,15 +20,18 @@ KEYS = (("person", "사람 충돌"), ("wall", "벽 · 상자 충돌"), ("timeout
 SAME = 0.99  # 학습 전 보정과 규칙의 결과가 같아야 하는 판의 비율
 LAST = 499  # 본 학습의 마지막 체크포인트 (500회)
 TRAIN = {"num_envs": 4096, "max_iterations": LAST + 1, "init": "", "resume": "", "symmetry": "aug"}
-MIX = {"ego_cleaner": 2, "mover_along_prob": 0.5, "robot_max": 0, "mover_splus_only": 1, "person_residual": 1}
+SCENE = {"mover_kinds": "person", "robot_max": 0, "mover_splus_prob": 1.0, "mover_splus_only": 1}
+MIX = SCENE | {"ego_cleaner": 2, "mover_along_prob": 0.5, "person_residual": 1, "w_collision": -100.0, "w_person_collision": -100.0,
+               "w_near_wall": 0.0, "w_action_rate": -0.05, "wait_free_m": 0.65}
+CAP = [0.12, 0.12]
 
 
-def wrong(name, ev):
+def wrong(root, name, ev):
     """그 이름의 설정으로 돌지 않았으면 까닭."""
     robot, cell, arm = name.split("_")[:3]
-    want = {"ego_cleaner": int(robot == "clean"), "mover_along_prob": float(cell == "along"), "robot_max": 0, "mover_splus_only": 1}
-    got = {k: ev["arena_overrides"].get(k, 0) for k in want}
-    if got != want:
+    want = SCENE | {"ego_cleaner": int(robot == "clean"), "mover_along_prob": float(cell == "along")}
+    got = {k: ev["arena_overrides"].get(k, 0) for k in want} | {"cap": list(ev["spec_overrides"].get("speed_cap_range", ()))}
+    if got != want | {"cap": CAP}:
         return f"{name} 의 장면이 다르다: {got}"
     if arm in ("table", "stop3"):
         return J.wrong(name, ev, arm, "track")
@@ -36,8 +39,9 @@ def wrong(name, ev):
         return f"{name} 은 {J.NUM} 판이 아니다"
     if ev["policy"] != "net" or not ev.get("person_residual") or ev["person_table"] or ev["person_path_stop"]:
         return f"{name} 이 규칙 위의 보정으로 돌지 않았다"
-    want = rf"/res_s{int(name[-2:]) - 10}/model_{LAST}\.pt$" if arm == "res" else r"/chk/model_0\.pt$"
-    if not re.search(want, ev["checkpoint"].replace("\\", "/")):
+    want = rf"/res_s{int(name[-2:]) - 10}/model_{LAST}\.pt" if arm == "res" else r"/chk/model_0\.pt"
+    ck, top = (os.path.normcase(os.path.abspath(x)).replace("\\", "/") for x in (ev["checkpoint"], root))
+    if not re.fullmatch(re.escape(top) + want, ck):
         return f"{name} 의 체크포인트가 다르다: {ev['checkpoint']}"
     return ""
 
@@ -51,7 +55,8 @@ def wrong_train(root, seed):
         run = json.load(f)
     want = TRAIN | {"seed": seed}
     bad = {k: run.get(k) for k, v in want.items() if run.get(k) != v}
-    bad |= {k: run["arena_overrides"].get(k) for k, v in MIX.items() if run["arena_overrides"].get(k) != v}
+    ran = run["arena_overrides"] | run["spec_overrides"]
+    bad |= {k: ran.get(k) for k, v in (MIX | {"speed_cap_range": CAP, "fusion_obs": 1}).items() if ran.get(k) != v}
     return src, f"res_s{seed} 의 학습 설정이 다르다: {bad}" if bad else ""
 
 
@@ -64,7 +69,7 @@ def why_not(root, need):
     for n in need:
         commit, ev = J.read(root, n)
         src.add(commit)
-        no = wrong(n, ev)
+        no = wrong(root, n, ev)
         if no:
             return no
     for s in {int(n[-2:]) - 10 for n in need if "_res_" in n}:

@@ -133,6 +133,7 @@ def main():
     import escape_reward as esc
     import person_band
     import person_pilot
+    import person_residual
     import person_rule
     import store_arena_env as sae
     import timeouts
@@ -257,6 +258,8 @@ def main():
                 raw.set_person_band(*stop_cfg)
             else:
                 raw.person_stop = stop_cfg
+        if raw.arena.person_residual:  # 규칙만인 판 (--person_table) 과 같은 자리에서 새로 붙임: 검출 잡음이 같은 순서로 나온다
+            raw.person_table = person_residual.ResidualPilot(raw, args_cli.seed)
         # 막기가 걸린 스텝 수와 센 스텝 수 (env 마다 첫 E 개 에피소드의 스텝만)
         blocked_steps, guarded_steps = 0, 0
 
@@ -566,8 +569,6 @@ def main():
             names = (*person_pilot.pt.NAMES, "handed_over")
             report["person_table_use"] = {k: round(float(v), 3) for k, v in zip(names, tab.mean(0), strict=True)}
         if raw.arena.person_residual:
-            import person_residual
-
             report["person_residual"] = {
                 "step": person_residual.STEP, "look_s": person_residual.LOOK_S,
                 **dict(zip(person_residual.STATS, raw.person_table.stats.tolist(), strict=True)),
