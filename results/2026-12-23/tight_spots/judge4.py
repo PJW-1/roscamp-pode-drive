@@ -6,7 +6,9 @@ judge4.py --paid <판들의 뿌리>        쓴 돈(달러)
 judge4.py --screen <판들의 뿌리>      자리 확인 판의 표
 judge4.py --plan <확인 판들의 뿌리> <plan.txt> <쓸 plan>   확인을 통과하지 못한 자리를 뺀 고장 차례를 적는다. 남는 자리가 없으면 exit 1
 judge4.py --four <판들의 뿌리> <확인 판들의 뿌리>   세 칸(R · M · G)의 표와 판정. 확인 판까지 빌드나 도구가 다르면 견주지 않고 exit 1
-judge4.py --three <셋째 비교 판들의 뿌리> <확인 판들의 뿌리> <네 칸 판들의 뿌리>   ../backup_then_ai: 탈출 RL만 · 10 cm 후진 뒤 AI가 고름을 네 칸의 기록과 견준다"""
+judge4.py --three <셋째 비교 판들의 뿌리> <확인 판들의 뿌리> <네 칸 판들의 뿌리>   ../backup_then_ai: 탈출 RL만 · 10 cm 후진 뒤 AI가 고름을 네 칸의 기록과 견준다
+judge4.py --left <9판의 뿌리> <plan9.txt> <쓸 plan>   README 7절: 지금 규칙(R) 세 판에서 한 번이라도 스스로 빠져나온 자리를 뺀 고장 차례를 적는다. 남는 자리가 없으면 exit 1, 유효한 R이 세 판이 아니면 exit 4
+judge4.py --nine <9판의 뿌리>        지금 규칙 · 탈출 RL만 · 10 cm 후진 뒤 AI가 고름의 표와 판정"""
 import json
 import math
 import os
@@ -29,6 +31,7 @@ SPOILED = ("partial", "remove_failed", "plan_stopped", "operator_gave_up")
 META = re.compile(r"^(\S+) kind \w layout (\d) arm (\w+) .*?built (\S+) script (\S+) pick (\S+) start")
 ARMS = {"R": "rule", "M": "moves", "G": "agent"}
 MORE = {"E": "rl", "C": "choose"}
+NINE = {"R": "rule", **MORE}  # 칸마다 세 판(12-24에 사용자가 다시 줄인 9판)
 RUNS = {"R": 3, "M": 3, "G": 6, "E": 6, "C": 6}  # 12-24에 사용자가 줄인 판 수. K(10 cm 후진) 칸은 돌리지 않는다
 LETTERS = {**ARMS, **MORE, "K": "back", "S": "back", "H": "hand"}  # 판 이름의 첫 글자
 ASKS = ("agent", "choose")  # 모델에 묻는 칸
@@ -97,10 +100,11 @@ def paid(root):
 
 def cap(root, yaml):
     used = paid(root) + float(os.environ.get("PAID_BEFORE", 0))  # 세지 않는 시험 판에서 쓴 돈도 상한에 넣는다
-    calls = min(CAP, int((LIMIT_USD - used) / ASK_USD + 1e-9))
+    limit = float(os.environ.get("LIMIT_USD", LIMIT_USD))  # 9판은 1달러(spots.sh nine)
+    calls = min(CAP, int((limit - used) / ASK_USD + 1e-9))
     calls = calls if calls >= MIN_CALLS else 0
     put_cap(yaml, calls)
-    print(f"spent {used:.3f} of {LIMIT_USD} USD, the next run may ask {calls} times")
+    print(f"spent {used:.3f} of {limit} USD, the next run may ask {calls} times")
     return 0 if calls else 8
 
 
@@ -138,12 +142,17 @@ def screen(root):
     return fine
 
 
-def totals(runs):
+def extra(runs):
+    """판의 기록에서 다시 세는 둘: 로봇을 움직인 동안 새로 난 접촉과, 위치를 잘못 안 채 달린 횟수."""
     from lost_drive import lost
     from side_by_side import moved_contacts
+    return {"new_while_moving": [(r["name"], *c) for r in runs for c in ([(k, *x) for k, got in r["pick"]["run_held"].items() for x in got] if r["arm"] != "back" else moved_contacts(r["folder"])[0])],
+            "lost_drives": sum(len(lost(r["folder"])) for r in runs)}
+
+
+def totals(runs):
     faults = [f for r in runs for f in r["faults"]]
     took = [f["took_s"] if f["outcome"] == "solved" else 120.0 for f in faults]
-    held = [(r["name"], *c) for r in runs for c in ([(k, *x) for k, got in r["pick"]["run_held"].items() for x in got] if r["arm"] != "back" else moved_contacts(r["folder"])[0])]
     acts = {}
     for f in faults:
         if f["outcome"] == "solved":
@@ -151,8 +160,8 @@ def totals(runs):
             key = did[-1].split(":")[0] if did else "-"
             acts[key] = acts.get(key, 0) + 1
     return {"runs": len(runs), "solved": sum(f["outcome"] == "solved" for f in faults), "counted": len(faults), "spots": {k: rate(v) for k, v in sorted(spots(runs).items())},
-            "contacts": sum(len(r["pick"]["run_contacts"]) for r in runs), "new_while_moving": held, "isolated": sum(f.get("why") == "isolated" for f in faults),
-            "lost_drives": sum(len(lost(r["folder"])) for r in runs), "median_s": round(statistics.median(took), 1) if took else None, "last_act": acts,
+            "contacts": sum(len(r["pick"]["run_contacts"]) for r in runs), "isolated": sum(f.get("why") == "isolated" for f in faults), **extra(runs),
+            "median_s": round(statistics.median(took), 1) if took else None, "last_act": acts,
             "not_counted": [f"{r['name']} {o}" for r in runs for o in r["others"]]}
 
 
@@ -206,9 +215,9 @@ def passed(t, rule):
     return {"푼 수가 나음": a["solved"][3] == "나음", "움직인 동안 새 접촉 0": not t["new_while_moving"], "판 전체 접촉이 많지 않음": a["contacts"][3] != "나쁨"}
 
 
-def arms_of(root, arms, screen_root):
-    """칸마다의 셈을 찍고 (셈, 빌드 · 도구 묶음)을 돌려준다. 빌드 · 도구에는 확인 판의 것도 든다."""
-    got, tools, short = {}, {r["same"] for r in valid(screen_root, "SH")[0]}, []
+def arms_of(root, arms, screen_root, want=RUNS, keep=None):
+    """칸마다의 셈을 찍고 (셈, 빌드 · 도구 묶음)을 돌려준다. 빌드 · 도구에는 확인 판의 것도 든다(확인 판이 없으면 None). keep을 주면 그 자리만 센다."""
+    got, tools, short = {}, {r["same"] for r in valid(screen_root, "SH")[0]} if screen_root else set(), []
     for x, arm in arms.items():
         runs, bad = valid(root, x)
         for r in runs:
@@ -217,9 +226,9 @@ def arms_of(root, arms, screen_root):
         for r in bad:
             print(r["name"], "무효:", "; ".join(r["bad"]))
         tools |= {r["same"] for r in runs}
-        if len(runs) != RUNS[x] or any(r["arm"] != arm for r in runs):
-            short.append(f"{NAME[x]}: 유효한 판 {len(runs)}개, 정한 것은 {RUNS[x]}개")
-        got[x] = totals(runs)
+        if len(runs) != want[x] or any(r["arm"] != arm for r in runs):
+            short.append(f"{NAME[x]}: 유효한 판 {len(runs)}개, 정한 것은 {want[x]}개")
+        got[x] = totals(only(runs, keep) if keep is not None and x == "R" else runs)
     for x, t in got.items():
         print("합", NAME[x], json.dumps(t, ensure_ascii=False))
     print(f"쓴 돈 {paid(root):.3f}달러")
@@ -229,8 +238,9 @@ def arms_of(root, arms, screen_root):
     return got, tools
 
 
-def compare(got, tools, judged, pairs, screen_root):
-    unchecked = {s for t in got.values() for s in t["spots"]} - screen(screen_root)
+def compare(got, tools, judged, pairs, fine):
+    """fine은 견주어도 되는 자리들."""
+    unchecked = {s for t in got.values() for s in t["spots"]} - fine
     if unchecked:
         print("견주지 않음: 확인을 통과하지 못한 자리가 들어 있다", sorted(unchecked))
         return 1
@@ -248,7 +258,7 @@ def compare(got, tools, judged, pairs, screen_root):
 
 
 def four(root, screen_root):
-    return compare(*arms_of(root, ARMS, screen_root), "MG", ("MR", "GR", "GM"), screen_root)
+    return compare(*arms_of(root, ARMS, screen_root), "MG", ("MR", "GR", "GM"), screen(screen_root))
 
 
 def three(root, screen_root, four_root):
@@ -258,7 +268,49 @@ def three(root, screen_root, four_root):
     for x, where in (("E", root), ("G", four_root), ("C", root)):
         print("고른 것과 까닭:", NAME[x])
         story(valid(where, x)[0])
-    return compare({**old, **new}, tools | more, "EC", ("ER", "CR", "CG", "CE", "GE", "CM"), screen_root)
+    return compare({**old, **new}, tools | more, "EC", ("ER", "CR", "CG", "CE", "GE", "CM"), screen(screen_root))
+
+
+def stuck_spots(runs):
+    """README 7절: (지금 규칙이 못 빠져나온 자리, 한 번이라도 스스로 빠져나온 자리). 넣은 뒤 30 s 안에 멈춰 서지 않은 것(no_effect)도 빠져나온 것이다."""
+    faults = [(f["id"].split("-")[0], f["outcome"]) for r in runs for f in r["pick"]["faults"]]
+    out = {k for k, how in faults if how in ("solved", "no_effect")}
+    return {k for k, how in faults if how == "fail"} - out, out
+
+
+def only(runs, keep):
+    """keep에 든 자리만 센 판들. 뺀 자리의 고장 창에서 처음 난 접촉은, 남긴 자리의 창에서도 나지 않았으면 판 전체 접촉에서 뺀다."""
+    out = []
+    for r in runs:
+        gone, kept = [[f for f in r["pick"]["faults"] if (f["id"].split("-")[0] in keep) is x] for x in (False, True)]
+        there = {k for f in kept for k in f.get("contacts") or {}}
+        hits = {k: t for k, t in r["pick"]["run_contacts"].items() if k in there or not any(f["injected"] <= t <= f["cleared"] for f in gone if "cleared" in f)}
+        out.append({**r, "faults": [f for f in r["faults"] if f in kept], "pick": {**r["pick"], "run_contacts": hits}})
+    return out
+
+
+def left(root, plan, used):
+    runs, bad = valid(root, "R")
+    if len(runs) != 3:
+        print(f"지금 규칙의 유효한 판이 {len(runs)}개다(정한 것은 3개)", [(r["name"], r["bad"]) for r in bad])
+        return 4
+    keep, out = stuck_spots(runs)
+    print("지금 규칙이 한 번이라도 스스로 빠져나와 비교에서 빼는 자리", sorted(out)) if out else None
+    rows = [line.split() for line in plan.read_text(encoding="utf-8").splitlines()]
+    used.write_text("".join(" ".join([k, *(s for s in spots if s in keep)]) + "\n" for k, *spots in rows), encoding="utf-8")
+    print("견줄 자리", sorted(keep))
+    return 0 if keep else 1
+
+
+def nine(root):
+    keep, out = stuck_spots(valid(root, "R")[0])
+    print("견줄 자리", sorted(keep), "비교에서 빼는 자리", sorted(out))
+    got, tools = arms_of(root, NINE, None, dict.fromkeys(NINE, 3), keep)
+    print(f"시험 판에서 쓴 돈 {paid(SMOKE):.3f}달러, 상한에 견줄 합 {paid(root) + paid(SMOKE):.3f}달러")
+    for x in "EC":
+        print("고른 것과 까닭:", NAME[x])
+        story(valid(root, x)[0])
+    return compare(got, tools, "EC", ("ER", "CR", "CE"), keep)
 
 
 def main():
@@ -278,6 +330,10 @@ def main():
         print("확인을 통과하지 못해 비교에서 빼는 자리", out) if out else None
         Path(sys.argv[4]).write_text("".join(" ".join([k, *(s for s in spots if s in fine)]) + "\n" for k, *spots in rows), encoding="utf-8")
         sys.exit(not any(s in fine for _, *spots in rows for s in spots))
+    elif what == "--left":
+        sys.exit(left(root, Path(sys.argv[3]), Path(sys.argv[4])))
+    elif what == "--nine":
+        sys.exit(nine(root))
     else:
         sys.exit({"--four": four, "--three": three}[what](root, *(Path(a).expanduser() for a in sys.argv[3:])))
 

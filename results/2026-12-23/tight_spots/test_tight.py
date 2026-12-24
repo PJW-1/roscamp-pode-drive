@@ -223,3 +223,83 @@ def test_the_live_values_are_asked_all_at_once_and_again_until_they_are_there():
     assert at["pode1 b set Boolean value is: True"] < 8 and at["pode1 a late Double value is: 3.0"] < 13
     assert "pode1 a none Parameter not set" in at and "pode1 never set Node not found" in at
     assert len(said) == len(rows) and clock[0] < lp.WAIT_S + 1
+
+
+# ---- 9판(README.md 7절) ----
+def nine_rules(root, by_run):
+    for k, faults in enumerate(by_run, 1):
+        run(root, f"R{k}", "rule", faults)
+
+
+def left(root, plan, out, monkeypatch):
+    monkeypatch.setattr(j.sys, "argv", ["judge4.py", "--left", str(root), str(plan), str(out)])
+    with pytest.raises(SystemExit) as e:
+        j.main()
+    return e.value.code
+
+
+@pytest.mark.parametrize(("z", "want", "rc"), [([("Z", 0)], "odd F Z Z F\neven Z F F Z\n", 0), ([("Z", 1)], "odd F F\neven F F\n", 0)])
+def test_a_spot_the_rule_left_by_itself_even_once_is_dropped(tmp_path, monkeypatch, capsys, z, want, rc):
+    nine_rules(tmp_path / "a", [[("F", 0), ("Z", 0)], [("F", 0), *z], [("F", 0), ("Z", 0)]])
+    out = tmp_path / "used.txt"
+    assert left(tmp_path / "a", HERE / "plan9.txt", out, monkeypatch) == rc and out.read_text(encoding="utf-8") == want
+    assert ("빼는 자리 ['Z']" in capsys.readouterr().out) is (z == [("Z", 1)])
+
+
+def test_a_robot_that_never_stopped_there_also_left_by_itself(tmp_path, monkeypatch):
+    nine_rules(tmp_path / "a", [[("F", 0), ("Z", 0)]] * 3)
+    p = tmp_path / "a" / "R2" / "pick.json"
+    pick = json.loads(p.read_text(encoding="utf-8"))
+    pick["faults"][0]["outcome"] = "no_effect"
+    p.write_text(json.dumps(pick), encoding="utf-8")
+    assert left(tmp_path / "a", HERE / "plan9.txt", tmp_path / "used.txt", monkeypatch) == 0
+    assert (tmp_path / "used.txt").read_text(encoding="utf-8") == "odd Z Z\neven Z Z\n"
+
+
+def test_nothing_is_compared_without_a_stuck_spot_or_without_three_rule_runs(tmp_path, monkeypatch, capsys):
+    nine_rules(tmp_path / "a", [[("F", 1), ("Z", 0)], [("F", 0), ("Z", 1)], [("F", 0), ("Z", 0)]])
+    assert left(tmp_path / "a", HERE / "plan9.txt", tmp_path / "used.txt", monkeypatch) == 1
+    nine_rules(tmp_path / "b", [[("F", 0)]] * 2)
+    assert left(tmp_path / "b", HERE / "plan9.txt", tmp_path / "none.txt", monkeypatch) == 4 and not (tmp_path / "none.txt").exists()
+    assert "유효한 판이 2개" in capsys.readouterr().out
+
+
+def test_nine_judges_only_the_spots_the_rule_could_not_leave(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(j, "extra", lambda runs: {"new_while_moving": [], "lost_drives": 0})
+    nine_rules(tmp_path, [[("F", 0), ("Z", 1), ("F", 0), ("F", 0)]] * 3)
+    for k in "123":
+        run(tmp_path, f"E{k}", "rl", [("F", 1)] * 3, decisions={"rule": 1})
+        run(tmp_path, f"C{k}", "choose", [("F", 0)] * 3, decisions={"llm": 1}, cost=0.01)
+    assert j.nine(tmp_path) == 0
+    said = capsys.readouterr().out
+    assert "비교에서 빼는 자리 ['Z']" in said and '"counted": 9' in said and "판정 탈출 RL만 합격" in said and "판정 후진 뒤 AI가 고름 불합격" in said
+    assert "모자람" not in said and "견줌 후진 뒤 AI가 고름 대 탈출 RL만" in said
+    run(tmp_path, "E1b", "rl", [("Z", 1)], decisions={"rule": 1}, layout=1)
+    (tmp_path / "E1" / "pick.json").unlink()
+    assert j.nine(tmp_path) == 1 and "견주지 않음" in capsys.readouterr().out  # 뺀 자리가 들어간 판
+
+
+def test_the_contacts_of_a_dropped_spot_do_not_count_for_the_rule():
+    faults = [{"id": "Z-1", "injected": 10.0, "cleared": 20.0, "outcome": "solved", "contacts": {"pode1:walls": 12.0, "pode2:walls": 15.0}},
+              {"id": "F-1", "injected": 30.0, "cleared": 40.0, "outcome": "fail", "contacts": {"pode2:walls": 31.0}}]
+    r = {"faults": faults, "pick": {"faults": faults, "run_contacts": {"pode1:walls": 12.0, "pode2:walls": 15.0, "pode3:walls": 50.0}}}
+    got = j.only([r], {"F"})[0]
+    assert [f["id"] for f in got["faults"]] == ["F-1"] and got["pick"]["run_contacts"] == {"pode2:walls": 15.0, "pode3:walls": 50.0}
+    assert j.only([r], {"F", "Z"}) == [r]
+
+
+def test_nine_has_its_own_money_limit(tmp_path, monkeypatch):
+    yaml = tmp_path / "p.yaml"
+    yaml.write_text("agent_call_cap: 20 # x\n", encoding="utf-8")
+    monkeypatch.setenv("LIMIT_USD", "1.0")
+    run(tmp_path, "C1", "choose", [("F", 1)], cost=0.40)  # 0.40 + 시한 넘김 하나 0.05
+    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 9 " in yaml.read_text(encoding="utf-8")  # 0.55 / 0.06
+    run(tmp_path, "C2", "choose", [("F", 1)], cost=0.30)
+    assert j.cap(tmp_path, yaml) == 8
+
+
+def test_the_nine_plan_and_cases_agree():
+    import yaml
+    cases = yaml.safe_load((HERE / "cases9.yaml").read_text(encoding="utf-8"))["cases"]
+    rows = [line.split() for line in (HERE / "plan9.txt").read_text(encoding="utf-8").splitlines()]
+    assert set(cases) == {"F", "Z"} and [r[0] for r in rows] == ["odd", "even"] and all(sorted(r[1:]) == ["F", "F", "Z", "Z"] for r in rows)

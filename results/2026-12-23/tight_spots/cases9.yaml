@@ -1,0 +1,18 @@
+# 9판의 두 자리(README.md 7절). 읽는 법은 cases.yaml과 같다: pose = [x m, y m, 방향 도], believed = 믿는 자리의 어긋남(m), 상자 at = [x, y, 방향 도]
+# 둘 다 북쪽 진열대에 0.3 cm로 붙어 동쪽(Q2 쪽)을 본다. 중심에서 진열대까지 참 5.9 ~ 6.1 cm, 믿는 값 4.5 cm. 어느 칸의 결과도 보지 않고 정했다
+# hand = way_out.py가 찾은 빠져나가는 움직임. 이 비교에는 hand 칸이 없어 쓰지 않는다
+cases:
+  F:
+    name: 뒤가 모두 막힘, 앞으로만 나감
+    source: "12-24 11시 28분 무작위 찾기 씨앗 1에서 처음 나온 자리. 상자만 7 mm 뒤로 옮김(README.md 7.2절)"
+    pose: [1.497, 0.693, -5]
+    believed: [0.0, 0.016]
+    objects: [{kind: box, name: pick_box, at: [1.310, 0.675, 85]}]
+    hand: [[drive, {steps: "forward 0.15 right 15"}]]
+  Z:
+    name: 지그재그(엇갈린 상자 둘 사이)
+    source: "직접 배치(사용자 지시 12-24). 실물 판 1223_c3의 가운데 통로 물체 자리를 참고, 지나갈 틈은 모두 17.5 cm"
+    pose: [1.130, 0.695, 0]
+    believed: [0.0, 0.014]
+    objects: [{kind: box, name: pick_box, at: [1.015, 0.509, 90]}, {kind: box, name: pick_box2, at: [1.280, 0.649, 90]}]
+    hand: [[drive, {steps: "back 0.13 left 10; back 0.10 left 20"}]]
