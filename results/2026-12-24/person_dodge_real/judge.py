@@ -24,11 +24,15 @@ def hm(t):
 
 
 def fleet(path):
-    shipped, events, laps = set(), [], 0
-    for line in open(path, encoding="utf-8"):
+    shipped, events, laps, broken = set(), [], 0, 0
+    lines = open(path, encoding="utf-8", errors="replace").read().splitlines() if path.exists() else []
+    if not lines:
+        return shipped, events, laps, "관제 기록 없음"
+    for k, line in enumerate(lines):
         try:
             r = json.loads(line)
-        except json.JSONDecodeError:  # 끊긴 마지막 줄
+        except json.JSONDecodeError:
+            broken += k < len(lines) - 1  # 마지막 줄은 Ctrl+C로 끊길 수 있다
             continue
         if r.get("out") == "ReportOrderCmd" and r["status"] == "SHIPPED":
             shipped.add(r["order_id"])
@@ -36,7 +40,7 @@ def fleet(path):
             laps += r["code"] == "CLEAN_LAP_DONE"
             if r["code"] in BAD + AFTER:
                 events.append((r["t"], r["robot"], r["code"], str(r["detail"])[:90]))
-    return shipped, events, laps
+    return shipped, events, laps, f"관제 기록에서 깨진 {broken}줄" if broken else ""
 
 
 def dodges(lines):
@@ -85,25 +89,30 @@ def main():
     a = ap.parse_args()
     up = [x.split() for x in open(a.data / "fleet" / f"up_{a.tag}.txt", encoding="utf-8")]
     robots, off = [x[0] for x in up], up[0][2:] and " ".join(up[0][2:]).removeprefix("비전뺌=")
-    shipped, events, laps = fleet(a.data / "fleet" / f"fleet_{a.tag}.jsonl")
-    runs, missing, load = [], [], {}
+    shipped, events, laps, broken = fleet(a.data / "fleet" / f"fleet_{a.tag}.jsonl")
+    runs, missing, load = [], [broken] if broken else [], {}
+    if not any((a.data / f"pc_bag_{a.tag}").glob("*.mcap*")):
+        missing.append("PC bag")
     for r in robots:
         log, table = a.data / "robot" / r / f"launch_{a.tag}.log", a.data / "robot" / r / f"cpu_{a.tag}.csv"
         if log.exists():
             runs += dodges(open(log, encoding="utf-8", errors="replace"))
         else:
             missing.append(f"{r} launch")
-        if table.exists():
-            load[r] = cpu(table)
-        else:
+        if not any((a.data / "robot" / r / a.tag).glob("*.mcap*")):
+            missing.append(f"{r} bag")
+        load[r] = cpu(table) if table.exists() else {}
+        if len(load[r]) < 2:
             missing.append(f"{r} cpu")
     runs.sort()
     isolated = [e for e in events if e[2] == "ROBOT_ISOLATED"]
     full = len(robots) == 3
     rows = [("닿음 0(사람 모형 · 벽 · 상자 · 로봇끼리, 눈으로 봄)", "안 적음" if a.touch is None else a.touch, None if a.touch is None else a.touch == 0)]
+    # 기록이 빠져서 모자라게 센 값은 불합격이 아니라 보류로 적는다
+    lost = any("launch" in m for m in missing)
     if full:
-        rows += [("격리 0", len(isolated), not isolated), (f"주문 {ORDERS}건 모두 출고", len(shipped), len(shipped) >= ORDERS),
-                 ("회피 작동 1번 이상", len(runs), len(runs) >= 1)]
+        rows += [("격리 0", len(isolated), False if isolated else None if broken else True), (f"주문 {ORDERS}건 모두 출고", len(shipped), len(shipped) >= ORDERS or (None if broken else False)),
+                 ("회피 작동 1번 이상", len(runs), bool(runs) or (None if lost else False))]
     if any(ok is False for _, _, ok in rows):
         final = "불합격"
     elif missing or any(ok is None for _, _, ok in rows):

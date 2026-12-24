@@ -13,7 +13,7 @@ SWAPS = {
                ('  for ns in "${NAMES[@]}"; do [ "$ns" = "$CLEANER" ] || order+=("$ns"); done\n', "")],
     "fleet": [("[[ $names =~ ^pode[0-9]+\\ pode[0-9]+(\\ pode[0-9]+)?$ ]] ||", f'[ "$names" = {name} ] ||'),
               ('[[ " $names " == *" $cleaner "* ]] ||', "true ||"),
-              ('cleaners:="$cleaner"', "cleaners:=")],
+              ('cleaners:="$cleaner" ', "")],
 }
 for old, new in SWAPS[kind]:
     if text.count(old) != 1:
