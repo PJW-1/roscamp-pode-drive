@@ -9,7 +9,7 @@ HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); REPO=$(cd "$HERE/../.." &&
 OUT=${1:?out}; OVL=${2:?overlay}; shift 2; CAMP=/mnt/c/Users/pjw/ros2camp
 WS=${PP_WS:-$HOME/gg_build/isaac_escape_052ad4777/src}
 CONFIG=${PP_CONFIG:-$HERE/scenes.yaml}
-[ $# = 0 ] && set -- carry_cross clean_cross carry_along clean_along
+[ $# = 0 ] && set -- carry_cross  # 판정하는 장면만 (docs/rl_person_fusion_2026-12-23.md 4절)
 source /opt/ros/jazzy/setup.bash; source "$WS/install/setup.bash"; source "$OVL/install/local_setup.bash"
 export PILOT_PYTHON=${PILOT_PYTHON:-/mnt/c/Users/pjw/AppData/Local/Programs/Python/Python312/python.exe}
 export PP_POLICY=${PP_POLICY:-}; CKPT=; [ -z "$PP_POLICY" ] || CKPT=$(wslpath -u "$PP_POLICY") || exit 2

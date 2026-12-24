@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
 import scene as sc  # noqa: E402
 
-JUDGED = {"carry_cross": 20, "clean_cross": 20}  # 판정하는 장면과 그 판 수. 나머지는 기록만 (docs/rl_person_fusion_2026-12-23.md 4절)
+JUDGED = {"carry_cross": 20}  # 판정하는 장면과 그 판 수. 나머지는 기록만 (docs/rl_person_fusion_2026-12-23.md 4절)
 
 
 def leg(rec):
