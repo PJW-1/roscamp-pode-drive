@@ -86,7 +86,7 @@ Gazebo 예행에서는 두 방법 모두 명령 뒤 0.4 s 안에 바퀴 명령�
 
 - `scripts/`: 실물에서 쓰는 것. `run.sh`(단계), `common.sh`(값), `go.py`(출발 · 취소), `where.py`(자리 확인)
 - `gz/`: 장면, 설정 비교 결과, 판별 원본(`legs/*.json.zst`), launch 로그, 여유 계산(`clearance.py`), 상자별 가장 가까운 거리(`closest.txt`)
-- `rehearsal/records/`: 예행 화면 기록, bag, launch · CPU · bag 로그, 빌드 로그. 압축은 `zstd -d`로 푼다
+- `rehearsal/records/`: 예행 화면 기록, bag(`rosbag/`), launch · CPU · 녹화 로그(`logs/`), 빌드 로그. 압축은 `zstd -d`로 푼다
 - `runs/`: 실물 쪽 기록(지금은 배포 시도만)
 - `review.md`: Codex 검수 세 번의 전문과 지적별 처리
 
