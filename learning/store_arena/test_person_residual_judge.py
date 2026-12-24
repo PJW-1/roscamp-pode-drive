@@ -1,6 +1,7 @@
 """docs/rl_person_residual_2026-12-24/judge.py 의 판정 시험."""
 
 import importlib.util
+import json
 import os
 
 import numpy as np
@@ -56,11 +57,28 @@ def test_the_untrained_correction_must_repeat_the_rule():
     assert [row[-1] for row in R.zero_rows(d)] == [True, False, True, True]
 
 
+def scene_of(clean, along):
+    return {"ego_cleaner": clean, "mover_along_prob": along, "robot_max": 0, "mover_splus_only": 1}
+
+
 def test_the_settings_of_a_run_are_checked():
     ev = {"num_envs": N, "episodes": N, "policy": "net", "person_residual": {"step": [0.06, 0.5]}, "person_table": None,
-          "person_path_stop": None, "checkpoint": "D:\\x\\runs\\res_s1\\model_499.pt"}
+          "person_path_stop": None, "checkpoint": "D:\\x\\runs\\res_s1\\model_499.pt", "arena_overrides": scene_of(0, 1.0)}
     assert R.wrong("carry_along_res_s11", ev) == ""
     assert R.wrong("carry_along_res_s12", ev) and R.wrong("carry_along_zero_s11", ev)
+    assert R.wrong("clean_along_res_s11", ev) and R.wrong("carry_xcross_res_s11", ev)
     assert R.wrong("carry_along_res_s11", ev | {"person_residual": None})
     assert R.wrong("carry_along_res_s11", ev | {"checkpoint": "D:/x/runs/res_s1/model_450.pt"})
-    assert R.wrong("clean_xcross_zero_s11", ev | {"checkpoint": "D:/x/runs/chk/model_0.pt"}) == ""
+    cross = {"mover_splus_only": 1, "robot_max": 0, "ego_cleaner": 1}
+    assert R.wrong("clean_xcross_zero_s11", ev | {"checkpoint": "D:/x/runs/chk/model_0.pt", "arena_overrides": cross}) == ""
+
+
+@pytest.mark.parametrize("change", [{}, {"seed": 2}, {"num_envs": 2048}, {"max_iterations": 300}, {"init": "x.pt"}, {"mix": 0.0}])
+def test_the_training_behind_a_run_is_checked(tmp_path, change):
+    d = tmp_path / "res_s1"
+    d.mkdir()
+    (d / ".done").write_text("src=abc")
+    arena = R.MIX | ({"mover_along_prob": change["mix"]} if "mix" in change else {})
+    (d / "run.json").write_text(json.dumps(R.TRAIN | {"seed": 1, "arena_overrides": arena} | change))
+    src, no = R.wrong_train(str(tmp_path), 1)
+    assert src == "src=abc" and bool(no) == bool(change)

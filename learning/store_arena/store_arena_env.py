@@ -489,7 +489,7 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             lo, hi = ms.SPLUS_TRIGGER_M
             d = lo + torch.rand(n, device=self.device) * (hi - lo)
             u = torch.rand(n, device=self.device)
-            both = self.arena.ego_cleaner == 2
+            both = self.arena.ego_cleaner == 2 and self.along is not None  # 마주 오는 사람이 없으면 옛 뽑기 그대로
             lane = torch.rand(n, device=self.device) < clean_routes.SHARE if both else None
 
             def pick(draw):  # draw(고를 수 있는 경로) -> (경로, ...). 학습 섞음이면 lane 은 청소 토막, 나머지는 운반 경로에서
@@ -500,10 +500,8 @@ class StoreArenaEnv(ese.StuckStartMixin, GoalReachEnv):
             (self._new_route,) = pick(lambda may: (ms.splus_pick(self.splus["ok"] & may, self.splus["s_gap"], d, u),))
             if self.along is not None:
                 on = torch.rand(n, device=self.device) < self.arena.mover_along_prob
-                w = torch.rand(n, 18, device=self.device)
-                route, start, side = pick(
-                    lambda may: ms.along_draw(self.along, self.r_path, self.r_cum, self.r_npts, w[:, 0], w[:, 1], w[:, 2:], may)
-                )
+                w = torch.rand(n, 3, device=self.device)
+                route, start, side = pick(lambda may: ms.along_draw(self.along, w, may))
                 self._new_route = torch.where(on, route, self._new_route)
                 self._new_along = (on, start, side)
             self._new_splus_d = d

@@ -457,52 +457,64 @@ ALONG_SIDE_M = 0.08  # 경로에서 옆으로 치우친 거리의 한도
 ALONG_SIDES = 17  # 그 사이를 1 cm 간격으로
 ALONG_ROUTE_M = 1.3  # 이보다 긴 경로만 쓴다
 ALONG_FROM_M, ALONG_APART_M = 0.9, 0.6  # 처음 자리: 경로를 따라 이만큼 넘게 앞, 곧은 거리로는 이만큼 넘게 떨어진 곳
+ALONG_STARTS = 64  # 처음 자리를 고르는 칸 수 (ALONG_FROM_M 부터 경로 끝까지)
 ALONG_CLEAR_M = 0.01  # 사람 표면과 벽 · 상자 사이
 
 
-def along_table(path, cum, npts, rects, r: float, chunk: int = 256) -> dict:
-    """경로별 (ok (R,), free (R, K)): 마주 오는 사람을 둘 수 있는지, 치우친 거리마다 벽 · 상자에 걸리지 않는지."""
+def _along_at(path, cum, npts, walk, side):
+    """경로 (n, L, 2) 위 호장 walk (n, M) 에서 왼쪽으로 side (n,) 치우친 (자리, 경로 방향) (n, M, 2)."""
+    k = torch.searchsorted(cum.contiguous(), walk.contiguous()).clamp(min=1)
+    k = torch.minimum(k, npts[:, None] - 1)
+    rows = torch.arange(len(path), device=path.device)[:, None]
+    a, b, ca, cb = path[rows, k - 1], path[rows, k], cum[rows, k - 1], cum[rows, k]
+    f = ((walk - ca) / (cb - ca).clamp(min=1e-6)).clamp(0.0, 1.0)
+    u = (b - a) / (b - a).norm(dim=-1, keepdim=True).clamp(min=1e-6)
+    return a + f[..., None] * (b - a) + side[:, None, None] * torch.stack((-u[..., 1], u[..., 0]), -1), u
+
+
+def along_table(path, cum, npts, rects, r: float, chunk: int = 128) -> dict:
+    """경로별 (ok (R,), start (R, K, ALONG_STARTS), s (R, ALONG_STARTS)): 마주 오는 사람을 둘 수 있는지, 치우친 거리마다 설 수 있는
+    처음 자리 (벽 · 상자에 걸리지 않는 줄에서 로봇의 출발점과 ALONG_APART_M 이상), 그 호장.
+    줄은 토막마다 양 끝과 가운데를 그 토막의 방향으로 치우쳐 본다 (along_pose 가 걷는 줄과 같다)."""
     n, dev = len(path), path.device
     side = torch.linspace(-ALONG_SIDE_M, ALONG_SIDE_M, ALONG_SIDES, device=dev)
-    on = torch.arange(path.shape[1], device=dev)[None] < npts[:, None]
-    d = path[:, 1:] - path[:, :-1]
-    u = torch.cat((d, d[:, -1:]), 1)
-    u = u / u.norm(dim=-1, keepdim=True).clamp(min=1e-9)
-    left = torch.stack((-u[..., 1], u[..., 0]), -1)
-    free = torch.zeros(n, ALONG_SIDES, dtype=torch.bool, device=dev)
+    a, b = path[:, :-1], path[:, 1:]
+    on = (torch.arange(1, path.shape[1], device=dev)[None] < npts[:, None]).repeat(1, 3)  # (R, 3(L-1))
+    u = (b - a) / (b - a).norm(dim=-1, keepdim=True).clamp(min=1e-9)
+    left = torch.stack((-u[..., 1], u[..., 0]), -1).repeat(1, 3, 1)
+    line = torch.cat((a, (a + b) / 2, b), 1)
+    total = cum[torch.arange(n, device=dev), npts - 1]
+    s = ALONG_FROM_M + torch.linspace(0.0, 1.0, ALONG_STARTS, device=dev) * (total - ALONG_FROM_M).clamp(min=0.0)[:, None]
+    start = torch.zeros(n, ALONG_SIDES, ALONG_STARTS, dtype=torch.bool, device=dev)
     for i in range(0, n, chunk):
         j = slice(i, i + chunk)
-        pts = path[j, None] + side[None, :, None, None] * left[j, None]  # (m, K, L, 2)
+        pts = line[j, None] + side[None, :, None, None] * left[j, None]  # (m, K, 3(L-1), 2)
         gap = point_rect_distance(pts.flatten(1, 2), rects[j]).unflatten(1, pts.shape[1:3])
-        free[j] = torch.where(on[j, None], gap, float("inf")).amin(-1) >= r + ALONG_CLEAR_M
-    long = cum[torch.arange(n, device=dev), npts - 1] > ALONG_ROUTE_M
-    return {"ok": long & free.any(-1), "free": free, "side": side}
+        free = torch.where(on[j, None], gap, float("inf")).amin(-1) >= r + ALONG_CLEAR_M
+        for k in range(ALONG_SIDES):  # 청소 바퀴는 출발점 옆을 다시 지나므로 곧은 거리로 본다
+            p, _ = _along_at(path[j], cum[j], npts[j], s[j], side[k].expand(len(path[j])))
+            start[j, k] = free[:, k, None] & ((p - path[j, :1]).norm(dim=-1) >= ALONG_APART_M)
+    return {"ok": (total > ALONG_ROUTE_M) & start.any(-1).any(-1), "start": start, "s": s, "side": side}
 
 
-def along_draw(table, path, cum, npts, u_route, u_side, u_from, only=None):
-    """마주 오는 사람의 (경로, 처음 호장, 왼쪽으로 치우친 거리) (n,). u_* 균등 난수 (n,), (n,), (n, 16). only (R,): 고를 수 있는 경로."""
+def _pick(ok, u):
+    """(n,) ok (n, K) 가운데 하나를 고르게 (u 균등 난수). 하나는 있어야 한다."""
+    k = (u * ok.sum(-1)).long().clamp(max=ok.sum(-1) - 1)
+    return (ok.cumsum(-1) > k[:, None]).float().argmax(-1)
+
+
+def along_draw(table, u, only=None):
+    """마주 오는 사람의 (경로, 처음 호장, 왼쪽으로 치우친 거리) (n,): 경로, 줄, 처음 자리를 차례로 고르게. u 균등 난수 (n, 3),
+    only (R,): 고를 수 있는 경로."""
     ids = torch.nonzero(table["ok"] if only is None else table["ok"] & only)[:, 0]
     if not len(ids):
         raise ValueError("no route is long enough for an oncoming person")
-    r = ids[(u_route * len(ids)).long().clamp(max=len(ids) - 1)]
-    free, rows = table["free"][r], torch.arange(len(r), device=path.device)
-    k = (u_side * free.sum(-1)).long().clamp(max=free.sum(-1) - 1)
-    side = table["side"][(free.cumsum(-1) > k[:, None]).float().argmax(-1)]
-    total = cum[r, npts[r] - 1]
-    s = ALONG_FROM_M + u_from * (total - ALONG_FROM_M)[:, None]
-    at = torch.searchsorted(cum[r].contiguous(), s.contiguous()).clamp(max=path.shape[1] - 1)
-    apart = (path[r[:, None], at] - path[r, 0][:, None]).norm(dim=-1)
-    good = apart >= ALONG_APART_M  # 청소 바퀴는 출발점 옆을 다시 지나므로 곧은 거리도 본다
-    return r, s[rows, torch.where(good.any(-1), good.float().argmax(-1), apart.argmax(-1))], side
+    r = ids[(u[:, 0] * len(ids)).long().clamp(max=len(ids) - 1)]
+    k = _pick(table["start"][r].any(-1), u[:, 1])
+    return r, table["s"][r, _pick(table["start"][r, k], u[:, 2])], table["side"][k]
 
 
 def along_pose(path, cum, npts, walk, side, speed):
     """경로 (n, L, 2) 위 호장 walk 에서 거꾸로 걷는 사람의 (자리, yaw, 속도) (n, ...)."""
-    k = torch.searchsorted(cum.contiguous(), walk[:, None].contiguous()).squeeze(1)
-    k = torch.minimum(k.clamp(min=1), npts - 1)
-    rows = torch.arange(len(path), device=path.device)
-    a, b, ca, cb = path[rows, k - 1], path[rows, k], cum[rows, k - 1], cum[rows, k]
-    f = ((walk - ca) / (cb - ca).clamp(min=1e-6)).clamp(0.0, 1.0)
-    u = (b - a) / (b - a).norm(dim=-1, keepdim=True).clamp(min=1e-6)
-    pos = a + f[:, None] * (b - a) + side[:, None] * torch.stack((-u[:, 1], u[:, 0]), -1)
+    pos, u = (v[:, 0] for v in _along_at(path, cum, npts, walk[:, None], side))
     return pos, torch.atan2(-u[:, 1], -u[:, 0]), -speed[:, None] * u

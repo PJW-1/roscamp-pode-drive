@@ -2,7 +2,7 @@
 # 규칙 위의 보정 학습 (문서 ../rl_person_residual_2026-12-24.md). 한 번마다 무거운 작업 잠금을 잡았다 놓는다.
 #   bash docs/rl_person_residual_2026-12-24/queue.sh <커밋> rule|smoke|learn|zero|eval ...
 # rule: 규칙의 성적 (장면 넷 x seed 둘, 그리고 마주 오는 사람은 3초 서기도). smoke: 256 env x 20회로 배선만.
-# learn: 본 학습 둘 (seed 1 · 2). zero: 학습 전 (model_0) 이 규칙과 같은지. eval: 배운 보정 (마지막 체크포인트).
+# zero: 학습 전 (model_0) 이 규칙과 같은지 (rule 과 smoke 뒤). learn: 본 학습 둘 (seed 1 · 2), zero 가 같아야 시작한다. eval: 배운 보정 (마지막 체크포인트).
 # 소스는 <커밋>을 얼려 쓴다. 끝난 것은 건너뛰고, 끝나지 않은 폴더가 있으면 멈춘다 (../rl_person_fusion_2026-12-23/common.sh).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -39,10 +39,12 @@ for stage in "$@"; do
     smoke) train chk 3 256 20 && "$PY" "$SM/residual_ppo.py" "$(cygpath -m "$R/chk/run.json")" && echo "src=$SHA" > "$R/chk/.checked" || exit 1 ;;
     learn)
       [ "$(cat "$R/chk/.checked" 2>/dev/null)" = "src=$SHA" ] || { echo "run smoke on this commit first"; exit 2; }
+      [ "$(cat "$R/chk/.same" 2>/dev/null)" = "src=$SHA" ] || { echo "run rule and zero on this commit first: the untrained correction must equal the rule"; exit 2; }
       for k in 1 2; do train "res_s$k" "$k" 4096 "${ITER:-500}" || exit 1; done ;;
     zero)
       # shellcheck disable=SC2086
-      for c in $CELLS; do play "${c}_zero_s11" "$(cygpath -m "$R/chk/model_0.pt")" "$c" 11 $RES || exit 1; done ;;
+      for c in $CELLS; do play "${c}_zero_s11" "$(cygpath -m "$R/chk/model_0.pt")" "$c" 11 $RES || exit 1; done
+      python "$(cygpath -m "$HERE/judge.py")" "$(cygpath -m "$R")" zero && echo "src=$SHA" > "$R/chk/.same" || exit 1 ;;
     eval)
       # shellcheck disable=SC2086
       for k in 1 2; do for c in $CELLS; do play "${c}_res_s1$k" "$(last "res_s$k")" "$c" "1$k" $RES || exit 1; done; done ;;

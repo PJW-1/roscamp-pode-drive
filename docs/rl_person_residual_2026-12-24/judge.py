@@ -1,5 +1,6 @@
 """규칙 위의 보정의 Isaac 판정 (../rl_person_residual_2026-12-24.md 4절). Isaac 없이 돈다.
     python docs/rl_person_residual_2026-12-24/judge.py <ROOT/runs> <out.md>
+    python docs/rl_person_residual_2026-12-24/judge.py <ROOT/runs> zero    학습 전 보정이 규칙과 같은지만 (다르면 종료 코드 1)
 """
 
 from __future__ import annotations
@@ -18,11 +19,17 @@ CELLS = ("carry_along", "clean_along", "carry_xcross", "clean_xcross")
 KEYS = (("person", "사람 충돌"), ("wall", "벽 · 상자 충돌"), ("timeout", "시간 초과"))
 SAME = 0.99  # 학습 전 보정과 규칙의 결과가 같아야 하는 판의 비율
 LAST = 499  # 본 학습의 마지막 체크포인트 (500회)
+TRAIN = {"num_envs": 4096, "max_iterations": LAST + 1, "init": "", "resume": "", "symmetry": "aug"}
+MIX = {"ego_cleaner": 2, "mover_along_prob": 0.5, "robot_max": 0, "mover_splus_only": 1, "person_residual": 1}
 
 
 def wrong(name, ev):
     """그 이름의 설정으로 돌지 않았으면 까닭."""
-    arm = name.split("_")[2]
+    robot, cell, arm = name.split("_")[:3]
+    want = {"ego_cleaner": int(robot == "clean"), "mover_along_prob": float(cell == "along"), "robot_max": 0, "mover_splus_only": 1}
+    got = {k: ev["arena_overrides"].get(k, 0) for k in want}
+    if got != want:
+        return f"{name} 의 장면이 다르다: {got}"
     if arm in ("table", "stop3"):
         return J.wrong(name, ev, arm, "track")
     if (ev["num_envs"], ev["episodes"]) != (J.NUM, J.NUM):
@@ -35,6 +42,19 @@ def wrong(name, ev):
     return ""
 
 
+def wrong_train(root, seed):
+    """본 학습이 정한 대로 돌지 않았으면 (소스 커밋, 까닭)."""
+    d = os.path.join(root, f"res_s{seed}")
+    with open(os.path.join(d, ".done"), encoding="utf-8") as f:
+        src = f.read().strip()
+    with open(os.path.join(d, "run.json"), encoding="utf-8") as f:
+        run = json.load(f)
+    want = TRAIN | {"seed": seed}
+    bad = {k: run.get(k) for k, v in want.items() if run.get(k) != v}
+    bad |= {k: run["arena_overrides"].get(k) for k, v in MIX.items() if run["arena_overrides"].get(k) != v}
+    return src, f"res_s{seed} 의 학습 설정이 다르다: {bad}" if bad else ""
+
+
 def why_not(root, need):
     """판정할 수 없는 까닭. 판정할 수 있으면 빈 글."""
     left = [n for n in need if not os.path.isfile(os.path.join(root, n, ".done"))]
@@ -45,6 +65,11 @@ def why_not(root, need):
         commit, ev = J.read(root, n)
         src.add(commit)
         no = wrong(n, ev)
+        if no:
+            return no
+    for s in {int(n[-2:]) - 10 for n in need if "_res_" in n}:
+        commit, no = wrong_train(root, s)
+        src.add(commit)
         if no:
             return no
     return "" if len(src) == 1 else f"서로 다른 커밋의 판이 섞였다: {sorted(src)}"
@@ -79,6 +104,11 @@ def verdict(data, robot):
 
 def main():
     root, out = sys.argv[1:]
+    if out == "zero":
+        no = why_not(root, [f"{c}_{a}_s11" for c in CELLS for a in ("zero", "table")])
+        rows = [] if no else zero_rows({(c, a, 11): J.load(root, c, a, 11) for c in CELLS for a in ("zero", "table")})
+        print(no or "\n".join(f"{c} same {100 * same:.2f} % person {100 * d:+.2f} %p {'ok' if ok else 'DIFFERENT'}" for c, same, d, ok in rows))
+        sys.exit(0 if rows and all(r[-1] for r in rows) else 1)
     data = {(c, a, s): J.load(root, c, a, s) for c in CELLS for a in ("stop3", "table", "zero", "res") for s in J.SEEDS
             if os.path.isfile(os.path.join(root, f"{c}_{a}_s{s}", ".done"))}
     lines = J.table(data, J.SEEDS, CELLS, ("stop3", "table", "zero", "res"))

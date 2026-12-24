@@ -102,15 +102,15 @@ def test_the_person_walks_the_route_backwards_beside_its_line():
 def test_lines_through_a_box_are_not_walked():
     path, cum, npts, rects = corridor()
     t = ms.along_table(path, cum, npts, rects, 0.04)
-    assert t["ok"].all() and t["free"].all()  # 통로 가운데 +-8 cm: 벽까지 5 cm 넘게 남음
+    assert t["ok"].all() and t["start"].any(-1).all()  # 통로 가운데 +-8 cm: 벽까지 5 cm 넘게 남음
     path, cum, npts, rects = corridor(boxes=[[0.9, 0.07, 1.0, 0.17]])
     t = ms.along_table(path, cum, npts, rects, 0.04)
-    ok = t["side"][t["free"][0]]
+    ok = t["side"][t["start"][0].any(-1)]
     assert ok.max() == pytest.approx(0.02, abs=1e-6) and ok.min() == pytest.approx(-0.08)
-    u = torch.rand(500, 18, generator=gen())
-    r, s, side = ms.along_draw(t, path, cum, npts, u[:, 0], u[:, 1], u[:, 2:])
+    u = torch.rand(500, 3, generator=gen())
+    r, s, side = ms.along_draw(t, u)
     assert (r == 0).all() and side.max() <= 0.0201 and side.min() < -0.07 and s.min() >= 0.9 and s.max() <= 2.0
-    assert len(side.unique()) == int(t["free"].sum())  # 고를 수 있는 줄은 모두 나온다
+    assert len(side.unique()) == int(t["start"].any(-1).sum())  # 고를 수 있는 줄은 모두 나온다
 
 
 def test_a_short_route_or_one_outside_the_allowed_set_is_never_drawn():
@@ -118,11 +118,11 @@ def test_a_short_route_or_one_outside_the_allowed_set_is_never_drawn():
     path, cum = path.repeat(3, 1, 1), cum.repeat(3, 1)
     t = ms.along_table(path, cum, torch.tensor([41, 20, 41]), rects.repeat(3, 1, 1), 0.04)
     assert t["ok"].tolist() == [True, False, True]
-    u = torch.rand(50, 18, generator=gen())
-    r, _, _ = ms.along_draw(t, path, cum, torch.tensor([41, 20, 41]), u[:, 0], u[:, 1], u[:, 2:], torch.tensor([False, True, True]))
+    u = torch.rand(50, 3, generator=gen())
+    r, _, _ = ms.along_draw(t, u, torch.tensor([False, True, True]))
     assert (r == 2).all()
     with pytest.raises(ValueError):
-        ms.along_draw(t, path, cum, npts, u[:, 0], u[:, 1], u[:, 2:], torch.tensor([False, True, False]))
+        ms.along_draw(t, u, torch.tensor([False, True, False]))
 
 
 def test_a_route_that_returns_beside_its_start_puts_the_person_far_away():
@@ -131,10 +131,26 @@ def test_a_route_that_returns_beside_its_start_puts_the_person_far_away():
     cum = torch.cat((torch.zeros(1, 1), (path[:, 1:] - path[:, :-1]).norm(dim=-1).cumsum(1)), 1)
     npts = torch.tensor([82])
     t = ms.along_table(path, cum, npts, torch.full((1, 1, 4), FAR), 0.04)
-    u = torch.rand(400, 18, generator=gen())
-    r, s, side = ms.along_draw(t, path, cum, npts, u[:, 0], u[:, 1], u[:, 2:])
+    u = torch.rand(400, 3, generator=gen())
+    r, s, side = ms.along_draw(t, u)
     pos, _, _ = ms.along_pose(path[r], cum[r], npts[r], s, side, torch.full((400,), 0.1))
-    assert pos.norm(dim=-1).min() > 0.5  # 치우친 8 cm 만큼은 더 가까울 수 있다
+    assert pos.norm(dim=-1).min() >= ms.ALONG_APART_M
+
+
+def test_the_whole_walked_line_keeps_the_margin_also_at_a_corner():
+    """꺾이는 점에서는 앞 토막의 방향으로도 벽까지 여유가 있어야 한다 (사람이 걷는 자리를 촘촘히 재어 본다)."""
+    a = torch.arange(21) * 0.05
+    path = torch.cat((torch.stack((a, a * 0), -1), torch.stack((a * 0 + 1.0, a), -1)[1:]))[None]
+    cum = torch.cat((torch.zeros(1, 1), (path[:, 1:] - path[:, :-1]).norm(dim=-1).cumsum(1)), 1)
+    npts, rects = torch.tensor([41]), torch.tensor([[[1.035, -0.1, 1.04, -0.07]]])
+    t = ms.along_table(path, cum, npts, rects, 0.04)
+    walk = torch.linspace(0.0, 2.0, 2001)
+    for side, free in zip(t["side"], t["start"][0].any(-1), strict=True):
+        n = len(walk)
+        pos, _, _ = ms.along_pose(path.expand(n, -1, -1), cum.expand(n, -1), npts.expand(n), walk, side.expand(n), torch.ones(n))
+        gap = float(ms.point_rect_distance(pos[None], rects).amin()) - 0.04
+        assert gap >= ms.ALONG_CLEAR_M - 0.002 if free else gap < ms.ALONG_CLEAR_M + 0.002, (side, free, gap)
+    assert 0 < int(t["start"].any(-1).sum()) < ms.ALONG_SIDES
 
 
 def test_picking_a_crossing_route_in_parts_gives_the_same_routes():
