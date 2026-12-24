@@ -12,7 +12,7 @@ from pode_fsm.recovery import Obstacle
 from pode_fsm.results import CANCELED, ESTOP, NAV_UNAVAILABLE, TIMEOUT, Finish
 
 # ---- 물러나기 결과 사유와 물러나기 기록 자료형 ----
-RETREAT_REASONS = (OBSTACLE_BEHIND, TIMEOUT, CANCELED, FAILED, ESTOP)
+RETREAT_REASONS = (OBSTACLE_BEHIND, TIMEOUT, CANCELED, FAILED, NAV_UNAVAILABLE, ESTOP)
 
 
 @dataclass
@@ -39,7 +39,7 @@ class RetreatMoves:
             return [Finish(goal_id, False, FAILED)]
         was_driving = self._driving(now)
         cmds = self._end_active(CANCELED, stop=True)
-        if self._nav_ready is False or self._start_hold:
+        if self._nav_ready is False or self._untrusted():
             return cmds + [Finish(goal_id, False, NAV_UNAVAILABLE)]
         route = None
         if path:

@@ -113,6 +113,8 @@ dock_exit_replan: false       # 켜면 도크 노드 위에서 계획기 출구 
                               # 막힘 표시 · 물러나기 · CheckClear 없이 고정 길(W -> W_X)로 다시 고른다. 기본 끔(12-13)
 keepout_backout: false        # 켜면 홀에서 도크로 들어가는 정해진 길에서 막힌 로봇이 Nav2 금지 구역 안일 때, 다른 길을 찾기 전에
                               # 그 길의 시작 노드까지 되돌아 나온다(금지 구역 안에서는 Nav2가 길을 못 만든다). 기본 끔(12-17)
+yield_takes_nodes: false      # 켜면 스스로 비키는 로봇(RECOVERING + local_yield)이 물러나 선 곁(node_clear_m 안)의 지점을 쥐어 다른 로봇을 그리로
+                              # 보내지 않는다. 떠나면 놓는다. 다른 로봇이 쥔 지점이면 알리기만 한다. 기본 끔(12-24)
 # 청소 로봇(cleaners). 모두 제안값이다
 clean_reach_m: 0.18           # 청소 경로에서 이 안의 지도 지점을 다리에 넣어 쥐고 구역 검사를 하며, 몸이 이 밖으로 나간 지점은 놓는다(몸 지름 + 여유). 다른 로봇 검사는 clean_conflict_reach_m
 clean_blocked_s: 4.0          # 청소 로봇이 줄에서 BLOCKED로 이만큼 서 있으면 우회하거나 미룬다

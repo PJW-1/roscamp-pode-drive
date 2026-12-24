@@ -4,6 +4,7 @@
 #   TAG=1204_tc_1 fleet.sh      # robots.sh start로 로봇 셋이 뜬 뒤. Ctrl+C로 끝낸다
 # 설정(conf.sh가 읽는다): HOSTS 또는 ROBOTS(로봇 셋 또는 둘), CLEANER(기본 pode2), CLEAN_MAX_LAPS(기본 1), OUT, NAV2FLEET_WS_SETUP
 #   VISION_LINK=1이면 로봇마다 카메라 받기 + 검출 노드 + 사람 속도 계산도 띄운다(vision.sh, 기록 vision_<TAG>.log). 관제가 끝나면 같이 끝난다. VISION_TRACKS=0이면 속도 계산만 뺀다
+#   PERSON_DODGE=1(VISION_LINK=1이 있어야)이면 관제도 사람을 피하는 로봇에 맞춘다: yield_takes_nodes를 켠다(fleet_params.sh)
 #   시연 스위치(비면 지금 동작, 뜻은 fleet_params.sh): DOCK_FRONT, DOCK_MODE, ALLOW_DOCK_NODE, CLEAN_CORNER_R, FAKE_ARMS
 set -o pipefail
 here=$(dirname "$(readlink -f "$0")")

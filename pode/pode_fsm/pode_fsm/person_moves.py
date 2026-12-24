@@ -67,7 +67,7 @@ class PersonMoves:
     # ---- 보고: 기다리는 상대의 자리와 종류, 막은 자리의 종류 ----
     def person_obstacle(self) -> tuple[float, float, str] | None:
         h = self._hold
-        return (*h.point, h.kind) if h is not None else None
+        return (*h.point, h.kind) if h is not None else self._dodge_person()
 
     def seen_kind(self, now: float, point: Point) -> str:
         if not self._vision_fresh(now):
@@ -135,8 +135,8 @@ class PersonMoves:
 
     def _person_ahead(self, now: float, g, pose) -> tuple[tuple, Seen] | None:
         """길 위에 기다릴 사람이 있으면 (앞길, 검출). 다른 대기를 풀고 다시 가기 직전에도 본다."""
-        if not self.pp.enabled or not self._vision_fresh(now):
-            return None
+        if self._dodge_live or not self._vision_fresh(now):
+            return None  # 대응표가 보고 있으면(person_dodge) 여기서는 서지 않는다
         live = self._live_line(g, pose)
         if live is None:
             return None

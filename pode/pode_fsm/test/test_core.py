@@ -128,6 +128,40 @@ def test_a_start_pose_hold_keeps_localizing_and_refuses_goals():
     assert sends(move(fsm, "g2", 0.3))
 
 
+def test_a_lost_pose_stops_the_goal_and_refuses_new_ones_until_it_is_found():
+    """달리는 중 위치 잃음(loc_watch): 하던 목표를 끝내고 서서 LOCALIZING을 알린다."""
+    fsm = ready()
+    assert sends(move(fsm, "g1", 0.0))
+    cmds = fsm.set_pose_lost(True, 0.5)
+    assert Finish("g1", False, NAV_ABORTED) in cmds and CancelNav() in cmds
+    assert fsm.set_pose_lost(True, 1.5) == []
+    fsm.tick(1.6, (*P3, NORTH), STILL, no_obstacle)
+    assert fsm.state() == LOCALIZING and not fsm.located()
+    assert move(fsm, "g2", 1.7) == [Finish("g2", False, NAV_UNAVAILABLE)]
+    assert Finish("r1", False, NAV_UNAVAILABLE) in fsm.retreat("r1", 1.7, 0.3, 0.1)
+    assert fsm.dock_wait("d1", 1.7, "W") == [Finish("d1", False, NAV_UNAVAILABLE)]
+    assert fsm.set_pose_lost(False, 5.0) == []
+    fsm.tick(5.1, (*P3, NORTH), STILL, no_obstacle)
+    assert fsm.state() == IDLE and sends(move(fsm, "g3", 5.2))
+
+
+def test_a_retreat_ended_by_a_lost_pose_is_not_a_failure():
+    """관제는 물러나기의 FAILED를 실패로 센다. 위치를 잃어 끝낸 것은 세지 않는 사유로 끝낸다."""
+    fsm = ready()
+    fsm.retreat("r1", 0.0, 0.3, 0.1, pose=(*P3, NORTH))
+    assert Finish("r1", False, NAV_UNAVAILABLE) in fsm.set_pose_lost(True, 0.5)
+    assert not fsm.has_goal() and fsm.state() == LOCALIZING
+
+
+def test_a_lost_pose_waits_for_a_running_dock_to_end():
+    """도킹은 마커를 보고 하므로 AMCL 자리가 틀렸다고 끊지 않는다. 끝난 뒤에 선다."""
+    fsm = ready()
+    fsm.dock_wait("d1", 0.0, "W")
+    assert fsm.set_pose_lost(True, 1.0) == [] and fsm.current_goal() == "W" and fsm.located()
+    fsm.dock_done("d1")
+    assert fsm.set_pose_lost(True, 2.0) == [] and fsm.state() == LOCALIZING
+
+
 def test_a_path_the_server_was_not_there_for_ends_as_unavailable():
     fsm = ready()
     [send] = sends(move(fsm, "g1", 0.0))

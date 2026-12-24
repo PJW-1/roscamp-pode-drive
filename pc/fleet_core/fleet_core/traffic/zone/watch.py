@@ -81,6 +81,31 @@ class Watch:
                 m.node = self.site.nearest_node(m.x, m.y, inside) or m.node
             self._event("WARN", "OUTSIDE_ZONE", f"takes {zone} where it stands", m.name)
 
+    # ---- 스스로 비키는 로봇이 물러나 선 곁의 지점 쥐기(yield_takes_nodes). 놓기는 지나온 지점과 같다 ----
+    def _hold_where_it_yields(self, m) -> None:
+        if not self.params.yield_takes_nodes:
+            return
+        ep = m.watch.yielding  # noted: 이번 비키기에서 알린, 다른 로봇이 쥔 지점들
+        zone = self.site.zone_at(m.x, m.y) if m.report.local_yield else None
+        if zone is None or self.site.zones[zone].kind != SHARED:
+            ep.clear()
+            return
+        near, zones = self.params.node_clear_m, [zone]  # 선 구역도 쥐어야 떠난 뒤 놓기가 돈다(_may_release)
+        if m.name in self._cleaners:  # 청소 로봇의 놓기(_clean_release)는 clean_reach_m 안에 들었던 지점만 보고, 구역은 보지 않는다
+            near, zones = min(near, self.params.clean_reach_m), []
+        for node in self.site.nodes:  # 옆 구역의 지점도 본다
+            holder = self.grants.node_holder(node)
+            if holder == m.name or self._gap(m, node) >= near:
+                continue
+            if self.grants.force(m.name, zones, [node]):
+                if m.name in self._cleaners and not self._clean_routed(m.name):  # 경로 다리의 지점은 _release_behind가 놓는다
+                    self._cleaners[m.name].entered.add(node)  # 다음 보고에서 이미 벗어났어도 놓게
+                self._event("INFO", "LOCAL_YIELD", f"holds {node} where it stands", m.name)
+            elif node not in (ep.noted or ()):
+                ep.noted = (*(ep.noted or ()), node)
+                self._event("WARN", "LOCAL_YIELD", f"stands on {node}, which {holder or 'nobody'} holds"
+                            f"{'' if holder else f', and {zone} is full'}", m.name)
+
     # ---- NAV_GOAL로 붙어서 멈춘 두 로봇 떼어 놓기 ----
     def _watch_near(self, now: float) -> None:
         p = self.params

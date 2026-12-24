@@ -26,6 +26,13 @@ class LimitSpeed:
     mps: float
 
 
+# ---- 바퀴 속도를 직접 냄: 사람 회피 규칙이 모는 동안만(person_dodge) ----
+@dataclass(frozen=True)
+class Drive:
+    v: float
+    w: float
+
+
 @dataclass(frozen=True)
 class ClearCostmap:
     pass

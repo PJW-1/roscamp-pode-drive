@@ -28,7 +28,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_rejoin_check", "clean_rejoin_min_m",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
-                       "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
+                       "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "yield_takes_nodes", "clean_avoid",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_known_m",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
@@ -157,6 +157,8 @@ class FleetParams:
     dock_exit_replan: bool = False
     # 도크로 들어가는 정해진 길에서 막힌 자리가 Nav2 금지 구역 안이면 다른 길 전에 입구까지 되돌아 나온다(D44). 기록 호환: 끔
     keepout_backout: bool = False
+    # 스스로 비키는 로봇(RECOVERING + local_yield)이 물러나 선 곁(node_clear_m 안)의 지점을 쥔다. 기록 호환: 끔
+    yield_takes_nodes: bool = False
     report_max_in_flight: int = 4
     report_retry_max_s: float = 10.0
     clean_reach_m: float = 0.18

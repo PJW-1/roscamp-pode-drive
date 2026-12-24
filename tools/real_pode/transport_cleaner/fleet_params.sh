@@ -36,6 +36,8 @@
 #   CLEAN_EDGE_END_IN_M 비면 그대로. 0 또는 0.025~0.10을 clean_edge_end_in_m에 쓴다
 #                   둘 다 0이 아니면 CLEAN_CORNER_R처럼 가장자리 바퀴가 있어야 한다
 #   CLEAN_WAIT_NEAR_M 비면 그대로. 주면 0 이상의 실수를 clean_wait_near_m에 쓴다(0=끔, 키가 없으면 거절)
+#   PERSON_DODGE    1이면 yield_takes_nodes를 true로 쓴다(키가 없으면 거절, 사람을 피하는 로봇이 물러나 선 곁의 지점을 쥔다).
+#                   로봇의 PERSON_DODGE=1과 같은 스위치이고 VISION_LINK=1이 있어야 한다. 비거나 0이면 그대로
 #   ETA_PROFILE     비면 그대로. rpp 또는 mppi를 eta_profile에 쓴다(키가 없으면 거절). 값이 비어 있는 프로필(mppi)은 load_params가 거절한다
 #   FAKE_ARMS       비면 pc.launch.py 기본(가짜 팔 셋). none 또는 arm_left · arm_right · arm_ship 가운데 몇(왼쪽 · 오른쪽은 함께)
 # 성공하면 0과 함께 PARAM_KEYS("키=값 ..." 바꾼 키), DOCK_ARG(launch 인자 이름), ARMS_ARG(fake_arms 인자 또는 빈 값),
@@ -116,6 +118,13 @@ make_params() {
     sedargs+=(-e "s/^$sk: *[a-z]+( |\$)/$sk: $sv\\1/")
     PARAM_KEYS+=" $sk=$sv"
   done
+  case ${PERSON_DODGE:-} in ''|0) ;;
+    1) [ "${VISION_LINK:-}" = 1 ] || { echo "PERSON_DODGE=1 거절: VISION_LINK=1이 있어야 한다(누가 사람인지는 검출만 안다)" >&2; return 2; }
+      grep -Eq '^yield_takes_nodes: *[a-z]+( |$)' "$src" || { echo "PERSON_DODGE 거절: $src에 yield_takes_nodes 키가 없다" >&2; return 2; }
+      sedargs+=(-e "s/^yield_takes_nodes: *[a-z]+( |\$)/yield_takes_nodes: true\\1/")
+      PARAM_KEYS+=" yield_takes_nodes=true" ;;
+    *) echo "bad PERSON_DODGE: $PERSON_DODGE (0|1)" >&2; return 2 ;;
+  esac
   if [ -n "$wn" ]; then
     [[ $wn =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad CLEAN_WAIT_NEAR_M: $wn (0 이상의 실수, 0=끔)" >&2; return 2; }
     grep -Eq '^clean_wait_near_m: *[0-9.]+( |$)' "$src" || { echo "CLEAN_WAIT_NEAR_M 거절: $src에 clean_wait_near_m 키가 없다" >&2; return 2; }

@@ -11,6 +11,7 @@ from pode_fsm.commands import (
     LimitSpeed,
     SendPath,
 )
+from pode_fsm.dodge_moves import DodgeMoves, DodgeParams
 from pode_fsm.geometry import Point, Polyline, Pose, joined_rest, poses_along
 from pode_fsm.local_yield import NO_PRIORITY, Peer
 from pode_fsm.nav_goal import MODE_NAV_GOAL, MODES, NavGoal, NavGoals
@@ -76,9 +77,9 @@ __all__ = [
 
 # ---- 믹스인을 묶은 PodeFsm과 내부 상태 초기화 ----
 class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, SelfRecovery,
-              ObstacleWatch, PersonMoves, PeerMoves):
+              ObstacleWatch, PersonMoves, PeerMoves, DodgeMoves):
     def __init__(self, params: FsmParams, robot_id: str = "",
-                 person: PersonParams | None = None):
+                 person: PersonParams | None = None, dodge: DodgeParams | None = None):
         self.p = params
         self.robot_id = robot_id
         self._priority = NO_PRIORITY
@@ -95,6 +96,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         self._nav_ready: bool | None = None
         # 시작 자리 확인(G11)이 아직 믿지 못함: LOCALIZING으로 두고 goal을 받지 않는다
         self._start_hold = False
+        self._pose_lost = False  # 달리는 중 자세가 지도와 맞지 않게 됨(loc_watch): 같은 방식으로 막는다
         self._estop = False  # 비상정지 중(값 모름 포함)
         self._fault = False  # 강제 ERROR 중
         self._pose: Sequence[float] | None = None
@@ -122,6 +124,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         self._backup_unanswered: dict[int, float] = {}
         self._person_init(person)
         self._peer_init()
+        self._dodge_init(dodge)
 
     # ---- Nav2 follow_path·navigate_to_pose 서버 준비 ----
     def set_nav_ready(self, ready: bool) -> None:
@@ -132,6 +135,22 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
 
     def set_start_hold(self, hold: bool) -> None:
         self._start_hold = bool(hold)
+
+    # ---- 달리는 중 위치 잃음: 하던 일을 끝내고 선다. 도킹은 마커를 보고 하므로 끝날 때까지 미룬다(부르는 쪽이 되풀이한다) ----
+    # 물러나기는 NAV_UNAVAILABLE로 끝낸다: 관제는 물러나기의 FAILED를 재시도 횟수에 센다
+    def set_pose_lost(self, lost: bool, now: float) -> list:
+        if bool(lost) == self._pose_lost or (lost and isinstance(self._active, Dock)):
+            return []
+        self._pose_lost = bool(lost)
+        reason = NAV_UNAVAILABLE if isinstance(self._active, Retreat) else NAV_ABORTED
+        return self._end_active(reason, stop=True) if self._pose_lost else []
+
+    @property
+    def pose_lost(self) -> bool:
+        return self._pose_lost
+
+    def _untrusted(self) -> bool:
+        return self._start_hold or self._pose_lost
 
     # ---- 비상정지: 하던 일을 끝내고 선다. 풀려도 끝낸 일은 되살리지 않는다 ----
     def estop(self, on: bool, now: float) -> list:
@@ -149,7 +168,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
 
     # ---- 상태, 현재 목표, 남은 거리 조회와 하트비트 기록 ----
     def located(self) -> bool:
-        return self._localized and self._nav_ready is not False and not self._start_hold
+        return self._localized and self._nav_ready is not False and not self._untrusted()
 
     def state(self) -> str:
         if self._estop:
@@ -158,6 +177,8 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             return LOCALIZING
         if self._fault:
             return ERROR
+        if self._drive is not None:  # 사람을 피하는 중. 다 기다렸거나 갈 곳이 없으면 관제에 넘긴다
+            return BLOCKED if self._drive.handed else RECOVERING
         if self._recovery is not None or self._peer_hold is not None:
             return RECOVERING
         g = self._active
@@ -210,7 +231,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         if self._fault:
             return [Finish(goal_id, False, NAV_ABORTED)]
         self._priority = int(priority)
-        if self._nav_ready is False or self._start_hold:
+        if self._nav_ready is False or self._untrusted():
             return [Finish(goal_id, False, NAV_UNAVAILABLE)]
         if pose is None or mode not in MODES:
             return self._end_active(CANCELED, stop=True) + [Finish(goal_id, False, NAV_ABORTED)]
@@ -258,7 +279,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         if self._fault:
             return [Finish(goal_id, False, NAV_ABORTED)]
         cmds = self._end_active(CANCELED, stop=True)
-        if self._start_hold:
+        if self._untrusted():
             return cmds + [Finish(goal_id, False, NAV_UNAVAILABLE)]
         self._active = Dock(goal_id, dock_id)
         return cmds
@@ -394,6 +415,10 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             if self._handing_over(self._active):
                 return cmds + self._limit_speed()
             g = self._active
+        # ---- 사람 대응표(person_dodge): 규칙이 모는 동안은 아래 감시를 모두 쉰다 ----
+        cmds += self._watch_dodge(now, g, pose, speed, obstacle)
+        if self._drive is not None:
+            return cmds + self._limit_speed()
         # ---- 사람 앞에서 서 있는 동안은 아래 막힘 · 양보 · 복구 감시를 쉰다 ----
         cmds += self._watch_person(now, g, pose, speed, obstacle)
         if self._hold is not None:
@@ -454,6 +479,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             left = max(0.0, left - self.p.horizon_cap_mps * self.p.horizon_latency_s)
             v = max(self.p.horizon_min_mps, math.sqrt(2.0 * self.p.horizon_decel_mps2 * left))
             limit = math.floor(v * 100.0) / 100.0 if v < self.p.horizon_cap_mps else 0.0
+        limit = self._slowed(limit)
         if limit == self._speed_limit:
             return []
         self._speed_limit = limit
@@ -478,7 +504,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
     # ---- 현재 goal 종료와 주행, 후진 취소 ----
     def _end_active(self, reason: str, stop: bool) -> list:
         g = self._active
-        cmds: list = []
+        cmds: list = self._dodge_stop()
         self._hold = None
         self._peer_hold = None
         if g is not None:

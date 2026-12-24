@@ -12,6 +12,7 @@ NO_PRIORITY = -1
 ARM_KIND = "ARM"
 CLEAN_TASK = "CLEAN"  # 관제가 청소 로봇 줄에 넣는 task_type
 WAIT, BACKUP, RETRY = "wait", "backup", "retry"
+HANDOVER = "handover"  # BLOCKED와 함께: 로봇이 기다릴 만큼 기다렸다. 관제는 다시 세지 않는다(person_dodge)
 
 
 @dataclass(frozen=True)

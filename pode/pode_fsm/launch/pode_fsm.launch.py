@@ -63,6 +63,7 @@ def _fsm_node(namespace):
             "loc_trust_recover": ParameterValue(LaunchConfiguration("loc_trust_recover"), value_type=bool),
             "loc_trust_slots": ParameterValue(LaunchConfiguration("loc_trust_slots"), value_type=str),
             "loc_trust_threshold": ParameterValue(LaunchConfiguration("loc_trust_threshold"), value_type=float),
+            "loc_watch": ParameterValue(LaunchConfiguration("loc_watch"), value_type=bool),
             "pose_relay_topic": ParameterValue(
                 LaunchConfiguration("pose_relay_topic"), value_type=str),
             "lean_timers": ParameterValue(LaunchConfiguration("lean_timers"), value_type=bool),
@@ -72,6 +73,9 @@ def _fsm_node(namespace):
             "hold_last_pose": ParameterValue(LaunchConfiguration("hold_last_pose"),
                                              value_type=bool),
             "vision_link": ParameterValue(LaunchConfiguration("vision_link"), value_type=bool),
+            "person_dodge": ParameterValue(LaunchConfiguration("person_dodge"), value_type=bool),
+            "person_dodge_movers": ParameterValue(LaunchConfiguration("person_dodge_movers"),
+                                                  value_type=bool),
             "amcl_refresh": ParameterValue(LaunchConfiguration("amcl_refresh"),
                                            value_type=bool),
             "no_motion": ParameterValue(LaunchConfiguration("no_motion"), value_type=bool),
@@ -175,6 +179,9 @@ def generate_launch_description():
                               description="시작 자리 후보 '이름:x,y,도;...'(v7 P-1~P-3)"),
         DeclareLaunchArgument("loc_trust_threshold", default_value=str(TrustParams().threshold),
                               description="이 점수 이상이면 시작 자세를 믿는다(0~1)"),
+        DeclareLaunchArgument("loc_watch", default_value="false",
+                              description="true면 달리는 중에도 1 s마다 라이다를 지도와 맞대어, 자세가 틀린 것이"
+                                          " 3 s 이어지면 서서 LOCALIZING과 POSE_SUSPECT를 알린다"),
         DeclareLaunchArgument("pose_relay_topic", default_value="",
                               description="주면 /tf와 odom 대신 이 토픽(pode_pose_relay가 내는"
                                           " pose_relay)에서 자세와 속도를 받는다. 비면 끔"),
@@ -197,6 +204,12 @@ def generate_launch_description():
         DeclareLaunchArgument("vision_link", default_value="false",
                               description="true면 팀 검출(vision/detections)을 받아 길 위 사람"
                                           " 앞에서 3 s까지 기다리고, 막은 것의 종류를 알린다"),
+        DeclareLaunchArgument("person_dodge", default_value="false",
+                              description="true면 사람 앞에서 3 s 서기 대신 대응표로 피한다(줄임 · 섬 ·"
+                                          " 물러남 · 옆으로 · 관제에 넘김). vision_link와 함께만"),
+        DeclareLaunchArgument("person_dodge_movers", default_value="false",
+                              description="true면 카메라가 못 봤어도 라이다에서 움직이는 물체를 사람처럼"
+                                          " 피한다. person_dodge와 함께만"),
         # TODO(no-motion): 실주행으로 돌아가면 no_motion은 기본(false) 그대로 둔다
         DeclareLaunchArgument("no_motion", default_value="false",
                               description="true면 주행하지 않고 정해진 시간 뒤 목표를 성공시키고"

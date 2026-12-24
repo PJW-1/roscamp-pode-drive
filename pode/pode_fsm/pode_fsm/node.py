@@ -40,9 +40,10 @@ from pode_fsm.admin import BOOT_MODE, AdminState
 from pode_fsm.amcl_refresh import CALL_STALE_S, AmclRefresh, RefreshParams
 from pode_fsm.backup import BackUp, CancelBackUp, reason_of
 from pode_fsm.backup_ros import BackUpRunner
-from pode_fsm.commands import CancelNav, ClearCostmap, LimitSpeed, SendPath
+from pode_fsm.commands import CancelNav, ClearCostmap, Drive, LimitSpeed, SendPath
 from pode_fsm.contract import default_contract_path, load_contract, to_ros_qos
 from pode_fsm.costmap import INSCRIBED, Grid, obstacle_on, to_frame
+from pode_fsm.dodge_ros import DodgeIO, declare_dodge
 from pode_fsm.follow_ros import FollowPathRunner
 from pode_fsm.follow_watch import DETAIL_S, H2, FollowWatch, lost_detail, lost_log
 from pode_fsm.geometry import pose_here, quaternion_yaw
@@ -50,6 +51,7 @@ from pode_fsm.hang import BeatFile, allow_dump, restart_note, take_ticket
 from pode_fsm.local_yield import peers_from
 from pode_fsm.loc_trust import START_RECOVERED, Log
 from pode_fsm.loc_trust_ros import StartWatch, declare_loc_trust
+from pode_fsm.loc_watch_ros import LocWatchIO, declare_loc_watch
 from pode_fsm.no_motion import (
     BACKUP,
     DOCK,
@@ -172,13 +174,16 @@ class PodeFsmNode(Node):
         estop_required = bool(declare("estop_required", False).value)
         fsm_params, order_params = declare_fsm_params(self)
         person_params = declare_person_params(self)
+        dodge_params = declare_dodge(self, person_params.enabled)
         start_cfg = declare_loc_trust(self)
+        watch_cfg = declare_loc_watch(self)
         if no_motion:
             # 바퀴가 없으니 로봇단 교착 처리(후진 양보 · 닿기 전 양보)는 끈다
             fsm_params = dataclasses.replace(fsm_params, local_yield=False,
                                              plan_fail_retry=False, early_yield=False)
             person_params = dataclasses.replace(person_params, enabled=False)
-            start_cfg = None  # 라이다 · AMCL이 없어 시작 자리 확인도 끈다
+            dodge_params = dataclasses.replace(dodge_params, enabled=False)
+            start_cfg = watch_cfg = None  # 라이다 · AMCL이 없어 자리 확인도 끈다
         # ---- 파라미터 읽기와 상태 기계, 주문 지도, 마커 만들기 ----
         get = self.get_parameter
         self.robot_id = get("robot_id").value
@@ -210,7 +215,8 @@ class PodeFsmNode(Node):
         self._fsm = OrderFsm(
             fsm_params, order_params,
             horizon_check=self._maps.check, robot_id=self.robot_id, person=person_params,
-            take_nav_fail=self._admin.take_nav_fail)
+            take_nav_fail=self._admin.take_nav_fail, dodge=dodge_params)
+        self._dodge: DodgeIO | None = None
         self._nav_ready = False
         self._fsm.set_nav_ready(False)
         # 시작 자리 확인(G11, 기본 끔): 켜면 처음부터 막고 판정이 나야 IDLE이 된다
@@ -236,6 +242,7 @@ class PodeFsmNode(Node):
         self._watch = FollowWatch(fsm_params.follow_lost_detect_s, fsm_params.follow_watch_s)
         self._detail = ("", -math.inf)
         self._start_note = ""  # 시작 자리 의심 중 detail에 계속 싣는 글
+        self._lost_note = ""  # 달리는 중 위치 잃음(loc_watch) 동안 싣는 글
         self._peer_xy: list[tuple[float, float]] = []
         # 교착 감시용 heartbeat 기록. 교착으로 다시 떴으면 detail로 관제에 알린다
         beat_file = str(get("beat_file").value)
@@ -306,6 +313,10 @@ class PodeFsmNode(Node):
             self._start_runners(group)
         if self._vision_link:
             self._watch_vision(person_params)
+        if dodge_params.enabled:
+            self._dodge = DodgeIO(self, self._actions.node, self._tf, self._fsm,
+                                  (self._map_frame, get("odom_frame").value, self._base_frame),
+                                  1.0 / float(get("control_rate_hz").value))
         self._clear = self.create_client(ClearEntireCostmap, get("clear_costmap_service").value,
                                          callback_group=group)
         self.create_service(CheckClear, contract.name("check_clear", pode=self.robot_id),
@@ -353,6 +364,14 @@ class PodeFsmNode(Node):
                                    f" after {p.still_s:.1f} s standing")
         if self._actions is not None:
             self._actions.start()
+        # 위치 잃음 확인은 셈이 있어 자기 스레드에서 돈다
+        self._loc_watch: SideNode | None = None
+        if watch_cfg is not None:
+            self._loc_watch = SideNode(self, "loc_watch")
+            LocWatchIO(self, self._loc_watch.node, self._tf, (self._map_frame, self._base_frame), watch_cfg,
+                       lambda: self._nav_ready and not self._refresh_gate, self._fsm.has_goal,
+                       contract.name("dock", pode=self.robot_id), self._on_loc_watch)
+            self._loc_watch.start()
         mode =" (NO MOTION: goals succeed after a wait, nothing drives)" if no_motion else ""
         self.get_logger().info(f"pode_fsm for {self.robot_id} ready{mode},"
                                f" estop_required={str(estop_required).lower()}")
@@ -426,6 +445,8 @@ class PodeFsmNode(Node):
         items = vision_msg.read(msg, self._score_min)
         if items is None:
             return  # 카메라 · 스캔 끊김: 검출이 온 것으로 치지 않는다
+        if self._dodge is not None:
+            self._dodge.on_vision(msg, items)
         with self._lock:
             # 자리는 최신 스캔에서 나오고 header.stamp는 영상 시각이라, 지금 자세로 옮긴다
             pose = self._pose()
@@ -504,6 +525,8 @@ class PodeFsmNode(Node):
 
     def destroy_node(self):
         self.stop()
+        if self._loc_watch is not None:
+            self._loc_watch.destroy()
         self._inputs.destroy()
         self._servers.destroy()
         # 보조 실행기를 먼저 멈춘 뒤 클라이언트를 없앤다
@@ -755,7 +778,9 @@ class PodeFsmNode(Node):
     # ---- 상태 기계 명령을 액션, 서비스, 토픽으로 실행 ----
     def _run(self, cmds) -> None:
         for cmd in cmds:
-            if isinstance(cmd, MOTION) and self._admin.estopped:
+            if isinstance(cmd, Drive):  # 사람 회피 규칙이 모는 속도. 비상정지 중에는 0만 낸다
+                self._dodge.drive(*((0.0, 0.0) if self._admin.estopped else (cmd.v, cmd.w)))
+            elif isinstance(cmd, MOTION) and self._admin.estopped:
                 self.get_logger().warn(f"{type(cmd).__name__} dropped: ESTOP")
             elif isinstance(cmd, SendPath):
                 if not self._follow.send(cmd.seq, cmd.poses, cmd.final_goal, cmd.reverse,
@@ -911,6 +936,8 @@ class PodeFsmNode(Node):
                     self.get_logger().warn(f"follow_path #{seq} got no feedback, resent as "
                                            f"#{again[-1]}")
                 self._run(cmds)
+            if self._dodge is not None:
+                self._dodge.feed(self._peer_xy)
             self._run(self._fsm.tick(now, here, self._speed, self._obstacle))
             for text in self._fsm.take_person_logs() + self._fsm.take_peer_logs():
                 self.get_logger().info(text)
@@ -942,6 +969,23 @@ class PodeFsmNode(Node):
         self._refresh_gate = hold
         if not hold:
             self._start_timer.cancel()
+
+    # ---- 달리는 중 위치 잃음(loc_watch, 보조 스레드에서 부른다): LOCALIZING을 먼저 알리고 하던 목표를 끝낸다 ----
+    def _on_loc_watch(self, lost: bool, note: str) -> None:
+        if note:
+            self.get_logger().warn(note)
+        with self._lock:
+            if not self._alive:
+                return
+            was = self._fsm.located()
+            cmds = self._fsm.set_pose_lost(lost, time.monotonic())
+            if lost and note:
+                self._lost_note = note
+            elif note:
+                self._detail = (note, time.monotonic() + DETAIL_S)
+            if was and not self._fsm.located():
+                self._publish_state()
+            self._run(cmds)
 
     # ---- 서 있는 동안 AMCL 다시 맞추기(amcl_refresh): odom을 받는 입력 스레드에서, 주 실행기를 깨우지 않는다 ----
     def _refresh_amcl(self, now: float, speed) -> None:
@@ -996,6 +1040,8 @@ class PodeFsmNode(Node):
             text, until = self._detail
             if time.monotonic() < until:
                 msg.detail = text
+            if self._fsm.pose_lost:  # 도킹 중이라 아직 서지 않았으면 싣지 않는다
+                msg.detail = self._lost_note
             if self._start_note:
                 msg.detail = self._start_note
             if self._restart_note:

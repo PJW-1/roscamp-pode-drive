@@ -6,9 +6,11 @@ import math
 from fleet_core.fleet_map import NAV_GOAL, RETREAT
 from fleet_core.traffic.mission import (
     AT_STATION,
+    BLOCKED,
     COMM_LOST,
     DOCK,
     ERROR,
+    HANDOVER,
     LOCALIZING,
     NOT_PLACEABLE,
     OUT_OF_SERVICE,
@@ -66,6 +68,7 @@ class Progress:
         m.report.robot_state = state
         m.report.obstacle = obstacle
         m.report.local_yield = local_yield if state == SELF_RECOVERING else ""
+        m.report.handed_over = state == BLOCKED and local_yield == HANDOVER
         self._note_battery(m, battery)
         if state == LOCALIZING:
             if m.result_lost_at is not None:
@@ -99,12 +102,14 @@ class Progress:
             m.base_until = 0.0
         elif not m.health.fault and not m.health.comm and robot in self._cleaners:
             self._clean_report(m, now)
+            self._hold_where_it_yields(m)
         elif not m.health.fault and not m.health.comm:
             self._track(m)
             self._note_along(m)
             if m.result_lost_at is None:  # 결과 모름이면 구역을 쥐고 막힘 처리도 하지 않는다
                 self._release_behind(m)
             self._watch_outside(m)
+            self._hold_where_it_yields(m)
             if m.result_lost_at is None:
                 self._watch_blocked(m, now)
         elif m.health.fault == ERROR and not m.health.comm and m.goal is None:

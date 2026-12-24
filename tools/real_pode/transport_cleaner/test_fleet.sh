@@ -79,7 +79,7 @@ grep -vE '^clean_edge_(gap_m|end_in_m):' "$root/edge1.yaml" > "$root/noedgekey.y
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
-grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_close_margin_m|clean_close_skip_dock|start_settle_s|clean_home_meet|clean_conflict_skip_start|clean_rejoin_check|clean_yield_band_ahead|clean_yield_margin_zero|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
+grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_close_margin_m|clean_close_skip_dock|start_settle_s|clean_home_meet|clean_conflict_skip_start|clean_rejoin_check|clean_yield_band_ahead|clean_yield_margin_zero|clean_private_leave|clean_private_goal_m|clean_share|yield_takes_nodes|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
 sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
@@ -103,7 +103,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_CLOSE_SKIP_DOCK -u START_SETTLE_S -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u VISION_TRACKS \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_CLOSE_SKIP_DOCK -u START_SETTLE_S -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u VISION_TRACKS -u PERSON_DODGE \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -483,6 +483,17 @@ rm -f "$V"; go plain CONF="$root/vision.conf" HOME="$root" FAKE_FLEET_S=1
 check "설정 파일의 VISION_LINK · VISION_PYTHON을 쓴다(rc $rc)" "$(started && [ "$(grep -c "detector_python:=$root/bin/vpy" "$V")" = 3 ] && echo 0 || echo 1)"
 go plain VISION_LINK=1 VISION_PYTHON="$root/없음"
 check "YOLO 파이썬이 없으면 거절" "$(refused plain && grep -q 'YOLO 파이썬이 없다' <<< "$O" && echo 0 || echo 1)"
+# 12-2. PERSON_DODGE: 없거나 0이면 관제 값을 그대로 두고, 1이면 yield_takes_nodes만 켠다. VISION_LINK=1이 있어야 한다
+go plain VISION_LINK=1 PERSON_DODGE=0 VISION_PYTHON="$root/bin/vpy" FAKE_FLEET_S=1
+check "PERSON_DODGE=0이면 yield_takes_nodes는 그대로다(rc $rc)" "$(started && [ "$(key yield_takes_nodes)" = false ] && echo 0 || echo 1)"
+go plain VISION_LINK=1 PERSON_DODGE=1 VISION_PYTHON="$root/bin/vpy" FAKE_FLEET_S=1
+check "PERSON_DODGE=1이면 yield_takes_nodes를 켠다(rc $rc)" "$(started && [ "$(key yield_takes_nodes)" = true ] && grep -q "yield_takes_nodes=true" <<< "$O" && echo 0 || echo 1)"
+go plain PERSON_DODGE=1
+check "거절: VISION_LINK 없는 PERSON_DODGE=1" "$(refused plain && grep -q 'VISION_LINK=1이 있어야' <<< "$O" && echo 0 || echo 1)"
+go plain VISION_LINK=1 PERSON_DODGE=yes VISION_PYTHON="$root/bin/vpy"
+check "거절: PERSON_DODGE=yes" "$(refused plain && echo 0 || echo 1)"
+go nonew VISION_LINK=1 PERSON_DODGE=1 VISION_PYTHON="$root/bin/vpy"
+check "거절: yield_takes_nodes 키가 없는 파일의 PERSON_DODGE=1" "$(refused nonew && echo 0 || echo 1)"
 go plain VISION_LINK=yes
 check "거절: VISION_LINK=yes" "$(refused plain && echo 0 || echo 1)"
 

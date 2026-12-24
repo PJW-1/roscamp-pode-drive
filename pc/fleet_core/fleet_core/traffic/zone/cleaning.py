@@ -23,6 +23,7 @@ from fleet_core.traffic.mission import (
     CLEAN,
     CLEANING,
     DOCK,
+    HANDOVER_S,
     HEARTBEAT_LOST,
     NOT_AT_TARGET,
     OUT_OF_SERVICE,
@@ -2390,11 +2391,15 @@ class Cleaning(CleanAvoid, CleanHold, CleanPrewait):
             # 보고만 잠시 남은 것(hold): 진행점이 나아갔으니 기다림을 끝낸다
             job.blocked_since, job.blocked_at = now, s
             return
-        if now - job.blocked_since < self.params.clean_blocked_s or self._held(m):
+        handed = m.report.handed_over  # 사람 앞에서 로봇이 이미 기다렸다: 다시 세지 않고 그 줄을 미룬다
+        if now - job.blocked_since < (HANDOVER_S if handed else self.params.clean_blocked_s) or self._held(m):
             return  # 모드가 맞기 전(비상정지 막음도)에는 우회 goal을 내지 않고 그대로 기다린다 (RQ-F2, ES-09)
         self._clean_cancel(m, job)
-        why = f"blocked for {self.params.clean_blocked_s:.0f} s"
-        if leg.kind == LINE:
+        why = "a person stays on the way" if handed else f"blocked for {self.params.clean_blocked_s:.0f} s"
+        if handed and leg.kind in (LINE, DETOUR):
+            job.leg, job.detour = None, None
+            self._clean_defer(m, job, leg.line, why)
+        elif leg.kind == LINE:
             job.leg = None
             if not self._avoid_blocked(m, job, leg.line, why):
                 self._clean_detour(m, job, leg.line, why)

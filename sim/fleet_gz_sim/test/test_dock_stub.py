@@ -256,8 +256,8 @@ def _docking_stub(ros, monkeypatch, sim_of_wall, duration=0.0):
                         SimpleNamespace(monotonic=wall.monotonic, sleep=wall.sleep))
     monkeypatch.setattr(stand_in_node, "stub_may_answer", lambda active, now: True)
     monkeypatch.setattr(node, "_now", lambda: sim_of_wall(wall.t))
-    x, y = node._site.node_pose(node._site.stations["WORK"].dock)[:2]
-    node._pose["pode1"] = (x, y, 0.0)
+    dock = node._site.nodes[node._site.stations["WORK"].dock]
+    node._pose["pode1"] = (dock.x, dock.y, dock.yaw)  # 도크에 선 로봇은 움직이지 않고 재기만 한다
     return node, wall
 
 
@@ -584,6 +584,21 @@ def test_the_stand_in_hosts_a_peer_node_for_every_robot_when_asked(ros):
     finally:
         for each in (node, *peers):
             each.destroy_node()
+
+
+def test_only_the_cleaner_plans_with_the_pass_margin(ros):
+    """선 로봇 둘레의 여유는 청소 로봇(peer_lane_robots)이 볼 때만 두고, 기본은 없다."""
+    pytest.importorskip("pode_peer_obstacles")
+    from fleet_gz_sim.stand_in_node import peer_nodes
+    for margin, want in ((None, 0.0), (0.04, 0.04)):
+        node = stand_in(ros, use_sim_time=True, peer_obstacles=True, peer_lane_robots="pode3",
+                        **({} if margin is None else {"peer_pass_margin_m": margin}))
+        peers = peer_nodes(node)
+        try:
+            assert {p.robot_id: p.pass_margin_m for p in peers} == {"pode1": 0.0, "pode2": 0.0, "pode3": want}
+        finally:
+            for each in (node, *peers):
+                each.destroy_node()
 
 
 def test_the_stand_in_hosts_no_plan_keep_nodes_unless_asked(ros):

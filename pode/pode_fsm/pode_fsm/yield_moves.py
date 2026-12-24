@@ -17,6 +17,8 @@ class LocalYield:
         self._track_peers(now, self._peers)
 
     def local_yield_step(self) -> str:
+        if self._drive is not None:
+            return self._dodge_step()
         if self._peer_hold is not None:
             return WAIT  # 닿기 전 양보도 양보 대기다
         r = self._recovery

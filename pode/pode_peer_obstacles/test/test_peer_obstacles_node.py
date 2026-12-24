@@ -358,3 +358,82 @@ def test_an_unknown_standing_shape_is_refused():
                                                Parameter("standing_shape", value="ball")])
     finally:
         rclpy.try_shutdown()
+
+
+@pytest.fixture
+def roomy():
+    """pode3이 보는 쪽: 선 로봇 둘레에 여유 4 cm, 띠는 없음."""
+    rclpy.init()
+    from pode_peer_obstacles.node import PeerObstacles
+    node = PeerObstacles(parameter_overrides=[
+        Parameter("robot_id", value="pode3"),
+        Parameter("robots", value="pode1,pode2,pode3"),
+        Parameter("standing_shape", value="footprint"),
+        Parameter("pass_margin_m", value=0.04),
+        Parameter("rate_hz", value=20.0)])
+    other = rclpy.create_node("other_side")
+    executor = SingleThreadedExecutor()
+    executor.add_node(node)
+    executor.add_node(other)
+    yield node, other, executor
+    executor.shutdown()
+    node.destroy_node()
+    other.destroy_node()
+    rclpy.try_shutdown()
+
+
+def test_the_pass_margin_goes_to_the_plan_only_and_only_around_a_standing_robot(roomy):
+    """여유는 계획(peer_lane, global costmap)에만 나가고 컨트롤러가 보는 peer_obstacles의 몸은 그대로다."""
+    node, other, executor = roomy
+    clouds, lanes = [], []
+    other.create_subscription(PointCloud2, "peer_obstacles", clouds.append, 5)
+    other.create_subscription(PointCloud2, "peer_lane", lanes.append, 5)
+    senders = _senders(other)
+    state = {"pode2": "IDLE"}
+
+    def send():
+        senders["pode3"].publish(_state("pode3", 1.40, 0.58))
+        senders["pode1"].publish(_state("pode1", 1.75, 0.58))  # 달린다: 여유 없음
+        senders["pode2"].publish(_state("pode2", 0.64, 0.10, state=state["pode2"]))
+
+    def seen():
+        send()
+        return bool(lanes) and len(_points(lanes[-1])) > 20 and bool(clouds)
+
+    assert _spin_until(executor, seen)
+    ring = _points(lanes[-1])
+    assert max(p[0] for p in ring) == pytest.approx(0.64 + 0.040 + 0.04, abs=1e-3)
+    assert min(p[0] for p in ring) == pytest.approx(0.64 - 0.076 - 0.04, abs=1e-3)
+    assert max(p[1] for p in ring) == pytest.approx(0.10 + 0.056 + 0.04, abs=1e-3)
+    body = [p for p in _points(clouds[-1]) if p[0] < 1.0]
+    assert max(p[1] for p in body) == pytest.approx(0.10 + 0.058, abs=1e-3)
+    state["pode2"] = "MOVING"
+
+    def gone():
+        send()
+        return not _points(lanes[-1])
+
+    assert _spin_until(executor, gone)
+
+
+def test_a_negative_pass_margin_is_refused():
+    rclpy.init()
+    try:
+        from pode_peer_obstacles.node import PeerObstacles
+        with pytest.raises(ValueError, match="pass_margin_m"):
+            PeerObstacles(parameter_overrides=[Parameter("robot_id", value="pode1"),
+                                               Parameter("pass_margin_m", value=-0.01)])
+    finally:
+        rclpy.try_shutdown()
+
+
+def test_the_fleet_gives_the_margin_only_to_the_named_robots():
+    rclpy.init()
+    from pode_peer_obstacles.node import make_fleet
+    nodes = make_fleet("pode1,pode2,pode3", pass_margin_m=0.04, pass_for="pode3")
+    try:
+        assert {n.robot_id: n.pass_margin_m for n in nodes} == {"pode1": 0.0, "pode2": 0.0, "pode3": 0.04}
+    finally:
+        for n in nodes:
+            n.destroy_node()
+        rclpy.try_shutdown()

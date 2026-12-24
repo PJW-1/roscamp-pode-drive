@@ -1,6 +1,6 @@
 """Gazebo 3대 시뮬 전용 노드 둘. 실물에서는 쓰지 않는다.
 sim_stand_in: 로봇마다 실제 위치 중계(/sim/truth/{pode}), 시뮬 배터리(/{pode}/sim/battery), 선택적으로 도크 대역과 peer_obstacles 노드를 둔다.
-  도크 대역은 주차 칸 마커 도킹 동안에만 /{pode}/cmd_vel을 낸다.
+  도크 대역은 마커 도킹(주차 칸, 스테이션 측면) 동안에만 /{pode}/cmd_vel을 낸다.
   그동안 pode_fsm의 dock은 dock_fsm으로 비켜 있고 Nav2 goal은 없다.
 wait_ready: 모든 로봇의 /{pode}/state가 IDLE로 1 s 이어지면 0으로 끝난다(ready.py). timeout_s(벽시계) 안에 안 되면 1.
 """
@@ -36,15 +36,20 @@ from sensor_msgs.msg import BatteryState
 from fleet_gz_sim.dock_stand_in import (
     BODY_RADIUS_M,
     PARK_LIMIT_S,
+    SIDE_FAILED,
     ClockWatch,
+    SidePlan,
     body_gaps,
     dock_done,
     dock_outcome,
     dock_phase,
+    on_the_dock,
     park_feedback,
     park_plan,
     park_step,
     require_dock_stub_allowed,
+    side_plan,
+    side_step,
     stub_may_answer,
 )
 from fleet_gz_sim.fleet_setup import stand_in_inputs
@@ -69,8 +74,11 @@ class SimStandIn(Node):
         self.declare_parameter("peer_standing_shape", "disc")
         self.declare_parameter("peer_lane_robots", "")
         self.declare_parameter("peer_lane_m", 0.0)
+        self.declare_parameter("peer_pass_margin_m", 0.0)  # peer_lane_robots(청소 로봇)가 볼 때만 둔다
         self.declare_parameter("plan_keep_nodes", False)  # main()이 읽는다
         self.declare_parameter("plan_keep_skip", "")  # 길 유지 노드를 두지 않을 로봇(쉼표)
+        self.declare_parameter("plan_keep_timed", False)  # 길 유지의 시간 조건
+        self.declare_parameter("plan_keep_untimed", "")  # 시간 조건을 받지 않을 로봇(쉼표, 청소 로봇)
         # 비상정지 확인(contract 1.10): 켜면 /safety/estop의 active=false를 받기 전까지 도킹하지 않는다
         estop_required = bool(self.declare_parameter("estop_required", False).value)
         self._estop: bool | None = None if estop_required else False  # None은 아직 모름
@@ -93,7 +101,7 @@ class SimStandIn(Node):
         self._batteries: dict[str, tuple[Battery, object]] = {}  # 로봇: (모형, 발행자)
         self._battery_at: dict[str, tuple[float, float]] = {}  # 지난 배터리 계산 때 자리
         self._turn: dict[str, int] = {}  # 로봇마다 마지막으로 받은 도크 목표 번호
-        self._cmd: dict[str, object] = {}  # 로봇마다 바퀴 명령 발행자(주차 칸 도킹 동안만 낸다)
+        self._cmd: dict[str, object] = {}  # 로봇마다 바퀴 명령 발행자(마커 도킹 동안만 낸다)
         qos = to_ros_qos(contract.qos("robot_state"))
         group = ReentrantCallbackGroup()
         if estop_required:
@@ -193,6 +201,13 @@ class SimStandIn(Node):
             handle.abort()
             return Dock.Result(success=False)
         target = self._site.node_pose(station.dock)
+        plan = side_plan(self._site, station.dock)
+        with self._lock:
+            pose = self._pose.get(robot)
+        if plan is not None and pose is not None:
+            front = self._site.node_pose(self._site.fronts[station.dock].node)
+            if not on_the_dock(plan, pose, front):  # 도크 자리까지 이미 왔으면 움직이지 않고 재기만 한다
+                return self._park(robot, handle, turn, plan)
         start, phase = self._now(), ""
         watch = ClockWatch(CLOCK_STALL_S)
         while rclpy.ok():
@@ -230,13 +245,13 @@ class SimStandIn(Node):
         return None
 
     def _park(self, robot: str, handle, turn: int, plan):
-        """주차 칸 마커 도킹: 실제 위치를 보며 다가가기, 제자리 180° 회전, 후진으로 칸에 세운다.
-        회전과 후진 동안 몸과 진열대 · 벽 사이 최소 틈을 재서 PARK_DOCK 줄로 남긴다.
-        틈은 기록 전용이고 판정에는 쓰지 않는다."""
+        """마커 도킹: 실제 위치를 보며 주차 칸(park_step)이나 스테이션(side_step)의 끝 자리까지 몬다.
+        다가가기 뒤의 몸과 진열대 · 벽 사이 최소 틈을 재서 남긴다. 틈은 기록 전용이고 판정에는 쓰지 않는다."""
+        move = side_step if isinstance(plan, SidePlan) else park_step
         pub = self._cmd[robot]
         start, phase, step = self._now(), "", "approach"
         watch = ClockWatch(CLOCK_STALL_S)
-        gaps = [math.inf, math.inf]  # 회전 · 후진 동안 (진열대, 벽) 최소 틈
+        gaps = [math.inf, math.inf]  # 다가가기 뒤 (진열대, 벽) 최소 틈
         why = ""  # 비지 않으면 그 까닭으로 실패
         try:
             while rclpy.ok():
@@ -255,8 +270,11 @@ class SimStandIn(Node):
                 if seen is None or self._now() - seen > TRUTH_STALE_S:
                     why = f"no truth pose for {TRUTH_STALE_S:.1f} s"
                     break
-                step, v, w = park_step(plan, step, pose)
-                if step in ("turn", "reverse", "done"):
+                step, v, w = move(plan, step, pose)
+                if step in SIDE_FAILED:
+                    why = SIDE_FAILED[step]
+                    break
+                if step != "approach":
                     gaps = [min(a, b) for a, b in zip(gaps, body_gaps(self._site, pose[:2]),
                                                       strict=True)]
                 now_phase = park_feedback(step)
@@ -279,11 +297,13 @@ class SimStandIn(Node):
         return self._judge(robot, handle, plan.end, gaps=gaps, why=why)
 
     def _park_record(self, robot: str, dock_id: str, ok: bool, outcome, gaps, why: str) -> None:
-        """주차 도킹 결과 줄과, 판 폴더 로그에서 grep PARK_DOCK으로 모을 key=value 줄."""
+        """마커 도킹 결과 줄. 주차 칸이면 판 폴더 로그에서 grep PARK_DOCK으로 모을 key=value 줄도 낸다."""
         ex, ey = outcome[1], outcome[2]
         self.get_logger().info(
             f"{robot}: dock {dock_id} {'ok' if ok else 'FAILED'} ({ex:.1f}, {ey:.1f}) cm, "
             f"min gap shelf {gaps[0]:.3f} m wall {gaps[1]:.3f} m" + (f": {why}" if why else ""))
+        if dock_id in self._site.stations:
+            return
         self.get_logger().info(
             f"PARK_DOCK robot={robot} dock={dock_id} ok={int(ok)} ex_cm={ex:.1f} "
             f"ey_cm={ey:.1f} min_shelf_m={gaps[0]:.3f} min_wall_m={gaps[1]:.3f} "
@@ -317,7 +337,9 @@ def peer_nodes(node) -> list:
     return make_fleet(robots, node.get_parameter("use_sim_time").value, node.context,
                       standing_shape=node.get_parameter("peer_standing_shape").value,
                       lane_robots=node.get_parameter("peer_lane_robots").value,
-                      lane_m=float(node.get_parameter("peer_lane_m").value))
+                      lane_m=float(node.get_parameter("peer_lane_m").value),
+                      pass_margin_m=float(node.get_parameter("peer_pass_margin_m").value),
+                      pass_for=node.get_parameter("peer_lane_robots").value)
 
 
 def plan_keep_nodes(node) -> list:
@@ -326,10 +348,15 @@ def plan_keep_nodes(node) -> list:
     if not node.get_parameter("plan_keep_nodes").value:
         return []
     from pode_plan_keep.node import make_fleet
-    skip = set(filter(None, node.get_parameter("plan_keep_skip").value.split(",")))
+    def names(key):
+        return set(filter(None, node.get_parameter(key).value.split(",")))
+
+    skip, plain = names("plan_keep_skip"), names("plan_keep_untimed")
+    timed = node.get_parameter("plan_keep_timed").value
     robots = [r for r in node.get_parameter("robots").value if r not in skip]
-    return make_fleet(robots, True,
-                      node.get_parameter("use_sim_time").value, node.context)
+    return [keeper for r in robots
+            for keeper in make_fleet([r], True, node.get_parameter("use_sim_time").value, node.context,
+                                     timed=timed and r not in plain)]
 
 
 def main(args=None):

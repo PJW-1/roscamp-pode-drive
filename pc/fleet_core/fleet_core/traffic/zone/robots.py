@@ -93,6 +93,7 @@ class Report:
     charge: bool = False
     last_seen: float = 0.0
     local_yield: str = ""
+    handed_over: bool = False  # BLOCKED + handover: 로봇이 이미 기다렸으니 관제는 다시 세지 않는다
     obstacle: tuple | None = None
 
 
@@ -137,6 +138,7 @@ class Watches:
     outside: Episode = field(default_factory=Episode)
     wait: WaitEpisode = field(default_factory=WaitEpisode)
     local_episode: Episode = field(default_factory=Episode)
+    yielding: Episode = field(default_factory=Episode)
     redock: Episode = field(default_factory=Episode)
     blocked: BlockedEpisode = field(default_factory=BlockedEpisode)
 

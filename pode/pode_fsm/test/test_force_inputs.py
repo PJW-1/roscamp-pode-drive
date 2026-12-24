@@ -2,7 +2,7 @@
 import pytest
 from pode_fsm.admin import AdminState
 from pode_fsm.backup import FAILED
-from pode_fsm.core import IDLE, MOVING, CancelNav, Finish, FsmParams
+from pode_fsm.core import IDLE, LOCALIZING, MOVING, CancelNav, Finish, FsmParams
 from pode_fsm.nav_goal import CancelNavGoal
 from pode_fsm.order_fsm import OrderFsm
 from pode_fsm.order_queue import MODE_RETREAT, Seg
@@ -91,6 +91,23 @@ def test_a_fault_stops_the_move_and_clearing_it_is_idle(send, cancel):
     assert fsm.state() == ERROR and fsm.fault(True, 1.1) == []
     assert later(fsm) == []
     assert fsm.fault(False, 21.0) == [] and fsm.state() == IDLE
+    plain(fsm, "again", now=21.0)
+    assert fsm.state() == MOVING
+
+
+@pytest.mark.parametrize("send, cancel", [
+    (lambda f: plain(f), CancelNav), (lambda f: order(f, [NAV, NAV2], "g"), CancelNavGoal)])
+def test_a_lost_pose_stops_the_move_and_the_open_order(send, cancel):
+    fsm, _ = robot()
+    send(fsm)
+    cmds = fsm.set_pose_lost(True, 1.0)
+    assert [c for c in cmds if isinstance(c, Finish)] == [Finish("g", False, NAV_ABORTED)]
+    assert cancel in kinds(cmds) and not drives(cmds)
+    assert fsm.state() == LOCALIZING and later(fsm) == []
+    assert order(fsm, [LINE], "o")[-1] == Finish("o", False, NAV_UNAVAILABLE)
+    # 갈 구간이 없는 주문도 받지 않는다: 이동 검사를 거치지 않아 성공으로 끝나던 길
+    assert order(fsm, [], "empty") == [Finish("empty", False, NAV_UNAVAILABLE)] and not fsm.has_goal()
+    fsm.set_pose_lost(False, 21.0)
     plain(fsm, "again", now=21.0)
     assert fsm.state() == MOVING
 

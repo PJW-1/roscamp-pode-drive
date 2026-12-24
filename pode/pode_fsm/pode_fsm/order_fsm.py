@@ -6,6 +6,7 @@ from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass
 
 from pode_fsm.core import FsmParams, PodeFsm
+from pode_fsm.dodge_moves import DodgeParams
 from pode_fsm.geometry import Point, Polyline, Pose
 from pode_fsm.local_yield import NO_PRIORITY
 from pode_fsm.nav_goal import MODE_FOLLOW_PATH, MODE_NAV_GOAL, MODES, NavGoal
@@ -48,8 +49,9 @@ class OrderFsm(PodeFsm):
     def __init__(self, params: FsmParams, order_params: OrderParams | None = None,
                  horizon_check: HorizonCheck | None = None, robot_id: str = "",
                  person: PersonParams | None = None,
-                 take_nav_fail: Callable[[], bool] = lambda: False):
-        super().__init__(params, robot_id, person)
+                 take_nav_fail: Callable[[], bool] = lambda: False,
+                 dodge: DodgeParams | None = None):
+        super().__init__(params, robot_id, person, dodge)
         self._take_nav_fail = take_nav_fail  # 시험용 강제 이동 실패가 남았으면 하나 쓰고 True
         self.op = order_params or OrderParams()
         self.horizon_check = horizon_check
@@ -113,10 +115,17 @@ class OrderFsm(PodeFsm):
         closed = self._close(NAV_ABORTED) if on and not self._fault else []
         return closed + self._own(super().fault(on, now), now, self._pose)
 
+    # ---- 위치 잃음: 열린 주문도 끝낸다 ----
+    def set_pose_lost(self, lost: bool, now: float) -> list:
+        was = self._pose_lost
+        cmds = super().set_pose_lost(lost, now)
+        closed = self._close(NAV_ABORTED) if self._pose_lost and not was else []
+        return closed + self._own(cmds, now, self._pose)
+
     # ---- 강제 이동 실패: 새 이동이 출발할 수 있을 때만 세고, 움직이지 않고 끝낸다 ----
     def _forced_to_fail(self, pose, moves: bool) -> bool:
         return (moves and pose is not None and self._nav_ready is not False
-                and not self._start_hold and self._take_nav_fail())
+                and not self._untrusted() and self._take_nav_fail())
 
     def _fail_new_move(self, goal_id: Hashable, now: float, pose) -> list:
         return (self._close(CANCELED) + self._own(self._end_active(CANCELED, stop=True), now, pose)
@@ -139,7 +148,7 @@ class OrderFsm(PodeFsm):
                              priority), now, pose)
         self._alive = max(self._alive, now)
         self._priority = int(priority)
-        if self._nav_ready is False:
+        if self._nav_ready is False or self._untrusted():
             return self._close(CANCELED) + [Finish(goal_id, False, NAV_UNAVAILABLE)]
         if order.update_id > 0:
             return self._update(goal_id, now, order, pose)
@@ -229,7 +238,7 @@ class OrderFsm(PodeFsm):
         g = self._active
         if self._key is None or g is None or g.goal_id != self._key:
             return True
-        return (self._blocked or self._hold is not None or getattr(g, "blocked", False)
+        return (self._blocked or self._hold is not None or self._drive is not None or getattr(g, "blocked", False)
                 or getattr(g, "waiting_since", None) is not None)
 
     # ---- 지나간 구간 경계 세기와 주문 주기 감시, NavGoal 끝 가까이에서 다음 구간으로 ----
@@ -251,7 +260,7 @@ class OrderFsm(PodeFsm):
         if isinstance(g, Move) and g.goal_id == self._key:
             self._count_bounds(pose)
         if (isinstance(g, NavGoal) and g.goal_id == self._key and pose is not None
-                and self._hold is None and self._q.pending and self._passes(g, pose)):
+                and self._hold is None and self._drive is None and self._q.pending and self._passes(g, pose)):
             self._q.done = self._run[-1].seq_id
             return self._advance(now, pose)
         return []

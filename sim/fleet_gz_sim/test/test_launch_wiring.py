@@ -854,3 +854,45 @@ def test_no_robot_gets_a_goal_controller_when_the_argument_is_empty(made):
 def test_a_misspelt_goal_controller_stops_the_launch(made):
     with pytest.raises(ValueError, match="goal_controller"):
         run(made, goal_controller="FollowPathMPPI_G_settle_A3_e_f")
+
+
+# ---- 실물 프로필의 로봇 스위치(results/2026-12-23/closing_guard/gz/order/run.sh) ----
+def _fsm_args(actions) -> dict:
+    return {launch_args(i)["namespace"]: launch_args(i) for i in includes(actions, "pode_fsm.launch.py")}
+
+
+def test_real_profile_switches_reach_the_robots_the_kit_gives_them_to(made):
+    actions = run(made, layout="d2", cleaners="pode3", fsm_plan_fail_retry="true",
+                  fsm_hold_last_pose="true", fsm_early_yield="true", fsm_amcl_refresh="true",
+                  plan_keep_timed="true", rpp_center="true", keepout_escape="true")
+    fsm = _fsm_args(actions)
+    for robot in ROBOTS:  # 모든 로봇(실물 robots.sh ALL_SW)
+        assert (fsm[robot]["hold_last_pose"], fsm[robot]["early_yield"],
+                fsm[robot]["amcl_refresh"]) == ("true", "true", "true")
+    # 운반 로봇만
+    assert {r: fsm[r].get("plan_fail_retry") for r in ROBOTS} == {
+        "pode1": "true", "pode2": "true", "pode3": None}
+    navs = {launch_args(i)["namespace"]: launch_args(i) for i in includes(actions, "nav2.launch.py")}
+    for key in ("rpp_center", "plan_keep_timed", "keepout_escape"):
+        assert {r: navs[r][key] for r in ROBOTS} == {"pode1": "true", "pode2": "true", "pode3": "false"}
+    [stand_in] = nodes(actions, "sim_stand_in")
+    assert params(stand_in)["plan_keep_timed"] is True
+    assert params(stand_in)["plan_keep_untimed"] == "pode3"
+
+
+def test_the_real_profile_switches_are_off_by_default(made):
+    fsm = _fsm_args(run(made, layout="d2", cleaners="pode3"))
+    for robot in ROBOTS:
+        assert not {"hold_last_pose", "early_yield", "amcl_refresh", "plan_fail_retry"} & set(fsm[robot])
+
+
+def test_the_pose_watch_and_the_pass_margin_reach_the_nodes_and_are_off_by_default(made):
+    actions = run(made, layout="d2", cleaners="pode3")
+    [stand_in] = nodes(actions, "sim_stand_in")
+    assert params(stand_in)["peer_pass_margin_m"] == 0.0
+    assert all("loc_watch" not in args for args in _fsm_args(actions).values())
+    actions = run(made, layout="d2", cleaners="pode3", fsm_loc_watch="true", peer_pass_margin_m="0.04")
+    [stand_in] = nodes(actions, "sim_stand_in")
+    assert params(stand_in)["peer_pass_margin_m"] == 0.04
+    assert params(stand_in)["peer_lane_robots"] == "pode3"
+    assert all(args["loc_watch"] == "true" for args in _fsm_args(actions).values())
