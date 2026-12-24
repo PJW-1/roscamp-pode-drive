@@ -17,7 +17,7 @@ from fleet_core.agent_recovery.memory import action_of, method_of
 from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, inside_held, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
 from fleet_core.fleet_map import load_fleet_map
-from fleet_core.traffic.zone.agent_watch import PASS_HOLD_S
+from fleet_core.traffic.zone.agent_watch import PASS_HOLD_S, STOP_GAP_M
 from test_agent_watch import codes, give, on
 
 V7 = load_fleet_map("v7")
@@ -75,7 +75,14 @@ def test_the_way_is_checked_and_ends_along_the_aisle_beyond_the_spot():
 def test_it_goes_less_far_when_something_stands_ahead():
     near_box = scene(boxes=((0.915, 0.444, 1.015, 0.574), BOXES[1])).asides["pode2"]
     (_, far), (why, got) = aside.plan(scene().asides["pode2"], C.RIGHT), aside.plan(near_box, C.RIGHT)
-    assert why == "" and got.spot[0] == pytest.approx(far.spot[0] - 0.05)
+    assert why == "" and got.spot[0] == pytest.approx(0.785) and far.spot[0] > got.spot[0]
+
+
+def test_the_spot_leaves_room_for_a_pose_that_shifts_on_the_way():
+    """가는 동안 위치 추정이 몇 cm 바뀌어 앞의 상자가 가까워 보여도 감시가 세우지 않는다(12-24 두 대 장면 점검 H3: 다 와서 섰다)."""
+    _, got = aside.plan(scene().asides["pode2"], C.RIGHT)
+    closer = one("pode2", B, [("pode1", A)], tuple((x0 - 0.03, y0, x1 - 0.03, y1) for x0, y0, x1, y1 in BOXES)).near
+    assert closer.sweep([drive.body_frame(B, q) for q in got.road], STOP_GAP_M) == ""
 
 
 def test_the_stuck_robot_can_back_past_the_robot_that_went_aside():
@@ -92,7 +99,7 @@ def test_the_gateway_takes_it_and_says_where_the_other_robot_goes():
     f = scene()
     gate = FrozenGateway(f)
     got = gate.make_way("pode1", "pode2", C.RIGHT)
-    assert got.ok and "(0.83, 0.51)" in got.detail and "0.19 m" in got.detail
+    assert got.ok and "(0.80, 0.51)" in got.detail and "0.19 m" in got.detail
     assert gate.chosen == C.Action(C.MAKE_WAY, {"other_robot": "pode2", "to": C.RIGHT})
     assert ask(f, C.PARKING).ok
 

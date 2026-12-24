@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from fleet_core import tuck
 
@@ -14,7 +14,8 @@ from .contract import RIGHT, UNKNOWN_NEAR
 CLEAR_M = 0.05  # 붙어 설 때 옆면과 진열대 · 벽 사이(청소 로봇의 clean_tuck_clear_m과 같다. 더 붙으면 다시 떠날 때 돌지 못한다)
 # 꺾은 뒤 tuck의 5 cm만 곧게 가면 로봇은 9도쯤 틀어져 4 mm 덜 붙은 채 선다(따라가는 앞보기 10 cm). 옆에 남는 폭이 mm 단위로 모자라는
 # 통로라, 자리가 있으면 이만큼 더 가서 나란히 세운다
-GO_ON_M = (0.05, 0.0)
+GO_ON_M = (0.05, 0.02, 0.0)
+SPARE_M = 0.03  # 길 끝에서 이만큼 더 가도 되는 자리를 먼저 고른다: 가는 동안 위치 추정이 바뀌면 앞의 물체가 가까워 보여 감시가 세운다
 ALONG_RAD = math.radians(30)  # 통로 방향에서 이보다 틀어져 보면 붙어 서지 않는다
 SHIFT_MIN_M = 0.02  # 옆으로 이보다 적게 가면 이미 붙어 선 것이다
 PASS_M = 0.185  # 옆에 남는 폭이 이보다 좁으면 다른 로봇이 관제 검사(몸 반지름 8.5 cm 둘 + 1.5 cm)로 지나가지 못한다
@@ -57,11 +58,11 @@ def plan(f, side: str) -> tuple[str, Aside | None]:
     corner = got.path[1]
     slant = math.atan2(corner[1] - y, corner[0] - x)
     from .view import inside_held  # view가 이 모듈을 쓴다
-    for on in GO_ON_M:
+    for spare, on in ((spare, on) for spare in (SPARE_M, 0.0) for on in GO_ON_M):
         spot = (got.spot[0] + on * math.cos(ahead), got.spot[1] + on * math.sin(ahead))
         legs = (drive.Leg(1, math.dist((x, y), corner), turn=math.remainder(slant - yaw, math.tau)),
                 drive.Leg(1, math.dist(corner, spot) + drive.SHORT_M, turn=math.remainder(ahead - slant, math.tau)))
-        if not (why := drive.check(f, legs, inside_held)):
+        if not (why := drive.check(f, (legs[0], replace(legs[1], m=legs[1].m + spare)), inside_held)):
             break
     else:
         return why, None
