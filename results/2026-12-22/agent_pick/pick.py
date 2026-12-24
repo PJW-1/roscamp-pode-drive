@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """고르는 판의 고장 넣기(README.md 3절). agent_gz/inject.py의 받기 · 넣기 · 기록을 그대로 쓰고 차례와 치우기만 다르다.
   pick.py <판 폴더> --plan "P1 P2 P3 P1 ..."
-cases.yaml의 고장을 차례로 하나씩: Q2로 가는 운반 로봇이 후보 자리 REACH_M 안을 지나면 그 자세로 옮기고(바퀴 2 s 막음, AMCL에도 알림)
+cases.yaml의 고장을 차례로 하나씩(when: planner가 적힌 후보는 계획기 구간에서만): Q2로 가는 운반 로봇이 후보 자리 REACH_M 안을 지나면 그 자세로 옮기고(바퀴 2 s 막음, AMCL에도 알림)
 그때의 물체를 놓는다. 에이전트가 어느 로봇이든 맡고 있으면 넣지 않고 기다린다. 풀리거나, LIMIT_S가 지나거나, 관제가 격리하면 끝낸다.
 못 풀었으면 사람 역할로 물체를 치우고 로봇을 빈 자리로 옮긴다. 격리됐으면 confirm_clear와 reinstate를 부른다(두 칸 같음).
 hand 칸이 읽을 행동 목록(hand.json)도 고장마다 여기서 쓴다. 다른 칸에서는 아무도 읽지 않는다. 시각은 모두 시뮬 시각이다."""
@@ -94,13 +94,13 @@ class Picker(base.Injector):
             if self.now() < until or (not still and self.now() < until + 1.0):
                 return False
             f["hold"] = None
-            if still and self.place(f, case, r):
+            if still and self.right_leg(case, r) and self.place(f, case, r):
                 return True
             self.freeze("")
             return False
         for r in self.carriers:
             p = self.pose(r)
-            if not p or r in self.isolated or not self.to_q2(r):
+            if not p or r in self.isolated or not self.to_q2(r) or not self.right_leg(case, r):
                 continue
             x, y, yaw = p
             if "freeze_s" in case:
@@ -115,6 +115,10 @@ class Picker(base.Injector):
                 f["hold"] = (r, self.now() + STOP_S)
                 return False
         return False
+
+    def right_leg(self, case, r):
+        """when: planner인 후보는 로봇이 계획기로 길을 만드는 구간을 달릴 때만 넣는다: 주어진 길을 따르는 구간에서는 막힌 자리에서도 그 길로 나간다."""
+        return case.get("when") != "planner" or self.agent.planning(r)
 
     def room(self, case, r):
         """후보 자리와 물체 자리가 비었으면 (로봇 자리, [(물체, 몸)]), 아니면 None."""

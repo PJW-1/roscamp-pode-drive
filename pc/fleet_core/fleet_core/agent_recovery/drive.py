@@ -27,6 +27,8 @@ BEND_R_M = 0.15  # 휘는 반지름의 하한(follower의 앞보기 0.10 m보다
 BEND_MIN_DEG = 5
 SAMPLE_M, SAMPLE_RAD = 0.01, math.radians(6)
 SUGGEST_FORWARD_M = 0.25
+# 보기로 내는 조금 휘는 후진(m, 도): 좁은 틈에서는 25도를 휘면 닿고 10 ~ 20도라야 나온다(12-24 지그재그 자리)
+SLIGHT = ((0.10, 10), (0.10, 20), (0.13, 10), (0.13, 20))
 
 _SIDE = {"left": 1.0, "right": -1.0}  # 앞(코)이 도는 쪽. 후진하면서 left면 꼬리는 오른쪽으로 간다
 _GO = re.compile(r"(back|forward) (\d*\.?\d+) ?m?(?: (left|right) (\d+(?:\.\d+)?) ?(?:deg|degrees)?)?")
@@ -184,7 +186,8 @@ def _leg_trouble(f, path, inside_held) -> str:
 
 # ---- 보기: 지금 자리에서 관제 검사를 통과한 움직임 몇 가지(모델은 이 밖의 것도 짤 수 있다) ----
 def suggest(f, inside_held, can_turn) -> list:
-    """곧은 후진 · 휘는 후진(양쪽) · 옆으로 비켜 서기 · 돌아서 가기. 끝 자세와 거기서 한 바퀴 돌 수 있는지를 함께 준다."""
+    """곧은 후진 · 휘는 후진(양쪽, 조금 휘는 것과 많이 휘는 것) · 옆으로 비켜 서기 · 같은 쪽으로 두 번에 나눠 휘기 · 돌아서 가기.
+    끝 자세와 거기서 한 바퀴 돌 수 있는지를 함께 준다."""
     if f.near is None:
         return []
 
@@ -213,7 +216,9 @@ def suggest(f, inside_held, can_turn) -> list:
     back = first(f"back {m:.2f}" for m in (0.04, 0.06, 0.08, 0.11, 0.15))
     out = [back]
     for side, other in (("left", "right"), ("right", "left")):
+        out.append(first(f"back {m:.2f} {side} {deg}" for m, deg in SLIGHT))
         out.append(first(f"back {m:.2f} {side} {deg}" for m, deg in ((0.08, 25), (0.12, 40))))
+        out.append(first(f"back {m:.2f} {side} {deg}; back 0.10 {side} {more}" for more in (10, 20) for m, deg in SLIGHT))
         out.append(first(f"back {m:.2f} {side} {deg}; back {m:.2f} {other} {deg}" for m, deg in ((0.08, 25), (0.12, 40))))
     start = "" if can_turn(f) else f"{back['steps']}; " if back and back["can_turn_after"] else None
     if start is not None:

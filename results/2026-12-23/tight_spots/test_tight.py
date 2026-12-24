@@ -22,6 +22,7 @@ def run(root, name, arm, faults, *, decisions=None, layout=None, gap=0.1, cost=N
     (d / "live_params.txt").write_text("".join(f"{r} some_node {k} String value is: x\n" for r in ("pode1", "pode2") for k in j.LIVE), encoding="utf-8")
     on = switches or j.SWITCHES[arm]
     (d / "fleet_params.yaml").write_text("".join(f"{k}: {v}  # x\n" for k, v in [*zip(j.SWITCH_KEYS, on, strict=True), *j.AI_VALUES.items()]), encoding="utf-8")
+    (d / "applied.txt").write_text("scan_filter_nodes 0\nagent_timeout_s: 12.0\n", encoding="utf-8")
     rec = [{"out": "EventOut", "t": 1.0, "robot": "pode1", "level": "I", "code": "AGENT_USAGE", "detail": f"calls=9 cost_usd={cost} timeouts=1 errors=0"}] if cost is not None else []
     (d / "fleet_record.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rec), encoding="utf-8")
     return d
@@ -320,3 +321,73 @@ def test_the_nine_plan_and_cases_agree():
     cases = yaml.safe_load((HERE / "cases9.yaml").read_text(encoding="utf-8"))["cases"]
     rows = [line.split() for line in (HERE / "plan9.txt").read_text(encoding="utf-8").splitlines()]
     assert set(cases) == {"F", "Z"} and [r[0] for r in rows] == ["odd", "even"] and all(sorted(r[1:]) == ["F", "F", "Z", "Z"] for r in rows)
+
+
+# ---- 다시 도는 6판(README.md 8절) ----
+def test_a_run_with_the_scan_filter_or_without_its_record_is_not_counted(tmp_path):
+    d = run(tmp_path, "R1", "rule", [("Z", 0)])
+    assert j.load(d)["bad"] == []
+    (d / "applied.txt").write_text("scan_filter_nodes 2\n", encoding="utf-8")
+    assert j.load(d)["bad"] == ["scan filter nodes: 2"]
+    (d / "applied.txt").unlink()
+    assert j.load(d)["bad"] == ["scan filter nodes: not recorded"]
+
+
+def test_an_ai_run_with_the_old_limit_is_not_counted(tmp_path):
+    d = run(tmp_path, "C1", "choose", [("Z", 1)], decisions={"llm": 1})
+    p = d / "fleet_params.yaml"
+    p.write_text(p.read_text(encoding="utf-8").replace("agent_timeout_s: 12.0", "agent_timeout_s: 7.0"), encoding="utf-8")
+    assert "agent_timeout_s is 7.0, not 12.0" in j.load(d)["bad"]
+
+
+def ask_rows(d, pose, doubt):
+    (d / "faults.jsonl").write_text("".join(json.dumps({"what": "injected", "fault": f"{k}-1", "detail": {"to": [1.13, 0.695, 0.0]}}) + "\n" for k in "FZ"), encoding="utf-8")
+    (d / "agent_log.jsonl").write_text(json.dumps({"what": "decision", "robot": "pode1", "asked_at": 9.0, "sent": {"pose": pose, "pose_doubt": doubt}}) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize(("rule", "hand", "x", "doubt", "ok"), [(0, 1, 1.14, False, 0), (1, 1, 1.14, False, 1), (0, 0, 1.14, False, 1), (0, 1, 1.14, True, 1), (0, 1, 1.18, True, 0)])
+def test_the_check_before_the_main_runs(tmp_path, capsys, rule, hand, x, doubt, ok):
+    for name in ("R1", "R2"):
+        run(tmp_path, name, "rule", [("F", 0), ("Z", rule)])
+    for name in ("H1", "H2"):
+        ask_rows(run(tmp_path, name, "hand", [("F", 1), ("Z", hand)]), {"x": x, "y": 0.695, "yaw_deg": 0.0}, doubt)
+    assert j.ready(tmp_path) == ok
+    assert ("점검 통과" in capsys.readouterr().out) is (ok == 0)
+
+
+@pytest.fixture
+def no_track(monkeypatch):
+    """움직임 기록(truth.csv)이 없는 판: 움직인 동안의 새 접촉만 pick.json에서 센다."""
+    monkeypatch.setattr(j, "extra", lambda runs: {"new_while_moving": [(r["name"], k) for r in runs for k in r["pick"]["run_held"]], "lost_drives": 0})
+
+
+def redo_runs(root, rule, ai, **kw):
+    for k, (a, b) in enumerate(zip(rule, ai, strict=True), 1):
+        run(root, f"R{k}", "rule", a)
+        run(root, f"C{k}", "choose", b, decisions={"llm": 1}, **kw)
+
+
+def test_the_redo_judges_by_the_same_bar_and_only_the_spots_the_rule_could_not_leave(tmp_path, capsys, no_track):
+    stuck, both = [("F", 0), ("F", 0), ("Z", 0), ("Z", 0)], [("F", 1), ("F", 1), ("Z", 1), ("Z", 1)]
+    redo_runs(tmp_path / "a", [stuck] * 3, [both] * 3)
+    assert j.redo(tmp_path / "a") == 0 and "판정 후진 뒤 AI가 고름 합격" in capsys.readouterr().out
+    redo_runs(tmp_path / "b", [stuck] * 3, [both, stuck, stuck])  # 12번 중 4번: 폭을 넘지 못한다
+    assert j.redo(tmp_path / "b") == 0 and "판정 후진 뒤 AI가 고름 불합격" in capsys.readouterr().out
+    redo_runs(tmp_path / "c", [[("F", 1), *stuck[1:]], stuck, stuck], [both] * 3)  # F는 규칙이 한 번 풀었다: Z만 견준다
+    assert j.redo(tmp_path / "c") == 0
+    said = capsys.readouterr().out.split("---- 견줄 자리만")[1]
+    assert '"counted": 6' in said and '"counted": 12' not in said and "합격" in said
+
+
+def test_the_redo_fails_on_one_new_contact_while_moving_even_at_a_dropped_spot(tmp_path, capsys, no_track):
+    stuck, both = [("F", 1), ("F", 0), ("Z", 0), ("Z", 0)], [("F", 1), ("F", 1), ("Z", 1), ("Z", 1)]
+    redo_runs(tmp_path, [stuck] * 3, [both] * 3, held={"F-1": [["pick_box", 6.0]]})
+    assert j.redo(tmp_path) == 0 and "불합격" in capsys.readouterr().out
+
+
+def test_f_is_put_in_only_on_a_planned_leg_and_the_spots_are_those_of_the_nine():
+    import yaml
+    new, old = (yaml.safe_load((HERE / f"cases{k}.yaml").read_text(encoding="utf-8"))["cases"] for k in (6, 9))
+    assert new["F"].get("when") == "planner" and "when" not in new["Z"]
+    for spot in "FZ":
+        assert all(new[spot][k] == old[spot][k] for k in ("pose", "believed", "objects"))

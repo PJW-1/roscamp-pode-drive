@@ -185,7 +185,7 @@ class Asker:
         rec = {
             "scene": scene, "ask": index, "source": d.source,
             "tool": d.action.tool if d.action else None, "args": dict(d.action.args) if d.action else None,
-            "rejected": [{"tool": t, "args": a, "status": s} for t, a, s in gate.calls if s != c.ACCEPTED],
+            "rejected": [{"tool": t, "args": a, "status": s, "why": why} for t, a, s, why in gate.calls if s != c.ACCEPTED],
             "handoff": d.handoff, "note": d.note, "latency_s": round(d.latency_s or wall, 3),
             "latency_raw_s": d.latency_s or wall,  # 시한 안 판정은 반올림 전 값으로
             "calls": d.calls, "input_tokens": d.input_tokens, "output_tokens": d.output_tokens,

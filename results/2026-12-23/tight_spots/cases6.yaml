@@ -1,0 +1,17 @@
+# 다시 도는 6판의 두 자리(README.md 8절). 자리 · 상자는 cases9.yaml과 같다. 읽는 법도 같다: pose = [x m, y m, 방향 도], believed = 믿는 자리의 어긋남(m), 상자 at = [x, y, 방향 도]
+# 다른 것 둘: F는 로봇이 계획기로 길을 만드는 구간에서만 넣는다(when: planner, 사용자 지시 12-24). hand는 스캔 거르개가 없을 때도 관제 검사를 통과하는 것으로 새로 짰다
+# hand는 본 판 전 점검(H 판)에서만 쓴다. 본 판의 규칙 · AI 칸은 읽지 않는다
+cases:
+  F:
+    name: 뒤가 모두 막힘, 앞으로만 나감
+    when: planner
+    pose: [1.497, 0.693, -5]
+    believed: [0.0, 0.016]
+    objects: [{kind: box, name: pick_box, at: [1.310, 0.675, 85]}]
+    hand: [[drive, {steps: "forward 0.15"}]]
+  Z:
+    name: 지그재그(엇갈린 상자 둘 사이)
+    pose: [1.130, 0.695, 0]
+    believed: [0.0, 0.014]
+    objects: [{kind: box, name: pick_box, at: [1.015, 0.509, 90]}, {kind: box, name: pick_box2, at: [1.280, 0.649, 90]}]
+    hand: [[drive, {steps: "back 0.15; back 0.08; back 0.15 left 40"}]]

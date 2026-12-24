@@ -3,7 +3,10 @@
 # 치명 칸은 lidar가 맞은 자리다. 모두 로봇 몸 틀(회전 중심이 원점, 앞이 +x)로 옮겨, Nav2 발자국 다각형과 잰다.
 # lidar는 몸에서 약 3 cm 안의 물체를 실제보다 멀게 읽는다(12-10 실측). 그래서 TOUCH_M 안에 보이는 것은 이미 닿아
 # 있을 수 있다고 본다: 그쪽 여유는 0이고, 거기에 더 가까워지는 움직임은 거절한다(멀어지거나 나란한 것만 된다).
-# 곧게 가는 길 앞의 것은 TOUCH_M을 남기고 서야 하고, 옆의 것(벽 · 진열대)은 지금 옆에 있는 것보다 가까워지면 안 된다.
+# 곧게 가는 길 앞의 것은 TOUCH_M을 남기고 서야 하고, 옆의 것은 지금 옆에 있는 것보다 가까워지면 안 된다.
+# 지도(site)를 주면 같은 진열대 · 벽의 칸은 한 물체로 묶어, 칸마다가 아니라 그 물체까지의 가장 가까운 거리끼리 견준다:
+# 진열대와 나란히 움직이면 멀리 있던 칸이 다가오지만 진열대에 다가가는 것은 아니다(사용자 지시 12-24). 곧은 면을 1.25 cm 칸으로
+# 보면 면이 계단이 되어 2 mm를 견줄 수 없으므로, 묶인 칸은 그 칸들에 맞춘 곧은 선 위로 옮겨 잰다
 # 지도가 없거나 오래됐거나, 지나갈 자리가 지도 창(로봇 둘레 약 1 m) 밖이면 "모름"이고 그 움직임은 거절한다
 from __future__ import annotations
 
@@ -22,6 +25,11 @@ NEARER_M = 0.002  # 닿아 있을 수 있는 것에 이만큼까지 가까워지
 LOOK_M = 1.0  # 여유는 이 거리까지만 잰다
 AROUND_M = 0.5  # 여덟 방향의 틈(around)은 이 거리까지만 잰다
 TURN_STEP_RAD = math.radians(3)
+DRIVE_STEP_M = 0.01
+ON_MAP_M = 0.04  # 보이는 칸이 지도의 진열대 · 벽에서 이 안이면 그 진열대 · 벽일 수 있다(위치 오차 + 칸 크기)
+FACE_NEAR_M = 0.5  # 면이 지도에서 얼마나 어긋나 보이는지는 로봇에서 이 안의 칸으로 잰다
+FACE_CELLS, LINE_CELLS = 4, 10  # 이만큼은 보여야 한 물체로 묶고, 곧은 선을 맞춘다
+LINE_SLOPE = 0.1  # 맞춘 선이 지도의 면에서 이보다 기울면(약 6도) 기울기는 쓰지 않는다
 TOUCHES = "the body would touch, or get closer to something it may already touch"
 
 
@@ -70,9 +78,9 @@ class LocalMap:
 
 
 class NearView:
-    """판단 하나 동안 쓰는 로봇 둘레. pose는 관제가 아는 로봇 자세(map 틀)."""
+    """판단 하나 동안 쓰는 로봇 둘레. pose는 관제가 아는 로봇 자세(map 틀). site(지도)를 주면 진열대 · 벽을 한 물체로 본다."""
 
-    def __init__(self, local: LocalMap, pose):
+    def __init__(self, local: LocalMap, pose, site=None, found=None):
         self.local, self.pose = local, tuple(pose)
         lmap, (tx, ty, th) = local.lmap, local.tf
         c, s = math.cos(th), math.sin(th)
@@ -85,6 +93,14 @@ class NearView:
                                    lmap.oy + (cells // lmap.width + 0.5) * lmap.res))
         self._cells = _turned(centres - self._at, -self._yaw)
         self._cell_m = lmap.res * math.sqrt(0.5)  # 칸 중심에서 모서리까지. 칸 모서리도 빠뜨리지 않게 늘 뺀다
+        if found is None:
+            found = np.full(len(cells), -1), centres
+            if site is not None and len(cells):
+                thing, at = _things(_turned(centres, th) + (tx, ty), site, pose[:2], lmap.res)
+                found = thing, _turned(at - (tx, ty), -th)
+        self._found = found
+        self._thing = found[0]  # 칸마다 어느 진열대 · 벽의 것인가. -1은 지도에 없는 것(칸마다 따로 본다)
+        self._solid = _turned(found[1] - self._at, -self._yaw)  # 움직임 검사에 쓰는 칸 자리(묶인 칸은 맞춘 선 위)
 
     @property
     def cells(self) -> np.ndarray:
@@ -98,11 +114,11 @@ class NearView:
 
     # ---- 같은 지도를 다른 자세에서(물러난 뒤 돌 수 있는지 미리 본다) ----
     def at(self, pose) -> NearView:
-        return NearView(self.local, pose)
+        return NearView(self.local, pose, found=self._found)
 
     # ---- 휘거나 도는 움직임: 지금 몸 기준 자세 (앞, 왼쪽, 돈 각)을 차례로 지날 때. 되면 빈 글 ----
     def sweep(self, poses, keep_m: float = TOUCH_M) -> str:
-        """둘레와 keep_m을 남겨야 한다. 이미 그보다 가까이 선 것에는 더 다가가지만 않으면 된다."""
+        """둘레와 keep_m을 남겨야 한다. 이미 그보다 가까이 선 것(진열대 · 벽은 통째로)에는 더 다가가지만 않으면 된다."""
         p = np.asarray(poses, dtype=float)
         c, s = np.cos(p[:, 2])[:, None], np.sin(p[:, 2])[:, None]
         x, y = p[:, 0][:, None], p[:, 1][:, None]
@@ -111,10 +127,11 @@ class NearView:
             return UNKNOWN_NEAR
         look = BODY_REACH_M + TOUCH_M + self._cell_m
         low, high = p[:, :2].min(axis=0) - look, p[:, :2].max(axis=0) + look
-        cells = self._cells[((self._cells > low) & (self._cells < high)).all(axis=1)]
+        near = ((self._solid > np.minimum(low, -look)) & (self._solid < np.maximum(high, look))).all(axis=1)
+        cells = self._solid[near]
         if not len(cells):
             return ""
-        floor = np.minimum(_signed_gap(cells, BODY) - NEARER_M, keep_m + self._cell_m)
+        floor = np.minimum(_per_thing(_signed_gap(cells, BODY), self._thing[near]) - NEARER_M, keep_m + self._cell_m)
         dx, dy = cells[:, 0] - x, cells[:, 1] - y
         seen = np.stack((dx * c + dy * s, -dx * s + dy * c), axis=2)  # 자세마다 그 몸에서 본 칸
         gaps = _signed_gap(seen.reshape(-1, 2), BODY).reshape(len(p), -1)
@@ -139,23 +156,18 @@ class NearView:
 
     def _turn(self, turn: float) -> str:
         n = max(1, math.ceil(abs(turn) / TURN_STEP_RAD))
-        shapes = [_turned(BODY, turn * k / n) for k in range(1, n + 1)]
-        if not self._covers(np.vstack(shapes)):
-            return UNKNOWN_NEAR
-        near = np.hypot(self._cells[:, 0], self._cells[:, 1]) < BODY_REACH_M + TOUCH_M + self._cell_m
-        cells = self._cells[near]
-        if not len(cells):
-            return ""
-        floor = np.minimum(_signed_gap(cells, BODY) - NEARER_M, TOUCH_M + self._cell_m)
-        return TOUCHES if any((_signed_gap(cells, shape) < floor).any() for shape in shapes) else ""
+        return self.sweep([(0.0, 0.0, turn * k / n) for k in range(1, n + 1)])
 
     def _drive(self, shape: np.ndarray, angle: float, distance_m: float) -> str:
         """shape(몸)가 angle 쪽으로 distance_m만큼 곧게 옮겨 간다."""
         step = distance_m * np.array((math.cos(angle), math.sin(angle)))
         if not self._covers(np.vstack((shape, shape + step))):
             return UNKNOWN_NEAR
-        cells, body = _turned(self._cells, -angle), _turned(shape, -angle)  # 가는 쪽이 +x
-        if self._room_ahead(cells, body) < distance_m + TOUCH_M:
+        known = self._thing >= 0
+        if known.any() and self._nears_a_thing(shape, step, distance_m):
+            return TOUCHES
+        cells, body = _turned(self._solid[~known], -angle), _turned(shape, -angle)  # 가는 쪽이 +x
+        if self._room_ahead(cells, body, self._cell_m) < distance_m + TOUCH_M:
             return TOUCHES
         (rear, low), (front, high) = body.min(axis=0), body.max(axis=0)
         x = cells[:, 0]
@@ -166,15 +178,26 @@ class NearView:
                 return TOUCHES
         return ""
 
-    def _room_ahead(self, cells: np.ndarray, body: np.ndarray) -> float:
-        """+x로 갈 때 몸이 지나는 폭 안의 가장 가까운 칸까지(LOOK_M까지만 잰다)."""
+    def _nears_a_thing(self, shape: np.ndarray, step: np.ndarray, distance_m: float) -> bool:
+        """step만큼 곧게 가는 동안 진열대 · 벽과 TOUCH_M을 못 남기는가(이미 더 가까운 것에는 더 다가가는가)."""
+        look = BODY_REACH_M + TOUCH_M + self._cell_m
+        near = (self._thing >= 0) & ((self._solid > np.minimum(step, 0.0) - look)
+                                     & (self._solid < np.maximum(step, 0.0) + look)).all(axis=1)
+        if not near.any():
+            return False
+        cells, n = self._solid[near], max(1, math.ceil(distance_m / DRIVE_STEP_M))
+        floor = np.minimum(_per_thing(_signed_gap(cells, shape), self._thing[near]) - NEARER_M, TOUCH_M + self._cell_m)
+        return any((_signed_gap(cells - step * k / n, shape) < floor).any() for k in range(1, n + 1))
+
+    def _room_ahead(self, cells: np.ndarray, body: np.ndarray, pad) -> float:
+        """+x로 갈 때 몸이 지나는 폭 안의 가장 가까운 칸까지(LOOK_M까지만 잰다). pad는 칸의 크기(칸마다 달라도 된다)."""
         low, high = body[:, 1].min(), body[:, 1].max()
-        on_way = cells[(cells[:, 0] >= 0.0) & (cells[:, 1] > low - self._cell_m) & (cells[:, 1] < high + self._cell_m)]
-        if not len(on_way):
+        on_way = (cells[:, 0] >= 0.0) & (cells[:, 1] > low - pad) & (cells[:, 1] < high + pad)
+        if not on_way.any():
             return LOOK_M
-        edge = np.max([_front_edge(body, np.clip(on_way[:, 1] + k * self._cell_m, low, high))
-                       for k in (-1.0, 0.0, 1.0)], axis=0)
-        return min(LOOK_M, float((on_way[:, 0] - self._cell_m - edge).min()))
+        cells, pad = cells[on_way], np.broadcast_to(pad, len(cells))[on_way]
+        edge = np.max([_front_edge(body, np.clip(cells[:, 1] + k * pad, low, high)) for k in (-1.0, 0.0, 1.0)], axis=0)
+        return min(LOOK_M, float((cells[:, 0] - pad - edge).min()))
 
     # ---- 제자리에서 한 바퀴 돌 때 가장 먼 모서리와 둘레 사이에 남는 거리(음수면 닿는다). 도는 원이 지도 창 밖이면 None(모름) ----
     def turn_room(self) -> float | None:
@@ -202,11 +225,68 @@ class NearView:
                 for name, gap in zip(DIRS, out.tolist(), strict=True)}
 
     def _room(self, angle: float) -> float:
-        room = self._room_ahead(_turned(self._cells, -angle), _turned(BODY, -angle))
+        pad = np.full(len(self._solid), self._cell_m)
+        if (known := self._thing >= 0).any():  # 나란히 지나가는 진열대 · 벽은 길을 막지 않는다
+            now = _per_thing(_signed_gap(self._solid, BODY), self._thing)
+            pad[known] = np.clip(now[known] - NEARER_M, 0.0, self._cell_m)
+        room = self._room_ahead(_turned(self._solid, -angle), _turned(BODY, -angle), pad)
         step = np.array((math.cos(angle), math.sin(angle)))
         while room > 0.0 and not self._covers(BODY + step * room):  # 지도 창 밖은 모르니 창 끝까지만
             room -= 0.02
         return 0.0 if room <= TOUCH_M else math.floor(room * 1000) / 1000
+
+
+# ---- 보이는 칸을 지도의 진열대 · 벽으로 묶기 ----
+def _things(cells: np.ndarray, site, robot, res: float) -> tuple:
+    """칸(map 틀)마다 어느 진열대 · 벽의 것인가(-1은 지도에 없는 것)와, 묶인 칸을 곧은 선 위로 옮긴 자리. 믿는 자리가 조금 틀려 면이
+    통째로 어긋나 보이는 만큼은 맞춰 주고, 그 면에서 한 칸 넘게 튀어나온 것은 진열대에 붙은 상자 같은 다른 물체로 본다."""
+    thing, at, best = np.full(len(cells), -1), cells.copy(), np.full(len(cells), np.inf)
+    beside = np.hypot(*(cells - robot).T) < FACE_NEAR_M
+    x0, y0, x1, y1 = site.bounds()
+    # 면 하나 = (바깥쪽 축, 부호, 자리). 벽은 면 하나가 한 물체이고, 진열대는 네 면이 한 물체다
+    walls = [[(0, 1, x0)], [(0, -1, x1)], [(1, 1, y0)], [(1, -1, y1)]]
+    shelves = [[(0, -1, a), (0, 1, c), (1, -1, b), (1, 1, d)] for a, b, c, d in site.shelves]
+    for k, faces in enumerate([*walls, *shelves]):
+        outs = np.array([sign * (cells[:, axis] - edge) for axis, sign, edge in faces])
+        side, deep = outs.argmax(axis=0), outs.max(axis=0)
+        off = np.where((outs > 0.0).sum(axis=0) > 1, np.hypot(*np.sort(outs, axis=0)[-2:]), deep) if len(faces) > 1 else deep
+        may = (np.abs(off) <= ON_MAP_M) & (np.abs(off) < best)
+        if (may & beside).sum() < FACE_CELLS:
+            continue
+        mine = may & (off <= np.median(off[may & beside]) + res)
+        for i, (axis, sign, edge) in enumerate(faces):
+            seen = may & (side == i)
+            line = _line(cells[seen & beside, 1 - axis], outs[i][seen & beside], res)
+            if line is None:
+                continue
+            fitted = line[0] + line[1] * cells[:, 1 - axis]
+            mine[seen] = outs[i][seen] <= fitted[seen] + res
+            flat = seen & mine & (outs[i] >= fitted - res)
+            at[flat, axis] = edge + sign * fitted[flat]
+        thing[mine], best[mine] = k, np.abs(off[mine])
+    return thing, at
+
+
+def _line(along: np.ndarray, out: np.ndarray, res: float) -> tuple | None:
+    """면을 따라간 자리 along에서 면이 바깥으로 나온 거리 = a + b * along. 붙은 상자의 칸은 빼고 다시 맞춘다. 칸이 적으면 None."""
+    if len(along) < LINE_CELLS:
+        return None
+    fit = (float(np.median(out)), 0.0)
+    for _ in range(2):
+        near = np.abs(out - fit[0] - fit[1] * along) <= res
+        if near.sum() < LINE_CELLS or np.ptp(along[near]) < LINE_CELLS * res:
+            break
+        slope, base = np.polyfit(along[near], out[near], 1)
+        fit = (float(base), float(slope)) if abs(slope) <= LINE_SLOPE else (float(np.median(out[near])), 0.0)
+    return fit
+
+
+def _per_thing(gaps: np.ndarray, things: np.ndarray) -> np.ndarray:
+    """칸마다의 거리에서, 묶인 칸은 그 물체까지의 가장 가까운 거리로 바꾼 것."""
+    out = gaps.copy()
+    for k in np.unique(things[things >= 0]):
+        out[things == k] = gaps[things == k].min()
+    return out
 
 
 def _front_edge(body: np.ndarray, y: np.ndarray) -> np.ndarray:

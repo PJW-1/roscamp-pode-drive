@@ -48,9 +48,10 @@ source "$TOP/tools/real_pode/transport_cleaner/agent_env.sh" || exit 1; agent_re
 got="$NAV_CTL/${NAV_PLANNER:-}/${LOCAL_INFLATION:-}/$AISLE_FIRST$KEEP_TIMED$PLAN_FAIL_RETRY$RPP_CENTER$KEEPOUT_ESCAPE$CLEANER_NAV$POSE_HOLD$EKF$SCAN_DESKEW/$AMCL_ALPHA/${CLEANER_PLAN_KEEP:-}/$CLEAN_MAX_LAPS/${NAV_PROGRESS_S:-}/${MPPI_REGEN:-}/${EARLY_YIELD:-}${AMCL_REFRESH:-}${VISION_LINK:-}"
 want="a3g/smac2d//011111100/0.05//2/3.0/0/111"
 [ "$got" = "$want" ] || { echo "real profile changed: $got (want $want)"; exit 1; }
+# scan_filter:=false(12-24 사용자 지시): 실물 키트에는 costmap에서 진열대 · 벽 옆 점을 지우는 거르개(narrow_strips)가 없다. 그 앞 판들은 켠 채 돌았다
 # VISION_LINK=1은 시뮬에서 끈다(카메라 · 검출이 없다. 12-18 판과 같음, README 2.6). 비전 대역이 들어오면 두 칸 모두 켠다
 DRIVE="goal_controller:=FollowPathMPPI_G_settle_A3_e_f_g cleaner_goal_controller:=true plan_keep_timed:=true cleaner_plan_keep:=false
-  fsm_plan_fail_retry:=true rpp_center:=true keepout_escape:=true fsm_hold_last_pose:=true fsm_early_yield:=true fsm_amcl_refresh:=true cmd_gate:=true"
+  scan_filter:=false fsm_plan_fail_retry:=true rpp_center:=true keepout_escape:=true fsm_hold_last_pose:=true fsm_early_yield:=true fsm_amcl_refresh:=true cmd_gate:=true"
 # 실물 robots.sh와 같게: AGENT_RECOVERY=1이면 운반 로봇에 AGENT_GUARD(에이전트의 곧은 이동만 충돌 검사)를 켠다
 GUARD_LIVE=(); [[ $ARM =~ ^(rule|back)$ ]] || { DRIVE+=" agent_guard:=true"
   GUARD_LIVE=("pode_fsm guarded_controller_id" "controller_server FollowPathGuarded.use_collision_detection"); }
@@ -64,6 +65,8 @@ python3 "$HERE/layout.py" "$LAYOUT" > obstacles.yaml && python3 "$HERE/nav_value
 echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
 # hand 칸은 한 판에 고장이 열 번 넘게 들어가므로 판단 상한(기본 20, 가짜 판단도 센다)에 걸리지 않게 한다
 [ "$ARM" != hand ] || sed -i "s/^agent_call_cap: 20 /agent_call_cap: 900 /" fleet_params.yaml && { [ "$ARM" != hand ] || grep -q "^agent_call_cap: 900" fleet_params.yaml; } || { echo "agent_call_cap not set"; exit 1; }
+# 에이전트 판단 기록(모델에 보낸 상태 · 거절된 도구와 까닭)은 판 폴더에 남긴다
+sed -i "s|^agent_log_path: \"\" |agent_log_path: \"$OUT/agent_log.jsonl\" |" fleet_params.yaml; grep -qF "agent_log_path: \"$OUT/agent_log.jsonl\"" fleet_params.yaml || { echo "agent_log_path not set: rebuild"; exit 1; }
 # 칸의 스위치는 칸마다 여기서 적는다(빌드의 yaml 값에 기대지 않는다)
 if [ -n "${PICK:-}" ]; then
   declare -A sw=([plan_fail_backup_m]=0 [agent_by_rule]=false [agent_back_first_m]=0 [agent_rl_only]=false [agent_rl_policy]='""')
@@ -123,6 +126,8 @@ done
 echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
 # 일찍 끝난 판도 값을 다 적은 뒤에 끈다: 로봇이 바로 격리돼 짧게 끝난 판만 무효가 되면 못 푼 판을 골라 버리게 된다
 [ -z "$live" ] || wait "$live"
+# 실제로 뜬 거르개 노드의 수(실물에는 없다. 0이어야 한다)와 관제가 읽은 시한
+{ echo "scan_filter_nodes $(grep -cE 'scan_filter[^ ]*: process started' launch.log)"; grep -E "^agent_(timeout_s|recovery|log_path):" fleet_params.yaml | sed 's/ *#.*//'; } > applied.txt
 stop_group "$inj"; for v in $vis; do stop_group $v; done; stop_group "$mon"; stop_group $lau
 stop_bag; stop_group $gate; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140

@@ -193,7 +193,7 @@ plan_fail_backup_m: 0          # 길 찾기 실패(NAV_ABORTED) 뒤 같은 길�
 agent_recovery: false          # true면 막힌 운반 로봇을 LLM 에이전트가 맡아 도구 하나(후진 · 이동 · 대기 · 비키기 · 위치 다시 잡기 · RL 탈출)를 고른다
 agent_still_s: 3.0             # 이만큼 제자리면 부른다(구역 대기 · 도킹 · 작업 · 양보 · 사람 앞은 뺀다)
 agent_still_m: 0.03            # 이만큼 움직이면(또는 0.15 rad 돌면) 제자리가 아니다
-agent_timeout_s: 7.0           # 판단 하나의 시한. 넘거나 오류면 룰 복구가 이어받는다. 12-23 물음 20번 가운데 19번이 7 s 안에 왔다(5 s 안은 13번)
+agent_timeout_s: 12.0          # 판단 하나의 시한. 넘거나 오류면 룰 복구가 이어받는다. 7 s로는 새 막힘 자리의 둘째 물음 여섯 번 가운데 네 번이 넘겼다(12-24)
 agent_call_cap: 20             # 관제를 한 번 띄울 때(판)마다 모델 요청 상한
 agent_verify_s: 12.0           # 행동 뒤 풀렸는지 보는 시간
 agent_solved_m: 0.25           # 막힌 자리에서 이만큼 벗어나면(또는 다음 노드를 지나면) 풀린 것
@@ -206,6 +206,7 @@ agent_effort: low              # output_config.effort
 agent_fake: false              # true면 키가 있어도 가짜 응답. 키가 없으면 늘 가짜
 agent_sync: false              # 머리 없는 세계 전용(판단을 틱 안에서 끝내고 걸린 시간만큼 뒤에 따른다)
 agent_memory_path: ~/.ros/fleet_agent_memory.jsonl  # 기억 JSONL 경로(판을 넘어 모은다). 빈 글이면 판 안에서만 기억한다
+agent_log_path: ""             # 판단 기록 JSONL 경로(모델에 보낸 상태 · 부른 도구와 결과 · 까닭 · 걸린 시간). 빈 글이면 안 적는다
 agent_run_id: ""               # 기억에 적는 판 이름. 빈 글이면 띄운 시각
 agent_env_dir: ""              # .env를 찾을 폴더. 빈 글이면 관제를 띄운 폴더
 agent_rl_policy: ""            # RL 탈출 정책. 빈 글이면 "쓸 수 없음"(기본). 로봇 escape_controller_id와 함께, 시뮬에서만 켠다

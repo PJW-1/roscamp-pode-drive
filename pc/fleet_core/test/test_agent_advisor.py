@@ -379,3 +379,13 @@ def test_cost_math():
     led = Ledger(5, "claude-sonnet-5-5")
     led.add_usage(1000, 200)
     assert led.to_dict()["cost_usd"] == pytest.approx(0.002 + 0.002)
+
+
+def test_the_talk_keeps_refused_and_malformed_tool_calls(make_advisor):
+    """관제에 닿지 못한 도구(값이 틀린 것)와 관제가 거절한 도구의 답이 모두 기록에 남는다."""
+    adv, _ = make_advisor(gateway=RecordingGateway(reject=c.TOOLS))
+    d = adv.decide(snap())
+    calls = [t for t in d.talk if "tool" in t]
+    heard = [t["text"] for t in d.talk if t["by"] == "tool"]
+    assert calls and len(heard) == len(calls) and all("fails check" in t for t in heard)
+    assert not any("<snapshot>" in str(t) for t in d.talk)  # 보낸 상태는 관제가 따로 적는다

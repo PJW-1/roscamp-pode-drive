@@ -67,13 +67,13 @@ def test_f3_the_cleaner_is_never_taken_and_its_rules_meet_the_box(caught):
     assert "BLOCKED_WAIT" in codes and ({"CLEAN_LINE_DEFERRED", "CLEAN_DETOUR_FAILED"} & codes)
 
 
-def test_f4_a_pose_off_by_25_mm_fails_the_plan_and_relocalize_clears_it(caught):
+def test_f4_a_pose_off_by_60_mm_fails_the_plan_and_relocalize_clears_it(caught):
     built, frame, snap = caught["F4"]
     assert snap["trigger"] == C.PLAN_FAIL and snap["failure"] == "NAV_ABORTED"
     assert snap["pose_doubt"]
     world = built.world
     bot = world.bots["pode1"]
-    assert math.isclose(snap["pose"]["y"] - bot.y, 0.025, abs_tol=1e-3)
+    assert math.isclose(snap["pose"]["y"] - bot.y, 0.06, abs_tol=1e-3)
     world._apply(RelocalizeCmd("pode1"))
     assert not world.start_occupied(bot)
 

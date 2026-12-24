@@ -222,3 +222,40 @@ def test_a_record_that_starts_late_or_ends_early_is_a_gap():
     assert pick_judge.widest_gap({"pode1": whole, "pode2": [p for p in whole if p[0] >= 1.0]}) == pytest.approx(1.0)
     assert pick_judge.widest_gap({"pode1": whole, "pode2": [p for p in whole if p[0] <= 3.0]}) == pytest.approx(2.0)
     assert pick_judge.widest_gap({"pode1": whole, "pode2": []}) == math.inf
+
+
+def grow(path, *rows):
+    with open(path, "a", encoding="utf-8") as f:
+        f.writelines(json.dumps(r) + "\n" for r in rows)
+
+
+def test_the_leg_a_robot_drives_now_is_read_from_the_record(tmp_path):
+    """12-24 R1 · R3의 차례 그대로: 주문을 이어 붙인 뒤에도 로봇은 앞의 계획기 구간을 마저 달린다."""
+    path = tmp_path / "fleet_record.jsonl"
+    watch = holdwatch.HoldWatch(path)
+
+    def order(goal, update, *legs):
+        return {"t": 1.0, "out": "MoveOrderCmd", "robot": "pode1", "goal_id": goal, "order_id": "pode1-1", "update_id": update,
+                "base": [{"seq_id": k, "mode": m} for k, m in legs], "horizon": [{"seq_id": 9, "mode": "nav_goal"}]}
+
+    def told(goal, done):
+        return {"t": 1.1, "in": "on_move_feedback", "args": ["pode1", goal, done, False, "", 0.3]}
+    assert not watch.planning("pode1")
+    grow(path, order(1, 0, (1, "follow_path"), (2, "nav_goal")))
+    assert not watch.planning("pode1")  # 아직 어디인지 모른다
+    grow(path, told(1, 0))
+    assert not watch.planning("pode1")
+    grow(path, told(1, 1))
+    assert watch.planning("pode1") and not watch.planning("pode2")
+    grow(path, order(4, 1, (3, "follow_path")), {"t": 1.2, "in": "on_move_result", "args": ["pode1", 1, False, "SUPERSEDED", 1]})
+    assert not watch.planning("pode1")
+    grow(path, told(4, 1))
+    assert watch.planning("pode1")
+    grow(path, told(4, 2))
+    assert not watch.planning("pode1")
+    grow(path, {"t": 2.0, "out": "MoveCmd", "robot": "pode1", "goal_id": 5, "mode": "nav_goal"}, told(5, 0))
+    assert watch.planning("pode1")
+    grow(path, {"t": 2.1, "in": "on_move_result", "args": ["pode1", 5, False, "NAV_ABORTED", 0]})
+    assert not watch.planning("pode1")
+    grow(path, {"t": 2.2, "out": "RetreatCmd", "robot": "pode1", "goal_id": 6}, told(6, 0))
+    assert not watch.planning("pode1") and watch.held() == set()

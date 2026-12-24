@@ -16,7 +16,7 @@ CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_h
 # 에이전트 복구(agent_recovery, 기본 끔)의 키. 모두 yaml에 없어도 된다
 AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_call_cap",
               "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s", "agent_pose_fit",
-              "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path",
+              "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path", "agent_log_path",
               "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot", "agent_by_rule",
               "agent_back_first_m", "agent_rl_only")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
@@ -330,7 +330,7 @@ class FleetParams:
     agent_recovery: bool = False
     agent_still_s: float = 3.0  # 이만큼 제자리면 부른다(정상으로 서 있는 때는 뺀다)
     agent_still_m: float = 0.03  # 이만큼 움직이면(또는 0.15 rad 돌면) 제자리가 아니다
-    agent_timeout_s: float = 7.0  # 판단 하나의 시한. 넘으면 룰 복구가 이어받는다
+    agent_timeout_s: float = 12.0  # 판단 하나의 시한. 넘으면 룰 복구가 이어받는다
     agent_call_cap: int = 20  # 판(관제 한 번 띄움)마다 모델 요청 상한
     agent_verify_s: float = 12.0  # 행동 뒤 풀렸는지 보는 시간
     agent_solved_m: float = 0.25  # 막힌 자리에서 이만큼 벗어나면(또는 다음 노드를 지나면) 풀린 것
@@ -346,6 +346,8 @@ class FleetParams:
     agent_fake: bool = False  # 켜면 키가 있어도 가짜 응답(시험). 키가 없으면 늘 가짜
     agent_sync: bool = False  # 머리 없는 세계 전용: 판단을 틱 안에서 끝내고 걸린 벽시계 시간만큼 세계 시간 뒤 따른다
     agent_memory_path: str = "~/.ros/fleet_agent_memory.jsonl"  # 기억 JSONL(판을 넘어 모은다). 빈 글이면 판 안에서만
+    # 판단 기록 JSONL: 모델에 보낸 상태, 부른 도구와 결과 · 까닭, 주고받은 글, 걸린 시간. 빈 글이면 안 적는다(기본). 키는 적지 않는다
+    agent_log_path: str = ""
     agent_run_id: str = ""  # 기억에 적는 판 이름. 빈 글이면 띄운 시각
     agent_env_dir: str = ""  # .env를 찾을 폴더. 빈 글이면 관제를 띄운 폴더
     # RL 탈출(rl_escape) 정책 이름. 빈 글(기본)이면 "쓸 수 없음". 로봇 쪽 escape_controller_id와 함께 켠다. 시뮬에서만 쓴다

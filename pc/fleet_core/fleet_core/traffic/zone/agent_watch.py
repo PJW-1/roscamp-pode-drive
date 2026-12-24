@@ -24,6 +24,7 @@ from itertools import pairwise
 
 from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery import drive
+from fleet_core.agent_recovery.decision_log import DecisionLog
 from fleet_core.agent_recovery.geometry import Scene
 from fleet_core.agent_recovery.memory import (
     FAILED,
@@ -105,6 +106,7 @@ class Episode:
     situation: str = ""
     job: object = None
     gate: object = None
+    sent: dict | None = None  # 이번 물음에 보낸 상태(기록용)
     asked_at: float = 0.0
     action: C.Action | None = None
     source: str = ""
@@ -135,6 +137,7 @@ class AgentBook:
     finder: object = None  # 자세를 찾는 일꾼 스레드(agent_place)
     desk: RemoteDesk | None = None  # 로봇에서 도는 에이전트에 묻는 창구(agent_on_robot)
     memory: Memory | None = None
+    log: DecisionLog = field(default_factory=DecisionLog)
     run_id: str = ""
     tracks: dict = field(default_factory=dict)  # 로봇 -> (받은 시각, vision/tracks 사전)
     local: dict = field(default_factory=dict)  # 로봇 -> LocalMap(마지막 local costmap과 그때의 map -> odom)
@@ -154,6 +157,7 @@ class AgentWatch:
             book.run_id = p.agent_run_id or time.strftime("%Y%m%d-%H%M%S")
             # 모델에 묻지 않으면 기억 파일을 읽지도 쓰지도 않는다
             book.memory = Memory((p.agent_memory_path or None) if self._agent_asks() else None)
+            book.log = DecisionLog(p.agent_log_path if self._agent_on() else "")
         return book
 
     def _agent_asks(self) -> bool:
@@ -232,7 +236,7 @@ class AgentWatch:
         if local is None or now - local.lmap.at > self.params.agent_map_age_s:
             return None
         from fleet_core.agent_recovery.local_map import NearView
-        return NearView(local, (m.x, m.y, m.yaw))
+        return NearView(local, (m.x, m.y, m.yaw), self.site)
 
     # ---- 틱마다 ----
     def _agent_tick(self, now: float) -> None:
@@ -473,7 +477,7 @@ class AgentWatch:
         if not ep.situation:
             ep.situation = situation_of(snap, frame.zone).key()
         gate = FrozenGateway(frame)
-        ep.gate, ep.phase, ep.asked_at, ep.job = gate, ASKING, now, None
+        ep.gate, ep.phase, ep.asked_at, ep.job, ep.sent = gate, ASKING, now, None, snap
         if self.params.agent_rl_only:
             self._agent_no_answer(m, ep, now, C.NO_ACTION, "only the learned escape is used")
             return
@@ -494,6 +498,7 @@ class AgentWatch:
                 self._agent_decided(m, ep, decision, now)
                 return
             self._event("INFO", C.EV_ACT, f"memory {known} does not fit now: {result.detail}", m.name)
+            self._agent_log(m, ep, now, "memory_refused", source=C.FROM_MEMORY, tools=_calls(gate))
             gate = ep.gate = FrozenGateway(frame)
         ep.job = self._agent_runner().ask(m.name, gate, snap)
 
@@ -506,14 +511,14 @@ class AgentWatch:
             if now > limit:
                 job.cancel()
                 self._agent_runner().finish(m.name, ep.gate)
-                self._agent_no_answer(m, ep, now, C.TIMEOUT, "no answer from the advisor")
+                self._agent_late(m, ep, now, "no answer from the advisor")
             return
         decision = job.result()
         # 머리 없는 세계(agent_sync): 벽시계로 걸린 만큼 세계 시간도 지난 뒤에 따른다
         ready = ep.asked_at + decision.latency_s if p.agent_sync else now
         if ready > limit:
             self._agent_runner().finish(m.name, ep.gate)
-            self._agent_no_answer(m, ep, now, C.TIMEOUT, f"the answer came after {ready - ep.asked_at:.1f} s")
+            self._agent_late(m, ep, now, f"the answer came after {ready - ep.asked_at:.1f} s", decision.talk)
             return  # 시한 뒤에 온 답은 따르지 않는다(룰 복구가 이어받는다)
         if now < ready:
             return
@@ -522,8 +527,12 @@ class AgentWatch:
 
     def _agent_decided(self, m, ep: Episode, d: C.Decision, now: float) -> None:
         ep.calls += d.calls
-        for tool, args, status in ep.gate.calls:
+        self._agent_log(m, ep, now, "decision", sent=ep.sent, source=d.source, tools=_calls(ep.gate), chosen=_said(ep.gate.chosen),
+                        handoff=d.handoff, note=d.note, talk=d.talk, latency_s=round(d.latency_s, 3), calls=d.calls,
+                        input_tokens=d.input_tokens, output_tokens=d.output_tokens, cost_usd=d.cost_usd)
+        for tool, args, status, why in ep.gate.calls:
             if status != C.ACCEPTED:
+                self._event("INFO", C.EV_REFUSED, f"{d.source or '-'} {tool} {args} {status}: {why}", m.name)
                 ep.tried.append({"tool": tool, "args": args, "result": status, "solved": False,
                                  "method": method_of(C.Action(tool, args), ep.at), "source": d.source})
         chosen = ep.gate.chosen
@@ -544,6 +553,17 @@ class AgentWatch:
             return
         self._agent_apply(m, ep, chosen, d.source or C.FROM_LLM, now)
 
+    def _agent_late(self, m, ep: Episode, now: float, note: str, talk=()) -> None:
+        """답이 시한 안에 오지 않았다(뒤에 온 답은 따르지 않는다)."""
+        self._agent_log(m, ep, now, "decision", sent=ep.sent, source="", tools=_calls(ep.gate), chosen=None, handoff=C.TIMEOUT,
+                        note=note, talk=list(talk), latency_s=round(now - ep.asked_at, 3))
+        self._agent_no_answer(m, ep, now, C.TIMEOUT, note)
+
+    def _agent_log(self, m, ep: Episode, now: float, what: str, **more) -> None:
+        book = self._agent_book()
+        book.log.write(t=round(now, 3), run=book.run_id, robot=m.name, what=what, trigger=ep.trigger, asked_at=round(ep.asked_at, 3),
+                       attempt=ep.tries + 1, **more)
+
     def _agent_no_answer(self, m, ep: Episode, now: float, why: str, note: str) -> None:
         """모델의 답이 없다: 탈출 RL이 합격한 종류의 자리면(escape.check) rl_escape를 바로 쓰고, 아니면 룰 복구로 넘긴다."""
         if self.params.agent_rl_policy:
@@ -555,6 +575,7 @@ class AgentWatch:
                             m.name)
                 self._agent_apply(m, ep, gate.chosen, C.FROM_RULE, now)
                 return
+            self._agent_log(m, ep, now, "rl_escape_refused", source=C.FROM_RULE, tools=_calls(gate), why=f"{why}: {note}")
             note = f"{note}; no {C.RL_ESCAPE}: {result.detail}"
         self._agent_handoff(m, ep, now, why, note)
 
@@ -837,6 +858,7 @@ class AgentWatch:
 
     def _agent_failed_try(self, m, ep: Episode, now: float, why: str) -> None:
         book, p = self._agent_book(), self.params
+        self._agent_log(m, ep, now, "try_failed", source=ep.source, chosen=_said(ep.gate and ep.gate.chosen), why=why)
         if ep.tried and ep.tried[-1]["solved"] is None:
             ep.tried[-1]["solved"] = False
             ep.tried[-1]["result"] = f"accepted, not solved: {why}"
@@ -916,6 +938,15 @@ def _blocker_kind(m) -> str:
 
 def _public(tried: dict) -> dict:
     return {k: tried[k] for k in ("tool", "args", "result", "solved")}
+
+
+def _calls(gate) -> list:
+    """판단 하나에서 관제에 닿은 도구들(기록용)."""
+    return [{"tool": tool, "args": args, "result": status, "why": why} for tool, args, status, why in (gate.calls if gate else ())]
+
+
+def _said(action: C.Action | None) -> dict | None:
+    return {"tool": action.tool, "args": action.args} if action else None
 
 
 def _try(gate, robot: str, action: C.Action):

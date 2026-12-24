@@ -8,7 +8,10 @@ judge4.py --plan <확인 판들의 뿌리> <plan.txt> <쓸 plan>   확인을 통
 judge4.py --four <판들의 뿌리> <확인 판들의 뿌리>   세 칸(R · M · G)의 표와 판정. 확인 판까지 빌드나 도구가 다르면 견주지 않고 exit 1
 judge4.py --three <셋째 비교 판들의 뿌리> <확인 판들의 뿌리> <네 칸 판들의 뿌리>   ../backup_then_ai: 탈출 RL만 · 10 cm 후진 뒤 AI가 고름을 네 칸의 기록과 견준다
 judge4.py --left <9판의 뿌리> <plan9.txt> <쓸 plan>   README 7절: 지금 규칙(R) 세 판에서 한 번이라도 스스로 빠져나온 자리를 뺀 고장 차례를 적는다. 남는 자리가 없으면 exit 1, 유효한 R이 세 판이 아니면 exit 4
-judge4.py --nine <9판의 뿌리>        지금 규칙 · 탈출 RL만 · 10 cm 후진 뒤 AI가 고름의 표와 판정"""
+judge4.py --nine <9판의 뿌리>        지금 규칙 · 탈출 RL만 · 10 cm 후진 뒤 AI가 고름의 표와 판정
+judge4.py --check <점검 판의 뿌리>   README 8절: 본 판 전 점검(손 답이 푸나 · 규칙은 못 푸나 · 위치가 맞을 때 의심이 꺼지나 · 적용된 값). 어긋나면 exit 1
+judge4.py --redo <6판의 뿌리>        README 8절: 지금 규칙과 10 cm 후진 뒤 AI가 고름의 표와 판정
+12-24 오후부터는 스캔 거르개를 끄고 시한 12 s인 판만 유효하다: 그 앞의 판은 그때 커밋(b260eddee)의 이 파일로 읽는다"""
 import json
 import math
 import os
@@ -41,7 +44,7 @@ SWITCHES = {"rule": ("0", "false", "false", "0", "false", '""'), "back": ("0.10"
             "moves": ("0", "true", "true", "0", "false", '""'), "agent": ("0", "true", "false", "0", "false", '""'),
             "hand": ("0", "true", "false", "0", "false", '""'), "rl": ("0", "true", "false", "0", "true", "store_arena_escape_E1"),
             "choose": ("0", "true", "false", "0.10", "false", "store_arena_escape_E1")}
-AI_VALUES = {"agent_timeout_s": "7.0", "agent_pose_fit": "0.18", "agent_model": "claude-opus-5-5", "agent_effort": "low", "agent_fake": "false"}
+AI_VALUES = {"agent_timeout_s": "12.0", "agent_pose_fit": "0.18", "agent_model": "claude-opus-5-5", "agent_effort": "low", "agent_fake": "false"}
 LIVE = ("progress_checker.plugin", "progress_checker.movement_time_allowance", "GridBased.plugin", "GridBased.cost_travel_multiplier")
 NAME = {"R": "지금 규칙", "K": "10 cm 후진", "M": "정해 둔 움직임", "G": "AI", "E": "탈출 RL만", "C": "후진 뒤 AI가 고름"}
 
@@ -51,6 +54,13 @@ def unrecorded(folder):
     f = folder / "live_params.txt"
     seen = {(p[0], p[2]) for p in (line.split() for line in f.read_text(encoding="utf-8").splitlines()) if len(p) > 3} if f.exists() else set()
     return [f"live {r} {k} not recorded" for r in ("pode1", "pode2") for k in LIVE if (r, k) not in seen]
+
+
+def filtered(folder):
+    """스캔 거르개가 떴거나, 떴는지 적히지 않은 것(run.sh의 applied.txt)."""
+    f = folder / "applied.txt"
+    got = re.search(r"(?m)^scan_filter_nodes (\d+)$", f.read_text(encoding="utf-8")) if f.exists() else None
+    return [] if got and got[1] == "0" else [f"scan filter nodes: {got[1] if got else 'not recorded'}"]
 
 
 def load(folder):
@@ -72,6 +82,7 @@ def load(folder):
     bad += [f"{f['id']} {f['recheck']} on the record, not {f['outcome']}" for f in pick["faults"] if f.get("recheck_differs")]
     bad += sorted({n["what"] for n in pick["notes"] if n["what"] in SPOILED}) + [f"{f['id']} cut after it was put in" for f in pick["faults"] if f.get("cut_after_injection")]
     bad += unrecorded(folder) if m[3] in ("rule", "back") else []
+    bad += filtered(folder)
     if m[3] in ASKS:
         rc, why = check(folder)
         bad += [why] if rc == 7 else []
@@ -168,7 +179,7 @@ def totals(runs):
 def steps(folder, f):
     """이 막힘 동안 그 로봇의 [(막힌 뒤 s, 사건, 글)]: 무엇을 왜 골랐고 무엇을 했나."""
     return [(round(t - f["injected"], 1), code[6:], said) for t, robot, code, said in agent_events(folder)
-            if robot == f.get("robot") and f["injected"] <= t <= f["cleared"] and code in ("AGENT_DECISION", "AGENT_ACT", "AGENT_SOLVED", "AGENT_HANDOFF")]
+            if robot == f.get("robot") and f["injected"] <= t <= f["cleared"] and code in ("AGENT_DECISION", "AGENT_REFUSED", "AGENT_ACT", "AGENT_RETRY", "AGENT_SOLVED", "AGENT_HANDOFF")]
 
 
 def acted(said):
@@ -215,8 +226,8 @@ def passed(t, rule):
     return {"푼 수가 나음": a["solved"][3] == "나음", "움직인 동안 새 접촉 0": not t["new_while_moving"], "판 전체 접촉이 많지 않음": a["contacts"][3] != "나쁨"}
 
 
-def arms_of(root, arms, screen_root, want=RUNS, keep=None):
-    """칸마다의 셈을 찍고 (셈, 빌드 · 도구 묶음)을 돌려준다. 빌드 · 도구에는 확인 판의 것도 든다(확인 판이 없으면 None). keep을 주면 그 자리만 센다."""
+def arms_of(root, arms, screen_root, want=RUNS, keep=None, kept="R"):
+    """칸마다의 셈을 찍고 (셈, 빌드 · 도구 묶음)을 돌려준다. 빌드 · 도구에는 확인 판의 것도 든다(확인 판이 없으면 None). keep을 주면 kept에 든 칸은 그 자리만 센다."""
     got, tools, short = {}, {r["same"] for r in valid(screen_root, "SH")[0]} if screen_root else set(), []
     for x, arm in arms.items():
         runs, bad = valid(root, x)
@@ -228,7 +239,7 @@ def arms_of(root, arms, screen_root, want=RUNS, keep=None):
         tools |= {r["same"] for r in runs}
         if len(runs) != want[x] or any(r["arm"] != arm for r in runs):
             short.append(f"{NAME[x]}: 유효한 판 {len(runs)}개, 정한 것은 {want[x]}개")
-        got[x] = totals(only(runs, keep) if keep is not None and x == "R" else runs)
+        got[x] = totals(only(runs, keep) if keep is not None and x in kept else runs)
     for x, t in got.items():
         print("합", NAME[x], json.dumps(t, ensure_ascii=False))
     print(f"쓴 돈 {paid(root):.3f}달러")
@@ -318,6 +329,77 @@ def nine(root):
     return compare(got, tools, "EC", ("ER", "CR", "CE"), keep)
 
 
+# ---- 다시 도는 6판(README 8절) ----
+def asked(folder):
+    """관제가 남긴 판단 기록(agent_log.jsonl)의 물음들."""
+    f = folder / "agent_log.jsonl"
+    return [r for r in map(json.loads, f.read_text(encoding="utf-8").splitlines()) if r["what"] == "decision"] if f.exists() else []
+
+
+def doubts(run):
+    """막힌 뒤 첫 물음마다 (고장, 보낸 자세가 참 자리에서 어긋난 cm, 도, 위치 의심). 로봇은 넣은 자리에 그대로 서 있다(점검의 H 칸은 먼저 물러나지 않는다)."""
+    put = {r["fault"]: r["detail"]["to"] for r in map(json.loads, (run["folder"] / "faults.jsonl").read_text(encoding="utf-8").splitlines()) if r["what"] == "injected"}
+    out = []
+    for f in run["pick"]["faults"]:
+        first = next((r for r in asked(run["folder"]) if r["robot"] == f.get("robot") and f["injected"] <= r["asked_at"] <= f["cleared"]), None)
+        if first:
+            told, (x, y, yaw) = first["sent"]["pose"], put[f["id"]]
+            off = math.degrees(math.remainder(math.radians(told["yaw_deg"]) - yaw, math.tau))
+            out.append((f["id"], round(100 * math.dist((told["x"], told["y"]), (x, y)), 1), round(off, 1), first["sent"]["pose_doubt"]))
+    return out
+
+
+RIGHT_M, RIGHT_DEG = 2.0, 5.0  # 보낸 자세가 이 안이면 위치가 맞은 것으로 본다(9판에서 잰 오차 1.0 ~ 1.7 cm, 1도 안)
+
+
+def ready(root):
+    """본 판에 가도 되는가. 자리마다: 손 답이 넣은 만큼 모두 풀고(둘 이상) 그동안 새 접촉 0, 지금 규칙은 넣은 만큼 모두 못 풂(둘 이상), 위치가 맞은 물음에서 의심이 꺼짐."""
+    hands, rules, fine = valid(root, "H"), valid(root, "R"), True
+    for r in hands[1] + rules[1]:
+        print(r["name"], "무효:", "; ".join(r["bad"]))
+    a, b = spots(rules[0]), spots(hands[0])
+    for spot in ("F", "Z"):
+        rule, hand = a.get(spot, []), b.get(spot, [])
+        touched = [f["id"] for f in hand if f.get("held_contacts")]
+        ok = len(rule) >= 2 and len(hand) >= 2 and all(f["outcome"] == "fail" for f in rule) and all(f["outcome"] == "solved" for f in hand) and not touched
+        fine &= ok
+        print(f"{spot}: 지금 규칙이 풂 {rate(rule)}, 손 답이 풂 {rate(hand)}, 그동안 새 접촉 {touched} -> {'맞음' if ok else '어긋남'} | {[f.get('why') or f['took_s'] for f in rule]} {[f.get('why') or f['took_s'] for f in hand]}")
+    for r in rules[0] + hands[0]:
+        print(r["name"], "세지 않음", r["others"], "| 적용된 값", " ".join((r["folder"] / "applied.txt").read_text(encoding="utf-8").split("\n")))
+        for row in doubts(r) if r["arm"] == "hand" else ():  # 규칙 칸은 묻지 않는다
+            right = row[1] <= RIGHT_M and abs(row[2]) <= RIGHT_DEG
+            fine &= not (right and row[3])
+            print("   ", *row[:1], f"보낸 자세의 오차 {row[1]} cm {row[2]}도, 위치 의심 {row[3]}", "" if right else "(위치가 틀려 이 점검에 세지 않음)")
+        limits = {v for v in re.findall(r"(?m)^agent_timeout_s: (\S+)", (r["folder"] / "fleet_params.yaml").read_text(encoding="utf-8"))}
+        fine &= limits == {AI_VALUES["agent_timeout_s"]}
+    if len({r["same"] for r in rules[0] + hands[0]}) != 1:
+        print("빌드나 도구가 다르다")
+        fine = False
+    print("점검", "통과" if fine else "어긋남")
+    return 0 if fine else 1
+
+
+REDO = {"R": "rule", "C": "choose"}
+
+
+def redo(root):
+    rules = valid(root, "R")[0]
+    keep, out = stuck_spots(rules)
+    print("견줄 자리", sorted(keep), "지금 규칙이 한 번이라도 스스로 빠져나와 판정에서 빼는 자리", sorted(out))
+    want = dict.fromkeys(REDO, 3)
+    print("---- 두 자리 모두(판정에 쓰지 않음)")
+    arms_of(root, REDO, None, want)
+    print("---- 견줄 자리만")
+    got, tools = arms_of(root, REDO, None, want, keep, "RC")
+    print("고른 것과 까닭:", NAME["C"])
+    story(valid(root, "C")[0])
+    scripts = {f.read_text(encoding="utf-8") for f in root.glob("[RC][1-3]*/spots_sha.txt")}
+    if any(t["runs"] != 3 for t in got.values()) or len(scripts) > 1 or not keep:
+        print("견주지 않음:", "견줄 자리가 없다" if not keep else "판마다 spots.sh나 plan9.txt가 다르다" if len(scripts) > 1 else "유효한 판이 칸마다 3개가 아니다")
+        return 1
+    return compare(got, tools, "C", ("CR",), keep)
+
+
 def main():
     what, root = sys.argv[1], Path(sys.argv[2]).expanduser()
     if what == "--why":
@@ -337,8 +419,8 @@ def main():
         sys.exit(not any(s in fine for _, *spots in rows for s in spots))
     elif what == "--left":
         sys.exit(left(root, Path(sys.argv[3]), Path(sys.argv[4])))
-    elif what == "--nine":
-        sys.exit(nine(root))
+    elif what in ("--nine", "--check", "--redo"):
+        sys.exit({"--nine": nine, "--check": ready, "--redo": redo}[what](root))
     else:
         sys.exit({"--four": four, "--three": three}[what](root, *(Path(a).expanduser() for a in sys.argv[3:])))
 

@@ -3,6 +3,7 @@
 LLM은 부르지 않는다. 판단은 시험이 넣는 가짜 advisor(Scripted)가 정한다. 실제 Strands · MCP 경로는
 test_agent_advisor.py가 본다(그 패키지가 있을 때만).
 """
+import json
 import math
 import time
 from dataclasses import replace
@@ -118,11 +119,11 @@ class Scripted:
         elif tool == C.DETOUR:
             result = self.dispatch.detour(robot)
         elif tool == "never":
-            return C.Decision(C.FROM_FAKE, handoff=C.TIMEOUT, calls=1, latency_s=7.0)
+            return C.Decision(C.FROM_FAKE, handoff=C.TIMEOUT, calls=1, latency_s=12.0)
         elif tool == "late":  # 시한을 넘겨 온 후진
             result = self.dispatch.back_up(robot, 0.06)
             return C.Decision(C.FROM_FAKE, C.Action(C.BACK_UP, {"distance_m": 0.06}), result, calls=1,
-                              latency_s=9.0)
+                              latency_s=14.0)
         elif tool == "error_after":  # 도구는 받았지만 판단이 오류로 끝남
             result = self.dispatch.wait(robot, 2.0)
             return C.Decision(C.FROM_FAKE, C.Action(C.WAIT, {"seconds": 2.0}), result, handoff=C.ERROR,
@@ -153,7 +154,7 @@ def codes(world, robot="pode1"):
 def test_the_switch_is_off_in_the_shipped_params():
     p = load_params()
     assert p.agent_recovery is False
-    assert p.agent_still_s == 3.0 and p.agent_timeout_s == 7.0 and p.agent_call_cap == 20
+    assert p.agent_still_s == 3.0 and p.agent_timeout_s == 12.0 and p.agent_log_path == "" and p.agent_call_cap == 20
 
 
 def test_every_default_deadline_is_the_shipped_one():
@@ -1114,3 +1115,52 @@ def test_a_cut_link_ends_in_the_rule_recovery():
         assert world.run_until(lambda: "ZONE_MARKED_BLOCKED" in codes(world), 120.0), "the rules took over"
     finally:
         world.traffic.close_agent()
+
+
+# ---- 판단 기록(agent_log_path, 12-24): 보낸 상태 · 거절된 도구와 까닭이 모두 남는다 ----
+def _rows(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_every_decision_is_written_with_what_was_sent_and_why_a_tool_was_refused(tmp_path):
+    path = tmp_path / "log" / "agent.jsonl"
+    world, _ = start(on(agent_log_path=str(path)))
+    advisor = give(world, [(C.BACK_UP, {"distance_m": 0.9}), (C.WAIT, {"seconds": 1.0})])
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
+    rows = _rows(path)
+    first = next(r for r in rows if r["what"] == "decision")
+    assert first["sent"] == json.loads(json.dumps(advisor.asked[0], default=str)) and first["robot"] == "pode1"
+    assert first["tools"][0]["result"] == C.REJECTED and first["tools"][0]["why"] and first["chosen"] is None
+    told = [e.detail for e in world.events if e.code == C.EV_REFUSED]
+    assert told and first["tools"][0]["why"] in told[0] and "0.9" in told[0]
+
+
+def test_an_answer_past_the_limit_is_written_too(tmp_path):
+    path = tmp_path / "agent.jsonl"
+    world, _ = start(on(agent_log_path=str(path)))
+    give(world, [("late", {})])
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
+    row = next(r for r in _rows(path) if r["what"] == "decision")
+    assert row["handoff"] == C.TIMEOUT and "came after" in row["note"] and row["sent"]["robot"] == "pode1"
+    assert row["tools"][0]["result"] == C.ACCEPTED  # 늦게 받은 도구도 남는다(따르지는 않는다)
+
+
+def test_a_failed_try_is_written_with_its_reason(tmp_path):
+    path = tmp_path / "agent.jsonl"
+    world, _ = start(on(agent_log_path=str(path)))
+    give(world, [(C.WAIT, {"seconds": 1.0})])
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
+    row = next(r for r in _rows(path) if r["what"] == "try_failed")
+    assert row["chosen"]["tool"] == C.WAIT and row["why"]
+
+
+def test_a_log_that_cannot_be_written_does_not_stop_the_recovery(tmp_path):
+    (tmp_path / "file").write_text("x", encoding="utf-8")
+    world, _ = start(on(agent_log_path=str(tmp_path / "file" / "a.jsonl")))
+    give(world, [(C.WAIT, {"seconds": 1.0})])
+    world.obstacles.append(EXPRESS_BOX)
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 120.0)
+    assert world.traffic._agent_book().log.write_errors >= 1

@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 UPSTREAM = "https://api.anthropic.com"
 PATH = "/v1/messages"
 MAX_BODY, MAX_TOKENS, MIN_TOKEN_CHARS = 256 * 1024, 1024, 16
-WAIT_S = 10.0  # 윗단 응답을 기다리는 상한(판단 시한 agent_timeout_s 7 s보다 길다)
+WAIT_S = 15.0  # 윗단 응답을 기다리는 상한(판단 시한 agent_timeout_s 12 s보다 길다)
 _PASS_UP = ("anthropic-version", "anthropic-beta", "accept")
 _PASS_DOWN = ("content-type", "request-id", "retry-after")
 

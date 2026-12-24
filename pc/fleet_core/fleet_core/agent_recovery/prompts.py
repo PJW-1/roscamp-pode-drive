@@ -71,7 +71,8 @@ stop at least 3 cm short of anything), around_m (gap from the body to the neares
 directions seen from the robot, e.g. back-right = behind and to the right; 0 = within 3 cm, {AROUND_M} = nothing
 within {AROUND_M} m, null = unknown; it shows where the nose and the tail can swing when you compose a {c.DRIVE}), blockers (what
 blocks: object, robot, keepout, person, unknown; "moving" when a camera track matches it), in_keepout and
-keepout_exit, free_points (free spots within 0.8 m), pose_doubt and pose_spread_m (localization doubt),
+keepout_exit, free_points (free spots within 0.8 m), pose_doubt (at the reported pose the body
+would overlap a shelf or a wall by more than 2 cm, so the pose is wrong) and pose_spread_m (localization doubt),
 others (other robots with their path ahead), carrying, tried, people (camera tracks near the robot: kind,
 x, y, vx, vy, speed, x2/y2 = position in 2 s, valid, moving, ahead_m/side_m = position in the robot's
 frame, in_way_now / in_way_2s = inside the robot's way ahead now / in 2 s), camera.

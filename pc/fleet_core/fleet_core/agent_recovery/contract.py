@@ -52,7 +52,7 @@ FROM_MEMORY = "memory"  # 두 판에서 성공한 방법을 LLM 없이 바로
 FROM_RULE = "rule"  # 정해 둔 움직임에서 고르는 규칙(fixed_moves.py, agent_by_rule)
 
 # ---- 넘김(룰 복구가 이어받는) 사유 ----
-TIMEOUT = "timeout"  # 시한(기본 7 s) 안에 답 없음
+TIMEOUT = "timeout"  # 시한(기본 12 s) 안에 답 없음
 ERROR = "error"  # 모델 · 도구 오류
 BUDGET = "budget"  # 판의 호출 상한에 닿음
 NO_ACTION = "no_action"  # 모델이 도구를 고르지 않음
@@ -63,6 +63,7 @@ HANDOFFS = (TIMEOUT, ERROR, BUDGET, NO_ACTION, TRIES)
 EV_TRIGGER = "AGENT_TRIGGER"  # 막힘을 보고 에이전트가 맡음
 EV_DECISION = "AGENT_DECISION"  # 판단 하나(출처 · 도구 · 값 · 걸린 시간 · 호출 수)
 EV_ACT = "AGENT_ACT"  # 도구 실행 결과(accepted / rejected / unavailable)
+EV_REFUSED = "AGENT_REFUSED"  # 고른 도구를 관제가 거절함(도구 · 값 · 까닭)
 EV_SOLVED = "AGENT_SOLVED"  # 풀림 확인(맡은 때부터 걸린 시간)
 EV_RETRY = "AGENT_RETRY"  # 안 풀려 다른 방법으로 다시
 EV_HANDOFF = "AGENT_HANDOFF"  # 룰 복구로 넘김(사유)
@@ -119,3 +120,4 @@ class Decision:
     cost_usd: float = 0.0
     latency_s: float = 0.0
     note: str = ""  # 모델이 남긴 짧은 까닭(기록용)
+    talk: list = field(default_factory=list)  # 주고받은 글 · 부른 도구 · 들은 답의 차례(기록용. 관제에 닿지 못한 도구도 든다)

@@ -78,7 +78,7 @@ def action_key(tool: str, args: dict | None) -> str:
 class AdvisorConfig:
     model_id: str = "claude-opus-5-5"
     effort: str = "low"  # output_config.effort. 빈 글이면 보내지 않는다
-    timeout_s: float = 7.0  # decide 시작부터의 벽시계 시한
+    timeout_s: float = 12.0  # decide 시작부터의 벽시계 시한
     call_cap: int = 20  # 판(Advisor 하나)의 모델 요청 수 상한
     max_tool_calls: int = c.MAX_TOOL_CALLS  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 한 번 더)
     max_tokens: int = 1024
@@ -332,6 +332,22 @@ class _GuardedGateway:
         return self._act(robot, c.DETOUR, {}, lambda: gw.detour(robot))
 
 
+def _talk(agent: Agent) -> list:
+    """모델이 한 말 · 부른 도구 · 들은 답의 차례. 보낸 상태는 관제가 따로 적으므로 뺀다. 시한을 넘긴 판단은 그때까지의 것만 있다."""
+    out = []
+    for msg in list(agent.messages)[1:]:
+        for block in msg.get("content") or []:
+            if "text" in block:
+                out.append({"by": msg.get("role"), "text": block["text"]})
+            elif "toolUse" in block:
+                out.append({"by": "assistant", "tool": block["toolUse"].get("name"), "args": block["toolUse"].get("input")})
+            elif "toolResult" in block:
+                got = block["toolResult"]
+                out.append({"by": "tool", "status": got.get("status"),
+                            "text": " ".join(str(c.get("text", c.get("json", ""))) for c in got.get("content") or [])})
+    return out
+
+
 class Advisor:
     """막힌 로봇 상태 하나에 복구 도구 하나를 고르고 관제에 실행을 맡긴다."""
 
@@ -510,6 +526,8 @@ class Advisor:
             cost_usd=slot.cost_usd,
             latency_s=time.monotonic() - t0,
         )
+        if agent is not None:
+            decision.talk = _talk(agent)
         if not timed_out and agent is not None:
             decision.note = self._reason(agent)
         if slot.action is not None:

@@ -1,9 +1,9 @@
-"""막힌 자리에서 빠져나갈 길이 실제로 있는지 계산으로 본다(ROS · Gazebo 없음). way_out.py [자리 ...]  (README.md 2절 · 7절. 자리는 cases9.yaml)
+"""막힌 자리에서 빠져나갈 길이 실제로 있는지 계산으로 본다(ROS · Gazebo 없음). way_out.py [자리 ...]  (README.md 2절 · 7절. 자리는 cases6.yaml)
 움직임은 관제가 로봇에 보낼 수 있는 것(drive.py의 단계)이고, 두 가지로 따로 찾는다.
   참: 몸 다각형이 진열대 · 벽 · 상자와 CLEAR_M 넘게 떨어져 지나는가(처음부터 그보다 가까운 물체에는 처음 틈보다 1 mm 넘게 다가가지만 않으면 된다.
       12-24부터 물체마다 본다. 겉면의 점마다 보면 진열대와 나란히 물러나는 것까지 막혔다)
   관제: 로봇의 local costmap(1.25 cm 칸)으로 한 관제 검사(drive.check)도 통과하는가. 검사는 풀지 않는다.
-        이 costmap에는 3대 시뮬의 스캔 거르개가 지우는 점(띠 안에서 벽 · 진열대 5 cm 안)이 없다(12-24에 더함, README.md 7.1절)
+        이 costmap에는 진열대 · 벽도 보인다(실물과 같게, README.md 8절). filtered=True면 3대 시뮬의 스캔 거르개가 지우는 점을 뺀다(9판까지의 시뮬)
 나온 자리는 (1) 제자리에서 돌 수 있고 (2) 믿는 자리가 물체에서 계획기 출발 거리(OPEN_M) 넘게 떨어지고 (3) 거기서 Q2까지 몸이 지나는 길이 이어져야 한다.
 고르는 규칙(fixed_moves.MOVES)과 에이전트의 보기는 쓰지 않는다: 여기 움직임은 고르게 나눈 격자다."""
 import heapq
@@ -34,7 +34,7 @@ from fleet_core.fleet_map import load_fleet_map  # noqa: E402
 from fleet_core.traffic.zone.clean_avoid import LethalMap  # noqa: E402
 from fleet_gz_sim.fleet_setup import narrow_strips  # noqa: E402
 
-CASES = yaml.safe_load((HERE / "cases9.yaml").read_text(encoding="utf-8"))["cases"]
+CASES = yaml.safe_load((HERE / "cases6.yaml").read_text(encoding="utf-8"))["cases"]
 CLEAR_M = 0.005
 OPEN_M = 0.075  # 기록된 전역 비용 지도에서 진열대 6.6 cm 안은 출발 못 하는 칸(99)이었다(몸 반폭 5.6 + 덧댐 1). 칸 하나를 더한 것
 BLOCKED_M = 0.066  # 이보다 가까운 진열대 곁은 출발 못 하는 칸이다(12-22 · 12-23 비교 판의 P4 자리 6.6 cm가 늘 99였다)
@@ -81,17 +81,18 @@ def dropped(site, pts):
     return inside & (gap <= BAND_M)
 
 
-def frame(site, true, believed, polys):
-    """관제가 보는 모습: hand_check.frame에서 거르개가 지우는 점을 뺀 것. 다음 목표는 Q2이고, 탈출 RL을 물어볼 수 있게 둔다."""
+def frame(site, true, believed, polys, filtered=False):
+    """관제가 보는 모습: 물체 · 진열대 · 벽이 모두 보이는 costmap(filtered면 거르개가 지우는 점을 뺀다). 다음 목표는 Q2이고, 탈출 RL을 물어볼 수 있게 둔다."""
     f = hc.frame(site, true, believed, [])
     pts, tf = edge_points(polys, 0.003), hc.odom_in_map(true, believed)
-    c, s = math.cos(tf[2]), math.sin(tf[2])
-    pts = pts[~dropped(site, np.column_stack((tf[0] + c * pts[:, 0] - s * pts[:, 1], tf[1] + s * pts[:, 0] + c * pts[:, 1])))]
+    if filtered:
+        c, s = math.cos(tf[2]), math.sin(tf[2])
+        pts = pts[~dropped(site, np.column_stack((tf[0] + c * pts[:, 0] - s * pts[:, 1], tf[1] + s * pts[:, 0] + c * pts[:, 1])))]
     ox, oy = true[0] - hc.SIDE * hc.RES / 2, true[1] - hc.SIDE * hc.RES / 2
     ij = np.floor((pts - (ox, oy)) / hc.RES).astype(int)
     ij = ij[((ij >= 0) & (ij < hc.SIDE)).all(axis=1)]
     lmap = LethalMap(hc.RES, ox, oy, hc.SIDE, hc.SIDE, frozenset((ij[:, 1] * hc.SIDE + ij[:, 0]).tolist()))
-    return replace(f, near=NearView(LocalMap(lmap, tf), believed), rl_policy="store_arena_escape_E1", sees_people=True, ahead=(fl.NODES["Q2"][:2],))
+    return replace(f, near=NearView(LocalMap(lmap, tf), believed, site), rl_policy="store_arena_escape_E1", sees_people=True, ahead=(fl.NODES["Q2"][:2],))
 
 
 class Truth:

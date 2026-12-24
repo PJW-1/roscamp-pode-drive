@@ -1,0 +1,188 @@
+"""진열대 · 벽이 costmap에 보일 때(스캔 거르개 없음 = 실물)의 움직임 검사: 같은 진열대 · 벽의 칸은 한 물체로 보고 가장 가까운 거리끼리 견준다.
+나란히 물러나는 것은 되고, 실제로 닿는 움직임은 계속 거절되는가(사용자 지시 12-24)."""
+import math
+import random
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from agent_local import line, local_costmap, outline
+from fleet_core.agent_recovery import contract as C
+from fleet_core.agent_recovery import drive, known_map
+from fleet_core.agent_recovery.geometry import Scene
+from fleet_core.agent_recovery.local_map import BODY, LocalMap, NearView, _signed_gap
+from fleet_core.agent_recovery.view import (
+    Frame,
+    FrozenGateway,
+    inside_held,
+    pose_doubt,
+    snapshot,
+)
+from fleet_core.fleet_map import load_fleet_map
+from test_agent_local_map import frame
+
+V7 = load_fleet_map("v7")
+NORTH = V7.shelves[0]
+MID_X, FACE_Y = (NORTH[0] + NORTH[2]) / 2, NORTH[1]
+SIDE_M = 0.056  # 몸 옆 반폭
+ODOMS = [(0.0, 0.0, 0.0), (0.31, -0.17, 0.4), (-0.2, 0.55, 2.0), (0.05, 0.02, math.radians(1.5))]
+
+
+def box(cx, cy, lx=0.13, ly=0.10):
+    return (cx - lx / 2, cy - ly / 2, cx + lx / 2, cy + ly / 2)
+
+
+def beside(gap, deg=0.0, believed=(0.0, 0.0), boxes=(), odom=(0.0, 0.0, 0.0), x=MID_X, site=True):
+    """북쪽 진열대에서 gap만큼 떨어져 선 로봇. 관제는 believed만큼 어긋난 자리를 믿는다."""
+    true = (x, FACE_Y - SIDE_M - gap, math.radians(deg))
+    pose = (true[0] + believed[0], true[1] + believed[1], true[2])
+    pts = np.vstack([outline(V7.bounds(), -0.002), *(outline(s) for s in V7.shelves), *(outline(b, 0.0) for b in boxes)])
+    tf = (odom[0] + believed[0], odom[1] + believed[1], odom[2])  # 참 odom 자세에 믿는 어긋남을 더한 map -> odom
+    near = NearView(LocalMap(local_costmap(true, pts, odom=odom), tf), pose, V7 if site else None)
+    return Frame("pode1", "transport", pose, "HALL", ("HALL",), V7, Scene(V7, 0.085), (), C.STILL, near=near)
+
+
+def asked(f, steps):
+    return FrozenGateway(f).drive("pode1", steps)
+
+
+# ---- 나란한 움직임은 된다 ----
+@pytest.mark.parametrize("odom", ODOMS)
+@pytest.mark.parametrize("gap", [0.003, 0.012])
+def test_backing_along_a_shelf_it_sees_is_allowed(gap, odom):
+    f = beside(gap, odom=odom, believed=(0.0, 0.014))
+    assert f.near.back(0.10) == "" and f.near.back(0.15) == ""
+    assert f.near.sweep(drive.road(drive.parse("back 0.10")[0])) == ""
+    assert FrozenGateway(f).back_up("pode1", 0.10).ok
+
+
+@pytest.mark.parametrize("odom", ODOMS)
+def test_backing_away_from_the_shelf_in_two_bends_is_allowed(odom):
+    f = beside(0.003, odom=odom, believed=(0.0, 0.014))
+    assert asked(f, "back 0.13 left 10; back 0.10 left 20").ok
+
+
+def test_the_room_behind_is_told_as_the_check_sees_it():
+    """상태의 clearance_m이 0이라 적힌 쪽으로 물러나는 것이 되면 모델이 헷갈린다."""
+    room = beside(0.003).near.clearance()
+    assert room["back"] > 0.25 and room["front"] > 0.25 and room["left"] == 0.0 and room["right"] > 0.1
+
+
+def test_without_the_map_every_cell_stands_for_itself():
+    assert beside(0.003, site=False).near.back(0.10)
+
+
+# ---- 실제로 닿는 움직임은 거절된다 ----
+@pytest.mark.parametrize("odom", ODOMS)
+def test_moves_into_the_shelf_are_refused(odom):
+    f = beside(0.003, odom=odom)
+    for steps in ("back 0.10 right 20", "back 0.12 right 40", "forward 0.25 left 30"):  # 꼬리나 코가 진열대 쪽으로 간다
+        assert f.near.sweep([q for leg in drive.parse(steps) for q in drive.shape(leg)]), steps
+        assert asked(f, steps).status == C.REJECTED, steps
+    assert f.near.go(MID_X, FACE_Y - 0.30)  # 제자리에서 90도 돌면 모서리가 닿는다
+    assert beside(0.003, deg=-6, odom=odom).near.back(0.12)  # 꼬리가 진열대 쪽이다
+    ahead = beside(0.10, deg=90, odom=odom)
+    assert ahead.near.go(MID_X, FACE_Y - 0.05) and ahead.near.go(MID_X, FACE_Y - 0.06)
+
+
+def test_the_3_cm_before_a_shelf_ahead_is_kept():
+    """진열대를 앞에 두고 곧게 가면 3 cm 앞에서 서야 한다."""
+    for gap in (0.10, 0.15):
+        y = FACE_Y - gap - 0.040  # 앞끝에서 gap
+        near = beside(0.0, deg=90).near.at((MID_X, y, math.pi / 2))
+        assert near.go(MID_X, y + gap - 0.05) == "" and near.go(MID_X, y + gap - 0.025)
+
+
+@pytest.mark.parametrize("odom", ODOMS)
+@pytest.mark.parametrize("off", [0.0, 0.01, 0.03])
+def test_a_box_against_the_shelf_does_not_hide_in_it(off, odom):
+    """진열대에 붙거나 가까운 상자: 진열대와 한 물체로 묶이면 안 된다."""
+    b = box(MID_X - 0.076 - 0.08 - 0.05, FACE_Y - 0.065 - off, 0.10, 0.13)  # 뒤끝에서 8 cm 뒤
+    f = beside(0.003, boxes=[b], odom=odom)
+    assert f.near.back(0.10) and f.near.sweep(drive.road(drive.parse("back 0.10")[0]))
+    assert asked(f, "back 0.10").status == C.REJECTED and f.near.back(0.03) == ""
+
+
+def test_a_thing_sticking_out_of_the_shelf_is_not_the_shelf():
+    """진열대에서 4 cm 튀어나온 것(짐 · 막대)은 진열대로 치지 않는다."""
+    post = (MID_X - 0.076 - 0.05, FACE_Y - 0.04, MID_X - 0.076 - 0.04, FACE_Y)
+    f = beside(0.003, boxes=[post])
+    assert f.near.back(0.10) and f.near.sweep(drive.road(drive.parse("back 0.10")[0]))
+
+
+def test_no_accepted_move_touches_anything():
+    """무작위 자리 · 상자 · 움직임 · odom: 관제가 받아 준 움직임을 참 자리의 물체에 대 보면 닿지 않는다."""
+    rng, took, refused = random.Random(11), 0, 0
+    legs = [drive.Leg(-1, m, math.radians(b)) for m in (0.05, 0.10, 0.15) for b in (-40, -20, -10, 0, 10, 20, 40)
+            if abs(math.radians(b)) <= m / drive.BEND_R_M]
+    legs += [drive.Leg(1, m, math.radians(b)) for m in (0.10, 0.20) for b in (-60, -30, 0, 30, 60) if abs(math.radians(b)) <= m / drive.BEND_R_M]
+    legs += [drive.Leg(1, 0.10, 0.0, math.radians(t)) for t in (-90, 90)]
+    for _ in range(120):
+        gap, deg, x = rng.uniform(0.002, 0.05), rng.uniform(-12, 12), rng.uniform(NORTH[0] + 0.05, NORTH[2] - 0.05)
+        boxes = [box(x + rng.uniform(-0.35, 0.35), FACE_Y - rng.uniform(0.04, 0.30), *rng.choice([(0.13, 0.10), (0.10, 0.13)]))]
+        f = beside(gap, deg, boxes=boxes, odom=(rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-3, 3)), x=x)
+        things = [outline(s, 0.0) for s in V7.shelves] + [outline(b, 0.0) for b in boxes]
+        now = [_gap(things[k], f.pose) for k in range(len(things))]
+        if min(now) < 0.001:
+            continue
+        for leg in legs:
+            if f.near.sweep(drive.shape(leg)):
+                refused += 1
+                continue
+            took += 1
+            for thing, was in zip(things, now, strict=True):
+                left = min(_gap(thing, drive.place(f.pose, q)) for q in drive.shape(leg))
+                # 칸(1.25 cm)으로 보는 만큼은 어긋난다: 겹치지 않아야 하고, 떨어져 있던 물체에는 1.5 cm 안으로 가지 않아야 한다
+                assert left > min(0.0, was - 0.013) and (was < 0.04 or left > 0.015), (gap, deg, str(leg), was, left)
+    assert took > 200 and refused > 200
+
+
+def _gap(points, pose):
+    c, s = math.cos(pose[2]), math.sin(pose[2])
+    d = points - np.array(pose[:2])
+    return float(_signed_gap(np.column_stack((d[:, 0] * c + d[:, 1] * s, -d[:, 0] * s + d[:, 1] * c)), BODY).min())
+
+
+# ---- 지도와 견준 표지 ----
+def test_the_labels_follow_the_robot_and_the_other_checks_stay_strict():
+    f = beside(0.003)
+    moved = f.near.at((f.pose[0] - 0.05, f.pose[1], f.pose[2]))
+    assert moved.back(0.05) == ""
+    loose = frame((1.0, 0.30, 0.0), ("HALL",), [line((0.2, 0.30 + SIDE_M + 0.02), (1.8, 0.30 + SIDE_M + 0.02))])
+    assert replace(loose, near=NearView(loose.near.local, loose.pose, loose.site)).near.back(0.12) == ""
+    assert drive.check(f, drive.parse("back 0.10"), inside_held) == ""
+
+
+# ---- 위치 의심: 몸의 실제 모양으로, 2 cm 넘게 겹칠 때만(사용자 지시 12-24) ----
+@pytest.mark.parametrize("deg, y, overlap", [(0, 0.709, 0.011), (-5, 0.709, 0.013)])  # 12-24 판의 두 자리에서 관제가 믿은 자세
+def test_a_robot_standing_along_a_shelf_is_not_in_doubt(deg, y, overlap):
+    f = replace(beside(0.003), pose=(1.30, y, math.radians(deg)))
+    assert known_map.gap(V7, f.pose) == pytest.approx(-overlap, abs=0.002)
+    assert not pose_doubt(f)
+
+
+@pytest.mark.parametrize("pose", [(1.30, 0.720, 0.0), (1.30, 0.740, math.pi / 2), (0.05, 0.3, 0.0), (1.114, 0.774, 0.0)])
+def test_a_body_more_than_2_cm_inside_a_shelf_or_a_wall_is_in_doubt(pose):
+    assert known_map.gap(V7, pose) < -0.02 and pose_doubt(replace(beside(0.003), pose=pose))
+
+
+def test_a_pose_off_by_25_mm_beside_a_shelf_is_no_longer_seen_as_doubt():
+    """허용 겹침 2 cm의 값: 참 틈이 1.8 cm인 곳에서 2.5 cm 틀리면 0.7 cm만 겹친다. 이런 틀림은 라이다로 지도와 견주는 검사(agent_pose_fit)가 본다."""
+    f = replace(beside(0.003), pose=(1.0, 0.705, 0.0))
+    assert known_map.gap(V7, f.pose) == pytest.approx(-0.007, abs=1e-6) and not pose_doubt(f)
+
+
+# ---- 보기: 조금 휘는 후진과 두 번에 나눠 휘는 후진 ----
+def zigzag(odom=(0.0, 0.0, 0.0)):
+    """12-24 판의 지그재그 자리: 진열대에 붙어 서고, 앞과 뒤에 상자가 엇갈려 있다."""
+    return beside(0.003, believed=(0.0, 0.014), boxes=[box(1.015, 0.509, 0.10, 0.13), box(1.280, 0.649, 0.10, 0.13)], odom=odom, x=1.130)
+
+
+@pytest.mark.parametrize("odom", ODOMS)
+def test_slight_and_two_part_bends_are_offered(odom):
+    f = zigzag(odom)
+    moves = {m["steps"]: m["can_turn_after"] for m in snapshot(f)["moves"]}
+    slight = [m for m in moves if m.startswith("back") and ";" not in m and m.split()[-1] in ("10", "20")]
+    split = [m for m in moves if m.count("back") == 2 and m.count("left") == 2]
+    assert slight and split, moves
+    assert all(asked(f, m).ok for m in moves)

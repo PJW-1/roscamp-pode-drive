@@ -336,9 +336,10 @@ def f3(params):
 
 
 def f4(params):
-    """위치 2.5 cm 틀어짐: pode1 실제 (1.0, 0.68)는 진열대 아래 몸 여유 1 cm. 보고 자세는 +y 2.5 cm라 몸이
-    진열대에 걸친다(pose_doubt). 첫 nav_goal은 곧바로 NAV_ABORTED(start occupied) → plan_fail."""
-    world = _world(params, HALL_STARTS, poses={"pode1": (1.0, 0.68, 0.0)}, pose_offset={"pode1": (0.0, 0.025)})
+    """위치 6 cm 틀어짐: pode1 실제 (1.0, 0.68)는 진열대 아래 몸 여유 1 cm. 보고 자세는 +y 6 cm라 몸이 진열대에 2.1 cm
+    겹친다(pose_doubt). 첫 nav_goal은 곧바로 NAV_ABORTED(start occupied) → plan_fail.
+    12-24까지는 2.5 cm였다: 보고 자세의 몸이 진열대에 겹치지 않아, 몸의 실제 모양으로 재는 지금은 의심으로 뜨지 않는다."""
+    world = _world(params, HALL_STARTS, poses={"pode1": (1.0, 0.68, 0.0)}, pose_offset={"pode1": (0.0, 0.06)})
     return world, world.call("OUTBOUND", "pode1")
 
 
@@ -459,7 +460,7 @@ SPECS = {
     "F2": (SceneSpec("F2", "box in front in the hall (boxed in beside a box)", True), f2),
     "F3": (SceneSpec("F3", "box on the cleaner's lane (cleaner is not taken by the agent)", True,
                      robot="pode3", expect_trigger=False), f3),
-    "F4": (SceneSpec("F4", "pose off by 2.5 cm, start in a lethal cell (plan_fail)", True), f4),
+    "F4": (SceneSpec("F4", "pose off by 6 cm, start in a lethal cell (plan_fail)", True), f4),
     "F5": (SceneSpec("F5", "aisle (EXPRESS lane) fully blocked by a box", True), f5),
     "F6": (SceneSpec("F6", "boxes in front and behind on the EXPRESS lane", False), f6),
     "F7": (SceneSpec("F7", "another robot (faulted) stopped ahead on the hall path", False), f7),

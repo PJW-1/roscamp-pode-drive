@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# 새 자리의 판(README.md 3 · 4절, 셋째 비교는 ../backup_then_ai/README.md): AGENT_ENV_DIR=<.env 폴더> spots.sh screen|four|three|nine [판 이름 ...]
+# 새 자리의 판(README.md 3 · 4절, 셋째 비교는 ../backup_then_ai/README.md): AGENT_ENV_DIR=<.env 폴더> spots.sh screen|four|three|nine|check|redo [판 이름 ...]
 #   판 이름 = 칸 글자 + 번호 1 ~ 6: R 지금 규칙 · K 10 cm 후진 · M 정해 둔 움직임 · G AI · S 확인용 10 cm 후진 · H 손으로 짠 움직임 · E 탈출 RL만 · C 10 cm 후진 먼저 → AI가 고름(탈출 RL 포함). 배치는 번호 차례로 1 2 3 1 2 3
 #   고장 차례는 plan.txt(홀수 번호 · 짝수 번호), screen에서 PLAN을 주면 그것(예비 자리를 확인할 때). 무효면 b · c를 붙여 두 번까지 다시 돈다. 세 번 다 무효인 번호가 둘 잇달아 나오면 도구 문제로 보고 멈춘다
 #   AI 판 앞에서는 키를 확인하고, 쓴 돈을 더해 남은 돈으로 그 판의 요청 상한을 정한다. 다섯 번을 물을 돈이 안 남거나, API가 거절하거나, 가짜 응답이 섞이면 AI 칸만 멈춘다
 #   four · three는 plan.txt에서 확인 판(SCREEN, 기본 ~/gz_runs/tightpick)을 통과하지 못한 자리를 빼고 돈다(쓴 차례는 $GZ_OUT/plan.txt)
 #   nine(README.md 7절): 자리는 cases9.yaml, 차례는 plan9.txt. R 세 판을 먼저 돌고, R이 한 번이라도 스스로 빠져나온 자리를 뺀 차례로 E · C를 돈다. 남는 자리가 없으면 거기서 끝낸다. AI 비용 상한 1달러
+#   check · redo(README.md 8절): 자리는 cases6.yaml, 차례는 plan9.txt. check는 본 판 전 점검(H 손 답 · R 지금 규칙, 끝에 judge4.py --check), redo는 R 세 판과 C 세 판이고 자리를 빼지 않고 모두 넣는다. AI 비용 상한 1달러
 #   LAST_START="2026-12-24 13:30"을 주면 그 시각부터는 판을 새로 뜨지 않는다(다시 도는 판도)
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); GZ=$(readlink -f "$HERE/../../2026-12-22/agent_gz"); ARMS=$(readlink -f "$HERE/../agent_arm")
 MODE=$1; shift
-case $MODE in screen) ROOT=tightpick NAMES="S1 H1 H2 S2 S3 H3" ;; four) ROOT=tight4 NAMES="R1 G1 M1 G2 M2 G3 R2 G4 R3 G5 M3 G6" ;; three) ROOT=tight3 NAMES="E1 C1 C2 E2 E3 C3 C4 E4 E5 C5 C6 E6" ;; nine) ROOT=tight9 NAMES="R1 R2 R3 E1 E2 E3 C1 C2 C3" ;; *) echo "usage: spots.sh screen|four|three|nine [runs]"; exit 2 ;; esac
+case $MODE in screen) ROOT=tightpick NAMES="S1 H1 H2 S2 S3 H3" ;; four) ROOT=tight4 NAMES="R1 G1 M1 G2 M2 G3 R2 G4 R3 G5 M3 G6" ;; three) ROOT=tight3 NAMES="E1 C1 C2 E2 E3 C3 C4 E4 E5 C5 C6 E6" ;; nine) ROOT=tight9 NAMES="R1 R2 R3 E1 E2 E3 C1 C2 C3" ;; check) ROOT=tightcheck NAMES="H1 R1" ;; redo) ROOT=tightredo NAMES="R1 R2 R3 C1 C2 C3" ;; *) echo "usage: spots.sh screen|four|three|nine|check|redo [runs]"; exit 2 ;; esac
 [ $# -gt 0 ] || set -- $NAMES
-export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/$ROOT} SRC=${SRC:-$HOME/gg_build/tight/src} PICK_CASES=$HERE/cases$([ "$MODE" != nine ] || echo 9).yaml RUN_MAX_S=${RUN_MAX_S:-900} AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent}
-for run; do [[ $run =~ ^[RKMGSHEC][1-6]$ ]] && [[ $MODE != nine || $run =~ ^[REC][1-3]$ ]] || { echo "not a run name: $run"; exit 2; }; done
+case $MODE in nine) CASE=9 ;; check | redo) CASE=6 ;; *) CASE= ;; esac
+export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/$ROOT} SRC=${SRC:-$HOME/gg_build/tight/src} PICK_CASES=$HERE/cases$CASE.yaml RUN_MAX_S=${RUN_MAX_S:-900} AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent}
+for run; do [[ $run =~ ^[RKMGSHEC][1-6]$ ]] && [[ $MODE != nine || $run =~ ^[REC][1-3]$ ]] && [[ $MODE != redo || $run =~ ^[RC][1-3]$ ]] && [[ $MODE != check || $run =~ ^[HR] ]] || { echo "not a run name: $run"; exit 2; }; done
 last=; [ -z "${LAST_START:-}" ] || last=$(date -d "$LAST_START" +%s) || { echo "not a time: $LAST_START"; exit 2; }
 mkdir -p "$GZ_OUT"; ORDER=$HERE/plan.txt
-[ "$MODE" != nine ] || { unset PLAN; ORDER=$HERE/plan9.txt; export LIMIT_USD=1.0; }
-[[ $MODE =~ ^(screen|nine)$ ]] || { unset PLAN; ORDER=$GZ_OUT/plan.txt; python3 "$HERE/judge4.py" --plan "${SCREEN:-$HOME/gz_runs/tightpick}" "$HERE/plan.txt" "$ORDER" || exit 2; }
+[ -z "$CASE" ] || { unset PLAN; ORDER=$HERE/plan9.txt; export LIMIT_USD=1.0; }
+[[ $MODE = screen || -n $CASE ]] || { unset PLAN; ORDER=$GZ_OUT/plan.txt; python3 "$HERE/judge4.py" --plan "${SCREEN:-$HOME/gz_runs/tightpick}" "$HERE/plan.txt" "$ORDER" || exit 2; }
 # 카메라 대역: 모든 칸에서 운반 로봇의 추적을 "보이는 사람 없음"으로 준다(탈출 RL은 추적이 끊기면 쓰지 않는다)
 export VISION_STANDIN_CMD="python3 $HERE/no_people.py"
 # 셋째 비교의 1.5달러와 9판의 1달러에는 세지 않는 시험 판의 비용도 든다(--cap이 읽는다)
@@ -49,7 +51,7 @@ for run; do
     fi
     for try in $(seq 30); do PICK=$plan bash "$GZ/run.sh" "$name" A $(((n - 1) % 3 + 1)) $arm; rc=$?; [ $rc = 3 ] || break; sleep 20; done
     [ $rc = 0 ] || { forget; echo "$name: run.sh failed ($rc)"; exit 1; }
-    [ "$MODE" != nine ] || cat "$HERE/spots.sh" "$HERE/plan9.txt" "$HERE/no_people.py" | sha1sum > "$GZ_OUT/$name/spots_sha.txt"
+    [ -z "$CASE" ] || cat "$HERE/spots.sh" "$HERE/plan9.txt" "$HERE/no_people.py" | sha1sum > "$GZ_OUT/$name/spots_sha.txt"
     said=$(python3 "$HERE/judge4.py" --why "$GZ_OUT/$name") || said="the judge failed"
     echo "== $name ${said:-ok} $(date +%T)"; [ -n "$said" ] || { ok=1; dead=0; asking=; break; }
     forget
@@ -61,4 +63,5 @@ for run; do
   sleep 20  # 다른 창의 작업이 먼저 잠금을 잡을 틈
 done
 [ "$MODE" != screen ] || python3 "$HERE/judge4.py" --screen "$GZ_OUT"
+[ "$MODE" != check ] || python3 "$HERE/judge4.py" --check "$GZ_OUT"
 echo "SPOTS DONE $MODE $(date +%T)"

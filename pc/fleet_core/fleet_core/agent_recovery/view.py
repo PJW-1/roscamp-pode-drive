@@ -46,6 +46,7 @@ ESCAPE_FACTS = ("a learned policy drives for at most 5 s, about 1 s when it work
 # 돌다가 진열대에 닿은 자리의 여유는 -1.5 cm였고, 3.6 cm부터는 모두 돌고도 닿지 않았다. 그 사이의 표본은 없다
 # (results/2026-12-22/agent_gz README 8.3). turn_room은 칸 크기 때문에 실제보다 0 ~ 1.8 cm 좁게 잰다
 TURN_ROOM_M = 0.005
+DOUBT_M = 0.02  # 보고 자세의 몸이 진열대 · 벽에 이보다 깊이 겹치면 위치를 의심한다(사용자 지시 12-24)
 TURN_STEP_M = 0.01  # 몇 cm 물러나면 돌 수 있는지 이 간격으로 찾는다
 MAKE_WAY_REACH_M = 1.2  # 이 안의 로봇만 비키게 한다
 PATH_AHEAD = 6  # 다른 로봇 길에서 보낼 점 수
@@ -255,8 +256,9 @@ def tracks_fresh(track, now: float, stale_s: float = 1.0) -> bool:
 
 
 def pose_doubt(f: Frame) -> bool:
-    """보고 자세의 몸이 진열대나 경기장 밖에 걸치면(지도가 맞다면 그럴 수 없다) 자세를 의심한다."""
-    return not f.scene.fits(f.pose[:2], margin=-0.01)
+    """보고 자세의 몸(Nav2 발자국 그대로)이 진열대나 경기장 벽에 DOUBT_M 넘게 겹치면 자세를 의심한다. 몸을 원으로 보면 진열대에
+    나란히 붙어 선 로봇은 위치가 맞아도 늘 의심이었고(12-24), 보통의 위치 오차(1 ~ 1.7 cm)로도 이만큼은 겹쳐 보인다."""
+    return known_map.gap(f.site, f.pose) < -DOUBT_M
 
 
 # ---- 도구 검사 창구 ----
@@ -266,7 +268,7 @@ class FrozenGateway:
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _open: bool = True
     chosen: Action | None = None
-    calls: list = field(default_factory=list)  # (도구, 값, 결과)
+    calls: list = field(default_factory=list)  # (도구, 값, 결과, 까닭)
 
     def close(self) -> None:
         with self._lock:
@@ -280,7 +282,7 @@ class FrozenGateway:
                 result = ActionResult(REJECTED, "an action was already accepted for this decision")
             elif result.ok:
                 self.chosen = Action(tool, dict(args))
-            self.calls.append((tool, dict(args), result.status))
+            self.calls.append((tool, dict(args), result.status, result.detail))
         return result
 
     def _mine(self, robot: str) -> ActionResult | None:
