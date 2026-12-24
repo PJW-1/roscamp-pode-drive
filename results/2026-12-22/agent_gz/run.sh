@@ -71,7 +71,7 @@ GUARD_LIVE=(); [[ $ARM =~ ^(rule|back)$ ]] || { DRIVE+=" agent_guard:=true"
   GUARD_LIVE+=("pode_fsm guarded_backup_action" "pode_fsm guarded_reverse_controller_id" "behavior_server backup_guarded.plugin")
   for c in FollowPathGuarded FollowPathReverseGuarded; do GUARD_LIVE+=("controller_server $c.plugin" "controller_server $c.touch_look_s"); done; }
 mkdir -p "$OUT" && cd "$OUT" || exit 1
-if [ -n "${SCENE:-}" ]; then python3 "$TWO/scene.py" --scenario "$SCEN" > scenario.yaml || exit 1; else cp "$SCEN" scenario.yaml; fi
+if [ -n "${SCENE:-}" ]; then cp "$SCEN" scene.yaml && python3 "$TWO/scene.py" --scenario "$SCEN" > scenario.yaml || exit 1; else cp "$SCEN" scenario.yaml; fi
 { if [ -n "${SCENE:-}" ]; then echo "{size_m: [0.14, 0.09, 0.25], boxes: {}}"; else python3 "$HERE/layout.py" "$LAYOUT"; fi; } > obstacles.yaml && python3 "$HERE/nav_values.py" "$AMCL_ALPHA" nav.yaml &&
   python3 "$HERE/nav_after.py" "${NAV_PROGRESS_S:-}" "${MPPI_REGEN:-}" "${NAV_PLANNER:-}" after.yaml > after.txt &&
   make_params "$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml" "$OUT/fleet_params.yaml" 2> params.txt || { cat params.txt after.txt; exit 1; }

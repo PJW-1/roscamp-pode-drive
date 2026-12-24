@@ -33,7 +33,7 @@ def judge(folder):
     for r in map(json.loads, (folder / "faults.jsonl").read_text(encoding="utf-8").splitlines()):
         recs.setdefault(r["what"], r)
     m = SHOWN.search((folder / "meta.txt").read_text(encoding="utf-8"))
-    data = yaml.safe_load((folder / "scenario.yaml").read_text(encoding="utf-8"))
+    data = yaml.safe_load((folder / "scene.yaml").read_text(encoding="utf-8"))
     arm, robots = m[2], list(data["robots"])
     inj, end = recs.get("injected"), recs.get("cleared")
     out = {"run": folder.name, "arm": arm, "scene": m[5], "same": [m[3], m[4], m[6]], "bad": []}
