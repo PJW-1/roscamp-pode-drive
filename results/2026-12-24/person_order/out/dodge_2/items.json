@@ -1,0 +1,1281 @@
+{
+ "avoid_stops": [
+  {
+   "t": 21.9,
+   "what": "line 0",
+   "at": [
+    0.285,
+    0.385
+   ],
+   "kind": "상자",
+   "box": "yard 1.1",
+   "robot": "pode2 25.3",
+   "shelf": 28.6
+  },
+  {
+   "t": 23.3,
+   "what": "line 2",
+   "at": [
+    0.285,
+    0.475
+   ],
+   "kind": "상자",
+   "box": "yard 0.5",
+   "robot": "pode2 34.0",
+   "shelf": 37.6
+  },
+  {
+   "t": 48.3,
+   "what": "line 5",
+   "at": [
+    1.075,
+    0.595
+   ],
+   "kind": "잘못 막음",
+   "box": "middle_1 18.9",
+   "robot": "pode2 71.1",
+   "shelf": 15.9
+  },
+  {
+   "t": 72.9,
+   "what": "yield",
+   "at": [
+    0.755,
+    0.535
+   ],
+   "kind": "상자",
+   "box": "middle_1 1.2",
+   "robot": "pode1 41.4",
+   "shelf": 13.1
+  },
+  {
+   "t": 217.2,
+   "what": "line 12",
+   "at": [
+    0.965,
+    0.215
+   ],
+   "kind": "상자",
+   "box": "south 2.1",
+   "robot": "pode1 66.0",
+   "shelf": 14.9
+  },
+  {
+   "t": 272.1,
+   "what": "line 7",
+   "at": [
+    1.185,
+    0.525
+   ],
+   "kind": "잘못 막음",
+   "box": "middle_1 28.5",
+   "robot": "pode1 52.3",
+   "shelf": 14.5
+  },
+  {
+   "t": 273.8,
+   "what": "line 6",
+   "at": [
+    1.195,
+    0.615
+   ],
+   "kind": "잘못 막음",
+   "box": "middle_1 30.9",
+   "robot": "pode1 48.1",
+   "shelf": 13.9
+  }
+ ],
+ "avoid_codes": {
+  "CLEAN_AVOID_STOP": 7,
+  "CLEAN_AVOID_AROUND": 8,
+  "CLEAN_AVOID_GAP": 10,
+  "CLEAN_AVOID_RETRY": 10,
+  "CLEAN_AVOID_REMEMBER": 18,
+  "CLEAN_DETOUR": 0,
+  "CLEAN_DETOUR_FAILED": 0,
+  "CLEAN_LINE_SKIPPED": 1
+ },
+ "close": [
+  {
+   "robot": "pode3",
+   "to": "south",
+   "cm": 0.78,
+   "t": 412.5,
+   "at": [
+    0.765,
+    0.177
+   ],
+   "s": 2.8,
+   "state": "clean_detour_9"
+  },
+  {
+   "robot": "pode3",
+   "to": "middle_1",
+   "cm": 0.85,
+   "t": 72.6,
+   "at": [
+    0.758,
+    0.617
+   ],
+   "s": 2.8,
+   "state": "clean_yield"
+  },
+  {
+   "robot": "pode3",
+   "to": "middle_1",
+   "cm": 1.24,
+   "t": 85.9,
+   "at": [
+    0.748,
+    0.62
+   ],
+   "s": 0.6,
+   "state": "order to E-1"
+  },
+  {
+   "robot": "pode3",
+   "to": "middle_1",
+   "cm": 1.31,
+   "t": 85.0,
+   "at": [
+    0.748,
+    0.621
+   ],
+   "s": 0.4,
+   "state": "order to E-1"
+  }
+ ],
+ "edge": {
+  "done": 0,
+  "lap": 0,
+  "back": 0,
+  "deferred": 0,
+  "skipped": 0,
+  "legs": [],
+  "events": []
+ },
+ "nav2_legs": [
+  {
+   "leg": "clean_detour_3",
+   "mode": "nav_goal",
+   "goal": [
+    0.638,
+    0.588
+   ],
+   "t0": 23.3,
+   "t1": 34.2,
+   "whole": {
+    "cm": 7.29,
+    "at": [
+     0.613,
+     0.602
+    ],
+    "t": 33.3
+   },
+   "turning": {
+    "cm": 7.29,
+    "at": [
+     0.613,
+     0.602
+    ],
+    "t": 33.3
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.238,
+    0.638
+   ],
+   "t0": 48.3,
+   "t1": 54.1,
+   "whole": {
+    "cm": 6.55,
+    "at": [
+     0.852,
+     0.627
+    ],
+    "t": 49.1
+   },
+   "turning": {
+    "cm": 6.59,
+    "at": [
+     0.852,
+     0.627
+    ],
+    "t": 49.0
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 61.2,
+   "t1": 61.6,
+   "whole": {
+    "cm": 8.02,
+    "at": [
+     0.905,
+     0.608
+    ],
+    "t": 61.2
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 66.5,
+   "t1": 71.0,
+   "whole": {
+    "cm": 6.1,
+    "at": [
+     0.904,
+     0.608
+    ],
+    "t": 68.5
+   },
+   "turning": {
+    "cm": 6.1,
+    "at": [
+     0.904,
+     0.608
+    ],
+    "t": 68.5
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 74.6,
+   "t1": 78.1,
+   "whole": {
+    "cm": 4.87,
+    "at": [
+     0.756,
+     0.642
+    ],
+    "t": 76.5
+   },
+   "turning": {
+    "cm": 4.87,
+    "at": [
+     0.756,
+     0.642
+    ],
+    "t": 76.5
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 83.7,
+   "t1": 88.3,
+   "whole": {
+    "cm": 6.97,
+    "at": [
+     0.749,
+     0.621
+    ],
+    "t": 84.2
+   },
+   "turning": {
+    "cm": 6.97,
+    "at": [
+     0.749,
+     0.621
+    ],
+    "t": 84.2
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 98.3,
+   "t1": 98.9,
+   "whole": {
+    "cm": 7.47,
+    "at": [
+     0.749,
+     0.62
+    ],
+    "t": 98.3
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 107.5,
+   "t1": 111.1,
+   "whole": {
+    "cm": 3.78,
+    "at": [
+     0.71,
+     0.632
+    ],
+    "t": 109.8
+   },
+   "turning": {
+    "cm": 3.78,
+    "at": [
+     0.71,
+     0.632
+    ],
+    "t": 109.8
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 115.8,
+   "t1": 132.4,
+   "whole": {
+    "cm": 5.18,
+    "at": [
+     0.178,
+     0.215
+    ],
+    "t": 128.9
+   },
+   "turning": {
+    "cm": 6.01,
+    "at": [
+     0.731,
+     0.609
+    ],
+    "t": 117.9
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 180.3,
+   "t1": 197.3,
+   "whole": {
+    "cm": 5.24,
+    "at": [
+     0.461,
+     0.209
+    ],
+    "t": 184.9
+   },
+   "turning": {
+    "cm": 5.24,
+    "at": [
+     0.461,
+     0.209
+    ],
+    "t": 184.9
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.163,
+    0.638
+   ],
+   "t0": 217.2,
+   "t1": 257.4,
+   "whole": {
+    "cm": 7.3,
+    "at": [
+     1.369,
+     0.206
+    ],
+    "t": 232.1
+   },
+   "turning": {
+    "cm": 7.3,
+    "at": [
+     1.369,
+     0.206
+    ],
+    "t": 232.1
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_7",
+   "mode": "nav_goal",
+   "goal": [
+    1.663,
+    0.537
+   ],
+   "t0": 257.4,
+   "t1": 269.8,
+   "whole": {
+    "cm": 5.35,
+    "at": [
+     1.679,
+     0.333
+    ],
+    "t": 266.9
+   },
+   "turning": {
+    "cm": 7.65,
+    "at": [
+     1.667,
+     0.508
+    ],
+    "t": 269.5
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.32,
+    0.638
+   ],
+   "t0": 273.8,
+   "t1": 280.9,
+   "whole": {
+    "cm": 5.86,
+    "at": [
+     1.425,
+     0.547
+    ],
+    "t": 275.0
+   },
+   "turning": {
+    "cm": 5.86,
+    "at": [
+     1.425,
+     0.547
+    ],
+    "t": 275.0
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 283.6,
+   "t1": 326.1,
+   "whole": {
+    "cm": 3.78,
+    "at": [
+     1.662,
+     0.315
+    ],
+    "t": 291.3
+   },
+   "turning": {
+    "cm": 3.78,
+    "at": [
+     1.662,
+     0.315
+    ],
+    "t": 291.3
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "clean_detour_9",
+   "mode": "nav_goal",
+   "goal": [
+    1.263,
+    0.238
+   ],
+   "t0": 403.7,
+   "t1": 421.0,
+   "whole": {
+    "cm": 9.3,
+    "at": [
+     0.563,
+     0.243
+    ],
+    "t": 410.5
+   },
+   "turning": {
+    "cm": 9.46,
+    "at": [
+     1.249,
+     0.207
+    ],
+    "t": 420.6
+   },
+   "near_past_touch": {
+    "cm": 10.33,
+    "at": [
+     0.664,
+     0.209
+    ],
+    "t": 411.4
+   }
+  },
+  {
+   "leg": "clean_detour_6",
+   "mode": "nav_goal",
+   "goal": [
+    1.325,
+    0.638
+   ],
+   "t0": 461.5,
+   "t1": 503.9,
+   "whole": {
+    "cm": 4.88,
+    "at": [
+     1.671,
+     0.325
+    ],
+    "t": 492.2
+   },
+   "turning": {
+    "cm": 5.9,
+    "at": [
+     1.638,
+     0.261
+    ],
+    "t": 491.1
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 558.8,
+   "t1": 576.2,
+   "whole": {
+    "cm": 3.53,
+    "at": [
+     1.494,
+     0.524
+    ],
+    "t": 561.3
+   },
+   "turning": {
+    "cm": 3.53,
+    "at": [
+     1.494,
+     0.524
+    ],
+    "t": 561.3
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 576.2,
+   "t1": 586.8,
+   "whole": {
+    "cm": 5.96,
+    "at": [
+     1.453,
+     0.546
+    ],
+    "t": 576.2
+   },
+   "turning": {
+    "cm": 6.0,
+    "at": [
+     1.453,
+     0.546
+    ],
+    "t": 576.3
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 586.8,
+   "t1": 587.9,
+   "whole": {
+    "cm": 10.28,
+    "at": [
+     1.399,
+     0.567
+    ],
+    "t": 586.8
+   },
+   "turning": null,
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to Q2",
+   "mode": "nav_goal",
+   "goal": [
+    1.66,
+    0.15
+   ],
+   "t0": 587.9,
+   "t1": 595.9,
+   "whole": {
+    "cm": 7.41,
+    "at": [
+     1.689,
+     0.465
+    ],
+    "t": 595.9
+   },
+   "turning": {
+    "cm": 7.8,
+    "at": [
+     1.398,
+     0.566
+    ],
+    "t": 590.1
+   },
+   "near_past_touch": null
+  },
+  {
+   "leg": "order to E-1",
+   "mode": "nav_goal",
+   "goal": [
+    0.12,
+    0.24
+   ],
+   "t0": 595.9,
+   "t1": 638.5,
+   "whole": {
+    "cm": 5.19,
+    "at": [
+     0.579,
+     0.194
+    ],
+    "t": 632.3
+   },
+   "turning": {
+    "cm": 6.75,
+    "at": [
+     1.702,
+     0.43
+    ],
+    "t": 608.4
+   },
+   "near_past_touch": null
+  }
+ ],
+ "keepout": {
+  "nav_goals": 5,
+  "unstarted": [],
+  "started_inside": [
+   [
+    61.2,
+    "pode2",
+    "pode2-20",
+    1,
+    [
+     1.813,
+     0.434
+    ]
+   ]
+  ],
+  "plan_failed": [
+   [
+    1798087711.7819803,
+    "pode2",
+    "GridBased plugin failed to plan from (0.94, 0.11) to (0.46, 0.62): \"no valid path found\""
+   ],
+   [
+    1798087712.6287062,
+    "pode1",
+    "GridBased plugin failed to plan from (0.43, 0.65) to (1.66, 0.15): \"no valid path found\""
+   ],
+   [
+    1798087712.781157,
+    "pode2",
+    "GridBased plugin failed to plan from (0.93, 0.11) to (0.46, 0.62): \"no valid path found\""
+   ],
+   [
+    1798087713.5263777,
+    "pode1",
+    "GridBased plugin failed to plan from (0.50, 0.59) to (1.66, 0.15): \"no valid path found\""
+   ],
+   [
+    1798087715.8295968,
+    "pode2",
+    "GridBased plugin failed to plan from (0.93, 0.10) to (0.46, 0.62): \"no valid path found\""
+   ],
+   [
+    1798087716.563237,
+    "pode1",
+    "GridBased plugin failed to plan from (0.51, 0.58) to (1.66, 0.15): \"no valid path found\""
+   ],
+   [
+    1798087716.7823455,
+    "pode2",
+    "GridBased plugin failed to plan from (0.93, 0.10) to (0.46, 0.62): \"no valid path found\""
+   ],
+   [
+    1798087717.5291848,
+    "pode1",
+    "GridBased plugin failed to plan from (0.51, 0.58) to (1.66, 0.15): \"no valid path found\""
+   ],
+   [
+    1798087719.8232872,
+    "pode2",
+    "GridBased plugin failed to plan from (0.92, 0.10) to (0.46, 0.62): \"no valid path found\""
+   ],
+   [
+    1798087720.5573955,
+    "pode1",
+    "GridBased plugin failed to plan from (0.51, 0.57) to (1.66, 0.15): \"no valid path found\""
+   ],
+   [
+    1798087720.7796226,
+    "pode2",
+    "GridBased plugin failed to plan from (0.92, 0.10) to (0.46, 0.62): \"no valid path found\""
+   ],
+   [
+    1798087722.5871043,
+    "pode1",
+    "GridBased plugin failed to plan from (0.56, 0.48) to (1.66, 0.15): \"no valid path found\""
+   ],
+   [
+    1798087723.5271277,
+    "pode1",
+    "GridBased plugin failed to plan from (0.60, 0.38) to (1.66, 0.15): \"no valid path found\""
+   ],
+   [
+    1798087724.5336964,
+    "pode1",
+    "GridBased plugin failed to plan from (0.60, 0.36) to (1.66, 0.15): \"no valid path found\""
+   ],
+   [
+    1798087727.6195168,
+    "pode1",
+    "GridBased plugin failed to plan from (0.60, 0.36) to (1.66, 0.15): \"no valid path found\""
+   ],
+   [
+    1798087734.8144395,
+    "pode3",
+    "GridBased plugin failed to plan from (0.72, 0.63) to (0.12, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798087948.1952329,
+    "pode3",
+    "GridBased plugin failed to plan from (0.49, 0.18) to (0.12, 0.24): \"Failed to create plan with tolerance of: 0.050000\""
+   ],
+   [
+    1798088225.4086611,
+    "pode3",
+    "GridBased plugin failed to plan from (1.73, 0.35) to (1.66, 0.15): \"Failed to create plan with tolerance of: 0.050000\""
+   ]
+  ],
+  "cross": [],
+  "retries": []
+ },
+ "silent": [],
+ "share": {
+  "wide_legs": 1,
+  "passed_within_40cm": [
+   [
+    "clean_line_3",
+    34.2,
+    "pode2",
+    0.379
+   ]
+  ],
+  "stopped": []
+ },
+ "zero_pose": {
+  "pode1": "0/3256",
+  "pode2": "0/3256",
+  "pode3": "0/3256"
+ },
+ "amcl": {
+  "pode1": {
+   "pos_cm": {
+    "n": 483,
+    "mean": 1.75,
+    "p95": 2.51,
+    "max": 3.28
+   },
+   "yaw_deg": {
+    "n": 483,
+    "mean": 0.81,
+    "p95": 1.5,
+    "max": 2.09
+   },
+   "reported_cm": {
+    "n": 3256,
+    "mean": 1.85,
+    "p95": 2.51,
+    "max": 4.13
+   }
+  },
+  "pode2": {
+   "pos_cm": {
+    "n": 451,
+    "mean": 1.22,
+    "p95": 2.88,
+    "max": 3.82
+   },
+   "yaw_deg": {
+    "n": 451,
+    "mean": 0.61,
+    "p95": 1.41,
+    "max": 2.27
+   },
+   "reported_cm": {
+    "n": 3256,
+    "mean": 1.02,
+    "p95": 2.21,
+    "max": 5.25
+   }
+  },
+  "pode3": {
+   "pos_cm": {
+    "n": 1287,
+    "mean": 1.61,
+    "p95": 3.35,
+    "max": 4.04
+   },
+   "yaw_deg": {
+    "n": 1287,
+    "mean": 0.85,
+    "p95": 2.02,
+    "max": 3.12
+   },
+   "reported_cm": {
+    "n": 3256,
+    "mean": 1.79,
+    "p95": 3.36,
+    "max": 4.55
+   }
+  }
+ },
+ "stall": {
+  "over_half_s": [
+   [
+    1.25,
+    175.8
+   ],
+   [
+    1.2,
+    155.2
+   ],
+   [
+    1.06,
+    359.6
+   ],
+   [
+    1.02,
+    401.5
+   ],
+   [
+    1.01,
+    380.6
+   ],
+   [
+    0.72,
+    339.2
+   ],
+   [
+    0.72,
+    164.6
+   ],
+   [
+    0.71,
+    160.4
+   ],
+   [
+    0.7,
+    179.2
+   ],
+   [
+    0.7,
+    156.4
+   ],
+   [
+    0.67,
+    372.3
+   ],
+   [
+    0.67,
+    357.6
+   ],
+   [
+    0.66,
+    379.5
+   ],
+   [
+    0.66,
+    356.6
+   ],
+   [
+    0.65,
+    161.5
+   ],
+   [
+    0.64,
+    368.1
+   ],
+   [
+    0.64,
+    168.6
+   ],
+   [
+    0.64,
+    166.6
+   ],
+   [
+    0.63,
+    377.5
+   ],
+   [
+    0.63,
+    376.5
+   ],
+   [
+    0.62,
+    374.4
+   ],
+   [
+    0.62,
+    355.6
+   ],
+   [
+    0.62,
+    349.5
+   ],
+   [
+    0.62,
+    343.4
+   ],
+   [
+    0.62,
+    167.6
+   ],
+   [
+    0.62,
+    162.5
+   ],
+   [
+    0.6,
+    369.2
+   ],
+   [
+    0.6,
+    171.7
+   ],
+   [
+    0.6,
+    169.6
+   ],
+   [
+    0.59,
+    373.3
+   ],
+   [
+    0.59,
+    363.9
+   ],
+   [
+    0.59,
+    347.5
+   ],
+   [
+    0.59,
+    178.1
+   ],
+   [
+    0.59,
+    177.0
+   ],
+   [
+    0.58,
+    371.3
+   ],
+   [
+    0.58,
+    366.0
+   ],
+   [
+    0.58,
+    165.6
+   ],
+   [
+    0.58,
+    158.4
+   ],
+   [
+    0.57,
+    396.2
+   ],
+   [
+    0.57,
+    381.6
+   ],
+   [
+    0.57,
+    367.0
+   ],
+   [
+    0.57,
+    173.8
+   ],
+   [
+    0.56,
+    400.4
+   ],
+   [
+    0.56,
+    397.3
+   ],
+   [
+    0.56,
+    394.1
+   ],
+   [
+    0.56,
+    393.1
+   ],
+   [
+    0.56,
+    392.1
+   ],
+   [
+    0.56,
+    387.9
+   ],
+   [
+    0.56,
+    378.5
+   ],
+   [
+    0.56,
+    362.8
+   ],
+   [
+    0.56,
+    172.8
+   ],
+   [
+    0.55,
+    398.3
+   ],
+   [
+    0.55,
+    375.4
+   ],
+   [
+    0.55,
+    370.2
+   ],
+   [
+    0.55,
+    351.6
+   ],
+   [
+    0.55,
+    350.5
+   ],
+   [
+    0.55,
+    163.5
+   ],
+   [
+    0.54,
+    402.5
+   ],
+   [
+    0.54,
+    382.7
+   ],
+   [
+    0.54,
+    354.6
+   ],
+   [
+    0.54,
+    341.3
+   ],
+   [
+    0.54,
+    174.8
+   ],
+   [
+    0.54,
+    170.7
+   ],
+   [
+    0.54,
+    157.4
+   ],
+   [
+    0.53,
+    395.1
+   ],
+   [
+    0.53,
+    345.5
+   ],
+   [
+    0.52,
+    386.9
+   ],
+   [
+    0.52,
+    384.8
+   ],
+   [
+    0.52,
+    365.0
+   ],
+   [
+    0.52,
+    360.7
+   ],
+   [
+    0.52,
+    348.5
+   ],
+   [
+    0.52,
+    344.5
+   ],
+   [
+    0.52,
+    342.3
+   ],
+   [
+    0.51,
+    361.7
+   ]
+  ],
+  "heartbeat_lost": [
+   [
+    156.4,
+    "pode1"
+   ]
+  ]
+ },
+ "laps": [
+  [
+   17.2,
+   "CLEAN_LAP_START",
+   "lap 1, 14 lines (0 gaps)"
+  ],
+  [
+   337.4,
+   "CLEAN_LAP_DONE",
+   "lap 1 in 320.2 s: 9/23 lines, 4 deferrals, skipped [], 0 gaps, covered 0.483 of the clean grid, at P-1"
+  ],
+  [
+   337.4,
+   "CLEAN_LAP_START",
+   "lap 2, 14 lines (0 gaps)"
+  ],
+  [
+   649.5,
+   "CLEAN_LAP_DONE",
+   "lap 2 in 312.1 s: 6/15 lines, 6 deferrals, skipped [4], 1 gaps, covered 0.291 of the clean grid, at P-1"
+  ],
+  [
+   649.5,
+   "CLEAN_LAPS_END",
+   "2 laps done, stays at P-1"
+  ]
+ ],
+ "bad": [
+  [
+   133.6,
+   "pode2",
+   "GOAL_FAILED",
+   "DOCK_FAILED after 3 attempts"
+  ],
+  [
+   133.6,
+   "pode2",
+   "ROBOT_ISOLATED",
+   "DOCK_FAILED; holds ['HALL', 'OUT_DOCK']"
+  ]
+ ],
+ "cleaner_codes": {
+  "START_SETTLE": 1,
+  "CLEAN_LAP_START": 2,
+  "CLEAN_SENT": 36,
+  "CLEAN_LINE_WAIT": 11,
+  "CLEAN_AVOID_STOP": 7,
+  "CLEAN_AVOID_GAP": 10,
+  "CLEAN_AVOID_AROUND": 8,
+  "CLEAN_LINE_DONE": 12,
+  "BLOCKED_WAIT": 8,
+  "CLEAN_LINE_DEFERRED": 9,
+  "CLEAN_YIELD": 14,
+  "CLEAN_HOME": 1,
+  "ZONE_GRANTED": 13,
+  "ORDER_SENT": 12,
+  "MOVE_PLAN_STALE": 1,
+  "LOCAL_YIELD": 17,
+  "SEGMENT_DONE": 4,
+  "CLEAN_AT_HOME": 1,
+  "CLEAN_AVOID_RETRY": 10,
+  "CLEAN_SKIPPED": 10,
+  "CLEAN_AVOID_REMEMBER": 18,
+  "CLEAN_LAP_DONE": 2,
+  "CLEAN_GAP": 1,
+  "CLEAN_LINE_SKIPPED": 1,
+  "NO_START": 1,
+  "ZONE_MARKED_BLOCKED": 3,
+  "REROUTE": 3,
+  "DETOUR": 2,
+  "ORDER_UPDATED": 1,
+  "CLEAN_LAPS_END": 1
+ }
+}

@@ -1,0 +1,46 @@
+청소 로봇 17 ~ 650 s (632 s)
+  비킴 · 집 · 시작 자리: 21번, 176 s(28 %), 7.7 m
+  서 있음: 움직이는 로봇 기다림: 11번, 161 s(26 %), 0.2 m
+  돌아가기: 6번, 107 s(17 %), 5.2 m
+  줄 청소: 12번, 61 s(10 %), 4.1 m
+  서 있음: 그 밖: 7번, 60 s(10 %), 0.6 m
+  헛걸음: 2번, 46 s(7 %), 1.5 m
+  줄 청소(도중에 끊김): 5번, 10 s(2 %), 0.8 m
+  서 있음: 미룬 뒤 다시 볼 때까지: 2번, 7 s(1 %), 0.0 m
+  서 있음: 까닭 없음: 2번, 4 s(1 %), 0.0 m
+헛걸음
+  48.3 clean_detour_6 6.1 s 0.08 m [CANCELED] CLEAN_LINE_DEFERRED line 6 (1): a person stays on the way
+  217.2 clean_detour_6 40.2 s 1.38 m [replaced] CLEAN_LINE_DEFERRED line 6 (2): a person stays on the way
+주차를 마친 운반 로봇을 기다린 시간 0 s
+두 번 넘게 보낸 줄 {'clean_line_6': 3}
+바퀴 337.4 lap 1 in 320.2 s: 9/23 lines, 4 deferrals, skipped [], 0 gaps, covered 0.483 of the clean grid, at P-1
+바퀴 649.5 lap 2 in 312.1 s: 6/15 lines, 6 deferrals, skipped [4], 1 gaps, covered 0.291 of the clean grid, at P-1
+자가 복구 pode2 3번 [(75.8, 1.67, 0.34), (80.9, 1.41, 0.18), (88.1, 0.93, 0.11)]
+자가 복구 pode1 2번 [(88.9, 0.51, 0.58), (99.7, 0.6, 0.36)]
+자가 복구 pode3 21번 [(46.1, 0.6, 0.65), (49.7, 0.89, 0.62), (87.1, 0.76, 0.63), (220.4, 1.16, 0.14), (227.1, 1.45, 0.2), (242.9, 1.24, 0.21), (244.5, 1.24, 0.18), (249.3, 1.46, 0.2), (252.5, 1.44, 0.2), (270.3, 1.67, 0.51), (275.1, 1.43, 0.54), (294.4, 1.67, 0.34), (414.6, 0.79, 0.16), (464.6, 1.17, 0.21), (474.2, 1.45, 0.2), (497.8, 1.44, 0.6), (499.0, 1.4, 0.62), (564.2, 1.52, 0.53), (583.0, 1.4, 0.56), (587.0, 1.4, 0.56), (602.3, 1.72, 0.21)]
+서 있음(3 s 넘게)
+  18.8 3.2 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 0: pode1 stands near
+  50.1 4.2 s clean_detour_6 도중 (0.905, 0.614)
+  54.3 6.9 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 7: W_F is held by pode2
+  61.9 4.6 s 그 밖: CLEAN_YIELD stops looking for a place out of pode2's way after 0.30 s (5 spots tried)
+  88.4 9.9 s 그 밖: CLEAN_YIELD stops looking for a place out of pode1's way after 0.30 s (7 spots tried)
+  132.4 10.7 s 그 밖: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+  143.1 10.0 s 그 밖: CLEAN_AT_HOME waits at P-1, 8 lines left in lap 1
+  155.2 20.6 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 8: O_IN is held by pode2
+  175.8 4.5 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 9: O_IN is held by pode2
+  326.1 11.3 s 그 밖: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+  339.2 20.4 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 4: O_IN is held by pode2
+  359.6 21.0 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 6: O_IN is held by pode2
+  380.6 20.9 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 7: O_IN is held by pode2
+  441.1 20.4 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 4: O_IN is held by pode2
+  512.4 20.6 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 4: O_IN is held by pode2
+  533.0 5.1 s 미룬 뒤 다시 볼 때까지: CLEAN_LINE_DEFERRED line 4 (3): O_IN is held by pode2
+  538.1 20.7 s 움직이는 로봇 기다림: CLEAN_LINE_WAIT line 4: O_IN is held by pode2
+  583.0 3.8 s to E-1 도중 (1.4, 0.564)
+  638.5 11.0 s 그 밖: CLEAN_SENT bay_in to P-1, holds ['E-1', 'P-1']
+운반 로봇: 직선의 2배 넘게 돌거나(0.3 m 넘는 이동), 540도 넘게 돌거나, 5 s 넘게 선 이동
+  80.9 pode1 to Q2: 35.0 s, 1.52 m(직선 1.2), 회전 304도, 선 곳 [(88.9, 7.7, (0.506, 0.582), 'LOCAL_YIELD retry'), (98.7, 8.4, (0.601, 0.365), 'LOCAL_YIELD wait')]
+  133.8 pode1 to O_X: 22.6 s, 1.56 m(직선 1.2), 회전 199도, 선 곳 [(149.2, 7.2, (0.714, 0.88), 'BASE_END_WAIT stands at O_X, the next stretch is not taken yet')]
+  61.2 pode2 to O_IN: 50.3 s, 2.37 m(직선 1.69), 회전 687도, 선 곳 []
+운반 로봇: 같은 목적지 이동의 가운데 값보다 90도 넘게 더 돈 이동
+  80.9 pode1 to Q2: 304도(보통 154도), 35.0 s, 1.52 m

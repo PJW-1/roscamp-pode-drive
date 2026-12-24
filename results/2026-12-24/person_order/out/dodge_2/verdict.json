@@ -1,0 +1,401 @@
+{
+ "valid": false,
+ "why": [
+  "no summary"
+ ],
+ "contacts": [],
+ "isolated": 1,
+ "person_dodge": true,
+ "person_near": {
+  "pode1": {
+   "min_cm": 23.0,
+   "min_at_s": 116.0,
+   "touches": 0,
+   "touch_s": []
+  },
+  "pode2": {
+   "min_cm": 8.8,
+   "min_at_s": 43.7,
+   "touches": 0,
+   "touch_s": []
+  },
+  "pode3": {
+   "min_cm": 2.9,
+   "min_at_s": 243.1,
+   "touches": 0,
+   "touch_s": []
+  }
+ },
+ "person_pose_failed": 0,
+ "dodges": {
+  "pode1": {
+   "n": 0,
+   "modes": {},
+   "handed": 0,
+   "drove_s": 0.0,
+   "ended": {}
+  },
+  "pode2": {
+   "n": 1,
+   "modes": {
+    "stop": 2,
+    "go": 2
+   },
+   "handed": 0,
+   "drove_s": 6.5,
+   "ended": {
+    "clear": 1
+   }
+  },
+  "pode3": {
+   "n": 15,
+   "modes": {
+    "stop": 15,
+    "slow": 1,
+    "help": 4,
+    "go": 10,
+    "side": 7
+   },
+   "handed": 4,
+   "drove_s": 18.4,
+   "ended": {
+    "clear": 7,
+    "nav2": 4
+   }
+  }
+ },
+ "yields": {
+  "pode1": {
+   "n": 2,
+   "total_s": 15.9,
+   "spans": [
+    [
+     88.8,
+     8.5,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     99.7,
+     7.4,
+     [
+      "wait",
+      "retry"
+     ]
+    ]
+   ]
+  },
+  "pode2": {
+   "n": 3,
+   "total_s": 17.8,
+   "spans": [
+    [
+     75.8,
+     0.5,
+     [
+      "wait"
+     ]
+    ],
+    [
+     80.8,
+     6.3,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     88.1,
+     11.0,
+     [
+      "wait",
+      "retry"
+     ]
+    ]
+   ]
+  },
+  "pode3": {
+   "n": 21,
+   "total_s": 39.4,
+   "spans": [
+    [
+     46.0,
+     0.6,
+     [
+      "retry"
+     ]
+    ],
+    [
+     49.6,
+     3.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     87.0,
+     1.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     220.3,
+     2.0,
+     [
+      "retry"
+     ]
+    ],
+    [
+     227.1,
+     2.8,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     242.9,
+     1.4,
+     [
+      "backup",
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     244.5,
+     1.4,
+     [
+      "retry"
+     ]
+    ],
+    [
+     249.3,
+     1.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     252.5,
+     4.3,
+     [
+      "wait",
+      "retry"
+     ]
+    ],
+    [
+     270.2,
+     0.6,
+     [
+      "retry"
+     ]
+    ],
+    [
+     275.0,
+     2.1,
+     [
+      "wait"
+     ]
+    ],
+    [
+     294.4,
+     1.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     414.6,
+     0.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     464.6,
+     5.4,
+     [
+      "wait",
+      "backup",
+      "retry"
+     ]
+    ],
+    [
+     474.2,
+     1.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     497.8,
+     0.8,
+     [
+      "wait"
+     ]
+    ],
+    [
+     499.0,
+     1.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     564.2,
+     2.0,
+     [
+      "wait"
+     ]
+    ],
+    [
+     582.9,
+     3.2,
+     [
+      "wait"
+     ]
+    ],
+    [
+     586.9,
+     0.4,
+     [
+      "wait"
+     ]
+    ],
+    [
+     602.3,
+     2.2,
+     [
+      "wait"
+     ]
+    ]
+   ]
+  }
+ },
+ "handovers": {
+  "pode1": {
+   "reports": 0,
+   "first_s": null,
+   "each": []
+  },
+  "pode2": {
+   "reports": 0,
+   "first_s": null,
+   "each": []
+  },
+  "pode3": {
+   "reports": 20,
+   "first_s": 53.0,
+   "each": [
+    {
+     "t": 53.0,
+     "reports": 7,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 1.07
+    },
+    {
+     "t": 256.8,
+     "reports": 5,
+     "answer": "CLEAN_LINE_DEFERRED",
+     "answer_after_s": 0.63
+    },
+    {
+     "t": 586.1,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.67
+    },
+    {
+     "t": 587.3,
+     "reports": 4,
+     "answer": "ZONE_MARKED_BLOCKED",
+     "answer_after_s": 0.61
+    }
+   ]
+  }
+ },
+ "node_holds": {
+  "pode1": {
+   "held": 0,
+   "only_told": 1,
+   "each": [
+    [
+     88.9,
+     "stands on O_IN, which pode2 holds"
+    ]
+   ]
+  },
+  "pode2": {
+   "held": 3,
+   "only_told": 0,
+   "each": [
+    [
+     75.8,
+     "holds Q1 where it stands"
+    ],
+    [
+     75.8,
+     "holds Q2 where it stands"
+    ],
+    [
+     84.0,
+     "holds GAP_S where it stands"
+    ]
+   ]
+  },
+  "pode3": {
+   "held": 5,
+   "only_told": 0,
+   "each": [
+    [
+     270.3,
+     "holds W_F where it stands"
+    ],
+    [
+     294.4,
+     "holds Q1 where it stands"
+    ],
+    [
+     295.0,
+     "holds W_F where it stands"
+    ],
+    [
+     295.4,
+     "holds M_E where it stands"
+    ],
+    [
+     602.3,
+     "holds Q1 where it stands"
+    ]
+   ]
+  }
+ },
+ "problems": [
+  "live params: pode2 progress_checker.movement_time_allowance=None (want 3.0)"
+ ],
+ "contact_events": {},
+ "fails": [
+  "격리"
+ ],
+ "min_cm": {
+  "pode1:walls": 2.6,
+  "pode1:middle_1": 9.6,
+  "pode1:south": 3.5,
+  "pode1:yard": 6.9,
+  "pode2:walls": 2.7,
+  "pode2:middle_1": 21.0,
+  "pode2:south": 2.9,
+  "pode2:yard": 5.4,
+  "pode3:walls": 2.4,
+  "pode3:middle_1": 0.8,
+  "pode3:south": 0.8,
+  "pode3:yard": 4.1,
+  "pode1:pode2": 4.5,
+  "pode1:pode3": 8.1,
+  "pode2:pode3": 14.8
+ }
+}
