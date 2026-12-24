@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# 두 대 장면의 판(README.md 2절): two.sh check|main [판 이름 ...]
+# 두 대 장면의 판(README.md 2절 · 6.2절. 12-24의 앞 판은 twocheck · twopode에 있다): two.sh check|main [판 이름 ...]
 #   check = H1 R9(점검, 세지 않음) · main = R1 C1 C2 R2 C3 C4 R3 C5 C6 Z1 Z2 Z3. R 지금 규칙(두 대) · C LLM(두 대) · Z LLM(뒤 로봇 없음) · H 손 답(두 대)
-#   무효면 b · c를 붙여 두 번까지 다시 돈다. 세 번 다 무효인 번호가 둘 잇달아 나오면 멈춘다. LLM 판 앞에서는 키를 확인하고 남은 돈으로 요청 상한을 정한다(모두 1달러)
+#   무효면 b · c를 붙여 두 번까지 다시 돈다. 세 번 다 무효인 번호가 둘 잇달아 나오면 멈춘다. LLM 판 앞에서는 키를 확인하고 남은 돈으로 요청 상한을 정한다(모두 100달러: 사용자 지시 12-25. 한 판은 20번까지)
 #   모든 판을 천장 카메라로 녹화한다(FILM=1): 칸마다 같은 조건이고, 어느 판이 풀릴지 미리 알 수 없다
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); GZ=$(readlink -f "$HERE/../../2026-12-22/agent_gz"); ARMS=$(readlink -f "$HERE/../../2026-12-23/agent_arm"); SPOTS=$(readlink -f "$HERE/../../2026-12-23/tight_spots")
 MODE=$1; shift
-case $MODE in check) ROOT=twocheck NAMES="H1 R9" ;; main) ROOT=twopode NAMES="R1 C1 C2 R2 C3 C4 R3 C5 C6 Z1 Z2 Z3" ;; *) echo "usage: two.sh check|main [runs]"; exit 2 ;; esac
+case $MODE in check) ROOT=twocheck2 NAMES="H1 R9" ;; main) ROOT=twopode2 NAMES="R1 C1 C2 R2 C3 C4 R3 C5 C6 Z1 Z2 Z3" ;; *) echo "usage: two.sh check|main [runs]"; exit 2 ;; esac
 [ $# -gt 0 ] || set -- $NAMES
-export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/$ROOT} SRC=${SRC:-$HOME/gg_build/tight/src} RUN_MAX_S=${RUN_MAX_S:-420} AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent} LIMIT_USD=1.0 FILM=${FILM:-1}
+export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/$ROOT} SRC=${SRC:-$HOME/gg_build/tight/src} RUN_MAX_S=${RUN_MAX_S:-420} AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent} LIMIT_USD=100 FILM=${FILM:-1}
 export VISION_STANDIN_CMD="python3 $SPOTS/no_people.py"  # 카메라 대역: 보이는 사람 없음
 for run; do [[ $run =~ ^[RCZH][1-9]$ ]] || { echo "not a run name: $run"; exit 2; }; done
 mkdir -p "$GZ_OUT"; PARAMS=$SRC/pc/fleet_core/fleet_core/data/fleet_params.yaml
