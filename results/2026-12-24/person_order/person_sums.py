@@ -9,9 +9,10 @@ from bisect import bisect_right
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools/nav_bench"))
+import metrics as mt  # noqa: E402
 import movers as mv  # noqa: E402
 
-BODY = [(0.0387, 0.047), (-0.0745, 0.047), (-0.0745, -0.047), (0.0387, -0.047)]  # 사람과의 거리에 쓰는 몸(벽 · 상자 접촉은 Nav2 발자국)
+BODY = mt.footprint()  # 바퀴까지 든 Nav2 발자국(반폭 5.6 cm). 벽 · 상자 접촉과 같은 몸
 PERSON_R = 0.04
 TOUCH_M = 0.005  # 이만큼 안이면 닿은 것으로 센다(사람 자리를 0.05 s마다 적는다)
 ANSWERS = ("ZONE_MARKED_BLOCKED", "REROUTE", "CLEAN_LINE_DEFERRED", "CLEAN_LINE_SKIPPED")

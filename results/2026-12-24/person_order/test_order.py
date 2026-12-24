@@ -41,11 +41,11 @@ def test_person_near_gives_the_gap_between_body_and_circle_and_counts_touches():
     far = lambda t: 0.139 - 0.03 * min(t, 2.0) if t < 3 else 0.139 if t < 5 else 0.08  # noqa: E731
     got = ps.person_near(track, [(t / 10, 1.0 + far(t / 10), 0.55) for t in range(100)])
     assert got["touches"] == 2 and got["min_at_s"] is not None
-    assert got["min_cm"] == pytest.approx((0.079 - 0.0387 - 0.04) * 100, abs=0.06)
+    assert got["min_cm"] == pytest.approx(0.0, abs=0.06)
     clear = ps.person_near(track, [(t / 10, 1.139, 0.55) for t in range(100)])
-    assert (clear["min_cm"], clear["touches"]) == (pytest.approx(6.0, abs=0.05), 0)
-    side = ps.person_near([(0.0, 1.0, 0.55, math.pi / 2)], [(0.0, 1.139, 0.55)])  # 옆으로 서면 반폭 4.7 cm
-    assert side["min_cm"] == pytest.approx(5.2)
+    assert (clear["min_cm"], clear["touches"]) == (pytest.approx(5.9, abs=0.05), 0)
+    side = ps.person_near([(0.0, 1.0, 0.55, math.pi / 2)], [(0.0, 1.139, 0.55)])  # 옆으로 서면 바퀴까지 반폭 5.6 cm
+    assert side["min_cm"] == pytest.approx(4.3)
     assert ps.person_near(track, []) == {"min_cm": None, "min_at_s": None, "touches": 0, "touch_s": []}
 
 
