@@ -36,6 +36,7 @@
 #   CLEAN_WAIT_NEAR_M 비면 그대로. 주면 0 이상의 실수를 clean_wait_near_m에 쓴다(0=끔, 키가 없으면 거절)
 #   ETA_PROFILE     비면 그대로. rpp 또는 mppi를 eta_profile에 쓴다(키가 없으면 거절). 값이 비어 있는 프로필(mppi)은 load_params가 거절한다
 #   AGENT_RECOVERY  비면 그대로. 0 또는 1을 agent_recovery(false · true)에 쓴다(키가 없으면 거절, LLM 에이전트 복구, 기본 끔)
+#   AGENT_TOUCH     비면 그대로. 0 또는 1을 agent_touch에 쓴다(키가 없으면 거절). 1은 AGENT_RECOVERY=1과 함께만. robots.sh가 같은 변수로 로봇도 켠다
 #   AGENT_FAKE      비면 그대로. 0 또는 1을 agent_fake에 쓴다(1이면 키가 있어도 가짜 응답. 가짜 판은 결과로 세지 않는다)
 #   AGENT_MEMORY    비면 그대로. 에이전트 기억 JSONL 경로를 agent_memory_path에 쓴다(글자 A-Za-z0-9 _ . / ~ -만)
 #   AGENT_RUN_ID    비면 그대로. 기억에 적는 판 이름을 agent_run_id에 쓴다(글자 A-Za-z0-9 _ . -만)
@@ -120,7 +121,10 @@ make_params() {
     PARAM_KEYS+=" $sk=$sv"
   done
   # 에이전트 복구(results/2026-12-22/agent_gz): 룰 칸과 에이전트 칸은 AGENT_RECOVERY 하나만 다르다
-  for sw in AGENT_RECOVERY:agent_recovery AGENT_FAKE:agent_fake; do
+  if [ "${AGENT_TOUCH:-}" = 1 ] && [ "${AGENT_RECOVERY:-}" != 1 ]; then
+    echo "AGENT_TOUCH=1 거절: 에이전트의 움직임에만 쓰므로 AGENT_RECOVERY=1과 함께 준다" >&2; return 2
+  fi
+  for sw in AGENT_RECOVERY:agent_recovery AGENT_TOUCH:agent_touch AGENT_FAKE:agent_fake; do
     sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
     [ -n "$sv" ] || continue
     case $sv in 0) sv=false ;; 1) sv=true ;; *) echo "bad $sn: $sv (0 또는 1)" >&2; return 2 ;; esac

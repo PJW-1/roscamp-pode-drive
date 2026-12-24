@@ -12,6 +12,7 @@
 #                         # PLAN_FAIL_RETRY=1(길 만들기 실패 재시도, 기본 끔)도 운반 로봇 start.sh에만 붙인다
 #                         # KEEPOUT_ESCAPE=1(금지 구역 안에서 길 만들기, 기본 끔)도 운반 로봇 start.sh에만 붙인다
 #                         # AGENT_RECOVERY=1(관제 에이전트 복구, 기본 끔)이면 운반 로봇 start.sh에만 AGENT_GUARD=1(에이전트 곧은 이동의 충돌 검사)을 붙인다
+#                         # AGENT_TOUCH=1(에이전트 움직임의 충돌 검사 바꾸기, 기본 끔)은 AGENT_RECOVERY=1과 함께만 받고 운반 로봇 start.sh에만 붙인다
 #                         # AISLE_FIRST=1이면 운반 로봇 start.sh 명령 앞에 AISLE_FIRST=1을 붙인다(청소 로봇은 안 받음, 로봇 start.sh의 스위치)
 #                         # RPP_CENTER=1(통로 가운데 맞추기)도 AISLE_FIRST처럼 운반 로봇에만 붙인다
 #                         # NAV_PROGRESS_S=3(Nav2 진행 검사 초, 2 ~ 10) · MPPI_REGEN=1(MPPI 잡음 매 주기)도 운반 로봇에만 붙인다(CLEANER_NAV와 상관없음)
@@ -110,6 +111,7 @@ nav_env() {
   [ "$1" != "$CLEANER" ] && [ "${KEEPOUT_ESCAPE:-}" = 1 ] && { NV+="KEEPOUT_ESCAPE=1 "; NVK+=" KEEPOUT_ESCAPE"; }
   # 에이전트 복구를 켠 판은 로봇도 에이전트의 곧은 이동을 충돌 검사하는 controller로 받는다(스위치 하나로)
   [ "$1" != "$CLEANER" ] && [ "${AGENT_RECOVERY:-}" = 1 ] && { NV+="AGENT_GUARD=1 "; NVK+=" AGENT_GUARD"; }
+  [ "$1" != "$CLEANER" ] && [ "${AGENT_TOUCH:-}" = 1 ] && { NV+="AGENT_TOUCH=1 "; NVK+=" AGENT_TOUCH"; }
   [ "$1" != "$CLEANER" ] && [ "${RPP_CENTER:-}" = 1 ] && { NV+="RPP_CENTER=1 "; NVK+=" RPP_CENTER"; }
   [ "$1" != "$CLEANER" ] && [ -n "${NAV_PROGRESS_S:-}" ] && { NV+="NAV_PROGRESS_S=$NAV_PROGRESS_S "; NVK+=" NAV_PROGRESS_S"; }
   [ "$1" != "$CLEANER" ] && [ "${MPPI_REGEN:-}" = 1 ] && { NV+="MPPI_REGEN=1 "; NVK+=" MPPI_REGEN"; }
@@ -298,6 +300,8 @@ case ${1:-} in
     case ${PLAN_FAIL_RETRY-} in ''|0|1) ;; *) echo "bad PLAN_FAIL_RETRY: use 0 or 1 (or unset)"; exit 2 ;; esac
     case ${KEEPOUT_ESCAPE-} in ''|0|1) ;; *) echo "bad KEEPOUT_ESCAPE: use 0 or 1 (or unset)"; exit 2 ;; esac
     case ${AGENT_RECOVERY-} in ''|0|1) ;; *) echo "bad AGENT_RECOVERY: use 0 or 1 (or unset)"; exit 2 ;; esac
+    case ${AGENT_TOUCH-} in ''|0|1) ;; *) echo "bad AGENT_TOUCH: use 0 or 1 (or unset)"; exit 2 ;; esac
+    [ "${AGENT_TOUCH:-}" != 1 ] || [ "${AGENT_RECOVERY:-}" = 1 ] || { echo "AGENT_TOUCH=1 needs AGENT_RECOVERY=1"; exit 2; }
     case ${RPP_CENTER-} in ''|0|1) ;; *) echo "bad RPP_CENTER: use 0 or 1 (or unset)"; exit 2 ;; esac
     case ${MPPI_REGEN-} in ''|0|1) ;; *) echo "bad MPPI_REGEN: use 0 or 1 (or unset)"; exit 2 ;; esac
     # NAV_PROGRESS_S: 범위는 로봇 make_params.py와 같은 함수로 본다
@@ -379,7 +383,7 @@ PY
     echo "관제 params 확인: $PARAM_NOTE"
     echo "주행 스위치: NAV_CTL=${NAV_CTL:-기본} NAV_PLANNER=${NAV_PLANNER:-기본} LOCAL_INFLATION=${LOCAL_INFLATION:-기본}," \
       "청소 로봇 $CLEANER $([ "${CLEANER_NAV:-}" = 1 ] && echo '같이 받음(CLEANER_NAV=1, NAV_PLANNER는 빼고)' || echo '안 받음(CLEANER_NAV=1이면 받음)')," \
-      "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 에이전트 곧은 이동 충돌 검사 ${AGENT_RECOVERY:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), 진행 검사 ${NAV_PROGRESS_S:-파일 값 10} s · MPPI 잡음 매 주기 ${MPPI_REGEN:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
+      "통로 먼저 ${AISLE_FIRST:-0}(운반 로봇만), 길 만들기 재시도 ${PLAN_FAIL_RETRY:-0}(운반 로봇만), 금지 구역 탈출 ${KEEPOUT_ESCAPE:-0}(운반 로봇만), 에이전트 곧은 이동 충돌 검사 ${AGENT_RECOVERY:-0}(운반 로봇만), 에이전트 움직임 검사 바꾸기 ${AGENT_TOUCH:-0}(운반 로봇만), 통로 가운데 맞추기 ${RPP_CENTER:-0}(운반 로봇만), 진행 검사 ${NAV_PROGRESS_S:-파일 값 10} s · MPPI 잡음 매 주기 ${MPPI_REGEN:-0}(운반 로봇만), joint_state_publisher 끔 ${NO_JSP:-0}(모든 로봇), bag costmap $([[ $BC == *BAG_COSTMAP* ]] && echo 켬 || echo 끔)," \
       "CPU 줄이기(모든 로봇): NO_JOINT_STATES=${NO_JOINT_STATES:-0} POSE_RELAY=${POSE_RELAY:-0} FSM_LEAN=${FSM_LEAN:-0} WATCHDOG_CPP=${WATCHDOG_CPP:-0} NAV_LEAN=${NAV_LEAN:-0} BAG_LEAN=${BAG_LEAN:-0}, 마지막 자세 보내기 ${POSE_HOLD:-0}(모든 로봇), 닿기 전 양보 ${EARLY_YIELD:-0}(모든 로봇), 비전 연결 ${VISION_LINK:-0}(${VISION_OFF:+$VISION_OFF 빼고 }모든 로봇)"
     [ "${IMU_REC:-}" != 1 ] || echo "IMU 녹화: IMU_REC=1(모든 로봇, bag에 imu_raw. 없는 로봇은 IMU 없이 뜬다)"
     echo "위치 추정(모든 로봇): AMCL_ALPHA=${AMCL_ALPHA:-파일 값} EKF=${EKF:-0} SCAN_DESKEW=${SCAN_DESKEW:-0} AMCL_REFRESH=${AMCL_REFRESH:-0}"
