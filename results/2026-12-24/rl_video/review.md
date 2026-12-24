@@ -20,6 +20,10 @@
 | 3 | 빌드 폴더 깊은 곳의 링크 | 그대로: 새로 만든 폴더라 일부러 넣지 않으면 생기지 않는다 |
 | 3 | 40 s 넘게 걸린 정지를 실패로 알림 | 그대로: 정지는 20 s쯤이면 끝나고, 잘못 알려도 전원을 끄라는 쪽이라 안전하다 |
 | 3 | `WITH_RL=1`을 물려받으면 빌드 순서가 바뀜 | 그대로: 안내한 명령에는 없다 |
+| 4 | 예행의 bag 녹화기가 localhost 밖을 탐색 | 고침: 설정을 정확히 넣고, 도는 동안 모든 프로그램의 범위를 잰다(`rehearsal/local_only.sh`) |
+| 4 | `RSYNC_RSH`가 있으면 예행 배포가 실물에 닿음 | 고침: 지우고, 가짜 ssh인지 확인 |
+| 4 | `RLV_TMP`를 잘못 주면 다른 폴더를 지움 | 고침: `/tmp/rl_video_이름`만 받음 |
+| 4 | README의 예행 경로, 정지 뒤 거리 계산 | 고침: 치는 폴더를 적고, 가장 멀리 간 거리로 잼 |
 
 검수에 없던 것도 예행에서 찾아 고쳤다: Ctrl+C 때 `tee`가 먼저 죽어 취소를 못 보내는 것, rclpy 안에서 Ctrl+C가 다른 오류로 바뀌는 것,
 PC에 남은 옛 `ros2` 데몬 때문에 상태를 못 읽는 것, 다른 터미널의 stop 뒤에 go가 90 s를 기다리는 것.
@@ -88,3 +92,15 @@ PC에 남은 옛 `ros2` 데몬 때문에 상태를 못 읽는 것, 다른 터미
 
 - **[확정]** [run.sh:57](results/2026-12-24/rl_video/scripts/run.sh:57) — 첫 `deploy.sh` 호출에서 `WITH_RL`을 끄지 않아 호출자의 환경값을 물려받는다. `WITH_RL=1 run.sh deploy`로 실행하면 첫 복사 단계에서 RL 빌드가 먼저 시작되어, 기대는 패키지를 먼저 빌드한다는 계약과 달라진다. 특히 새 작업공간에서는 필요한 패키지가 아직 없어 RL 빌드가 실패할 수 있다. 환경에 `WITH_RL=1`이 있는 경우의 빌드 순서 검증이 필요하다.
 
+## [2026-12-24 21:32] RL 촬영 예행 도구와 안내
+
+### Codex 답변 (gpt-6.1-terra high, depth standard)
+- **[확정] 예행 녹화기가 localhost 밖을 탐색한다.** [rehearse.sh:18](results/2026-12-24/rl_video/rehearsal/rehearse.sh:18)의 `grep`은 `net.sh`의 주석에 있는 `LOCALHOST`에도 일치해 설정을 추가하지 않는다. `bag_record.sh`가 읽는 `net.sh`는 탐색 범위를 `SUBNET`으로 설정하므로, 예행 중 bag 녹화기가 같은 도메인 76의 다른 기기와 통신할 수 있다.
+
+- **[확정] 환경에 따라 예행 배포가 실물 로봇에 연결될 수 있다.** [rehearse.sh:6](results/2026-12-24/rl_video/rehearsal/rehearse.sh:6)은 `PATH`에 가짜 `ssh`를 넣지만 `RSYNC_RSH`를 지우지 않는다. 예를 들어 `RSYNC_RSH=/usr/bin/ssh`가 설정되어 있으면 배포 도구의 `rsync --delete`가 실제 SSH로 로봇에 접속한다.
+
+- **[확정] 예행이 사용자 폴더를 재귀 삭제할 수 있다.** [rehearse.sh:13](results/2026-12-24/rl_video/rehearsal/rehearse.sh:13)은 외부에서 지정할 수 있는 `RLV_TMP` 아래의 기존 `home/ifp_rl1224`를 확인 없이 지운다. 예를 들어 `RLV_TMP=/`이면 `/home/ifp_rl1224`가 대상이다. [17행](results/2026-12-24/rl_video/rehearsal/rehearse.sh:17)의 `data/robot`, `bags`, `logs`도 같은 문제다.
+
+- **[확정] README의 예행 명령 경로가 앞서 지정한 작업 디렉터리와 맞지 않는다.** [README.md:29](results/2026-12-24/rl_video/README.md:29)는 `scripts`로 이동하라고 하지만, [66행](results/2026-12-24/rl_video/README.md:66)부터의 `rehearsal/...`은 `scripts`의 형제 디렉터리다. 그대로 입력하면 파일을 찾지 못한다.
+
+- **[확정] 정지 후 이동에 관한 문장보다 측정이 약하다.** [stop_time.py:19](results/2026-12-24/rl_video/rehearsal/stop_time.py:19)는 마지막 이동 명령 부근 위치와 마지막 위치의 직선거리만 계산한다. 중간에 1 cm 넘게 이동했다가 돌아온 경우도 놓치므로, [README.md:42](results/2026-12-24/rl_video/README.md:42)의 “그 뒤 1 cm 넘게 움직이지 않았다”는 결론을 이 계산만으로 뒷받침할 수 없다.

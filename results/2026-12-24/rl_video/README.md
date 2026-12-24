@@ -39,7 +39,7 @@ Gazebo에서 상자까지 가장 가까운 거리가 1.7 cm였으므로 상자�
 | 7 | `./run.sh down` | 내리고 bag · 로그를 가져온다 |
 
 **바로 멈추기**: `go`를 친 터미널에서 `Ctrl+C`, 또는 다른 터미널에서 `./run.sh stop`. 둘 다 로봇 묶음을 내려 바퀴 힘까지 끈다.
-Gazebo 예행에서는 두 방법 모두 명령 뒤 0.4 s 안에 바퀴 명령이 끝났고 그 뒤 1 cm 넘게 움직이지 않았다. 묶음이 다 내려가는 데는 최대 20 s가 걸린다.
+Gazebo 예행에서는 두 방법 모두 명령 뒤 0.4 s 안에 바퀴 명령이 끝났고 그 뒤 1 cm 넘게 벗어나지 않았다(`rehearsal/records/stop_time.txt`). 묶음이 다 내려가는 데는 최대 20 s가 걸린다.
 "정지가 닿지 않았다"가 나오거나 멈추지 않으면 로봇을 들어 올리고 전원을 끈다.
 
 ## 설정과 근거
@@ -60,6 +60,7 @@ Gazebo 예행에서는 두 방법 모두 명령 뒤 0.4 s 안에 바퀴 명령�
 ## 예행
 
 `rehearsal/`은 로봇 없이 `run.sh`의 모든 단계를 해 보는 도구다. ssh를 이 PC의 가짜 폴더로 돌리고 로봇 자리에 Gazebo를 띄운다(도메인 76, localhost).
+명령은 이 README가 있는 폴더에서 친다(위 `scripts`에서는 `cd ..`).
 
 | | |
 |---|---|
@@ -69,16 +70,18 @@ Gazebo 예행에서는 두 방법 모두 명령 뒤 0.4 s 안에 바퀴 명령�
 | `rehearsal/rehearse.sh drive` | 자리 확인 중 Ctrl+C, 달리는 중 Ctrl+C, 끝까지 + 겹친 go + 자리가 다른 go, 띄우는 중 stop, 달리는 중 stop |
 | `rehearsal/gz_compare.sh` | 위 표의 설정 비교 다시 돌리기 |
 
-12-24 21:28에 저장소의 도구로 돌린 결과(`rehearsal/records/screen_4_drive.log`, 정지 시간은 `stop_time.txt`): 다섯 경우 모두 바란 대로 끝났다.
+12-24 21:34에 저장소의 도구로 돌린 결과(`rehearsal/records/screen_4_drive.log`, 정지 시간은 `stop_time.txt`): 다섯 경우 모두 바란 대로 끝났다.
 
 | 판 | 한 일 | 결과 |
 |---|---|---|
 | A | 자리 확인 중 Ctrl+C | 출발하지 않고 묶음을 내림 |
-| B | 달리는 중 Ctrl+C | goal 취소, 묶음 내림. 그 뒤 움직인 거리 0.0 cm |
+| B | 달리는 중 Ctrl+C | goal 취소, 묶음 내림 |
 | C | 끝까지, 겹친 go, 자리가 다른 go | 도착. 나머지 둘은 거절 |
 | D | 띄우는 중 stop | 뜬 뒤에 내림 |
-| E | 달리는 중 다른 터미널에서 stop | 묶음 내림. 그 뒤 움직인 거리 0.0 cm |
+| E | 달리는 중 다른 터미널에서 stop | 묶음 내림 |
 
+도는 동안 도메인 76의 프로그램 138개가 모두 localhost로 제한된 것을 쟀다(`local_only.txt`). 그 앞의 예행들에서는 bag 녹화기만
+제한이 빠져 같은 망을 탐색했다(도메인 76, 녹화만 하고 보내는 것은 없었다). 지금은 고쳤다.
 앞서 한 예행 세 번은 화면 기록만 있다(`screen_1~3.log`, bag은 다음 예행 때 지웠다).
 실물 바퀴가 멈추는 시간은 아직 재지 않았다.
 
@@ -88,7 +91,7 @@ Gazebo 예행에서는 두 방법 모두 명령 뒤 0.4 s 안에 바퀴 명령�
 - `gz/`: 장면, 설정 비교 결과, 판별 원본(`legs/*.json.zst`), launch 로그, 여유 계산(`clearance.py`), 상자별 가장 가까운 거리(`closest.txt`)
 - `rehearsal/records/`: 예행 화면 기록, bag(`rosbag/`), launch · CPU · 녹화 로그(`logs/`), 빌드 로그. 압축은 `zstd -d`로 푼다
 - `runs/`: 실물 쪽 기록(지금은 배포 시도만)
-- `review.md`: Codex 검수 세 번의 전문과 지적별 처리
+- `review.md`: Codex 검수 네 번의 전문과 지적별 처리
 
 공용 도구도 둘 고쳤다: `tools/real_pode/net.sh`가 `NET_DOMAIN`을 받고, `tools/real_pode/deploy.sh`의 `WITH_RL=1`이 새 폴더에서도 빌드된다
 (기대는 패키지까지 빌드. 시험 `tools/test/test_real_pode_rl.py`).

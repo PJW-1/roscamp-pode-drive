@@ -15,12 +15,15 @@ case ${1:-} in
     rm -rf "$D"; r deploy ;;
   drive)
     export RLV_NS=pode1; rm -rf "$RLV_TMP/data/robot" "$H/bags" "$H/logs"; cp "$RH/stub_start.sh" "$H/start.sh"; chmod +x "$H/start.sh"
-    grep -q LOCALHOST "$H/net.sh" || echo "export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST" >> "$H/net.sh"
+    l="export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST"; grep -qx "$l" "$H/net.sh" || echo "$l" >> "$H/net.sh"   # 녹화기도 PC 안에서만
+    [ "$(command -v ssh)" = "$RH/bin/ssh" ] || { echo "가짜 ssh가 아니다"; exit 2; }
+    "$RH/local_only.sh" & w=$!; trap 'kill $w 2> /dev/null' EXIT
     r up A; echo "##### 자리 확인 중 Ctrl+C"; TRIG= tty 1; r down; sleep 5
     r up B; echo "##### 출발 뒤 Ctrl+C"; tty 6; r down; sleep 5
-    r up C; echo "##### 끝까지 + 겹친 go(거절해야 한다)"; (sleep 9; "$K/run.sh" go; echo "겹친 go rc $?") & tty -1; wait
+    r up C; echo "##### 끝까지 + 겹친 go(거절해야 한다)"; (sleep 9; "$K/run.sh" go; echo "겹친 go rc $?") & p=$!; tty -1; wait $p
     echo "##### 자리가 다를 때 go(거절해야 한다)"; "$K/run.sh" go; echo "rc $?"; r down; sleep 5
-    echo "##### 띄우는 중 stop"; (sleep 6; "$K/run.sh" stop; echo "stop rc $?") & STUB_WAIT=8 "$K/run.sh" up D; echo "up rc $?"; wait; sleep 5
-    r up E; echo "##### 달리는 중 다른 터미널에서 stop"; (sleep 13; "$K/run.sh" stop; echo "stop rc $?") & tty -1; wait; r down ;;
+    echo "##### 띄우는 중 stop"; (sleep 6; "$K/run.sh" stop; echo "stop rc $?") & p=$!; STUB_WAIT=8 "$K/run.sh" up D; echo "up rc $?"; wait $p; sleep 5
+    r up E; echo "##### 달리는 중 다른 터미널에서 stop"; (sleep 13; "$K/run.sh" stop; echo "stop rc $?") & p=$!; tty -1; wait $p; r down
+    kill $w; wait $w 2> /dev/null; trap - EXIT; echo "##### 통신 범위"; cat "$RLV_TMP/data/local_only.txt" ;;
   *) sed -n 2,4p "$0"; exit 2 ;;
 esac
