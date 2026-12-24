@@ -17,6 +17,7 @@ from fleet_core.agent_recovery.memory import action_of, method_of
 from fleet_core.agent_recovery.view import Frame, FrozenGateway, Other, inside_held, snapshot
 from fleet_core.common.commands import CancelCmd, MoveCmd, RetreatCmd
 from fleet_core.fleet_map import load_fleet_map
+from fleet_core.traffic.mission import SELF_RECOVERING
 from fleet_core.traffic.zone.agent_watch import PASS_HOLD_S, STOP_GAP_M, Episode
 from test_agent_watch import codes, give, on
 
@@ -121,6 +122,8 @@ def test_without_the_other_robots_own_map_or_after_two_times_it_is_refused():
     f = scene()
     blind = replace(f, asides={"pode2": replace(f.asides["pode2"], near=None)})
     assert "unknown" in ask(blind, C.RIGHT).detail and ask(blind, C.PARKING).ok
+    for to in (C.RIGHT, C.PARKING):  # 지금 움직이면 안 되는 로봇은 asides에 없다
+        assert "no moves now" in ask(replace(f, asides={}), to).detail
     assert "does not fit the map" in ask(replace(f, asides={"pode2": replace(f.asides["pode2"], lost=True)}), C.RIGHT).detail
     assert "enough" in ask(replace(f, asides_left=0), C.RIGHT).detail and ask(replace(f, asides_left=0), C.PARKING).ok
 
@@ -163,16 +166,22 @@ def moves(world, robot):
     return [c for c in world.sent(MoveCmd, robot) if c.target_id == "AGENT"]
 
 
-@pytest.mark.parametrize("what", ["fault", "comm"])
+@pytest.mark.parametrize("what", ["fault", "comm", "recovering", "silent"])
 @pytest.mark.parametrize("to", [C.PARKING, C.RIGHT])
 def test_a_robot_that_broke_down_after_the_question_is_not_sent_away(to, what):
-    """물을 때는 멀쩡하던 로봇이 답이 오기 전에 고장 나거나 끊겼다: 주차 칸으로도, 한쪽으로도 보내지 않는다."""
+    """물을 때는 멀쩡하던 로봇이 답이 오기 전에 고장 나거나, 끊기거나(관제가 아직 끊김으로 적기 전도), 스스로 빠져나오는 중이다:
+    주차 칸으로도, 한쪽으로도 보내지 않는다."""
     world, advisor, book = two_robots([(None, {})])
     assert world.run_until(lambda: advisor.asked, 10.0)
     t, m, other = world.traffic, world.traffic._robots["pode1"], world.traffic._robots["pode2"]
     ep = Episode("pode1", C.PLAN_FAIL, "", world.now, (m.x, m.y, m.yaw), 0)
     book.eps["pode1"], sent = ep, len(world.sent(MoveCmd, "pode2"))
-    setattr(other.health, what, "MOTOR_FAULT" if what == "fault" else "COMM_LOST")
+    if what == "recovering":
+        other.report.robot_state = SELF_RECOVERING
+    elif what == "silent":
+        other.report.last_seen = world.now - t.params.comm_timeout_s - 0.1
+    else:
+        setattr(other.health, what, "MOTOR_FAULT" if what == "fault" else "COMM_LOST")
     t._agent_apply(m, ep, C.Action(C.MAKE_WAY, {"other_robot": "pode2", "to": to}), C.FROM_LLM, world.now)
     assert len(world.sent(MoveCmd, "pode2")) == sent and other.goal is None and other.route is None
     assert "nothing moved" in ep.tried[-1]["result"] and ep.action is None

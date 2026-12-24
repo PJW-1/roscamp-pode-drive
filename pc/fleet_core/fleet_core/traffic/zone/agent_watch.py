@@ -556,6 +556,7 @@ class AgentWatch:
     def _agent_can_move(self, o) -> bool:
         """막히지 않은 로봇에 에이전트가 움직임을 보내도 되는가."""
         return (o.available and o.placed and not o.health.fault and not o.health.comm and not self._agent_barred(o)
+                and self._clock() - o.report.last_seen <= self.params.comm_timeout_s  # health.comm은 틱에서만 바뀐다
                 and not self._localizing(o) and o.name not in self._agent_book().eps and o.name not in self._plan_holds()
                 and o.report.robot_state not in (SELF_RECOVERING, DOCKING, LOCALIZING))
 

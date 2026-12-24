@@ -477,12 +477,12 @@ def _check_make_way(f: Frame, other: str, to: str) -> ActionResult | None:
         return ActionResult(REJECTED, f"{other} is on its way ({o.goal}); wait instead")
     if o.phase in ("DOCKING", "AT_STATION", "CLEANING"):
         return ActionResult(REJECTED, f"{other} is working ({o.phase})")
+    if other not in f.asides:  # 스스로 빠져나오는 중이거나, 소식이 늦거나, 사람이 붙잡아 둔 로봇
+        return ActionResult(REJECTED, f"{other} takes no moves now")
     if to == PARKING:
         return None
     if f.asides_left <= 0:
         return ActionResult(REJECTED, f"other robots moved over {ASIDES_MAX} times already, that is enough")
-    if other not in f.asides:
-        return ActionResult(REJECTED, f"{other} takes no moves now")
     why, _ = aside.plan(f.asides[other], to)
     return ActionResult(REJECTED, f"{other} cannot stand at its {to} side: {why}") if why else None
 
