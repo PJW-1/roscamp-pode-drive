@@ -49,7 +49,7 @@ class PrintGateway:
     def wait(self, robot, seconds):
         return self._ok(c.WAIT, robot, seconds)
 
-    def make_way(self, robot, other, to):
+    def make_way(self, robot, other, to, steps="", stuck_steps=""):
         return self._ok(c.MAKE_WAY, robot, other, to)
 
     def relocalize(self, robot):

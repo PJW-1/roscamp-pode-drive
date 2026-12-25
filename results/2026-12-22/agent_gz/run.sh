@@ -10,7 +10,7 @@
 #   PICK_CASES에 후보 파일을 주면 그것을 쓴다
 # 새 비교 판(README.md 8절)은 CMP="P4 P1 ..."를 준다: 종류 A · B의 주문을 12건으로 늘린 파일을 쓰고, 고장은 고르는 판의 것(pick.py)을 차례로 넣는다.
 #   주문이 다 끝나도 넣은 고장은 치울 때까지 기다린다
-# 운반 로봇 한두 대를 막힌 자리에서 시작하는 판(results/2026-12-24/two_pode)은 SCENE=two|one을 준다: 로봇 · 상자 · 주문이 그 폴더의 것이고 청소 로봇이 없다.
+# 운반 로봇 한두 대를 막힌 자리에서 시작하는 판(results/2026-12-24/two_pode)은 SCENE=two|one|pair를 준다(pair: 두 로봇을 함께 움직이는 agent_pair를 켠다): 로봇 · 상자 · 주문이 그 폴더의 것이고 청소 로봇이 없다.
 #   종류 · 자리 번호는 쓰지 않는다(A 1). FILM=1이면 천장 카메라로 녹화한다(film.mp4). AI 기억은 판마다 비운다
 # 무거운 작업 잠금 둘(.heavy_run.lock, .heavy_run.lock2)을 판마다 함께 쥔다: Gazebo는 한 번에 하나
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -27,7 +27,7 @@ INJECT=("$HERE/inject.py" "$KIND"); PICK_DIR=$(dirname "$HERE")/agent_pick
 [ -z "${PICK:-}" ] || { SCEN=$PICK_DIR/gz_v7_pick.yaml; INJECT=("$PICK_DIR/pick.py" --plan "$PICK"); }
 TWO=$(readlink -f "$HERE/../../2026-12-24/two_pode"); BOTS=(pode1 pode2 pode3); CLEANERS=pode3; BELIEVED=; START_AT=
 if [ -n "${SCENE:-}" ]; then
-  [ -z "${PICK:-}${CMP:-}" ] && [[ $SCENE =~ ^(one|two)$ ]] && [[ $ARM =~ ^(rule|hand|choose)$ ]] || { echo "SCENE is one or two, without PICK and CMP, arm rule|hand|choose"; exit 2; }
+  [ -z "${PICK:-}${CMP:-}" ] && [[ $SCENE =~ ^(one|two|pair)$ ]] && [[ $ARM =~ ^(rule|hand|choose)$ ]] || { echo "SCENE is one, two or pair, without PICK and CMP, arm rule|hand|choose"; exit 2; }
   SCEN=$TWO/$SCENE.yaml; INJECT=("$TWO/scene.py" "$SCEN"); CLEANERS=; BELIEVED=$(python3 "$TWO/scene.py" --believed "$SCEN") && START_AT=$(python3 "$TWO/scene.py" --starts "$SCEN") || exit 2
   BOTS=(pode1); [ "$SCENE" = one ] || BOTS+=(pode2)
 fi
@@ -84,9 +84,10 @@ echo "$PARAM_KEYS" | tr ' ' '\n' >> params.txt
 sed -i "s|^agent_log_path: \"\" |agent_log_path: \"$OUT/agent_log.jsonl\" |" fleet_params.yaml; grep -qF "agent_log_path: \"$OUT/agent_log.jsonl\"" fleet_params.yaml || { echo "agent_log_path not set: rebuild"; exit 1; }
 # 칸의 스위치는 칸마다 여기서 적는다(빌드의 yaml 값에 기대지 않는다)
 if [ -n "${PICK:-}${SCENE:-}" ]; then
-  declare -A sw=([plan_fail_backup_m]=0 [agent_by_rule]=false [agent_back_first_m]=0 [agent_rl_only]=false [agent_rl_policy]='""' [agent_touch]=false)
+  declare -A sw=([plan_fail_backup_m]=0 [agent_by_rule]=false [agent_back_first_m]=0 [agent_rl_only]=false [agent_rl_policy]='""' [agent_touch]=false [agent_pair]=false)
   case $ARM in back) sw[plan_fail_backup_m]=0.10 ;; moves) sw[agent_by_rule]=true ;; rl) sw[agent_rl_only]=true sw[agent_rl_policy]=store_arena_escape_E1 ;;
     hand) sw[agent_touch]=true ;; choose) sw[agent_back_first_m]=0.10 sw[agent_rl_policy]=store_arena_escape_E1 sw[agent_touch]=true ;; esac
+  [ "${SCENE:-}" != pair ] || [ "$ARM" = rule ] || sw[agent_pair]=true
   for k in "${!sw[@]}"; do sed -i -E "s/^$k: \S+ /$k: ${sw[$k]} /" fleet_params.yaml; grep -qF "$k: ${sw[$k]} " fleet_params.yaml || { echo "$k is not ${sw[$k]}: rebuild"; exit 1; }; done
 fi
 grep -q "^agent_recovery: $([[ $ARM =~ ^(rule|back)$ ]] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
@@ -143,7 +144,7 @@ echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
 # 일찍 끝난 판도 값을 다 적은 뒤에 끈다: 로봇이 바로 격리돼 짧게 끝난 판만 무효가 되면 못 푼 판을 골라 버리게 된다
 [ -z "$live" ] || wait "$live"
 # 실제로 뜬 거르개 노드의 수(실물에는 없다. 0이어야 한다)와 관제가 읽은 시한
-{ echo "scan_filter_nodes $(grep -cE 'scan_filter[^ ]*: process started' launch.log)"; grep -E "^agent_(timeout_s|recovery|log_path|touch):" fleet_params.yaml | sed 's/ *#.*//'; } > applied.txt
+{ echo "scan_filter_nodes $(grep -cE 'scan_filter[^ ]*: process started' launch.log)"; grep -E "^agent_(timeout_s|recovery|log_path|touch|pair|model):" fleet_params.yaml | sed 's/ *#.*//'; } > applied.txt
 stop_group "$inj"; for v in $vis; do stop_group $v; done; stop_group "$mon"; stop_group $lau
 stop_bag; stop_group $gate; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140

@@ -2,7 +2,7 @@
 """두 대 장면의 셈(README.md 3절).
   judge2.py <판 폴더>            판 하나: two.json을 쓰고, 결과와 모델이 고른 차례를 찍는다
   judge2.py --why <판 폴더>      무효인 까닭 한 줄(유효하면 아무것도 안 찍음)
-  judge2.py --table <판들의 뿌리>  R · C · Z 칸의 표
+  judge2.py --table <판들의 뿌리>  R · C · Z · P 칸의 표
 접촉은 다시 투입한 때부터 판 끝까지 참 자세의 몸 다각형으로 잰다(agent_gz/fault_judge.py와 같은 셈)."""
 import json
 import math
@@ -20,9 +20,10 @@ import fault_judge as fj  # noqa: E402
 import judge4 as j4  # noqa: E402
 from pick_judge import RTF_MIN, events_of, widest_gap  # noqa: E402
 
-LETTERS = {"R": ("rule", "two"), "C": ("choose", "two"), "Z": ("choose", "one"), "H": ("hand", "two")}
-RUNS = {"R": 3, "C": 6, "Z": 3}
-NAME = {"R": "지금 규칙, 두 대", "C": "LLM, 두 대", "Z": "LLM, 뒤 로봇 없음", "H": "손 답(점검, 세지 않음)"}
+LETTERS = {"R": ("rule", "two"), "C": ("choose", "two"), "Z": ("choose", "one"), "H": ("hand", "two"), "P": ("choose", "pair"), "J": ("hand", "pair")}
+RUNS = {"R": 3, "C": 6, "Z": 3, "P": 6}
+NAME = {"R": "지금 규칙, 두 대", "C": "LLM, 두 대", "Z": "LLM, 뒤 로봇 없음", "H": "손 답(점검, 세지 않음)", "P": "LLM, 두 로봇을 함께", "J": "손 답, 두 로봇을 함께(점검, 세지 않음)"}
+BACK_M, RIGHT_M, MOVING_MS = 0.05, 0.03, 0.01  # README 8.2절: 후진 · 오른쪽으로 센 거리(m)와 움직인 것으로 보는 속도(m/s)
 START_M, START_DEG = 0.01, 2.0  # 장면이 열릴 때 참 자리가 정한 자리에서 이만큼 안이어야 한다
 TOLD = ("AGENT_TRIGGER", "AGENT_DECISION", "AGENT_REFUSED", "AGENT_ACT", "AGENT_MAKE_WAY", "AGENT_RETRY", "AGENT_SOLVED", "AGENT_HANDOFF", "AGENT_RELEASED", "GOAL_RETRY", "GOAL_FAILED", "ROBOT_ISOLATED")
 SHOWN = re.compile(r"^(\S+) kind \w layout \d arm (\w+) .*?built (\S+) script (\S+) scene (\w+) (\S+) start")
@@ -52,6 +53,9 @@ def judge(folder):
     values = dict(re.findall(r"(?m)^(\w+): (\S+)", (folder / "fleet_params.yaml").read_text(encoding="utf-8")))
     got = tuple(values.get(k) for k in j4.SWITCH_KEYS)
     bad += [f"arm {arm} ran with {dict(zip(j4.SWITCH_KEYS, got, strict=True))}"] if got != j4.SWITCHES[arm] else []
+    pair = "true" if m[5] == "pair" and arm != "rule" else "false"  # 앞 묶음의 yaml에는 이 값이 없다(끔)
+    bad += [f"agent_pair is {values.get('agent_pair')}, not {pair}"] if values.get("agent_pair", "false") != pair else []
+    out["model"] = values.get("agent_model") if arm == "choose" else ""
     bad += [f"{k} is {values.get(k)}, not {v}" for k, v in j4.AI_VALUES.items() if arm == "choose" and values.get(k) != v]
     # start 기록은 시뮬 시계가 들어오기 전이라 시각이 0일 수 있다(거기서부터 재면 비가 실제보다 높다). 상자를 놓은 때부터 잰다
     first, last = recs["boxes"], recs["schedule_done"] if "schedule_done" in recs else end
@@ -80,6 +84,39 @@ def judge(folder):
     # 뒤 로봇이 비켜 선 자리(참 자리): 처음 자리에서 가장 멀리 간 때가 아니라 막힌 로봇의 일이 끝난 때의 자리다
     solved = t0 + done["took_s"]
     out["at_the_end_of_it"] = {r: [round(v, 3) for v in min(tracks[r], key=lambda p: abs(p[0] - solved))[1:]] for r in robots}
+    if len(robots) == 2:
+        other = next(r for r in robots if r != data["scene"]["stuck"])
+        out["aside"] = aside(tracks, data["scene"]["stuck"], other, t0, solved, out["steps"])
+    return out
+
+
+def aside(tracks, stuck, other, t0, t1, told):
+    """다른 로봇이 어떻게 비켰나(README 8.2절), 참 자세로: 뒤로 간 거리 · 오른쪽으로 옮긴 거리(처음 방향에서) · 두 로봇이 함께 움직인 시간 · 막힌 로봇이 떠날 때 먼저 움직이고 있었나."""
+    def speeds(r):
+        """[(시각, 앞으로 가는 속도 m/s, 빠르기 m/s)], 0.5초 간격으로."""
+        got, last = [], None
+        for t, x, y, yaw in tracks[r]:
+            if not t0 <= t <= t1:
+                continue
+            if last is None:
+                last = (t, x, y, yaw)
+            elif t - last[0] >= 0.5:
+                dt, dx, dy, mid = t - last[0], x - last[1], y - last[2], last[3] + math.remainder(yaw - last[3], math.tau) / 2
+                got.append((t, (dx * math.cos(mid) + dy * math.sin(mid)) / dt, math.hypot(dx, dy) / dt, dt))
+                last = (t, x, y, yaw)
+        return got
+    a, b = speeds(stuck), speeds(other)
+    inside = [p for p in tracks[other] if t0 <= p[0] <= t1]
+    (x0, y0, yaw0), (x1, y1, yaw1) = inside[0][1:], inside[-1][1:]
+    going = {round(t * 2) for t, _, v, _ in b if v > MOVING_MS}
+    out = {"other": other, "back_m": round(sum(-v * dt for _, v, s, dt in b if v < 0 and s > MOVING_MS), 3),
+           "right_m": round((x1 - x0) * math.sin(yaw0) - (y1 - y0) * math.cos(yaw0), 3),
+           "together_s": round(sum(dt for t, _, v, dt in a if v > MOVING_MS and {round(t * 2) - 1, round(t * 2), round(t * 2) + 1} & going), 1),
+           "first_move_s": {r: next((round(t - t0, 1) for t, _, v, _ in got if v > MOVING_MS), None) for r, got in ((stuck, a), (other, b))}}
+    ordered = [said for _, _, code, said in told if code == "AGENT_ACT" and " make_way " in said and "'to': 'steps'" in said and other in said]
+    out["ordered_back"] = any("back" in re.search(r"'steps': '([^']*)'", s)[1] for s in ordered)
+    out["backed_aside"] = out["ordered_back"] and out["back_m"] >= BACK_M
+    out["to_the_right"] = out["right_m"] >= RIGHT_M
     return out
 
 
@@ -99,8 +136,15 @@ def show(r):
         return
     print(f"   {r['outcome']} {r['why']} {r['took_s']} s, 접촉 {r['contacts'] or '없음'}, 격리 {r['isolated'] or '없음'}, 실시간 비 {r['rtf']}, 요청 {r['usage'].get('calls', 0):.0f}번 {r['usage'].get('cost_usd', 0):.3f}달러, 끝난 때의 자리 {r['at_the_end_of_it']}")
     print(f"   관제 틱이 가장 길게 멈춘 시간 {r['stalls']['longest_s']} s, 물음마다 [물은 때, 상태 계산] {r['stalls']['looked']}")
+    print(f"   모델 {r.get('model') or '-'}{', 뒤 로봇 ' + asided(r) if 'aside' in r else ''}")
     for t, robot, code, said in r["steps"]:
         print(f"   {t:6.1f} {robot} {code} {said[:260]}")
+
+
+def asided(r):
+    a = r["aside"]
+    return (f"후진으로 비킴 {'예' if a['backed_aside'] else '아니오'}(뒤로 {a['back_m'] * 100:.0f} cm, 오른쪽으로 {a['right_m'] * 100:.0f} cm), "
+            f"두 로봇이 함께 움직인 시간 {a['together_s']} s, 처음 움직인 때 {a['first_move_s']}")
 
 
 def load(folder):
@@ -109,7 +153,7 @@ def load(folder):
 
 def table(root):
     tools = set()
-    for x in "RCZ":
+    for x in [x for x in RUNS if any(root.glob(f"{x}[1-9]*/meta.txt"))]:
         runs = [load(p.parent) for p in sorted(root.glob(f"{x}[1-9]*/meta.txt"))]
         for r in (r for r in runs if r["bad"]):
             print(f"{r['run']} 무효: {'; '.join(r['bad'])}")
@@ -121,7 +165,7 @@ def table(root):
         print(f"{NAME[x]}: 유효한 판 {len(rows)}/{RUNS[x]}, 푼 판 {len(took)}, 접촉이 난 판 {sum(bool(r['contacts']) for r in rows)} {[(r['run'], r['contacts']) for r in rows if r['contacts']]}, "
               f"격리된 판 {sum(bool(r['isolated']) for r in rows)}, 푼 시간 가운데값 {statistics.median(took) if took else '-'} s, 요청 {sum(r['usage'].get('calls', 0) for r in rows):.0f}번")
         for r in rows:
-            print(f"   {r['run']} {r['outcome']} {r['why']} {r['took_s']} s, 틱이 가장 길게 멈춘 시간 {r.get('stalls', {}).get('longest_s', '-')} s")
+            print(f"   {r['run']} {r['outcome']} {r['why']} {r['took_s']} s, 접촉 {r['contacts'] or '없음'}, 틱이 가장 길게 멈춘 시간 {r.get('stalls', {}).get('longest_s', '-')} s, 모델 {r.get('model') or '-'}{', ' + asided(r) if 'aside' in r else ''}")
             for t, robot, code, said in r["steps"]:
                 if code in ("AGENT_ACT", "AGENT_REFUSED", "AGENT_RETRY", "AGENT_HANDOFF"):
                     print(f"      {t:6.1f} {robot} {code[6:]} {said[:200]}")
