@@ -77,7 +77,7 @@ case $cmd in
     say "== 배포 $([ $bad = 0 ] && echo 끝 || echo '실패: 위 줄을 본다')"; exit $bad ;;
 
   up)
-    TAG=${1:-$(date +%m%d_rl_%H%M)}; need_tag; mkdir -p "$out/logs" "$runs"
+    TAG=${1:-$(date +%m%d_rl_%H%M%S)}; need_tag; mkdir -p "$out/logs" "$runs"
     busy || { say "== 띄우지 않음"; exit 1; }
     have=$(on 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT' 2> /dev/null); [ -n "$have" ] && code_diff "$have" || { say "로봇의 코드(${have:-없음})가 지금 것과 다르다: run.sh deploy"; exit 1; }
     on "[ ! -e bags/$TAG ]" && [ ! -e "$out/$TAG" ] || { say "$TAG를 이미 썼다"; exit 1; }
@@ -90,7 +90,7 @@ case $cmd in
     say "== $TAG 올림: $POLICY, 출발 ($START), 코드 ${have:0:9}, $START_ENV"
     say "$(raw 'vcgencmd get_throttled; vcgencmd measure_temp' | tr '\n' ' ')"
     die() { say "멈춤: $*"; say "켠 것을 내린다"; "$HERE/run.sh" down; exit 1; }
-    trap 'die "Ctrl+C"' INT TERM
+    trap 'die "Ctrl+C"' INT TERM HUP
     # 띄우는 중에 다른 터미널에서 stop을 쳤으면 뜬 뒤에라도 내린다
     e0=$(on "$ESTOP"); same() { [ "$(on "$ESTOP")" = "$e0" ] || die "띄우는 중에 정지 명령이 있었다"; }
     on "./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || die "bag을 켜지 못했다"
@@ -107,7 +107,7 @@ case $cmd in
     [ $ok = 1 ] || die "180 s 안에 IDLE이 되지 않았다(마지막 상태 ${st:-없음})"
     n=$(on "grep -o -E 'FollowPathRL [A-Za-z]+: policy [^ ]*/$POLICY/? \\(obs' \"\$(ls -t logs/launch_*.log | head -1)\" | sort -u | wc -l")
     [ "${n:-0}" -ge 2 ] || die "RL 정책을 읽은 줄이 없다"
-    same; trap - INT TERM
+    same; trap - INT TERM HUP
     say "정책 읽음. 배터리 $(timeout 12 ros2 topic echo "/$NS/battery/percent" --once "${FRESH[@]}" --field data 2> /dev/null | head -1) %"
     [ -n "${IN_FILM:-}" ] || python3 "$HERE/where.py" "$NS" "$START" "$BOXES" 2>&1 | tee -a "$runs/run_$TAG.log"   # film은 이어서 where를 부른다
     # 정지 명령이 쓸 연결을 미리 연다
@@ -128,6 +128,8 @@ case $cmd in
     rl_lines() { on 'grep -c "| policy goal" "$(ls -t logs/launch_*.log | head -1)"'; }   # 회전이 아니라 정책이 몬 줄만
     n0=$(rl_lines)
     read -r -a s <<< "$START"; read -r -a g <<< "$GOAL"
+    # 여기까지 오는 사이에 친 Ctrl+C는 go.py가 받지 못했다
+    [ -z "$cut" ] || { say "Ctrl+C: 출발하기 전이다"; stop_now; exit 130; }
     say "== 출발 $TAG"
     python3 "$HERE/go.py" "$NS" --start "${s[@]}" --goal "${g[@]}" > >(tee -i -a "$runs/run_$TAG.log") 2>&1; rc=$?
     [ $rc -le 1 ] || { stop_now; exit $rc; }   # 130 Ctrl+C, 3 goal이 남았을 수 있음
@@ -139,7 +141,8 @@ case $cmd in
 
   down)
     need_tag; mkdir -p "$out/logs"; bad=0; say "== 내리는 중 $TAG"
-    on 'mkdir -p logs; flock -w 30 logs/stop.lock ./stop.sh' 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! 로봇에 묶음이 남았을 수 있다. 한 번 더 run.sh down !!!"; }
+    # 띄우는 중에 끊겼으면 로봇의 start.sh가 아직 돌 수 있다. 끝난 뒤에 내려야 묶음이 남지 않는다
+    on 'mkdir -p logs; flock -w 120 logs/start.lock true || echo "start.sh가 아직 돈다"; flock -w 30 logs/stop.lock ./stop.sh' 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! 로봇에 묶음이 남았을 수 있다. 한 번 더 run.sh down !!!"; }
     on "[ -s logs/cpu_$TAG.pid ] || exit 0; p=\$(cat logs/cpu_$TAG.pid); tr '\\0' ' ' 2> /dev/null < /proc/\$p/cmdline | grep -qF 'cpu_log.py --out logs/cpu_$TAG.csv' && kill -INT \$p; rm -f logs/cpu_$TAG.pid; sleep 1"
     on './bag_record.sh stop' 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! bag이 마무리되지 않았다 !!!"; }
     from=$R:$DIR/nav2fleet_real
@@ -160,7 +163,7 @@ case $cmd in
     say "== 준비 끝. 로봇과 상자를 놓고 run.sh film" ;;
 
   film)
-    TAG=${1:-$(date +%m%d_rl_%H%M)}; need_tag; mkdir -p "$runs"; export IN_FILM=" "   # up과 go가 '다음은 이 명령' 안내를 빼게 한다
+    TAG=${1:-$(date +%m%d_rl_%H%M%S)}; need_tag; mkdir -p "$runs"; export IN_FILM=" "   # up과 go가 '다음은 이 명령' 안내를 빼게 한다
     [ -t 0 ] || { echo "터미널에서 친다(Enter를 받는다)"; exit 2; }
     exec 8> "$runs/film.lock"; flock -n 8 || { say "film이 이미 돌고 있다"; exit 1; }
     cut=; trap 'cut=1' INT TERM HUP   # 도는 단계가 먼저 받아 멈추고, 끝나면 아래에서 내린다
