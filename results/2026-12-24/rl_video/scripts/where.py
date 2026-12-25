@@ -18,7 +18,8 @@ STEP = 0.004
 FAR = 2.0
 FIT_BEAMS = 240  # 자세를 맞출 때 쓰는 빔 수
 BOX_BEAMS = 5  # 상자에 맞을 빔이 이보다 적으면 맞다고 하지 않는다(솎기 전 스캔으로 센다)
-ROBOT_M, ROBOT_DEG, BOX_M, SIDE_M = 0.03, 5.0, 0.015, 0.025  # 봐주는 폭: 로봇, 상자까지의 거리, 상자를 옮길 거리
+ROBOT_M, ROBOT_DEG, BOX_M, SIDE_M = 0.03, 5.0, 0.015, 0.025  # 봐주는 폭: 로봇, 상자까지의 거리(멀면 SCALE만큼), 상자를 옮길 거리
+SCALE = 0.02  # 라이다의 거리 배율이 1에서 벗어나는 폭. 실물 기록에서 0.984 ~ 1.013이었다
 LOOK = 0.12  # 상자를 정한 자리에서 이만큼 안에서 찾는다
 
 
@@ -124,7 +125,8 @@ def report(ranges, bearings, start, boxes):
         if off is None:
             good, text = False, f"정한 자리 {LOOK * 100:.0f} cm 안에 안 보인다. 놓였는지, 앞을 가린 것이 없는지 본다"
         else:
-            good = bool(on.sum() >= BOX_BEAMS and abs(diff) <= BOX_M and max(abs(off)) <= SIDE_M)
+            far = float(np.median(want[on])) if on.any() else 0.0
+            good = bool(on.sum() >= BOX_BEAMS and abs(diff) <= max(BOX_M, SCALE * far) and max(abs(off)) <= SIDE_M)
             text = "맞음" if good else "다름. 옮길 거리: " + (move(*-off) or "1 cm 안쪽")
         ok = ok and good
         lines.append(f"상자 {k + 1}: {text} (맞을 빔 {on.sum()}개" + (f", 거리 차 가운데값 {diff * 100:+.1f} cm)" if on.any() else ")"))

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """where.py를 새 자리로 시험한다. 로봇 없이, ROS 없이 돈다: python3 where_cases.py
-바탕은 12-24에 pode2가 경기장에 서 있을 때의 실물 스캔(records/scans_pode2_1224.json, 상자 없음)이다. 새 출발점 근처의 것에 상자 둘을 그려 넣는다.
+바탕은 12-02에 pode2가 경기장에 서 있을 때의 실물 스캔(records/scans_pode2_1202.json, 상자 없음)이다. 새 출발점 근처의 것에 상자 둘을 그려 넣는다.
 맞게 놓으면 "맞음", 어긋나게 놓으면 "다름"과 옮길 거리가 나와야 한다"""
 import json
 import math
@@ -16,12 +16,12 @@ import where as w  # noqa: E402
 
 BOXES = [tuple(map(float, b.split(","))) for b in next(
     ln for ln in (HERE.parent / "scripts/common.sh").read_text(encoding="utf-8").splitlines() if ln.startswith("BOXES=")).split('"')[1].split()]
-SCANS = json.loads((HERE / "records/scans_pode2_1224.json").read_text(encoding="utf-8"))
+SCANS = json.loads((HERE / "records/scans_pode2_1202.json").read_text(encoding="utf-8"))
 # 이름, 상자 1 · 2를 옮긴 cm(없으면 None), 로봇을 옮긴 cm · 도, 라이다 거리 배율, 기대(None은 맞음, 아니면 다름이고 이 글이 나와야 한다)
 CASES = [
     ("맞게 놓음", (0, 0), (0, 0), (0, 0, 0), 1.0, None),
-    ("맞게 놓음, 라이다가 1 % 짧게 읽음", (0, 0), (0, 0), (0, 0, 0), 0.99, None),
-    ("맞게 놓음, 라이다가 1 % 길게 읽음", (0, 0), (0, 0), (0, 0, 0), 1.01, None),
+    ("맞게 놓음, 라이다가 1.6 % 짧게 읽음", (0, 0), (0, 0), (0, 0, 0), 0.984, None),
+    ("맞게 놓음, 라이다가 1.3 % 길게 읽음", (0, 0), (0, 0), (0, 0, 0), 1.013, None),
     ("로봇 1 cm · 2도 어긋남(봐주는 폭 안)", (0, 0), (0, 0), (1, 0, 2), 1.0, None),
     ("상자 2 동쪽 4 cm", (0, 0), (4, 0), (0, 0, 0), 1.0, "상자 2: 다름. 옮길 거리: 서쪽으로"),
     ("상자 2 서쪽 4 cm", (0, 0), (-4, 0), (0, 0, 0), 1.0, "상자 2: 다름. 옮길 거리: 동쪽으로"),

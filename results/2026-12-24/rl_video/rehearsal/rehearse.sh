@@ -7,6 +7,7 @@
 source "$(dirname "$(readlink -f "$0")")/env.sh"; K=$RH/../scripts
 export PATH=$RH/bin:$PATH RLV_DATA=$RLV_TMP/data RLV_SERVER=off RLV_DOMAIN=76
 unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT ROS_STATIC_PEERS ROS_LOCALHOST_ONLY ROS_DOMAIN_ID
+pro=~/pinky_pro; [ -d "$pro" ] || pro=~/pinky_deps_ws   # 로봇의 pinky_pro 구실
 D=$RLV_TMP/home/ifp_rl1224 H=$RLV_TMP/home/ifp_rl1224/nav2fleet_real
 r() { echo "##### $*"; "$K/run.sh" "$@"; echo "rc $?"; }
 tty() { python3 "$RH/ptyrun.py" "$1" "$K/run.sh" go; }   # 가짜 터미널에서 go. $1초 뒤 Ctrl+C
@@ -18,7 +19,7 @@ home() {  # 배포한 가짜 홈의 start.sh를 Gazebo를 띄우는 것으로 �
 end() { kill $w; wait $w 2> /dev/null; trap - EXIT; echo "##### 통신 범위"; cat "$RLV_TMP/data/local_only.txt"; }
 film() { echo "##### film $1: $2"; KEYS=$3 python3 "$RH/filmrun.py" "$K/run.sh" film "$1"; pgrep -f "[g]z sim" > /dev/null && echo "!! Gazebo가 남았다"; sleep 5; }
 case ${1:-} in
-  prep) rm -rf "$D"; mkdir -p "$RLV_TMP/home"; [ ! -d ~/pinky_pro ] || ln -sfn ~/pinky_pro "$RLV_TMP/home/pinky_pro"; r prep ;;
+  prep) rm -rf "$D"; mkdir -p "$RLV_TMP/home"; ln -sfn "$pro" "$RLV_TMP/home/pinky_pro"; r prep ;;
   film)
     home; go='Enter를 누르면 출발' run='출발 3'; fix="\$python3 '$RH/place.py' fix > /dev/null 2>&1"
     set +u; source /opt/ros/jazzy/setup.bash; export GZ_PARTITION=rl_fake   # place.py fix가 쓴다
@@ -31,7 +32,7 @@ case ${1:-} in
     film F6 "띄우는 중 Ctrl+C" "뜨기를 기다린다|2|ctrl-c"
     end ;;
   deploy)
-    rm -rf "$D"; mkdir -p "$D/nav2fleet_ws/src" "$RLV_TMP/home/other"; [ ! -d ~/pinky_pro ] || ln -sfn ~/pinky_pro "$RLV_TMP/home/pinky_pro"
+    rm -rf "$D"; mkdir -p "$D/nav2fleet_ws/src" "$RLV_TMP/home/other"; ln -sfn "$pro" "$RLV_TMP/home/pinky_pro"
     ln -s "$RLV_TMP/home/other" "$D/nav2fleet_ws/src/interfaces"; echo "##### 링크가 있는 폴더(거절해야 한다)"; "$K/run.sh" deploy; echo "rc $?"
     rm -rf "$D"; r deploy ;;
   drive)

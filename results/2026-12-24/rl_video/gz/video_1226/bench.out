@@ -1,0 +1,17 @@
+[INFO] [1798232117.134127347] [nav_bench]: controller_server pid 1812
+[INFO] [1798232118.225501943] [nav_bench]: spawn box_1: True
+[INFO] [1798232118.227587543] [nav_bench]: spawn box_2: True
+[WARN] [1798232121.288373525] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1798232137.649670503] [nav_bench]: leg video_FollowPathRL_0.json: SUCCEEDED 13.8 s
+[WARN] [1798232140.638760709] [nav_bench]: teleported to the start (reset 2)
+[WARN] [1798232143.638673316] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1798232159.897870971] [nav_bench]: leg video_FollowPathRL_1.json: SUCCEEDED 13.7 s
+[WARN] [1798232162.886434859] [nav_bench]: teleported to the start (reset 4)
+[INFO] [1798232177.993653091] [nav_bench]: leg video_FollowPathRL_2.json: SUCCEEDED 12.6 s
+[WARN] [1798232180.986569077] [nav_bench]: teleported to the start (reset 5)
+[WARN] [1798232183.986485062] [nav_bench]: teleported to the start (reset 6)
+[INFO] [1798232199.343072683] [nav_bench]: leg video_FollowPathRL_3.json: SUCCEEDED 12.8 s
+[WARN] [1798232202.334170867] [nav_bench]: teleported to the start (reset 7)
+[WARN] [1798232205.334817552] [nav_bench]: teleported to the start (reset 8)
+[INFO] [1798232219.591657176] [nav_bench]: leg video_FollowPathRL_4.json: SUCCEEDED 11.7 s
+bench video: 5/5 repeats, 8 resets
