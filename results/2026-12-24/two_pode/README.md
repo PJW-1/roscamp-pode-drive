@@ -1,4 +1,111 @@
-# 엇갈린 상자에 막힌 로봇과 그 뒤의 로봇: 실물 영상 장면의 시뮬 판
+# 엇갈린 상자에 막힌 로봇과 그 뒤의 로봇: 실물 영상 장면
+
+앞 로봇 pode1이 엇갈린 상자 둘에 막히고, 20 cm 뒤의 pode2가 비켜 주어 pode1이 빠져나오는 장면이다. 어떻게 비킬지는 LLM(`claude-opus-5-6`)이 고른다.
+
+**시뮬 결과: 아직 판이 끝나지 않았다.** 결과는 8.4절에 적는다. 그 전에는 찍지 않는다.
+
+## 학원에서 칠 것 (순서대로)
+
+자세한 설명과 멈추는 방법은 [REAL.md](REAL.md)에 있다. **로봇 배포와 주행은 사용자가 시작한다.**
+
+**1. 가지 받기** (학원 PC의 새 창. 첫 줄의 폴더는 이미 받아 둔 이 저장소의 아무 작업 폴더면 된다)
+
+```bash
+cd ~/ros2camp/wt/rl-video-1224 && git fetch origin
+[ -d ~/ros2camp/wt/two-pode ] || git worktree add -b two-pode-film ~/ros2camp/wt/two-pode origin/exp/tight-spots-2026-12-23
+cd ~/ros2camp/wt/two-pode && git pull --ff-only origin exp/tight-spots-2026-12-23 && git log --oneline -1
+```
+
+**2. 학원 PC 빌드** (ROS를 읽지 않은 새 창에서)
+
+```bash
+cd ~/ros2camp/wt/two-pode && source /opt/ros/jazzy/setup.bash
+B=$HOME/ros2camp/build_two_pode
+colcon --log-base $B/log build --base-paths . --build-base $B/build --install-base $B/install \
+  --packages-up-to iponic_bringup fleet_manager fake_robots service_bridge fleet_gz_sim pode_vision pode_dock
+```
+
+**3. 로봇 배포 · 빌드** (두 로봇을 켜고, 아무도 쓰지 않을 때. 새 폴더 `~/ifp_two`에만 넣는다. 바퀴는 돌지 않는다)
+
+```bash
+cd ~/ros2camp/wt/two-pode
+for h in 200 201; do
+  tools/real_pode/deploy.sh pinky@192.168.2.$h:ifp_two && ssh pinky@192.168.2.$h 'export HOME=$HOME/ifp_two; cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash &&
+    colcon build --parallel-workers 2 --packages-skip pode_turn_band --packages-ignore pode_touch_guard &&
+    MAKEFLAGS=-j1 colcon build --packages-select pode_touch_guard --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF' || echo "== $h 실패: 여기서 멈춘다"
+done
+tools/real_pode/transport_cleaner/md5_check.sh HEAD pinky@192.168.2.200:ifp_two pinky@192.168.2.201:ifp_two
+```
+
+마지막 줄이 두 대 모두 "같음"이어야 한다.
+
+**4. 놓는 자리** (x는 서쪽 벽, y는 남쪽 벽에서 잰다. 로봇의 자리는 두 바퀴 축의 가운데, 상자는 상자의 가운데)
+
+| 놓을 것 | 가운데 (x, y) | 방향 | 맞추는 법 |
+|---|---|---|---|
+| pode1(앞) | (113.0, 69.5) cm | 앞이 동쪽 | 왼쪽 옆면을 북쪽 진열대 앞면에서 **3 mm**로 나란히. 앞 끝 x 117.0 |
+| pode2(뒤) | (81.0, 58.0) cm | 앞이 동쪽 | 앞 끝 x 85.0. pode1의 뒤 끝까지 **20 cm** |
+| 상자 1 | (101.5, 50.9) cm | 긴 변이 남북 | 서쪽 끝 x 97.0, 남쪽 진열대 앞면에서 3.5 cm |
+| 상자 2 | (128.0, 64.9) cm | 긴 변이 남북 | 서쪽 끝 x 123.5, 북쪽 진열대 앞면에서 3.5 cm |
+
+로봇 둘을 먼저 놓고, **상자는 5-③에서 두 로봇이 `IDLE`이 된 뒤에 놓는다.** pode1의 앞이 남쪽으로 1도만 비뚤어도 되는 움직임이 줄어든다(REAL.md 5절).
+
+**5. 촬영** (모두 새로 연 창. 판마다 이름 `1226_llm1`을 새것으로 바꾼다. 로봇을 들어 올릴 사람이 옆에 선 뒤에 시작한다)
+
+```bash
+# ① 통신 서버 창. 이미 떠 있으면 건너뛴다
+cd ~/ros2camp/wt/two-pode && tools/real_pode/discovery_server.sh
+```
+```bash
+# ② 정지 창. 두 줄까지 쳐 두고, 멈출 때 6의 줄을 친다
+cd ~/ros2camp/wt/two-pode/results/2026-12-24/two_pode
+source real_env.sh stop
+```
+```bash
+# ③ 로봇 창. 찍힌 시작 자리가 pode1=1.130,0.695,0 pode2=0.810,0.580,0 인지 보고, 두 대가 IDLE이 되면 상자를 놓는다
+cd ~/ros2camp/wt/two-pode/results/2026-12-24/two_pode
+source real_env.sh llm 1226_llm1
+SUPER=1 source $IPONIC_REPO/tools/real_pode/pc_env.sh
+$K/robots.sh start $TAG
+# 상자를 놓은 뒤 로봇이 믿는 자리를 본다. 놓은 자리와 2 cm 또는 0.05 rad 넘게 다르면 정지하고 다시 놓는다
+for r in pode1 pode2; do ros2 topic echo /$r/state --field pose --once --qos-reliability best_effort; done
+```
+```bash
+# ④ 관제 창. basket check ['pode1', 'pode2']가 찍히면 30초를 기다린다. 그동안 카메라를 켠다
+cd ~/ros2camp/wt/two-pode/results/2026-12-24/two_pode
+source real_env.sh llm 1226_llm1
+$K/fleet.sh
+```
+```bash
+# ③ 로봇 창에서 출발. 이 한 줄을 치면 pode1이 주문을 받고 막힌다. 몇 초 뒤 LLM이 고른 대로 두 로봇이 움직인다
+ros2 service call /fleet/reinstate fleet_interfaces/srv/Reinstate "{robot_id: pode1, basket: EMPTY, request_id: $TAG-pode1}"
+```
+
+pode1이 진열대 사이를 벗어나면(서쪽 벽에서 57 cm 안쪽) 끝이다. 다시 찍으려면 6으로 내리고, 상자를 치우고, 로봇을 제자리에 놓고, 새 이름으로 ③부터 한다.
+
+**6. 정지**: ④ 관제 창에서 `Ctrl+C`를 누르고, ② 정지 창에서
+
+```bash
+$K/robots.sh stop
+```
+
+로봇끼리 또는 상자 · 진열대에 닿으면 바로 친다. Wi-Fi가 끊기면 이 명령이 닿지 않으므로 로봇을 들어 올리고 전원을 끈다. **이 키트로 켠 로봇은 비상정지 버튼을 따르지 않고, 사람 앞에서도 서지 않는다.** 관제가 떠 있는 동안 경기장에 손을 넣지 않는다.
+
+## 학원에서 따로 준비할 것
+
+| | |
+|---|---|
+| 상자 | 두 개. **14 x 9 cm, 높이 25 cm**(시뮬과 같은 크기). 라이다(높이 약 12.5 cm)보다 높아야 보인다. 가볍고, 밀려도 로봇이 다치지 않는 것 |
+| 재는 것 | 줄자, 3 mm 두께의 카드나 판(pode1과 진열대 사이), 바닥에 붙일 테이프 |
+| LLM 키 | `~/.config/pode_agent/.env`에 `ANTHROPIC_API_KEY=`를 직접 적는다. 화면에 찍거나 저장소에 올리지 않는다. 한 판에 0.05 ~ 0.2달러쯤 든다 |
+| 인터넷 | 관제 PC가 로봇 Wi-Fi에 붙은 채로 Anthropic API에 닿아야 한다. 확인: `curl -sS -o /dev/null -w '%{http_code}\n' https://api.anthropic.com`에서 숫자가 나오면 된다 |
+| 관제 PC에 설치할 것 | `python3 -m venv --system-site-packages ~/.venvs/agent-recovery && ~/.venvs/agent-recovery/bin/pip install strands-agents==1.70.0 mcp==2.3.0 anthropic==2.23.0 python-dotenv==1.2.4 brotli==1.2.1` |
+| 로봇에 깔린 것 | 두 로봇에서 `ros2 pkg prefix nav2_smac_planner`가 나와야 한다. 없으면 `sudo apt install ros-jazzy-nav2-smac-planner` |
+| 접속 | 관제 PC에서 두 로봇에 비밀번호 없이 ssh가 돼야 한다: `ssh -o BatchMode=yes pinky@192.168.2.200 true`(pode2는 201). 관제 PC의 주소는 192.168.2.252여야 한다(통신 서버) |
+
+---
+
+# 시뮬 판의 기준과 기록
 
 실물 영상으로 찍을 장면을 시뮬에서 먼저 돌린다(사용자 지시 12-24 19:2x). 1 ~ 4절은 **판을 시작하기 전에 커밋한 기준**이고, 결과를 본 뒤 바꾸지 않는다. 결과는 5절에 적는다.
 실물 순서는 [REAL.md](REAL.md)에 있다. 로봇 배포와 주행은 하지 않는다.
@@ -299,6 +406,10 @@ Codex 검토(`f4e5ec2e9`)의 지적 둘. 하나, 진열대 고침 뒤에 전에�
 - **풀이는 적지 않았다.** 지시문 · 도구 설명 · 보기에는 기능이 어떻게 도는지만 있고, 뒤 로봇이 어느 쪽으로 가면 풀리는지는 없다.
 - **모델:** `claude-opus-5-6`(effort low, 시한 12초). 앞 묶음은 `claude-opus-5-5`였다.
 - **답의 길이 상한(`max_tokens`)을 1,024에서 2,048로 올렸다.** 이 장면의 상태로 진짜 모델에 물어 보니(로봇은 움직이지 않음), 1,024에서는 처음 답 다섯 번 가운데 두 번과 두 번 거절한 물음 다섯 번 가운데 한 번이 잘렸다. 2,048에서는 열여섯 번 모두 잘리지 않고 시한 안에 왔다(가장 긴 답 976토큰, 가장 늦은 답 9.78초). 초당 90 ~ 100토큰이므로 1,150토큰쯤을 넘기는 답은 잘리는 대신 시한 12초를 넘긴다. 시한과 effort는 그대로다.
+
+- Codex 검토(`e61a590f5..42921c15f`)의 지적 여섯을 고쳤다(모두 더 엄한 쪽). 막힌 로봇의 첫 단계는 두 로봇 사이가 3 cm 벌어진 것을 본 **뒤에** 만든 지도와 자세로만 떠난다. 단계 사이에도 새 자세를 기다린다. 뒤 로봇이 다 선 뒤에도 보고가 3초 끊기면 세운다. 두 로봇이 가까워지는지와 막힌 로봇의 길에 물체가 생겼는지는 뒤 로봇의 다음 단계를 보내기 전에 본다.
+- 고치지 않고 적어 두는 것: 취소 명령이 유실되면 로봇이 계속 갈 수 있다(관제 전체가 원래 쓰는 방식이다).
+- **PAUSE 때의 변화 하나는 스위치와 상관없이 든다.** 막힌 로봇을 놓기 전에, 비켜 서러 가던 다른 로봇을 먼저 세운다. 전에는 놓인 뒤에도 끝까지 갔다.
 
 ### 8.2 판과 세는 법
 
