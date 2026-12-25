@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """RL controller로 바꾸고 Nav2 goal을 한 번 보낸다. 로봇이 움직인다. Ctrl+C로 goal을 취소한다.
-  python3 go.py pode2 --start 0.49 0.625 1.9199 --goal 1.645 0.55 0
+  python3 go.py pode2 --start 0.25 0.575 0 --goal 1.645 0.55 0
 끝 코드: 0 도착, 1 실패 · 거절(goal이 남지 않음), 3 goal이 남았을 수 있음(run.sh가 바로 내린다), 130 Ctrl+C
 """
 import argparse

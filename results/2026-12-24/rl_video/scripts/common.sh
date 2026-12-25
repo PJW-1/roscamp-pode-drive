@@ -26,7 +26,7 @@ MUX=/tmp/rl_video_ssh             # 정지 명령이 접속을 기다리지 않�
 say() { mkdir -p "$runs"; echo "$(date +%T) $*" | tee -a "$runs/run_${TAG:-setup}.log"; }
 raw() { ssh "${SSH[@]}" "$R" "$1"; }                                                   # 로봇 원래 홈(읽기)
 on() { ssh "${SSH[@]}" "$R" "export HOME=\"\$HOME/$DIR\" $NETENV; cd ~/nav2fleet_real || exit 1; $1"; }   # 새 폴더를 홈으로
-WS=$HOME/ros2camp/build_rlvideo1224/install/setup.bash     # PC에서 state 메시지를 읽는 데만 쓴다
+WS=${RLV_BUILD:-$HOME/ros2camp/build_rlvideo1224}/install/setup.bash     # PC에서 state 메시지를 읽는 데만 쓴다
 pcenv() { [ -f "$WS" ] || { echo "PC 작업공간이 없다: $WS"; return 1; }; NAV2FLEET_WS_SETUP=$WS SUPER=1 source "$KIT/pc_env.sh" || return 1
   [ "$DISCOVERY_SERVER" != off ] || export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST; }   # off는 PC 안 시험용
 # 로봇에서 도는 ROS · 녹화 · 빌드(다른 폴더 · 다른 사람 것 포함)
