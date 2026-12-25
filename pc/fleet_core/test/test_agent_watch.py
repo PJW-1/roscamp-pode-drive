@@ -1145,6 +1145,12 @@ def test_a_cut_link_ends_in_the_rule_recovery():
         world.traffic.close_agent()
 
 
+def test_the_log_names_the_model_only_when_that_model_was_asked():
+    world, _ = start(on(agent_model="a-model"))
+    m = world.traffic._robots["pode1"]
+    assert [world.traffic._agent_model(m, C.Decision(s)) for s in (C.FROM_LLM, C.FROM_FAKE, C.FROM_MEMORY)] == ["a-model", "", ""]
+
+
 # ---- 판단 기록(agent_log_path, 12-24): 보낸 상태 · 거절된 도구와 까닭이 모두 남는다 ----
 def _rows(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]

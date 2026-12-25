@@ -341,7 +341,7 @@ class FleetParams:
     # 로봇이 보는 벽 · 진열대가 지도와 맞는 정도(0 ~ 1)가 이보다 낮으면 보고 자세가 틀린 것으로 보고 다시 찾는다. 확실히 못 찾으면
     # 원래 길을 보내지 않는다(traffic/zone/agent_place.py). 0이면 보지 않는다. 값의 근거는 results/2026-12-23/agent_pose_check
     agent_pose_fit: float = 0.18
-    agent_model: str = "claude-opus-5-5"
+    agent_model: str = "claude-opus-5-6"
     agent_effort: str = "low"
     agent_fake: bool = False  # 켜면 키가 있어도 가짜 응답(시험). 키가 없으면 늘 가짜
     agent_sync: bool = False  # 머리 없는 세계 전용: 판단을 틱 안에서 끝내고 걸린 벽시계 시간만큼 세계 시간 뒤 따른다

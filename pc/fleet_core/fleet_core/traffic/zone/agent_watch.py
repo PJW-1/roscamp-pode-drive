@@ -682,7 +682,7 @@ class AgentWatch:
 
     def _agent_decided(self, m, ep: Episode, d: C.Decision, now: float) -> None:
         ep.calls += d.calls
-        self._agent_log(m, ep, now, "decision", sent=ep.sent, looked_s=round(ep.asked_at - ep.looked_at, 3), source=d.source,
+        self._agent_log(m, ep, now, "decision", sent=ep.sent, looked_s=round(ep.asked_at - ep.looked_at, 3), source=d.source, model=self._agent_model(m, d),
                         tools=_calls(ep.gate), chosen=_said(ep.gate.chosen),
                         handoff=d.handoff, note=d.note, talk=d.talk, latency_s=round(d.latency_s, 3), calls=d.calls,
                         input_tokens=d.input_tokens, output_tokens=d.output_tokens, cost_usd=d.cost_usd)
@@ -708,6 +708,10 @@ class AgentWatch:
             self._agent_handoff(m, ep, now, d.handoff or C.NO_ACTION, d.note or "no tool chosen")
             return
         self._agent_apply(m, ep, chosen, d.source or C.FROM_LLM, now)
+
+    def _agent_model(self, m, d: C.Decision) -> str:
+        """기록에 적을 모델 이름. 모델에 묻지 않았거나 로봇 안의 에이전트가 답했으면(그쪽 설정을 모른다) 빈 글."""
+        return self.params.agent_model if d.source == C.FROM_LLM and m.name not in self.agent_robots() else ""
 
     def _agent_late(self, m, ep: Episode, now: float, note: str, talk=()) -> None:
         """답이 시한 안에 오지 않았다(뒤에 온 답은 따르지 않는다)."""

@@ -26,7 +26,7 @@ class AgentNode(Node):
         super().__init__("pode_agent", **kwargs)
         self.fake = self.declare_parameter("fake", False).value
         self.relay_url = self.declare_parameter("relay_url", "").value
-        self.model = self.declare_parameter("model", "claude-opus-5-5").value
+        self.model = self.declare_parameter("model", "claude-opus-5-6").value
         self.effort = self.declare_parameter("effort", "low").value
         self.cap = self.declare_parameter("call_cap", 20).value
         robot = self.get_namespace().strip("/")

@@ -1,7 +1,7 @@
 """LLM 판단 시험: 고장 장면마다 막힌 순간의 상태(얼린 Frame)를 모델에 여러 번 묻고 답을 표로 낸다.
 
     PYTHONPATH=pc/fleet_core:pc/fleet_core/test ~/.venvs/agent-recovery/bin/python \\
-        tools/agent_recovery/llm_judge.py [--fake] [--repeat 5] [--workers 4] [--model claude-opus-5-5]
+        tools/agent_recovery/llm_judge.py [--fake] [--repeat 5] [--workers 4] [--model claude-opus-5-6]
 
 장면마다: 머리 없는 세계를 첫 AGENT_TRIGGER까지 돌려(판단 없이 상태만 잡는 Capture) Frame과 snapshot을 얻고,
 snapshot을 저장한 뒤, 판단마다 새 FrozenGateway(frame)로 Advisor에 묻는다(받아들여진 도구 하나가 물음 하나를 끝낸다).
@@ -286,6 +286,8 @@ def table_md(summary: dict, meta: dict, skipped: dict) -> str:
     total_calls = sum(s["calls"] for s in summary.values())
     total_cost = sum(s["cost_usd"] for s in summary.values())
     tail += ["", f"합계: 물음 {sum(s['n'] for s in summary.values())}, 모델 요청 {total_calls}, 비용 ${total_cost:.4f}"]
+    if meta.get("latency_median_s") is not None:
+        tail += ["", f"답 시간(모든 물음): 가운데값 {meta['latency_median_s']:.2f} s, 최대 {meta['latency_max_s']:.2f} s"]
     if fake:
         tail += ["", f"**{FAKE_LABEL}**"]
     return "\n".join(head + rows + tail) + "\n"
@@ -407,6 +409,9 @@ def main(argv=None) -> int:
             "labels_sha256": state["sha256"], "labels_dirty": state["dirty"], "allow_dirty": args.allow_dirty}
     summary = summarize(records, labels, args.fake, snaps)
     meta["overall"] = overall(summary, labels)
+    if records:
+        took = [_took(r) for r in records]
+        meta.update(latency_median_s=round(statistics.median(took), 3), latency_max_s=round(max(took), 3))
     (out / "summary.json").write_text(json.dumps({"meta": meta, "skipped": skipped, "scenes": summary},
                                                  ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     md = table_md(summary, meta, skipped)

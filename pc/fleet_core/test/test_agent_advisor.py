@@ -293,7 +293,7 @@ def test_anthropic_request_shape(make_advisor):
     req = model.format_request(
         [{"role": "user", "content": prompts.render_content(snap())}], specs, prompts.SYSTEM_PROMPT
     )
-    assert req["model"] == "claude-opus-5-5"
+    assert req["model"] == "claude-opus-5-6"
     assert req["max_tokens"] == 1024
     assert req["output_config"] == {"effort": "low"}
     assert sorted(t["name"] for t in req["tools"]) == sorted(c.TOOLS)
@@ -319,7 +319,7 @@ class KeepAliveApi(ThreadingHTTPServer):
                 api.asked += 1
                 events = [
                     {"type": "message_start", "message": {
-                        "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5", "content": [],
+                        "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-6", "content": [],
                         "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}},
                     {"type": "content_block_start", "index": 0,
                      "content_block": {"type": "tool_use", "id": f"toolu_{api.asked}", "name": c.WAIT, "input": {}}},
@@ -372,8 +372,8 @@ def test_load_env_reads_without_overriding_and_hides_the_key(tmp_path, monkeypat
 
 # ---- 비용 ----
 def test_cost_math():
-    assert PRICES["claude-opus-5-5"] == (4.0, 20.0)
-    assert cost_usd("claude-opus-5-5", 1_000_000, 100_000) == pytest.approx(4.0 + 2.0)
+    assert PRICES["claude-opus-5-6"] == PRICES["claude-opus-5-5"] == (4.0, 20.0)  # 앞 모델의 기록도 다시 셀 수 있게 남긴다
+    assert cost_usd("claude-opus-5-6", 1_000_000, 100_000) == pytest.approx(4.0 + 2.0)
     assert cost_usd("claude-haiku-5-5", 2000, 500) == pytest.approx(0.0002 + 0.00025)
     assert cost_usd("unknown", 10, 10) == 0
     led = Ledger(5, "claude-sonnet-5-5")

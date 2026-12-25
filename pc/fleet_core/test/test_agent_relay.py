@@ -9,7 +9,7 @@ import pytest
 from fleet_core.agent_recovery.relay import Relay
 
 TOKEN, KEY = "relay-token-for-tests", "upstream-key-for-tests"
-BODY = {"model": "claude-opus-5-5", "max_tokens": 64, "messages": []}
+BODY = {"model": "claude-opus-5-6", "max_tokens": 64, "messages": []}
 
 
 class Upstream(ThreadingHTTPServer):

@@ -221,7 +221,7 @@ def main(argv=None) -> int:
     ap.add_argument("--runs", type=int, default=6)
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--real", action="store_true", help="real model (needs ANTHROPIC_API_KEY in .env)")
-    ap.add_argument("--model", default="claude-opus-5-5")
+    ap.add_argument("--model", default="claude-opus-5-6")
     ap.add_argument("--timeout", type=float, default=FleetParams.agent_timeout_s)
     ap.add_argument("--out", default="")
     args = ap.parse_args(argv)

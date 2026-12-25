@@ -32,6 +32,7 @@ from .mcp_tools import build_server
 
 # ---- 값($ / 백만 토큰: 입력, 출력). 모델 id에 날짜를 붙이지 않는다 ----
 PRICES = {
+    "claude-opus-5-6": (4.0, 20.0),
     "claude-opus-5-5": (4.0, 20.0),
     "claude-sonnet-5-5": (2.0, 10.0),
     "claude-haiku-5-5": (0.10, 0.50),
@@ -76,7 +77,7 @@ def action_key(tool: str, args: dict | None) -> str:
 
 @dataclass
 class AdvisorConfig:
-    model_id: str = "claude-opus-5-5"
+    model_id: str = "claude-opus-5-6"
     effort: str = "low"  # output_config.effort. 빈 글이면 보내지 않는다
     timeout_s: float = 12.0  # decide 시작부터의 벽시계 시한
     call_cap: int = 20  # 판(Advisor 하나)의 모델 요청 수 상한

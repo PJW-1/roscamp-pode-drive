@@ -12,7 +12,8 @@ judge4.py --nine <9판의 뿌리>        지금 규칙 · 탈출 RL만 · 10 cm 
 judge4.py --check <점검 판의 뿌리>   README 8절: 본 판 전 점검(손 답이 푸나 · 규칙은 못 푸나 · 위치가 맞을 때 의심이 꺼지나 · 적용된 값). 어긋나면 exit 1
 judge4.py --redo <6판의 뿌리>        README 8절: 지금 규칙과 10 cm 후진 뒤 AI가 고름의 표와 판정
 12-24 오후부터는 스캔 거르개를 끄고 시한 12 s인 판만 유효하다: 그 앞의 판은 그때 커밋(b260eddee)의 이 파일로 읽는다.
-점검 2회차까지의 판(agent_touch가 없던 때)은 3a512473f의 이 파일로 읽는다"""
+점검 2회차까지의 판(agent_touch가 없던 때)은 3a512473f의 이 파일로 읽는다
+12-26에 기본 모델이 claude-opus-5-6이 됐다: claude-opus-5-5로 돈 판은 e3634962f의 이 파일로 읽는다"""
 import csv
 import json
 import math
@@ -46,7 +47,7 @@ SWITCHES = {"rule": ("0", "false", "false", "0", "false", '""', "false"), "back"
             "moves": ("0", "true", "true", "0", "false", '""', "false"), "agent": ("0", "true", "false", "0", "false", '""', "false"),
             "hand": ("0", "true", "false", "0", "false", '""', "true"), "rl": ("0", "true", "false", "0", "true", "store_arena_escape_E1", "false"),
             "choose": ("0", "true", "false", "0.10", "false", "store_arena_escape_E1", "true")}
-AI_VALUES = {"agent_timeout_s": "12.0", "agent_pose_fit": "0.18", "agent_model": "claude-opus-5-5", "agent_effort": "low", "agent_fake": "false"}
+AI_VALUES = {"agent_timeout_s": "12.0", "agent_pose_fit": "0.18", "agent_model": "claude-opus-5-6", "agent_effort": "low", "agent_fake": "false"}
 LIVE = ("progress_checker.plugin", "progress_checker.movement_time_allowance", "GridBased.plugin", "GridBased.cost_travel_multiplier")
 NAME = {"R": "지금 규칙", "K": "10 cm 후진", "M": "정해 둔 움직임", "G": "AI", "E": "탈출 RL만", "C": "후진 뒤 AI가 고름"}
 

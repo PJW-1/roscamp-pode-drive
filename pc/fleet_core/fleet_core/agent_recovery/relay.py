@@ -29,7 +29,7 @@ _PASS_DOWN = ("content-type", "request-id", "retry-after")
 class Relay(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, token: str, key: str, models=("claude-opus-5-5",), cap: int = 60,
+    def __init__(self, address, token: str, key: str, models=("claude-opus-5-6",), cap: int = 60,
                  upstream: str = UPSTREAM):
         if len(token) < MIN_TOKEN_CHARS:
             raise ValueError(f"the relay token needs at least {MIN_TOKEN_CHARS} characters")
@@ -143,7 +143,7 @@ def main(argv=None) -> int:
     ap.add_argument("--host", default="127.0.0.1", help="로봇이 닿게 하려면 관제 PC의 주소나 0.0.0.0")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--env-dir", default=".", help=".env(ANTHROPIC_API_KEY)가 있는 폴더")
-    ap.add_argument("--model", action="append", help="넘길 모델(여러 번). 기본 claude-opus-5-5")
+    ap.add_argument("--model", action="append", help="넘길 모델(여러 번). 기본 claude-opus-5-6")
     ap.add_argument("--cap", type=int, default=60, help="이 프로그램이 도는 동안의 요청 수 상한")
     a = ap.parse_args(argv)
     if not load_env(a.env_dir):
@@ -151,7 +151,7 @@ def main(argv=None) -> int:
         return 1
     try:
         relay = Relay((a.host, a.port), os.environ.get("AGENT_RELAY_TOKEN", ""),
-                      os.environ["ANTHROPIC_API_KEY"].strip(), a.model or ("claude-opus-5-5",), a.cap)
+                      os.environ["ANTHROPIC_API_KEY"].strip(), a.model or ("claude-opus-5-6",), a.cap)
     except (ValueError, OSError) as exc:
         print(f"relay: {exc}", file=sys.stderr)
         return 2
