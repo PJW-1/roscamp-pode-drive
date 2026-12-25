@@ -2,19 +2,22 @@
 
 앞 로봇 pode1이 엇갈린 상자 둘에 막히고, 20 cm 뒤의 pode2가 비켜 주어 pode1이 빠져나오는 장면이다. 어떻게 비킬지는 LLM(`claude-opus-5-6`)이 고른다.
 
-**시뮬 결과: 아직 판이 끝나지 않았다.** 결과는 8.4절에 적는다. 그 전에는 찍지 않는다.
+**시뮬 결과: 아직 판이 끝나지 않았다.** 결과는 8.4절에 적는다. 그 전에는 로봇에 배포하지도, 찍지도 않는다.
 
 ## 학원에서 칠 것 (순서대로)
 
 자세한 설명과 멈추는 방법은 [REAL.md](REAL.md)에 있다. **로봇 배포와 주행은 사용자가 시작한다.**
 
-**1. 가지 받기** (학원 PC의 새 창. 첫 줄의 폴더는 이미 받아 둔 이 저장소의 아무 작업 폴더면 된다)
+**1. 가지 받기** (학원 PC의 새 창)
 
 ```bash
-cd ~/ros2camp/wt/rl-video-1224 && git fetch origin
-[ -d ~/ros2camp/wt/two-pode ] || git worktree add -b two-pode-film ~/ros2camp/wt/two-pode origin/exp/tight-spots-2026-12-23
-cd ~/ros2camp/wt/two-pode && git pull --ff-only origin exp/tight-spots-2026-12-23 && git log --oneline -1
+REPO=~/ros2camp/wt/rl-video-1224   # 이 저장소(roscamp-pode-drive)를 받아 둔 작업 폴더. 다르면 이 값만 바꾼다
+git -C $REPO fetch origin &&
+  { [ -d ~/ros2camp/wt/two-pode ] || git -C $REPO worktree add -b two-pode-film ~/ros2camp/wt/two-pode origin/exp/tight-spots-2026-12-23; } &&
+  cd ~/ros2camp/wt/two-pode && git pull --ff-only origin exp/tight-spots-2026-12-23 && git log --oneline -1 && git remote get-url origin
 ```
+
+마지막 두 줄이 8.4절에 적힌 커밋(또는 그 뒤의 것)과 `roscamp-pode-drive`여야 한다. 오류가 나오면 여기서 멈춘다.
 
 **2. 학원 PC 빌드** (ROS를 읽지 않은 새 창에서)
 
@@ -29,15 +32,13 @@ colcon --log-base $B/log build --base-paths . --build-base $B/build --install-ba
 
 ```bash
 cd ~/ros2camp/wt/two-pode
-for h in 200 201; do
-  tools/real_pode/deploy.sh pinky@192.168.2.$h:ifp_two && ssh pinky@192.168.2.$h 'export HOME=$HOME/ifp_two; cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash &&
-    colcon build --parallel-workers 2 --packages-skip pode_turn_band --packages-ignore pode_touch_guard &&
-    MAKEFLAGS=-j1 colcon build --packages-select pode_touch_guard --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF' || echo "== $h 실패: 여기서 멈춘다"
-done
-tools/real_pode/transport_cleaner/md5_check.sh HEAD pinky@192.168.2.200:ifp_two pinky@192.168.2.201:ifp_two
+one() { tools/real_pode/deploy.sh pinky@192.168.2.$1:ifp_two && ssh pinky@192.168.2.$1 'export HOME=$HOME/ifp_two; cd ~/nav2fleet_ws && source /opt/ros/jazzy/setup.bash &&
+  colcon build --parallel-workers 2 --packages-skip pode_turn_band --packages-ignore pode_touch_guard &&
+  MAKEFLAGS=-j1 colcon build --packages-select pode_touch_guard --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF'; }
+one 200 && one 201 && tools/real_pode/transport_cleaner/md5_check.sh HEAD pinky@192.168.2.200:ifp_two pinky@192.168.2.201:ifp_two && echo "== 배포 끝"
 ```
 
-마지막 줄이 두 대 모두 "같음"이어야 한다.
+한 대라도 실패하면 거기서 멈추고 `== 배포 끝`이 나오지 않는다. **두 대 모두 "같음"이고 `== 배포 끝`이 나와야** 다음으로 간다.
 
 **4. 놓는 자리** (x는 서쪽 벽, y는 남쪽 벽에서 잰다. 로봇의 자리는 두 바퀴 축의 가운데, 상자는 상자의 가운데)
 
@@ -81,7 +82,7 @@ $K/fleet.sh
 ros2 service call /fleet/reinstate fleet_interfaces/srv/Reinstate "{robot_id: pode1, basket: EMPTY, request_id: $TAG-pode1}"
 ```
 
-pode1이 진열대 사이를 벗어나면(서쪽 벽에서 57 cm 안쪽) 끝이다. 다시 찍으려면 6으로 내리고, 상자를 치우고, 로봇을 제자리에 놓고, 새 이름으로 ③부터 한다.
+**끝내는 때:** pode1이 진열대 사이를 벗어나거나(서쪽 벽에서 57 cm 안쪽 또는 166 cm 바깥), 격리되거나, 출발한 지 3분이 지나면 끝이다. 같은 실패가 두 번이면 더 찍지 않고 기록한다. 다시 찍으려면 6으로 내리고, 상자를 치우고, 로봇을 제자리에 놓고, 새 이름으로 ③부터 한다.
 
 **6. 정지**: ④ 관제 창에서 `Ctrl+C`를 누르고, ② 정지 창에서
 
@@ -98,7 +99,7 @@ $K/robots.sh stop
 | 상자 | 두 개. **14 x 9 cm, 높이 25 cm**(시뮬과 같은 크기). 라이다(높이 약 12.5 cm)보다 높아야 보인다. 가볍고, 밀려도 로봇이 다치지 않는 것 |
 | 재는 것 | 줄자, 3 mm 두께의 카드나 판(pode1과 진열대 사이), 바닥에 붙일 테이프 |
 | LLM 키 | `~/.config/pode_agent/.env`에 `ANTHROPIC_API_KEY=`를 직접 적는다. 화면에 찍거나 저장소에 올리지 않는다. 한 판에 0.05 ~ 0.2달러쯤 든다 |
-| 인터넷 | 관제 PC가 로봇 Wi-Fi에 붙은 채로 Anthropic API에 닿아야 한다. 확인: `curl -sS -o /dev/null -w '%{http_code}\n' https://api.anthropic.com`에서 숫자가 나오면 된다 |
+| 인터넷 | 관제 PC가 로봇 Wi-Fi에 붙은 채로 Anthropic API에 닿아야 한다. 확인: `curl -sS -o /dev/null -w '%{http_code}\n' https://api.anthropic.com`이 `000`이 **아닌** 숫자(예: 404)를 찍어야 한다. `000`이면 닿지 않는 것이다 |
 | 관제 PC에 설치할 것 | `python3 -m venv --system-site-packages ~/.venvs/agent-recovery && ~/.venvs/agent-recovery/bin/pip install strands-agents==1.70.0 mcp==2.3.0 anthropic==2.23.0 python-dotenv==1.2.4 brotli==1.2.1` |
 | 로봇에 깔린 것 | 두 로봇에서 `ros2 pkg prefix nav2_smac_planner`가 나와야 한다. 없으면 `sudo apt install ros-jazzy-nav2-smac-planner` |
 | 접속 | 관제 PC에서 두 로봇에 비밀번호 없이 ssh가 돼야 한다: `ssh -o BatchMode=yes pinky@192.168.2.200 true`(pode2는 201). 관제 PC의 주소는 192.168.2.252여야 한다(통신 서버) |
