@@ -97,6 +97,24 @@ Known situations (guidance, not a complete list):
 5. An aisle fully blocked: there is no free way forward. Take another route ({c.DETOUR}).
 """
 
+# 스위치 agent_pair를 켰을 때만 덧붙인다. 어떻게 도는 기능인지만 적고, 어느 쪽으로 움직이면 풀리는지는 적지 않는다(사용자 지시 12-26)
+PAIR_PROMPT = f"""
+Moving two robots with one answer ({c.MAKE_WAY} with to='steps'):
+- steps is a {c.DRIVE} text for the other robot: same format, same limits, measured from that robot's own body, and checked
+  against what stands around that robot. others[].moves lists examples for it that already passed the fleet's check from
+  where it stands now, as moves does for the stuck robot; an empty list means that it takes no moves now.
+- stuck_steps is optional: a {c.DRIVE} text for the stuck robot, so that both robots move with this one answer. The other robot
+  goes first. The stuck robot starts as soon as the fleet sees that the gap between them has grown and its next step stays
+  clear of the other robot's way; then both drive at the same time. stuck_steps is checked as if the other robot
+  already stood where its own steps end. The fleet watches both robots on the way; when one has to stop, both stop.
+- Without stuck_steps only the other robot drives. Once it stands you are asked again, if the stuck robot still has no
+  room to drive on by itself.
+"""
+
+
+def system_prompt(pair: bool = False) -> str:
+    return SYSTEM_PROMPT + PAIR_PROMPT if pair else SYSTEM_PROMPT
+
 
 def render_text(snapshot: dict) -> str:
     """상태 사전을 모델에 보낼 글로 바꾼다(JSON은 표지 사이에 둔다. 가짜 모델도 이 표지로 읽는다)."""

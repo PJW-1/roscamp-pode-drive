@@ -12,7 +12,7 @@ import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .contract import BACK_UP, DRIVE, MAKE_WAY, MOVE_TO, PARKING, WAIT, Action
+from .contract import BACK_UP, DRIVE, MAKE_WAY, MOVE_TO, OPTIONAL_ARGS, PARKING, WAIT, Action, extra_args
 
 TRUST_RUNS = 2  # 서로 다른 판에서 이만큼 성공하면 믿는다
 GRID_M = 0.05  # move_to 어긋남을 이 칸으로 반올림
@@ -59,7 +59,7 @@ def method_of(action: Action, pose: tuple) -> str:
         return f"{WAIT}:{round(float(args.get('seconds', 0.0)))}"
     if action.tool == MAKE_WAY:
         to = args.get("to", PARKING)
-        return MAKE_WAY if to == PARKING else f"{MAKE_WAY}:{to}"  # 비켜 줄 로봇은 그때그때 다르다
+        return ":".join((MAKE_WAY, *((to,) if to != PARKING else ()), *extra_args(MAKE_WAY, args).values()))  # 비켜 줄 로봇은 그때그때 다르다
     return action.tool
 
 
@@ -78,7 +78,8 @@ def action_of(method: str, pose: tuple, snapshot: dict) -> Action | None:
         return Action(WAIT, {"seconds": float(rest[0])})
     if tool == MAKE_WAY:
         robots = [b.get("robot") for b in snapshot.get("blockers") or () if b.get("robot")]
-        return Action(MAKE_WAY, {"other_robot": robots[0], "to": rest[0] if rest else PARKING}) if robots else None
+        steps = dict(zip(OPTIONAL_ARGS[MAKE_WAY], rest[1:], strict=False))
+        return Action(MAKE_WAY, {"other_robot": robots[0], "to": rest[0] if rest else PARKING, **steps}) if robots else None
     return Action(tool, {})
 
 

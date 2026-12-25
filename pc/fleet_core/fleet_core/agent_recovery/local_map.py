@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -31,6 +31,7 @@ ON_MAP_M = 0.04  # 보이는 칸이 지도의 진열대 · 벽에서 이 안이�
 FACE_NEAR_M = 0.5  # 면이 지도에서 얼마나 어긋나 보이는지는 로봇에서 이 안의 칸으로 잰다
 FACE_CELLS, LINE_CELLS = 4, 10  # 이만큼은 보여야 한 물체로 묶고, 곧은 선을 맞춘다
 LINE_SLOPE = 0.1  # 맞춘 선이 지도의 면에서 이보다 기울면(약 6도) 기울기는 쓰지 않는다
+MOVED_M = 0.04  # 다른 로봇의 몸에서 이 안에 보이는 칸은 그 로봇의 것으로 본다(위치 오차 + 칸 크기)
 TOUCHES = "the body would touch, or get closer to something it may already touch"
 
 
@@ -127,6 +128,28 @@ class NearView:
     # ---- 같은 지도를 다른 자세에서(물러난 뒤 돌 수 있는지 미리 본다) ----
     def at(self, pose) -> NearView:
         return NearView(self.local, pose, found=self._found)
+
+    # ---- 다른 로봇이 was에서 now로 옮겨 선 것으로 본 둘레(지도 자세). 두 로봇이 함께 움직이는 답을 미리 검사할 때(pair.py) ----
+    def with_robot_moved(self, was, now) -> NearView:
+        """was의 몸에서 MOVED_M 안의 칸은 그 로봇의 것으로 보아 비운다(지도의 진열대 · 벽으로 묶인 칸은 그대로 둔다). 그 로봇에 붙어 있던 다른
+        물체도 함께 지워지므로, 이것으로 받은 움직임은 떠나기 직전에 진짜 지도로 다시 검사한다. now에는 몸의 겉면을 채운다."""
+        lmap, (tx, ty, th) = self.local.lmap, self.local.tf
+        cells = np.fromiter(lmap.cells, dtype=np.int64, count=len(lmap.cells))
+        here = _turned(self._cells, self.pose[2]) + self.pose[:2]
+        keep = (self._found[0] >= 0) | (_signed_gap(_turned(here - was[:2], -was[2]), BODY) > MOVED_M)
+        body = _turned(_turned(OUTLINE, now[2]) + (now[0] - tx, now[1] - ty), -th)
+        col, row = (np.floor((body[:, k] - low) / lmap.res).astype(np.int64) for k, low in enumerate((lmap.ox, lmap.oy)))
+        inside = (col >= 0) & (col < lmap.width) & (row >= 0) & (row < lmap.height)
+        more = np.setdiff1d(row[inside] * lmap.width + col[inside], cells[keep])
+        centres = np.column_stack((lmap.ox + (more % lmap.width + 0.5) * lmap.res, lmap.oy + (more // lmap.width + 0.5) * lmap.res))
+        numbers = np.concatenate((cells[keep], more))
+        moved = replace(lmap, cells=frozenset(numbers.tolist()))
+        # NearView는 칸을 집합의 차례로 읽는다: 물체 번호와 자리도 그 차례로 맞춘다
+        order = np.argsort(numbers)
+        order = order[np.searchsorted(numbers[order], np.fromiter(moved.cells, dtype=np.int64, count=len(moved.cells)))]
+        thing = np.concatenate((self._found[0][keep], np.full(len(more), -1)))[order]
+        spot = np.vstack((self._found[1][keep], centres))[order]
+        return NearView(LocalMap(moved, self.local.tf), self.pose, found=(thing, spot, *self._found[2:]))
 
     # ---- 휘거나 도는 움직임: 지금 몸 기준 자세 (앞, 왼쪽, 돈 각)을 차례로 지날 때. 되면 빈 글 ----
     def sweep(self, poses, keep_m: float = TOUCH_M, far_only: bool = False, was: dict | None = None) -> str:
@@ -282,6 +305,9 @@ class SteadyView:
 
     def at(self, pose) -> SteadyView:
         return SteadyView([v.at(pose) for v in self.views])
+
+    def with_robot_moved(self, was, now) -> SteadyView:
+        return SteadyView([v.with_robot_moved(was, now) for v in self.views])
 
     def _trouble(self, look) -> str:
         return next((why for v in self.views if (why := look(v))), "")

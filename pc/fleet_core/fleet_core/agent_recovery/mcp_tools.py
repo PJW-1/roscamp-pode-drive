@@ -28,8 +28,8 @@ def _call(what: str, fn: Callable[[], c.ActionResult]) -> str:
         return f"{c.REJECTED}: error {type(exc).__name__}: {exc}"[:300]
 
 
-def build_server(gateway: c.Gateway, current_robot: Callable[[], str]) -> MCPServer:
-    """contract.TOOLS만 가진 MCP 서버를 만든다."""
+def build_server(gateway: c.Gateway, current_robot: Callable[[], str], pair: bool = False) -> MCPServer:
+    """contract.TOOLS만 가진 MCP 서버를 만든다. pair면 make_way가 두 로봇의 단계도 받는다(끄면 도구의 모양까지 전과 같다)."""
     server = MCPServer(name="pode-agent-recovery")
 
     @server.tool(
@@ -75,18 +75,30 @@ def build_server(gateway: c.Gateway, current_robot: Callable[[], str]) -> MCPSer
     def wait(seconds: float) -> str:
         return _call(f"wait {seconds} s", lambda: gateway.wait(current_robot(), seconds))
 
-    @server.tool(
-        name=c.MAKE_WAY,
-        description=(
-            "Ask another robot (other_robot, its name in the snapshot) that has no job of its own right now to make way "
-            "for the stuck robot. to='parking' sends it away to a parking place. to='left' or to='right' keeps it near "
-            "where it is: it moves over and stands close along that side of the aisle, so that a robot can pass beside "
-            "it. Left and right are as that other robot faces (its yaw_deg). The fleet picks the spot and the way "
-            "there. " + _VALIDATED
-        ),
-    )
-    def make_way(other_robot: str, to: Literal["parking", "left", "right"]) -> str:
-        return _call(f"make_way {other_robot} {to}", lambda: gateway.make_way(current_robot(), other_robot, to))
+    asks = (
+        "Ask another robot (other_robot, its name in the snapshot) that has no job of its own right now to make way "
+        "for the stuck robot. to='parking' sends it away to a parking place. to='left' or to='right' keeps it near "
+        "where it is: it moves over and stands close along that side of the aisle, so that a robot can pass beside "
+        "it. Left and right are as that other robot faces (its yaw_deg). The fleet picks the spot and the way "
+        "there. ")
+
+    if pair:
+        @server.tool(
+            name=c.MAKE_WAY,
+            description=(
+                asks + "to='steps' lets you compose its way yourself: steps is text for that robot in the format of "
+                f"{c.DRIVE}, measured from its own body. With stuck_steps, the same kind of text for the stuck robot, both "
+                "robots move with this one answer. steps and stuck_steps go only with to='steps'. " + _VALIDATED
+            ),
+        )
+        def make_way_together(other_robot: str, to: Literal["parking", "left", "right", "steps"], steps: str = "", stuck_steps: str = "") -> str:
+            texts = (steps, stuck_steps) if steps or stuck_steps else ()
+            what = " ".join([f"make_way {other_robot} {to}", *(f"{name}='{text}'" for name, text in zip(("steps", "stuck_steps"), texts, strict=False) if text)])
+            return _call(what, lambda: gateway.make_way(current_robot(), other_robot, to, *texts))
+    else:
+        @server.tool(name=c.MAKE_WAY, description=asks + _VALIDATED)
+        def make_way(other_robot: str, to: Literal["parking", "left", "right"]) -> str:
+            return _call(f"make_way {other_robot} {to}", lambda: gateway.make_way(current_robot(), other_robot, to))
 
     @server.tool(
         name=c.RELOCALIZE,

@@ -23,6 +23,8 @@ TOOL_ARGS = {BACK_UP: ("distance_m",), MOVE_TO: ("x", "y"), DRIVE: ("steps",),
              WAIT: ("seconds",), MAKE_WAY: ("other_robot", "to"), RELOCALIZE: (), RL_ESCAPE: (), DETOUR: ()}
 PARKING, LEFT, RIGHT = "parking", "left", "right"  # make_way의 to. left · right는 비켜 줄 로봇이 보는 방향에서
 MAKE_WAY_TO = (PARKING, LEFT, RIGHT)
+STEPS = "steps"  # to의 넷째 값(스위치 agent_pair): 그 로봇의 움직임을 직접 짠다. 단계 글은 steps, 막힌 로봇의 것은 stuck_steps에
+OPTIONAL_ARGS = {MAKE_WAY: ("steps", "stuck_steps")}  # to=steps일 때만, 빈 글이 아닌 것만 인자로 센다
 MAX_TOOL_CALLS = 3  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 두 번 더. 사용자 지시 12-24: 두 번이면 거절 두 번으로 끝나 못 풀었다)
 
 # ---- 도구 값의 범위(관제가 다시 검사한다. 넘으면 거절) ----
@@ -36,6 +38,12 @@ REJECTED = "rejected"  # 관제가 검사에서 거절했다(움직임 없음)
 UNAVAILABLE = "unavailable"  # 이 도구를 지금 쓸 수 없다(예: RL 정책 없음)
 RESULTS = (ACCEPTED, REJECTED, UNAVAILABLE)
 UNKNOWN_NEAR = "that way is unknown (the robot's local costmap is missing, old or does not reach there)"
+
+
+def extra_args(tool: str, args: dict) -> dict:
+    """도구가 늘 받는 것 밖에, 이번에 쓰인 인자들."""
+    return {n: args[n] for n in OPTIONAL_ARGS.get(tool, ()) if args.get(n)} if args.get("to") == STEPS else {}
+
 
 # ---- 부르는 때 ----
 STILL = "still"  # 목표가 열린 채 3 s 넘게 제자리
@@ -100,7 +108,7 @@ class Gateway(Protocol):
 
     def wait(self, robot: str, seconds: float) -> ActionResult: ...
 
-    def make_way(self, robot: str, other: str, to: str) -> ActionResult: ...
+    def make_way(self, robot: str, other: str, to: str, steps: str = "", stuck_steps: str = "") -> ActionResult: ...
 
     def relocalize(self, robot: str) -> ActionResult: ...
 

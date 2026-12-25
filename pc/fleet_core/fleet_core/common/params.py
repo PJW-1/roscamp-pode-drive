@@ -18,7 +18,7 @@ AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout
               "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s", "agent_pose_fit",
               "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path", "agent_log_path",
               "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot", "agent_by_rule",
-              "agent_back_first_m", "agent_rl_only", "agent_touch")
+              "agent_back_first_m", "agent_rl_only", "agent_touch", "agent_pair")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
@@ -367,6 +367,9 @@ class FleetParams:
     # 가까워지지 않는지, 새 물체에 닿지 않는지 보며 간다. 로봇의 agent_touch · guarded_backup_action ·
     # guarded_reverse_controller_id와 함께 켠다(안 켠 로봇은 거절하고, 이것을 모르는 옛 로봇은 앞으로 가는 이동으로 받는다). 시뮬만
     agent_touch: bool = False
+    # 막힌 로봇 하나의 답으로 두 로봇을 함께 움직인다(사용자 지시 12-26): make_way에 다른 로봇의 단계(steps)와 막힌 로봇의 단계(stuck_steps)를
+    # 직접 짜 넣고, 상태에 다른 로봇의 움직임 보기를 더한다(traffic/zone/agent_pair.py). 끄면 지시문 · 도구 · 상태가 전과 같다
+    agent_pair: bool = False
 
     @property
     def watches_pose(self) -> bool:
@@ -424,6 +427,9 @@ class FleetParams:
             raise ValueError("agent_rl_only needs agent_recovery and agent_rl_policy, and not agent_by_rule")
         if self.agent_touch is True and (not self.agent_recovery or self.agent_by_rule or self.agent_rl_only):
             raise ValueError("agent_touch needs agent_recovery, and not agent_by_rule or agent_rl_only: it is for the agent's own moves")
+        if self.agent_pair is True and (not self.agent_recovery or self.agent_by_rule or self.agent_rl_only or self.agent_on_robot):
+            raise ValueError("agent_pair needs agent_recovery, and not agent_by_rule, agent_rl_only or agent_on_robot: "
+                             "the model that the fleet PC asks composes the moves")
         late = self.clean_yield_eta_s
         if (isinstance(late, bool) or not isinstance(late, (int, float)) or not _finite(late)
                 or late < 0):

@@ -128,7 +128,7 @@ class Scripted:
         elif tool == C.DRIVE:
             result = self.dispatch.drive(robot, args["steps"])
         elif tool == C.MAKE_WAY:
-            result = self.dispatch.make_way(robot, args["other_robot"], args["to"])
+            result = self.dispatch.make_way(robot, args["other_robot"], args["to"], *(args[n] for n in ("steps", "stuck_steps") if n in args))
         elif tool == C.DETOUR:
             result = self.dispatch.detour(robot)
         elif tool == "never":
@@ -1148,7 +1148,7 @@ def test_a_cut_link_ends_in_the_rule_recovery():
 def test_the_log_names_the_model_only_when_that_model_was_asked():
     world, _ = start(on(agent_model="a-model"))
     m = world.traffic._robots["pode1"]
-    assert [world.traffic._agent_model(m, C.Decision(s)) for s in (C.FROM_LLM, C.FROM_FAKE, C.FROM_MEMORY)] == ["a-model", "", ""]
+    assert [world.traffic._agent_model(m, C.Decision(s, calls=n)) for s, n in ((C.FROM_LLM, 1), (C.FROM_LLM, 0), (C.FROM_FAKE, 1), (C.FROM_MEMORY, 0))] == ["a-model", "", "", ""]
 
 
 # ---- 판단 기록(agent_log_path, 12-24): 보낸 상태 · 거절된 도구와 까닭이 모두 남는다 ----

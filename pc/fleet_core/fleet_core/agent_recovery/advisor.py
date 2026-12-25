@@ -72,7 +72,7 @@ def action_key(tool: str, args: dict | None) -> str:
     """도구와 인자를 비교용 글 하나로(모르는 인자는 뺀다)."""
     args = args or {}
     names = c.TOOL_ARGS.get(tool, tuple(sorted(args)))
-    return json.dumps([tool, {n: _norm(args.get(n)) for n in names}], sort_keys=True)
+    return json.dumps([tool, {n: _norm(args.get(n)) for n in (*names, *c.extra_args(tool, args))}], sort_keys=True)
 
 
 @dataclass
@@ -85,6 +85,7 @@ class AdvisorConfig:
     max_tokens: int = 1024
     fake: bool | None = None  # None = 키가 없을 때 가짜
     fake_delay_s: float = 0.0  # 가짜 모델의 인공 지연(시한 시험용)
+    pair: bool = False  # make_way가 두 로봇의 단계도 받는다(agent_pair)
     base_url: str = ""  # 모델 요청을 보낼 곳(relay.py). 빈 글이면 SDK 기본. 로봇에는 진짜 키를 두지 않는다
 
 
@@ -316,9 +317,10 @@ class _GuardedGateway:
         gw = self._adv.gateway
         return self._act(robot, c.WAIT, {"seconds": seconds}, lambda: gw.wait(robot, seconds))
 
-    def make_way(self, robot: str, other: str, to: str) -> c.ActionResult:
-        gw = self._adv.gateway
-        return self._act(robot, c.MAKE_WAY, {"other_robot": other, "to": to}, lambda: gw.make_way(robot, other, to))
+    def make_way(self, robot: str, other: str, to: str, *steps: str) -> c.ActionResult:
+        gw, args = self._adv.gateway, {"other_robot": other, "to": to, **dict(zip(c.OPTIONAL_ARGS[c.MAKE_WAY], steps, strict=False))}
+        args = {n: args[n] for n in (*c.TOOL_ARGS[c.MAKE_WAY], *c.extra_args(c.MAKE_WAY, args))}
+        return self._act(robot, c.MAKE_WAY, args, lambda: gw.make_way(robot, other, to, *steps))
 
     def relocalize(self, robot: str) -> c.ActionResult:
         gw = self._adv.gateway
@@ -375,7 +377,7 @@ class Advisor:
         self._lock = threading.Lock()
         self._decide_lock = threading.Lock()
         self._slot: _Slot | None = None
-        self._server = build_server(_GuardedGateway(self), self._current_robot)
+        self._server = build_server(_GuardedGateway(self), self._current_robot, config.pair)
         # MCP 연결은 Advisor가 사는 동안 하나만 연다(여는 값이 공짜가 아니다)
         self._client = MCPClient(lambda: InMemoryTransport(self._server), startup_timeout=10)
         self._client.start()
@@ -447,7 +449,7 @@ class Advisor:
         agent = Agent(
             model=self._model,
             tools=list(self._tools),
-            system_prompt=prompts.SYSTEM_PROMPT,
+            system_prompt=prompts.system_prompt(cfg.pair),
             callback_handler=on_event,
             tool_executor=SequentialToolExecutor(),
         )

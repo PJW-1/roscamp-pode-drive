@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.fleet_map.model import SHARED
 
-from . import aside, drive, known_map
+from . import aside, drive, known_map, pair
 from .contract import (
     ACCEPTED,
     BACK_UP,
@@ -26,6 +26,7 @@ from .contract import (
     REJECTED,
     RELOCALIZE,
     RL_ESCAPE,
+    STEPS,
     UNAVAILABLE,
     UNKNOWN_NEAR,
     WAIT,
@@ -101,6 +102,7 @@ class Frame:
     # ---- 다른 로봇을 붙어 서게 하기(make_way의 left · right)만 쓴다 ----
     asides: dict = field(default_factory=dict)  # 비켜 줄 수 있는 로봇의 이름 -> 그 로봇의 Frame
     asides_left: int = ASIDES_MAX
+    pair: bool = False  # make_way가 두 로봇의 단계도 받는다(agent_pair)
 
     @property
     def xy(self) -> tuple:
@@ -132,6 +134,11 @@ def snapshot(f: Frame) -> dict:
         "people": [dict(p) for p in f.people[:PEOPLE_MAX]],
         "camera": None,  # 관제에는 카메라 영상이 오지 않는다(추적 결과만 people로 온다)
     }
+    if f.pair:  # 다른 로봇에게도 막힌 로봇의 moves처럼, 그 로봇의 둘레에서 검사를 통과한 움직임 보기
+        for told in snap["others"]:
+            name = told["robot"]
+            ready = f.asides_left > 0 and _may_ask(f, name) is None and not f.asides[name].lost
+            told["moves"] = drive.suggest(f.asides[name], inside_held, can_turn) if ready else []
     if f.rl_policy:  # 끄면 상태가 지금과 같다
         bad = _check_escape(f)
         snap["rl_escape"] = {"fits_now": bad is None, "why_not": bad.detail if bad else None, "facts": ESCAPE_FACTS}
@@ -332,10 +339,12 @@ class FrozenGateway:
             bad = ActionResult(REJECTED, f"seconds must be {WAIT_MIN_S:g} to {WAIT_MAX_S:g}")
         return self._answer(WAIT, args, bad or ActionResult(ACCEPTED, f"waits {seconds:.0f} s"))
 
-    def make_way(self, robot: str, other: str, to: str) -> ActionResult:
-        args = {"other_robot": other, "to": to}
-        bad = self._mine(robot) or _check_make_way(self.frame, other, to)
-        return self._answer(MAKE_WAY, args, bad or ActionResult(ACCEPTED, _way_made(self.frame, other, to)))
+    def make_way(self, robot: str, other: str, to: str, steps: str = "", stuck_steps: str = "") -> ActionResult:
+        args = {"other_robot": other, "to": to, **({"steps": steps} if steps else {}), **({"stuck_steps": stuck_steps} if stuck_steps else {})}
+        bad = self._mine(robot) or _check_make_way(self.frame, other, to, steps, stuck_steps)
+        if bad is None and to == STEPS:  # 고쳐 적은 글로 남긴다(drive와 같다)
+            args.update({n: drive.write(drive.parse(args[n])) for n in ("steps", "stuck_steps") if n in args})
+        return self._answer(MAKE_WAY, args, bad or ActionResult(ACCEPTED, _way_made(self.frame, args)))
 
     def relocalize(self, robot: str) -> ActionResult:
         bad = self._mine(robot)
@@ -455,15 +464,36 @@ def refusal(f: Frame, action: Action) -> str:
     elif action.tool == RL_ESCAPE:
         bad = _check_escape(f)
     elif action.tool == MAKE_WAY:
-        bad = _check_make_way(f, action.args["other_robot"], action.args["to"])
+        bad = _check_make_way(f, action.args["other_robot"], action.args["to"], action.args.get("steps", ""), action.args.get("stuck_steps", ""))
     else:
         bad = None
     return bad.detail if bad is not None else ""
 
 
-def _check_make_way(f: Frame, other: str, to: str) -> ActionResult | None:
-    if to not in MAKE_WAY_TO:
-        return ActionResult(REJECTED, "to must be parking, left or right")
+def _check_make_way(f: Frame, other: str, to: str, steps: str = "", stuck_steps: str = "") -> ActionResult | None:
+    if to not in (*MAKE_WAY_TO, STEPS) if f.pair else to not in MAKE_WAY_TO:
+        return ActionResult(REJECTED, "to must be parking, left, right or steps" if f.pair else "to must be parking, left or right")
+    if to != STEPS and (steps or stuck_steps):
+        return ActionResult(REJECTED, "steps and stuck_steps go only with to='steps'")
+    if (bad := _may_ask(f, other)) is not None or to == PARKING:
+        return bad
+    if f.asides_left <= 0:
+        return ActionResult(REJECTED, f"other robots moved over {ASIDES_MAX} times already, that is enough")
+    if to == STEPS:
+        legs = {}
+        for name, text in ((other, steps), (f.robot, stuck_steps)):
+            try:
+                legs[name] = drive.parse(text) if text or name == other else ()
+            except ValueError as exc:
+                return ActionResult(REJECTED, f"steps for {name}: {exc}")
+        why = pair.trouble(f, other, legs[other], legs[f.robot], inside_held)
+        return ActionResult(REJECTED, why) if why else None
+    why, _ = aside.plan(f.asides[other], to)
+    return ActionResult(REJECTED, f"{other} cannot stand at its {to} side: {why}") if why else None
+
+
+def _may_ask(f: Frame, other: str) -> ActionResult | None:
+    """막힌 로봇을 위해 other를 움직여도 되나."""
     o = next((o for o in f.others if o.name == other), None)
     if o is None:
         return ActionResult(REJECTED, f"{other} is not a robot on the floor")
@@ -479,15 +509,15 @@ def _check_make_way(f: Frame, other: str, to: str) -> ActionResult | None:
         return ActionResult(REJECTED, f"{other} is working ({o.phase})")
     if other not in f.asides:  # 스스로 빠져나오는 중이거나, 소식이 늦거나, 사람이 붙잡아 둔 로봇
         return ActionResult(REJECTED, f"{other} takes no moves now")
-    if to == PARKING:
-        return None
-    if f.asides_left <= 0:
-        return ActionResult(REJECTED, f"other robots moved over {ASIDES_MAX} times already, that is enough")
-    why, _ = aside.plan(f.asides[other], to)
-    return ActionResult(REJECTED, f"{other} cannot stand at its {to} side: {why}") if why else None
+    return None
 
 
-def _way_made(f: Frame, other: str, to: str) -> str:
+def _way_made(f: Frame, args: dict) -> str:
+    other, to = args["other_robot"], args["to"]
+    if to == STEPS:
+        x, y, _ = pair.end(f.asides[other].pose, drive.parse(args["steps"]))
+        return (f"{other} drives '{args['steps']}' and ends at ({x:.2f}, {y:.2f})"
+                + (f"; {f.robot} drives '{args['stuck_steps']}' once there is room" if "stuck_steps" in args else ""))
     if to == PARKING:
         return f"sends {other} to a parking place"
     _, got = aside.plan(f.asides[other], to)

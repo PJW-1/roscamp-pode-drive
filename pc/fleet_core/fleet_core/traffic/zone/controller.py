@@ -1,6 +1,7 @@
 # ---- 믹스인들을 모아 ZoneTraffic 조립 ----
 from __future__ import annotations
 
+from .agent_pair import AgentPair
 from .agent_place import AgentPlace
 from .agent_watch import AgentWatch
 from .backoff import Backoff
@@ -31,7 +32,7 @@ from .yard_retreat import YardRetreat
 
 
 # ---- ZoneTraffic 클래스와 틱 순서 ----
-class ZoneTraffic(AgentWatch, AgentPlace, Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
+class ZoneTraffic(AgentWatch, AgentPair, AgentPlace, Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
                   Results, Redock, Progress, Placement, Blocked, DockExit, YardRetreat, Health, Watch,
                   Backoff, PlanBackup, GoalLife, CleanShare, Cleaning, ZoneBase):
     # ---- 조회 위임 ----

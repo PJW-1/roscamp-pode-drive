@@ -215,4 +215,5 @@ agent_on_robot: ""             # 판단을 자기 안의 에이전트(pode_agent
 agent_back_first_m: 0          # 길 찾기 실패로 막힌 로봇이 에이전트에 묻기 전에 이만큼(m) 곧게 물러나 본다. 안 풀릴 때만 묻는다. 0이면 끔(기본), 아니면 0.03 ~ 0.15
 agent_rl_only: false           # true면 모델에 묻지 않고 탈출 RL만 쓴다(agent_rl_policy도 켜야 한다, 비교용). 기본 끔
 agent_touch: false             # true면 에이전트가 시킨 후진을 "이미 겹쳐 보이는 물체에 더 가까워지지 않으면 간다"는 로봇 쪽 검사로 보낸다(로봇의 agent_touch와 함께, 시뮬만). 기본 끔
+agent_pair: false              # true면 에이전트가 답 한 번에 다른 로봇과 막힌 로봇의 단계를 함께 짤 수 있다(make_way의 to=steps). agent_on_robot과는 함께 쓰지 않는다. 기본 끔
 agent_by_rule: false           # true면 모델에 묻지 않고 정해 둔 움직임을 하나씩 검사해 되는 것을 고른다(agent_recovery도 켜야 한다). 기본 끔
