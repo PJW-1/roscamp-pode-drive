@@ -145,10 +145,10 @@ class NearView:
         numbers = np.concatenate((cells[keep], more))
         moved = replace(lmap, cells=frozenset(numbers.tolist()))
         # NearView는 칸을 집합의 차례로 읽는다: 물체 번호와 자리도 그 차례로 맞춘다
-        order = np.argsort(numbers)
-        order = order[np.searchsorted(numbers[order], np.fromiter(moved.cells, dtype=np.int64, count=len(moved.cells)))]
-        thing = np.concatenate((self._found[0][keep], np.full(len(more), -1)))[order]
-        spot = np.vstack((self._found[1][keep], centres))[order]
+        rank = np.argsort(numbers)
+        rank = rank[np.searchsorted(numbers[rank], np.fromiter(moved.cells, dtype=np.int64, count=len(moved.cells)))]
+        thing = np.concatenate((self._found[0][keep], np.full(len(more), -1)))[rank]
+        spot = np.vstack((self._found[1][keep], centres))[rank]
         return NearView(LocalMap(moved, self.local.tf), self.pose, found=(thing, spot, *self._found[2:]))
 
     # ---- 휘거나 도는 움직임: 지금 몸 기준 자세 (앞, 왼쪽, 돈 각)을 차례로 지날 때. 되면 빈 글 ----
