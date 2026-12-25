@@ -1,0 +1,202 @@
+##### up A
+06:40:37 == A 올림: store_arena_demohistsym, 출발 (0.25 0.575 0), 코드 739c7f709, RL_POLICY=store_arena_demohistsym AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0
+06:40:38 fake get_throttled fake measure_temp 
+recording /pode1 to /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/A (pid 373765), log logs/bag_A.log
+stub start: pode1 0.25 0.575 0 | RL=store_arena_demohistsym AISLE=1 KEEP=0 LOC=0 | off 76
+started logs/launch_064041.log
+06:40:44 Nav2가 뜨기를 기다린다(최대 180 s)
+06:41:01 정책 읽음. 배터리 WARNING: topic [/pode1/battery/percent] does not appear to be published yet %
+로봇: 맞음. 차이 없음 (빔 640개, 평균 오차 0.3 cm)
+상자 1: 맞음 (맞을 빔 22개, 거리 차 가운데값 -0.5 cm)
+상자 2: 맞음 (맞을 빔 12개, 거리 차 가운데값 -0.3 cm)
+자리 확인: 맞음
+06:41:04 == 준비 끝. 아직 움직이지 않는다. 자리 확인이 '다름'이면 고쳐 놓고 run.sh where. 출발은 run.sh go
+rc 0
+##### 자리 확인 중 Ctrl+C
+<<Ctrl+C 06:41:05>>
+^CTraceback (most recent call last):
+  File "/home/pjw/gg_build/rl_video_1226/repo/results/2026-12-24/rl_video/scripts/where.py", line 173, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/pjw/gg_build/rl_video_1226/repo/results/2026-12-24/rl_video/scripts/where.py", line 163, in main
+    got = scan_of(sys.argv[1])
+          ^^^^^^^^^^^^^^^^^^^^
+  File "/home/pjw/gg_build/rl_video_1226/repo/results/2026-12-24/rl_video/scripts/where.py", line 146, in scan_of
+    rclpy.spin_once(node, timeout_sec=0.1)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/__init__.py", line 226, in spin_once
+    executor.spin_once(timeout_sec=timeout_sec)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 926, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 907, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 877, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/opt/ros/jazzy/lib/python3.12/site-packages/rclpy/executors.py", line 781, in _wait_for_ready_callbacks
+    wait_set.wait(timeout_nsec)
+KeyboardInterrupt
+06:41:05 Ctrl+C: 출발하기 전이다
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+stopped
+not running
+06:41:08 == 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다
+pty rc 130
+##### down
+06:41:08 == 내리는 중 A
+not running
+stopped; bag at /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/A
+06:41:13 남은 프로그램 0개, bag 2.3M, /tmp/rl_video_1226/data/robot/pode1/A
+06:41:13 == 내림 끝
+rc 0
+##### up B
+06:41:20 == B 올림: store_arena_demohistsym, 출발 (0.25 0.575 0), 코드 739c7f709, RL_POLICY=store_arena_demohistsym AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0
+06:41:21 fake get_throttled fake measure_temp 
+recording /pode1 to /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/B (pid 381255), log logs/bag_B.log
+stub start: pode1 0.25 0.575 0 | RL=store_arena_demohistsym AISLE=1 KEEP=0 LOC=0 | off 76
+started logs/launch_064124.log
+06:41:27 Nav2가 뜨기를 기다린다(최대 180 s)
+06:41:44 정책 읽음. 배터리 WARNING: topic [/pode1/battery/percent] does not appear to be published yet %
+로봇: 맞음. 차이 없음 (빔 640개, 평균 오차 0.4 cm)
+상자 1: 맞음 (맞을 빔 22개, 거리 차 가운데값 -0.4 cm)
+상자 2: 맞음 (맞을 빔 12개, 거리 차 가운데값 -0.5 cm)
+자리 확인: 맞음
+06:41:47 == 준비 끝. 아직 움직이지 않는다. 자리 확인이 '다름'이면 고쳐 놓고 run.sh where. 출발은 run.sh go
+rc 0
+##### 출발 뒤 Ctrl+C
+로봇: 맞음. 차이 없음 (빔 640개, 평균 오차 0.3 cm)
+상자 1: 맞음 (맞을 빔 22개, 거리 차 가운데값 -0.4 cm)
+상자 2: 맞음 (맞을 빔 12개, 거리 차 가운데값 -0.3 cm)
+자리 확인: 맞음
+06:41:51 == 출발 B
+06:41:53 AMCL 자세 (0.245, 0.573, -0도), 출발점에서 0.6 cm · 0.1도
+06:41:54 출발 3
+06:41:55 출발 2
+06:41:56 출발 1
+06:41:57 출발(goal 받음). 멈추려면 Ctrl+C
+<<Ctrl+C 06:42:00>>
+^C06:42:00 Ctrl+C: 취소를 받음
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+stopped
+not running
+06:42:04 == 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다
+pty rc 130
+##### down
+06:42:04 == 내리는 중 B
+not running
+stopped; bag at /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/B
+06:42:08 남은 프로그램 0개, bag 3.9M, /tmp/rl_video_1226/data/robot/pode1/B
+06:42:08 == 내림 끝
+rc 0
+##### up C
+06:42:16 == C 올림: store_arena_demohistsym, 출발 (0.25 0.575 0), 코드 739c7f709, RL_POLICY=store_arena_demohistsym AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0
+06:42:17 fake get_throttled fake measure_temp 
+recording /pode1 to /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/C (pid 390809), log logs/bag_C.log
+stub start: pode1 0.25 0.575 0 | RL=store_arena_demohistsym AISLE=1 KEEP=0 LOC=0 | off 76
+started logs/launch_064220.log
+06:42:23 Nav2가 뜨기를 기다린다(최대 180 s)
+06:42:42 정책 읽음. 배터리 WARNING: topic [/pode1/battery/percent] does not appear to be published yet %
+로봇: 맞음. 차이 없음 (빔 640개, 평균 오차 0.3 cm)
+상자 1: 맞음 (맞을 빔 22개, 거리 차 가운데값 -0.5 cm)
+상자 2: 맞음 (맞을 빔 12개, 거리 차 가운데값 -0.4 cm)
+자리 확인: 맞음
+06:42:46 == 준비 끝. 아직 움직이지 않는다. 자리 확인이 '다름'이면 고쳐 놓고 run.sh where. 출발은 run.sh go
+rc 0
+##### 끝까지 + 겹친 go(거절해야 한다)
+로봇: 맞음. 차이 없음 (빔 640개, 평균 오차 0.3 cm)
+상자 1: 맞음 (맞을 빔 22개, 거리 차 가운데값 -0.4 cm)
+상자 2: 맞음 (맞을 빔 12개, 거리 차 가운데값 -0.4 cm)
+자리 확인: 맞음
+06:42:50 == 출발 C
+06:42:52 AMCL 자세 (0.244, 0.573, -0도), 출발점에서 0.6 cm · 0.1도
+06:42:53 출발 3
+06:42:54 출발 2
+06:42:55 출발 1
+06:42:55 go가 이미 돌고 있다
+겹친 go rc 1
+06:42:56 출발(goal 받음). 멈추려면 Ctrl+C
+06:43:09 SUCCEEDED 11.7 s, AMCL로 목표에서 5.9 cm · 3.8도
+06:43:10 RL이 몰았다(추론 기록 12줄)
+06:43:10 == 끝(끝 코드 0). 이제 run.sh down
+pty rc 0
+##### 자리가 다를 때 go(거절해야 한다)
+로봇: 다름. 옮길 거리: 동쪽으로 9.8 cm, 북쪽으로 3.3 cm, 왼쪽으로 7도 돌림 (빔 640개, 평균 오차 3.4 cm)
+  스캔이 지도와 잘 안 맞는다: 로봇이 8 cm · 12도 넘게 벗어났거나 상자가 아닌 물건이 있다. 줄자로 다시 놓는다
+상자 1: 정한 자리 12 cm 안에 안 보인다. 놓였는지, 앞을 가린 것이 없는지 본다 (맞을 빔 20개, 거리 차 가운데값 -31.9 cm)
+상자 2: 정한 자리 12 cm 안에 안 보인다. 놓였는지, 앞을 가린 것이 없는지 본다 (맞을 빔 12개, 거리 차 가운데값 -82.6 cm)
+자리 확인: 다름. 위에 적힌 대로 고쳐 놓는다
+06:43:13 == 출발하지 않음: 자리가 다르다. 고쳐 놓고 다시 친다(그래도 가려면 SKIP_WHERE=1 run.sh go)
+rc 4
+##### down
+06:43:13 == 내리는 중 C
+stopped
+stopped; bag at /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/C
+06:43:21 남은 프로그램 0개, bag 6.5M, /tmp/rl_video_1226/data/robot/pode1/C
+06:43:21 == 내림 끝
+rc 0
+##### 띄우는 중 stop
+06:43:28 == D 올림: store_arena_demohistsym, 출발 (0.25 0.575 0), 코드 739c7f709, RL_POLICY=store_arena_demohistsym AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0
+06:43:29 fake get_throttled fake measure_temp 
+recording /pode1 to /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/D (pid 402967), log logs/bag_D.log
+stub start: pode1 0.25 0.575 0 | RL=store_arena_demohistsym AISLE=1 KEEP=0 LOC=0 | off 76
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+not running
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+not running
+06:43:32 == 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다
+stop rc 0
+started logs/launch_064340.log
+06:43:43 멈춤: 띄우는 중에 정지 명령이 있었다
+06:43:43 켠 것을 내린다
+06:43:43 == 내리는 중 D
+stopped
+stopped; bag at /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/D
+06:43:50 남은 프로그램 0개, bag 52K, /tmp/rl_video_1226/data/robot/pode1/D
+06:43:50 == 내림 끝
+up rc 1
+##### up E
+06:43:57 == E 올림: store_arena_demohistsym, 출발 (0.25 0.575 0), 코드 739c7f709, RL_POLICY=store_arena_demohistsym AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0
+06:43:58 fake get_throttled fake measure_temp 
+recording /pode1 to /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/E (pid 407548), log logs/bag_E.log
+stub start: pode1 0.25 0.575 0 | RL=store_arena_demohistsym AISLE=1 KEEP=0 LOC=0 | off 76
+started logs/launch_064401.log
+06:44:04 Nav2가 뜨기를 기다린다(최대 180 s)
+06:44:21 정책 읽음. 배터리 WARNING: topic [/pode1/battery/percent] does not appear to be published yet %
+로봇: 맞음. 차이 없음 (빔 640개, 평균 오차 0.3 cm)
+상자 1: 맞음 (맞을 빔 22개, 거리 차 가운데값 -0.5 cm)
+상자 2: 맞음 (맞을 빔 12개, 거리 차 가운데값 -0.3 cm)
+자리 확인: 맞음
+06:44:27 == 준비 끝. 아직 움직이지 않는다. 자리 확인이 '다름'이면 고쳐 놓고 run.sh where. 출발은 run.sh go
+rc 0
+##### 달리는 중 다른 터미널에서 stop
+로봇: 맞음. 차이 없음 (빔 640개, 평균 오차 0.3 cm)
+상자 1: 맞음 (맞을 빔 22개, 거리 차 가운데값 -0.5 cm)
+상자 2: 맞음 (맞을 빔 12개, 거리 차 가운데값 -0.4 cm)
+자리 확인: 맞음
+06:44:33 == 출발 E
+06:44:36 AMCL 자세 (0.244, 0.572, -0도), 출발점에서 0.7 cm · 0.1도
+06:44:37 출발 3
+06:44:38 출발 2
+06:44:39 출발 1
+06:44:40 출발(goal 받음). 멈추려면 Ctrl+C
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+정지 명령이 로봇에 닿음(다 내려가는 데 최대 20 s)
+06:44:42 ABORTED 1.0 s, AMCL로 목표에서 136.5 cm · 6.4도
+06:44:43 RL이 몰았다(추론 기록 1줄)
+06:44:43 == 끝(끝 코드 1). 이제 run.sh down
+pty rc 1
+stopped
+not running
+06:44:44 == 멈춤(로봇 묶음을 내림). 기록은 run.sh down으로 가져온다
+stop rc 0
+##### down
+06:44:44 == 내리는 중 E
+not running
+stopped; bag at /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/E
+06:44:48 남은 프로그램 0개, bag 4.0M, /tmp/rl_video_1226/data/robot/pode1/E
+06:44:48 == 내림 끝
+rc 0
+##### 통신 범위
+본 프로그램 134개, LOCALHOST가 아닌 것 0개

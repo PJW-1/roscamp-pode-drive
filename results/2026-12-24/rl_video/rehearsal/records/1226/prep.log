@@ -1,0 +1,9 @@
+onnxruntime06:28:44 == 배포 739c7f709 → pinky@192.168.2.201:~/ifp_rl1224
+06:29:00 복사 끝. 빌드한다
+06:29:56 빌드: Summary: 10 packages finished [55.2s] 
+739c7f709561567dfc9e981570610dfc996bea63: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개
+pinky@192.168.2.201:ifp_rl1224 같음: 패키지 314개 항목(목록 md5 a3e08082922b), 실행 묶음 76개, SOURCE_COMMIT 
+06:30:48 정책 store_arena_demohistsym 같음 (bb264647252e)
+06:30:50 == 배포 끝
+06:30:50 == 준비 끝. 로봇과 상자를 놓고 run.sh film
+rc 0

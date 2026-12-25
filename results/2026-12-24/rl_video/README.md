@@ -145,7 +145,18 @@ sudo sysctl -w net.core.rmem_max=8388608 net.core.rmem_default=8388608
 | `rehearsal/rehearse.sh film` | `run.sh film` 여섯 경우 |
 | `rehearsal/rehearse.sh drive` | 단계를 하나씩 쳤을 때의 정지 다섯 경우 |
 
-@@REH@@
+12-26 06:28 ~ 06:45에 돌린 결과(코드 `739c7f709`, 화면 기록 `rehearsal/records/1226/`): **모두 바란 대로 끝났다.** `prep`은 가짜 폴더에 배포 · 빌드 · md5까지 갔다.
+
+| film | 한 일 | 결과 |
+|---|---|---|
+| F1 | 상자 2를 동쪽 5 cm에 둠 → 고침 → Enter | "서쪽으로 4.8 cm"를 알림. 고친 뒤 출발해 도착, 스스로 내림. 묻기 전에 친 Enter로는 출발하지 않음 |
+| F2, F5 | 출발을 묻는 동안 Ctrl+C, `q` | 출발하지 않고 내림. 겹쳐 친 `film`은 거절 |
+| F3, F4 | 달리는 중 Ctrl+C, 다른 터미널에서 `stop` | 멈추고 내림 |
+| F6 | 띄우는 중 Ctrl+C | 내림 |
+| F7 | 출발 바로 앞에서 Ctrl+C | 출발하지 않고 내림. **고치기 전 코드는 그대로 출발했다** |
+| F8, F9 | 로봇의 `start.sh`가 도는 중(잠금 뒤 · 앞) 끊김 | 내림. **고치기 전 코드는 묶음이 켜진 채 남았다** |
+
+단계를 하나씩 친 다섯 경우와 정지 연결 여섯 가지도 모두 맞았다. 도는 동안 도메인 76의 프로그램은 모두 localhost로 제한됐다(`film` 233개, `drive` 134개).
 
 12-24의 예행 기록(옛 장면, 단계를 하나씩)은 `rehearsal/records/screen_1~4*.log`, `rosbag/`, `logs/`에 있다.
 그때 잰 정지 시간: 명령 뒤 0.4 s 안에 바퀴 명령이 끝났고 그 뒤 가장 멀리 간 거리는 1.1 cm(`rehearsal/records/stop_time.txt`, Gazebo).

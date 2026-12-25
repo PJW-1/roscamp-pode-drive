@@ -1,0 +1,21 @@
+##### film F9: 로봇의 start.sh가 잠금을 잡기도 전에 Ctrl+C: 늦게 떠도 스스로 내려가야 한다
+06:31:14 == F9 올림: store_arena_demohistsym, 출발 (0.25 0.575 0), 코드 739c7f709, RL_POLICY=store_arena_demohistsym AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0
+06:31:14 fake get_throttled fake measure_temp 
+recording /pode1 to /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/F9 (pid 273199), log logs/bag_F9.log
+stub start: pode1 0.25 0.575 0 | RL=store_arena_demohistsym AISLE=1 KEEP=0 LOC=0 | off 76
+<<ctrl-c 06:31:19>>
+^C06:31:19 멈춤: Ctrl+C
+06:31:19 켠 것을 내린다
+06:31:19 == 내리는 중 F9
+not running
+stopped; bag at /tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/bags/F9
+ls: cannot access 'logs/launch_*.log': No such file or directory
+cp: -r not specified; omitting directory '/tmp/rl_video_1226/home/ifp_rl1224/nav2fleet_real/'
+06:31:23 못 가져옴: 
+06:31:24 남은 프로그램 0개, bag 12K, /tmp/rl_video_1226/data/robot/pode1/F9
+06:31:24 == 내림 실패: 위 줄을 본다
+06:31:24 == 촬영 안 함: 위 줄을 본다
+film rc 1 하지 못한 일 0
+!! Gazebo가 남았다
+##### 통신 범위
+본 프로그램 22개, LOCALHOST가 아닌 것 0개
