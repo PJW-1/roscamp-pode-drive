@@ -35,7 +35,7 @@ if sys.argv[1] == "boxes":
         r.pose.position.x, r.pose.position.y = (x + east, y + north) if k == "box_2" else (x, y)
         print(k, node.request("/world/arena/create", r, EntityFactory, Boolean, 5000)[0], flush=True)
 elif sys.argv[1] == "fix":
-    put("box_2", *cfg["movers"]["box_2"].path[0], 0.0)
+    put("bench_box_2", *cfg["movers"]["box_2"].path[0], 0.0)
 else:
     put("pode1", start["x"], start["y"], 0.01, half)
     import rclpy

@@ -25,10 +25,11 @@ for f in sorted(d.glob("legs/*.json")):
         at = mv.to_world(body, x, y, yaw)
         for n, r in things:
             near[n] = min(near[n], (mv.poly_dist(at, r), t - rec["t_start"], x, y))
-    ok = m["ok"] and m["collisions"] == 0 and m["start_ok"]
+    touch = max(m["collisions"], sum(v[0] <= cfg["collision_m"] for v in near.values()))  # 상자의 자리 기록이 비어도 정한 자리로 잰다
+    ok = m["ok"] and touch == 0 and m["start_ok"] and not m["retried"]  # 다시 보낸 판은 첫 시도의 기록이 없다
     good += ok
     two = ", ".join(f"{n} {100 * v[0]:.1f}" for n, v in sorted(near.items(), key=lambda q: q[1][0])[:4])
-    rows.append(f"| {m['repeat'] + 1} | {m['status']}{' (다시 보냄)' if m['retried'] else ''}, 목표에서 {100 * m['end_err_m']:.1f} cm | {m['collisions']} | {m['time_s']:.1f} | {two} | "
+    rows.append(f"| {m['repeat'] + 1} | {m['status']}{' (다시 보냄)' if m['retried'] else ''}, 목표에서 {100 * m['end_err_m']:.1f} cm | {touch} | {m['time_s']:.1f} | {two} | "
                 f"{'안' if m['in_corridor'] else '밖'} | {m['turn_s']:.1f} · {m['stop_s']:.1f} | {m['rtf']:.2f} | {'합격' if ok else '**불합격**'} |")
 print("| 판 | 도착 | 접촉 | 시간 s | 가장 가까웠던 거리 cm(네 곳) | 통로 | 제자리 회전 · 멈춤 s | 실시간 비 | 판정 |\n|---|---|---|---|---|---|---|---|---|")
 print("\n".join(rows))

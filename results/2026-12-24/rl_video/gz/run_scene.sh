@@ -4,7 +4,7 @@
 #   환경 값: RLV_BUILD(작업공간), RLV_ENV(먼저 읽을 환경 파일), RLV_LOCKS(flock으로 쥘 파일들. 비면 잠그지 않는다), BENCH_REPEATS(기본 5)
 #   화면의 파란 통로 선은 뺀다: 작업공간에 설치된 월드에서 모양뿐인 path_ 줄을 지운다(소스는 그대로)
 source "$(dirname "$(readlink -f "$0")")/../rehearsal/env.sh"; G=$RH/../gz
-O=$1 S=${2:-video}; [ -n "$O" ] && [ ! -e "$O/legs" ] || { echo "usage: run_scene.sh NEW_DIR [video|video_e5|video_w5]"; exit 2; }
+O=${1:+$(realpath -m "$1")} S=${2:-video}; [ -n "$O" ] && [ ! -e "$O/legs" ] || { echo "usage: run_scene.sh NEW_DIR [video|video_e5|video_w5]"; exit 2; }
 fd=(7 6); i=0; for l in ${RLV_LOCKS:-}; do eval "exec ${fd[i]}>>'$l'"; flock -w 86400 "${fd[i]}" || exit 3; i=$((i + 1)); done
 if pgrep -f "gz sim" > /dev/null; then echo "다른 Gazebo가 돈다"; exit 3; fi
 [ -z "${RLV_ENV:-}" ] || source "$RLV_ENV"
@@ -36,5 +36,5 @@ ok=0; for _ in $(seq 60); do kill -0 $up 2> /dev/null || break; timeout 10 ros2 
 sleep 5; python3 "$G/film.py" "$O/film.mp4" > film.log 2>&1 7>&- 6>&- & film=$!
 sleep 4; python3 "$G/bench_scene.py" --config "$G/scene.yaml" --scenario "$S" --out "$O/legs" --repeats "${BENCH_REPEATS:-5}" > bench.out 2>&1; rc=$?
 echo "bench rc $rc, $(tail -1 bench.out)" | tee -a runs.txt
-trap - EXIT; down; tail -1 film.log; python3 "$G/clips.py" "$O"
+trap - EXIT; down; tail -1 film.log; python3 "$G/clips.py" "$O" || echo "!! 영상을 자르지 못했다" | tee -a runs.txt
 python3 "$G/judge.py" "$O" "${BENCH_REPEATS:-5}" > table.md; rc=$?; cat table.md; echo "$S end $(date -Is) judge rc $rc" | tee -a runs.txt; exit $rc

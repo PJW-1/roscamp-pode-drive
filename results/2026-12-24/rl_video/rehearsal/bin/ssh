@@ -5,4 +5,4 @@ shift
 unset AMENT_PREFIX_PATH COLCON_PREFIX_PATH PYTHONPATH LD_LIBRARY_PATH CMAKE_PREFIX_PATH
 [ -z "${RLV_ENV:-}" ] || source "$RLV_ENV"   # 로봇에 깔린 꾸러미가 이 PC에서는 다른 폴더에 있을 때
 export HOME=$RLV_TMP/home; cd "$HOME" || exit 255
-exec bash -c "$*"
+exec setsid -w bash -c "$*"   # 진짜 ssh처럼, PC의 Ctrl+C는 로봇에서 도는 명령에 닿지 않는다

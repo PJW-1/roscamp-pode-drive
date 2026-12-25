@@ -9,10 +9,15 @@ import time
 
 steps = [ln.split("|", 2) for ln in os.environ["KEYS"].strip().splitlines()]
 pid, fd = pty.fork()
+end = time.time() + 240  # 바란 글자가 안 나와도 끝없이 기다리지 않는다
 if pid == 0:
     os.execvp(sys.argv[1], sys.argv[1:])
 buf, due = b"", None
 while True:
+    if steps and time.time() > end:
+        print(f"<<!! 기다리던 글자가 없어 그만둠: {steps[0]}>>", flush=True)
+        steps, due = [], None
+        os.write(fd, b"\x03")
     if select.select([fd], [], [], 0.05)[0]:
         try:
             d = os.read(fd, 4096)
