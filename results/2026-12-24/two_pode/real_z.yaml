@@ -1,5 +1,5 @@
 # 두 대 장면의 실물 주문(REAL.md): 한 건. 두 로봇 모두 바구니 확인을 기다리며 시작하므로, 사람이 pode1을 다시 투입해야 이 주문이 배정된다
-# 재고는 two.yaml처럼 팔마다 다른 상품이라 같은 작업대가 골라진다. robots의 start는 쓰이지 않는다(실제 자리는 real.conf의 STARTS)
+# 재고는 pair.yaml처럼 팔마다 다른 상품이라 같은 작업대가 골라진다. robots의 start는 쓰이지 않는다(실제 자리는 real.conf의 STARTS: pode1 (1.130, 0.695, 0도), pode2 (0.810, 0.580, 0도). pair.yaml과 같다)
 map: v7
 seed: 67
 speed_factor: 1.0
