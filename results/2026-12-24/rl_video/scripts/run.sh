@@ -80,7 +80,7 @@ case $cmd in
     TAG=${1:-$(date +%m%d_rl_%H%M%S)}; need_tag; mkdir -p "$out/logs" "$runs"
     busy || { say "== 띄우지 않음"; exit 1; }
     have=$(on 'cat ~/nav2fleet_ws/src/SOURCE_COMMIT' 2> /dev/null); [ -n "$have" ] && code_diff "$have" || { say "로봇의 코드(${have:-없음})가 지금 것과 다르다: run.sh deploy"; exit 1; }
-    on "[ ! -e bags/$TAG ]" && [ ! -e "$out/$TAG" ] || { say "$TAG를 이미 썼다"; exit 1; }
+    on "[ ! -e bags/$TAG ] && [ ! -e logs/cancel_$TAG ]" && [ ! -e "$out/$TAG" ] || { say "$TAG를 이미 썼다"; exit 1; }
     pcenv || exit 1
     if [ "$DISCOVERY_SERVER" != off ] && ! ss -uln | grep -q ":${DISCOVERY_SERVER##*:} "; then
       setsid nohup "$REPO/tools/net/discovery_server.sh" 0 "${DISCOVERY_SERVER##*:}" > "$runs/ds.log" 2>&1 < /dev/null & echo $! > "$runs/ds.pid"; sleep 3
@@ -93,7 +93,7 @@ case $cmd in
     trap 'die "Ctrl+C"' INT TERM HUP
     # 띄우는 중에 다른 터미널에서 stop을 쳤으면 뜬 뒤에라도 내린다
     e0=$(on "$ESTOP"); same() { [ "$(on "$ESTOP")" = "$e0" ] || die "띄우는 중에 정지 명령이 있었다"; }
-    on "rm -f logs/cancel_$TAG; ./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || die "bag을 켜지 못했다"
+    on "./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || die "bag을 켜지 못했다"
     on "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 --match component_container --match pode_fsm \
         > logs/cpu_$TAG.log 2>&1 < /dev/null & echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
     # down이 취소 표시를 남기면, PC와 끊긴 뒤에 늦게 뜬 묶음도 로봇이 스스로 내린다
@@ -143,7 +143,7 @@ case $cmd in
   down)
     need_tag; mkdir -p "$out/logs"; bad=0; say "== 내리는 중 $TAG"
     # 띄우는 중에 끊겼으면 로봇의 start.sh가 아직 돌 수 있다. 취소 표시를 먼저 남기고, 도는 것이 끝난 뒤에 내린다
-    on "mkdir -p logs; touch logs/cancel_$TAG; flock -w 120 logs/start.lock true; w=\$?; flock -w 30 logs/stop.lock ./stop.sh && [ \$w = 0 ]" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! 로봇에 묶음이 남았을 수 있다. 한 번 더 run.sh down !!!"; }
+    on "mkdir -p logs; touch logs/cancel_$TAG; t=\$?; flock -w 120 logs/start.lock true; w=\$?; flock -w 30 logs/stop.lock ./stop.sh && [ \$t\$w = 00 ]" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! 로봇에 묶음이 남았을 수 있다. 한 번 더 run.sh down !!!"; }
     on "[ -s logs/cpu_$TAG.pid ] || exit 0; p=\$(cat logs/cpu_$TAG.pid); tr '\\0' ' ' 2> /dev/null < /proc/\$p/cmdline | grep -qF 'cpu_log.py --out logs/cpu_$TAG.csv' && kill -INT \$p; rm -f logs/cpu_$TAG.pid; sleep 1"
     on './bag_record.sh stop' 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! bag이 마무리되지 않았다 !!!"; }
     from=$R:$DIR/nav2fleet_real
