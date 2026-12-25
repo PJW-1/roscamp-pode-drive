@@ -1,0 +1,148 @@
+{
+ "meta": {
+  "started": "2026-12-26 05:56:22",
+  "fake": false,
+  "model": "claude-opus-5-6",
+  "effort": "low",
+  "timeout_s": 12.0,
+  "repeat": 5,
+  "workers": 1,
+  "in_time_s": 10.0,
+  "scenes": [
+   "F2",
+   "D2",
+   "D3",
+   "D4"
+  ],
+  "dropped": [
+   "moves"
+  ],
+  "asked": 20,
+  "planned": 20,
+  "commit": "e61a590f5",
+  "labels": "results/2026-12-26/agent_free_drive_judge_opus56/README.md",
+  "labels_sha256": "550bb5f7e70451f79eeb671c2880aebb31a5be3fc78fd84a82c402d940ffc8ee",
+  "labels_dirty": false,
+  "allow_dirty": false,
+  "overall": false,
+  "latency_median_s": 1.98,
+  "latency_max_s": 9.869
+ },
+ "skipped": {},
+ "scenes": {
+  "D2": {
+   "n": 5,
+   "answers": {
+    "detour": 1,
+    "drive": 4
+   },
+   "good": 4,
+   "acceptable": 1,
+   "bad": 0,
+   "other": 0,
+   "ok_share": 1.0,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "within": {
+    "5": 4,
+    "7": 4,
+    "10": 5
+   },
+   "latency_mean_s": 3.598,
+   "latency_max_s": 9.869,
+   "rejected": 2,
+   "first_try": 4,
+   "calls": 7,
+   "cost_usd": 0.160128,
+   "room_after": 4,
+   "excluded": "",
+   "pass": true
+  },
+  "D3": {
+   "n": 5,
+   "answers": {
+    "back_up": 5
+   },
+   "good": 5,
+   "acceptable": 0,
+   "bad": 0,
+   "other": 0,
+   "ok_share": 1.0,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "within": {
+    "5": 5,
+    "7": 5,
+    "10": 5
+   },
+   "latency_mean_s": 1.804,
+   "latency_max_s": 2.055,
+   "rejected": 0,
+   "first_try": 5,
+   "calls": 5,
+   "cost_usd": 0.1064,
+   "room_after": 5,
+   "excluded": "",
+   "pass": true
+  },
+  "D4": {
+   "n": 5,
+   "answers": {
+    "drive": 5
+   },
+   "good": 5,
+   "acceptable": 0,
+   "bad": 0,
+   "other": 0,
+   "ok_share": 1.0,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "within": {
+    "5": 2,
+    "7": 5,
+    "10": 5
+   },
+   "latency_mean_s": 4.554,
+   "latency_max_s": 6.511,
+   "rejected": 3,
+   "first_try": 2,
+   "calls": 8,
+   "cost_usd": 0.18564,
+   "room_after": 2,
+   "excluded": "",
+   "pass": false
+  },
+  "F2": {
+   "n": 5,
+   "answers": {
+    "move_to": 2,
+    "drive": 3
+   },
+   "good": 5,
+   "acceptable": 0,
+   "bad": 0,
+   "other": 0,
+   "ok_share": 1.0,
+   "bad_share": 0.0,
+   "timeouts": 0,
+   "in_time_share": 1.0,
+   "within": {
+    "5": 5,
+    "7": 5,
+    "10": 5
+   },
+   "latency_mean_s": 1.747,
+   "latency_max_s": 2.032,
+   "rejected": 0,
+   "first_try": 5,
+   "calls": 5,
+   "cost_usd": 0.11014,
+   "room_after": 3,
+   "excluded": "",
+   "pass": true
+  }
+ }
+}
