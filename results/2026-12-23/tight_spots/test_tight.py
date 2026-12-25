@@ -67,9 +67,9 @@ def test_the_money_already_spent_sets_the_next_cap(tmp_path, monkeypatch):
     yaml = tmp_path / "p.yaml"
     yaml.write_text("agent_call_cap: 20 # x\n", encoding="utf-8")
     run(tmp_path, "G1", "agent", [("L", 1)], cost=0.60)  # 0.60 + 시한 넘김 하나 0.05
-    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 14 " in yaml.read_text(encoding="utf-8")  # 0.85 / 0.06
+    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 10 " in yaml.read_text(encoding="utf-8")  # 0.85 / 0.08
     monkeypatch.setenv("PAID_BEFORE", "0.25")
-    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 10 " in yaml.read_text(encoding="utf-8")  # 시험 판에서 쓴 돈을 뺀 0.60 / 0.06
+    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 7 " in yaml.read_text(encoding="utf-8")  # 시험 판에서 쓴 돈을 뺀 0.60 / 0.08
     monkeypatch.delenv("PAID_BEFORE")
     run(tmp_path, "G2", "agent", [("L", 1)], cost=0.60)
     assert j.cap(tmp_path, yaml) == 8 and "agent_call_cap: 0 " in yaml.read_text(encoding="utf-8")  # 네 번은 묻지 않는다
@@ -311,7 +311,7 @@ def test_nine_has_its_own_money_limit(tmp_path, monkeypatch):
     yaml.write_text("agent_call_cap: 20 # x\n", encoding="utf-8")
     monkeypatch.setenv("LIMIT_USD", "1.0")
     run(tmp_path, "C1", "choose", [("F", 1)], cost=0.40)  # 0.40 + 시한 넘김 하나 0.05
-    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 9 " in yaml.read_text(encoding="utf-8")  # 0.55 / 0.06
+    assert j.cap(tmp_path, yaml) == 0 and "agent_call_cap: 6 " in yaml.read_text(encoding="utf-8")  # 0.55 / 0.08
     run(tmp_path, "C2", "choose", [("F", 1)], cost=0.30)
     assert j.cap(tmp_path, yaml) == 8
 
