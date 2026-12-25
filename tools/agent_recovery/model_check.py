@@ -26,10 +26,11 @@ class RefuseFirst:
     """처음 n번은 어떤 도구든 거절하고, 그 뒤는 gate에 넘긴다."""
 
     def __init__(self, gate, n: int):
-        self._gate, self._left = gate, n
+        self._gate, self._left, self.calls = gate, n, 0
 
     def __getattr__(self, name):
         def call(*args):
+            self.calls += 1
             if self._left > 0:
                 self._left -= 1
                 return c.ActionResult(c.REJECTED, REFUSED)
@@ -62,8 +63,9 @@ def trouble(rec: dict, model: str) -> list[str]:
     out += [f"cut at max_tokens after {r['output_tokens']} tokens" for r in rec["responses"] if r["stop_reason"] == "max_tokens"]
     if rec["handoff"] in (c.ERROR, c.TIMEOUT):
         out.append(f"{rec['handoff']}: {rec['note']}")
-    if len(rec["responses"]) <= rec["refused"] and not out:
-        out.append(f"only {len(rec['responses'])} answers after {rec['refused']} refusals")
+    n, calls, answers = rec["refused"], rec["calls"], len(rec["responses"])  # 한 응답이 도구를 여럿 부를 수도 있다
+    if not out and (calls < max(n, 1) or (calls == n and answers <= n)):
+        out.append(f"the talk ended after {calls} tool calls in {answers} answers, {n} of them refused on purpose")
     return out
 
 
@@ -83,7 +85,7 @@ def main(argv=None) -> int:
         print(NO_KEY)
         return 1
     config = AdvisorConfig(model_id=args.model, fake=False)
-    adv, out = Advisor(config, None), []
+    adv, out, cost = Advisor(config, None), [], 0.0
     try:
         seen = spy(adv._model)
         for name in args.scenes:
@@ -91,9 +93,10 @@ def main(argv=None) -> int:
             snap = {**snap, "moves": []}  # 보기를 빼면 답이 길어진다: 잘리는지 보기에 더 어렵다
             for n in args.reject:
                 seen.clear()
-                adv.gateway = RefuseFirst(FrozenGateway(frame), n)
+                adv.gateway = gate = RefuseFirst(FrozenGateway(frame), n)
                 d = adv.decide(snap)
-                rec = {"scene": name, "refused": n, "tool": d.action.tool if d.action else None, "args": dict(d.action.args) if d.action else None,
+                cost += d.cost_usd
+                rec = {"scene": name, "refused": n, "calls": gate.calls, "tool": d.action.tool if d.action else None, "args": dict(d.action.args) if d.action else None,
                        "handoff": d.handoff, "note": d.note, "latency_s": round(d.latency_s, 2), "cost_usd": round(d.cost_usd, 4), "responses": [dict(r) for r in seen]}
                 rec["trouble"] = trouble(rec, args.model)
                 out.append(rec)
@@ -102,7 +105,7 @@ def main(argv=None) -> int:
         adv.close()
     longest = max((r["output_tokens"] for rec in out for r in rec["responses"]), default=0)
     print(f"{args.model}, effort {config.effort}, max_tokens {config.max_tokens}: {len(out)} questions, longest answer {longest} tokens, "
-          f"{sum(bool(r['trouble']) for r in out)} with trouble, {sum(r['cost_usd'] for r in out):.3f} dollars")
+          f"{sum(bool(r['trouble']) for r in out)} with trouble, {cost:.3f} dollars")
     if args.out:
         Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return 1 if any(r["trouble"] for r in out) else 0
