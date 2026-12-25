@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 예행용 start.sh: 실물 대신 Gazebo를 띄운다. rehearse.sh가 가짜 홈에 넣는다
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
+echo "stub start: $* | RL=$RL_POLICY AISLE=$AISLE_FIRST KEEP=$PLAN_KEEP LOC=$LOC_TRUST | $DISCOVERY_SERVER $NET_DOMAIN"; sleep ${STUB_LATE:-0}
 mkdir -p logs; exec 9> logs/start.lock; flock -n 9 || { echo "another start.sh is running; try again"; exit 1; }   # 실물 start.sh와 같다
-echo "stub start: $* | RL=$RL_POLICY AISLE=$AISLE_FIRST KEEP=$PLAN_KEEP LOC=$LOC_TRUST | $DISCOVERY_SERVER $NET_DOMAIN"
 source /opt/ros/jazzy/setup.bash; source "$RLV_BUILD/install/${RLV_ENV:+local_}setup.bash"
 unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT; export ROS_DOMAIN_ID=$NET_DOMAIN ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RMW_IMPLEMENTATION=rmw_fastrtps_cpp GZ_PARTITION=rl_fake; ! grep -qi microsoft /proc/version || export GALLIUM_DRIVER=d3d12
 sleep ${STUB_WAIT:-0}

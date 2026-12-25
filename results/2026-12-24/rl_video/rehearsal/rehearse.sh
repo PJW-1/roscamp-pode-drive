@@ -3,7 +3,7 @@
 #   rehearse.sh deploy   가짜 홈에 배포 · 빌드(처음 1분 30초쯤). 깊은 곳 링크를 거절하는지도 본다
 #   rehearse.sh prep     같은 것을 run.sh prep으로
 #   rehearse.sh drive    띄우기 → 출발 → 정지를 다섯 경우로(5분쯤)
-#   rehearse.sh film     run.sh film을 여덟 경우로(8분쯤)
+#   rehearse.sh film     run.sh film을 아홉 경우로(9분쯤)
 source "$(dirname "$(readlink -f "$0")")/env.sh"; K=$RLV_SCRIPTS
 export PATH=$RH/bin:$PATH RLV_DATA=$RLV_TMP/data RLV_SERVER=off RLV_DOMAIN=76
 unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT ROS_STATIC_PEERS ROS_LOCALHOST_ONLY ROS_DOMAIN_ID
@@ -18,7 +18,7 @@ home() {  # 배포한 가짜 홈의 start.sh를 Gazebo를 띄우는 것으로 �
   [ "$(command -v ssh)" = "$RH/bin/ssh" ] || { echo "가짜 ssh가 아니다"; exit 2; }
   "$RH/local_only.sh" & w=$!; trap 'kill $w 2> /dev/null' EXIT; }
 end() { kill $w; wait $w 2> /dev/null; trap - EXIT; echo "##### 통신 범위"; cat "$RLV_TMP/data/local_only.txt"; }
-film() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]] || return 0; echo "##### film $1: $2"; KEYS=$3 python3 "$RH/filmrun.py" "$K/run.sh" film "$1"; pgrep -f "[g]z sim" > /dev/null && { echo "!! Gazebo가 남았다"; kill -INT -- "-$(cat "$H/logs/launch.pid")"; }; sleep 5; }
+film() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]] || return 0; echo "##### film $1: $2"; KEYS=$3 python3 "$RH/filmrun.py" "$K/run.sh" film "$1"; sleep "${SETTLE:-0}"; pgrep -f "[g]z sim" > /dev/null && { echo "!! Gazebo가 남았다"; kill -INT -- "-$(cat "$H/logs/launch.pid")"; }; sleep 5; }
 case ${1:-} in
   prep) rm -rf "$D"; mkdir -p "$RLV_TMP/home"; ln -sfn "$pro" "$RLV_TMP/home/pinky_pro"; r prep ;;
   film)
@@ -32,7 +32,8 @@ case ${1:-} in
     film F5 "출발을 묻는 동안 q, 겹친 film은 거절" "$go|1|\$script -qec \"'$K/run.sh' film F5b\" /dev/null"$'\n'"|3|q"
     film F6 "띄우는 중 Ctrl+C" "뜨기를 기다린다|2|ctrl-c"
     film F7 "출발 직전(자리 확인이 끝나고 기록을 세는 때) Ctrl+C: 출발하면 안 된다" "$go|1|enter"$'\n'"자리 확인: 맞음|0.2|ctrl-c"
-    export STUB_WAIT=6; film F8 "로봇의 start.sh가 도는 중 Ctrl+C: 묶음이 남으면 안 된다" "stub start|1|ctrl-c"
+    STUB_WAIT=6 film F8 "로봇의 start.sh가 도는 중 Ctrl+C: 묶음이 남으면 안 된다" "stub start|1|ctrl-c"
+    STUB_LATE=15 SETTLE=30 film F9 "로봇의 start.sh가 잠금을 잡기도 전에 Ctrl+C: 늦게 떠도 스스로 내려가야 한다" "stub start|1|ctrl-c"
     end ;;
   deploy)
     rm -rf "$D"; mkdir -p "$D/nav2fleet_ws/src" "$RLV_TMP/home/other"; ln -sfn "$pro" "$RLV_TMP/home/pinky_pro"

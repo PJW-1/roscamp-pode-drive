@@ -93,10 +93,11 @@ case $cmd in
     trap 'die "Ctrl+C"' INT TERM HUP
     # 띄우는 중에 다른 터미널에서 stop을 쳤으면 뜬 뒤에라도 내린다
     e0=$(on "$ESTOP"); same() { [ "$(on "$ESTOP")" = "$e0" ] || die "띄우는 중에 정지 명령이 있었다"; }
-    on "./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || die "bag을 켜지 못했다"
+    on "rm -f logs/cancel_$TAG; ./bag_record.sh start $NS $TAG" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || die "bag을 켜지 못했다"
     on "setsid env --default-signal=INT python3 cpu_log.py --out logs/cpu_$TAG.csv --interval 1 --match component_container --match pode_fsm \
         > logs/cpu_$TAG.log 2>&1 < /dev/null & echo \$! > logs/cpu_$TAG.pid" || die "CPU 기록을 켜지 못했다"
-    on "$START_ENV ./start.sh $NS $START" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || die "start.sh 실패"
+    # down이 취소 표시를 남기면, PC와 끊긴 뒤에 늦게 뜬 묶음도 로봇이 스스로 내린다
+    on "c=logs/cancel_$TAG; [ ! -e \$c ] || exit 1; $START_ENV ./start.sh $NS $START; r=\$?; [ ! -e \$c ] || flock -w 30 logs/stop.lock ./stop.sh >> logs/cancel.log 2>&1; exit \$r" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || die "start.sh 실패"
     same
     say "Nav2가 뜨기를 기다린다(최대 180 s)"; ok=0 st=; end=$((SECONDS + 180))
     while [ $SECONDS -lt $end ]; do
@@ -128,9 +129,9 @@ case $cmd in
     rl_lines() { on 'grep -c "| policy goal" "$(ls -t logs/launch_*.log | head -1)"'; }   # 회전이 아니라 정책이 몬 줄만
     n0=$(rl_lines)
     read -r -a s <<< "$START"; read -r -a g <<< "$GOAL"
-    # 여기까지 오는 사이에 친 Ctrl+C는 go.py가 받지 못했다
-    [ -z "$cut" ] || { say "Ctrl+C: 출발하기 전이다"; stop_now; exit 130; }
     say "== 출발 $TAG"
+    # 여기까지 오는 사이에 친 Ctrl+C는 go.py가 받지 못했다. 이 줄과 go.py 사이에 다른 것을 넣지 않는다
+    [ -z "$cut" ] || { say "Ctrl+C: 출발하기 전이다"; stop_now; exit 130; }
     python3 "$HERE/go.py" "$NS" --start "${s[@]}" --goal "${g[@]}" > >(tee -i -a "$runs/run_$TAG.log") 2>&1; rc=$?
     [ $rc -le 1 ] || { stop_now; exit $rc; }   # 130 Ctrl+C, 3 goal이 남았을 수 있음
     n=$(($(rl_lines) - ${n0:-0}))
@@ -141,8 +142,8 @@ case $cmd in
 
   down)
     need_tag; mkdir -p "$out/logs"; bad=0; say "== 내리는 중 $TAG"
-    # 띄우는 중에 끊겼으면 로봇의 start.sh가 아직 돌 수 있다. 끝난 뒤에 내려야 묶음이 남지 않는다
-    on 'mkdir -p logs; flock -w 120 logs/start.lock true || echo "start.sh가 아직 돈다"; flock -w 30 logs/stop.lock ./stop.sh' 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! 로봇에 묶음이 남았을 수 있다. 한 번 더 run.sh down !!!"; }
+    # 띄우는 중에 끊겼으면 로봇의 start.sh가 아직 돌 수 있다. 취소 표시를 먼저 남기고, 도는 것이 끝난 뒤에 내린다
+    on "mkdir -p logs; touch logs/cancel_$TAG; flock -w 120 logs/start.lock true; w=\$?; flock -w 30 logs/stop.lock ./stop.sh && [ \$w = 0 ]" 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! 로봇에 묶음이 남았을 수 있다. 한 번 더 run.sh down !!!"; }
     on "[ -s logs/cpu_$TAG.pid ] || exit 0; p=\$(cat logs/cpu_$TAG.pid); tr '\\0' ' ' 2> /dev/null < /proc/\$p/cmdline | grep -qF 'cpu_log.py --out logs/cpu_$TAG.csv' && kill -INT \$p; rm -f logs/cpu_$TAG.pid; sleep 1"
     on './bag_record.sh stop' 2>&1 | tee -a "$runs/run_$TAG.log"; [ "${PIPESTATUS[0]}" = 0 ] || { bad=1; say "!!! bag이 마무리되지 않았다 !!!"; }
     from=$R:$DIR/nav2fleet_real
