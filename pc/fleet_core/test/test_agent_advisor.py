@@ -294,7 +294,7 @@ def test_anthropic_request_shape(make_advisor):
         [{"role": "user", "content": prompts.render_content(snap())}], specs, prompts.SYSTEM_PROMPT
     )
     assert req["model"] == "claude-opus-5-6"
-    assert req["max_tokens"] == 1024
+    assert req["max_tokens"] == 2048
     assert req["output_config"] == {"effort": "low"}
     assert sorted(t["name"] for t in req["tools"]) == sorted(c.TOOLS)
     for banned in ("temperature", "top_p", "top_k", "thinking", "tool_choice"):

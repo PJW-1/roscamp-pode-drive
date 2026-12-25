@@ -82,7 +82,7 @@ class AdvisorConfig:
     timeout_s: float = 12.0  # decide 시작부터의 벽시계 시한
     call_cap: int = 20  # 판(Advisor 하나)의 모델 요청 수 상한
     max_tool_calls: int = c.MAX_TOOL_CALLS  # 판단 하나에서 부를 수 있는 도구 수(거절되면 다시)
-    max_tokens: int = 1024
+    max_tokens: int = 2048  # 1024에서는 두 로봇을 함께 움직이는 물음의 첫 답이 다섯 번에 한 번 잘렸다(12-26, claude-opus-5-6)
     fake: bool | None = None  # None = 키가 없을 때 가짜
     fake_delay_s: float = 0.0  # 가짜 모델의 인공 지연(시한 시험용)
     pair: bool = False  # make_way가 두 로봇의 단계도 받는다(agent_pair)

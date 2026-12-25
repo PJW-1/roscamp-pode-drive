@@ -31,7 +31,7 @@ from check_run import REFUSED, agent_events, check  # noqa: E402
 
 LIMIT_USD, CAP = 1.5, 20
 SMOKE = Path("~/gz_runs/tightsmoke").expanduser()  # 세지 않는 시험 판. 쓴 돈은 셋째 비교에 넣는다
-ASK_USD = 0.06  # 다음 판의 요청 하나에 잡는 돈: 답이 상한(1,024토큰)까지 차고 글이 7,900토큰이어도 안 넘는다. 지난 물음 101번에서 가장 비싼 것은 0.027이었다
+ASK_USD = 0.08  # 다음 판의 요청 하나에 잡는 돈: 답이 상한(2,048토큰)까지 차고 글이 9,000토큰이어도 안 넘는다(12-26 전에는 1,024토큰에 0.06). 지난 물음 101번에서 가장 비싼 것은 0.027이었다
 COUNTED = ("solved", "fail")
 SPOILED = ("partial", "remove_failed", "plan_stopped", "operator_gave_up")
 META = re.compile(r"^(\S+) kind \w layout (\d) arm (\w+) .*?built (\S+) script (\S+) pick (\S+) start")

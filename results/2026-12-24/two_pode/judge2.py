@@ -107,7 +107,7 @@ def aside(tracks, stuck, other, t0, t1, told):
         return got
     a, b = speeds(stuck), speeds(other)
     inside = [p for p in tracks[other] if t0 <= p[0] <= t1]
-    (x0, y0, yaw0), (x1, y1, yaw1) = inside[0][1:], inside[-1][1:]
+    (x0, y0, yaw0), (x1, y1, _) = inside[0][1:], inside[-1][1:]
     going = {round(t * 2) for t, _, v, _ in b if v > MOVING_MS}
     out = {"other": other, "back_m": round(sum(-v * dt for _, v, s, dt in b if v < 0 and s > MOVING_MS), 3),
            "right_m": round((x1 - x0) * math.sin(yaw0) - (y1 - y0) * math.cos(yaw0), 3),

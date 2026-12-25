@@ -16,6 +16,7 @@ from fleet_core.agent_recovery.view import FrozenGateway, can_turn, inside_held,
 from fleet_core.common.commands import CancelCmd, MoveCmd
 from fleet_core.common.params import load_params
 from fleet_core.traffic.zone.agent_pair import OPEN_M
+from fleet_core.traffic.zone.agent_watch import GO_ON_S
 from test_agent_aside import BOXES, one
 from test_agent_watch import codes, give, on
 
@@ -325,6 +326,47 @@ def test_when_one_must_stop_both_stop(what):
     ended = {who for who in goals if what == f"result of the {'other' if who == 'pode2' else 'stuck'}"}
     for who, goal in goals.items():
         assert who in ended or any(c.goal_id == goal for c in world.sent(CancelCmd, who)), who
+
+
+def test_the_stuck_robot_leaves_only_on_a_map_and_a_pose_made_after_the_other_left():
+    world, advisor, book = world_of([both()])
+    t = world.traffic
+    m, ep = t._robots["pode1"], book.eps["pode1"]
+    assert world.run_until(lambda: ep.side is not None, 20.0)
+    left, local = world.now, book.local["pode1"]
+    assert ep.leg_done >= left - 0.11  # 다른 로봇이 떠난 틱
+    for late in ("map", "pose"):
+        ep.legs, ep.leg_done, ep.side.looked = drive.parse(OUT), left, -math.inf
+        world.bots["pode2"].x -= 0.05
+        t._robots["pode2"].x -= 0.05
+        book.local["pode1"] = replace(local, lmap=replace(local.lmap, at=left - 0.1 if late == "map" else left + 0.1))
+        m.health.pose_at = left - 0.1 if late == "pose" else left + 0.1
+        assert t._agent_may_follow(m, ep, t._robots["pode2"], left + GO_ON_S + 0.2) == "" and ep.goal_id == 0 and ep.leg_done == left, late
+
+
+@pytest.mark.parametrize("silent", ["pode1", "pode2"])
+def test_a_robot_that_goes_silent_after_the_other_stands_stops_the_pair(silent):
+    world, advisor, book = world_of([both(), (None, {})])
+    t = world.traffic
+    m, ep = t._robots["pode1"], book.eps["pode1"]
+    assert world.run_until(lambda: ep.side is not None and ep.side.done and ep.goal_id, 40.0), codes(world)
+    r = t._robots[silent].report
+    r.last_seen = world.now - t.params.comm_timeout_s - 0.1
+    t._agent_pair_acting(m, ep, world.now)
+    assert ep.side is None and m.goal is None and "stopped coming" in ep.tried[0]["result"]
+
+
+def test_the_next_step_of_the_other_robot_is_not_sent_when_the_two_would_come_close(monkeypatch):
+    world, advisor, book = world_of([both(), (None, {})])
+    t = world.traffic
+    ep = book.eps["pode1"]
+    assert world.run_until(lambda: ep.side is not None and ep.side.leg_done is not None, 20.0), codes(world)
+    sent = len(backs(world, "pode2"))
+    at = ep.side.leg_done + GO_ON_S  # 다음 단계를 보낼 수 있는 첫 틱부터 가까워지는 것으로 보인다
+    monkeypatch.setattr(t, "_agent_apart", lambda *a: 0.1 if world.now >= at and t._agent_map_since(t._robots["pode2"], ep.side.leg_done or 0.0) else 1.0)
+    assert world.run_until(lambda: ep.side is None, 5.0)
+    world.step()
+    assert len(backs(world, "pode2")) == sent and "would come within" in ep.tried[0]["result"]
 
 
 def test_when_the_fleet_pauses_nothing_goes_on_without_being_watched():

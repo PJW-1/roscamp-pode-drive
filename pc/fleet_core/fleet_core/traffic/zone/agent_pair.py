@@ -37,24 +37,27 @@ class AgentPair:
         self._agent_hold_aside(ep, other)
         ep.side = Ride(other.name, drive.parse(args["steps"]), ep.source, math.dist((m.x, m.y), (other.x, other.y)))
         if args.get("stuck_steps"):
-            ep.legs, ep.leg_done = drive.parse(args["stuck_steps"]), now - GO_ON_S  # 서 있던 로봇이라 자세가 새로 오기를 기다리지 않는다
+            ep.legs, ep.leg_done = drive.parse(args["stuck_steps"]), now
         self._event("INFO", "AGENT_MAKE_WAY", f"makes way for {m.name}, drives '{args['steps']}'", other.name)
         self._agent_next_leg(other, ep.side, now)
 
     def _agent_pair_acting(self, m, ep, now: float) -> None:
-        side, other = ep.side, self._robots.get(ep.side.robot)
-        why = "" if side.done else self._agent_side_goes_on(m, ep, other, now)
-        if why:
-            self._agent_failed_try(m, ep, now, f"{side.robot}: {why}")
+        side, other, waits = ep.side, self._robots.get(ep.side.robot), ep.leg_done is not None
+        silent = [r.name for r in (m, other) if r is not None and now - r.report.last_seen > self.params.comm_timeout_s]
+        if other is None or silent:  # 다 선 로봇이라도 어디 있는지 모르면 두 로봇 사이를 볼 수 없다
+            self._agent_failed_try(m, ep, now, f"{side.robot}: it is gone" if other is None else f"{silent[0]}: its state stopped coming")
             return
-        waits = ep.leg_done is not None
-        if not waits and ep.goal_id:
-            why = self._agent_watch_road(m, ep, now)
-            why = f"stopped on the way: {why}" if why else "it did not get there in time" if now >= ep.until else ""
-        if not why and not (side.done and waits):
+        why = ""
+        if not (side.done and waits):  # 다른 로봇의 다음 단계를 보내기 전에 본다
             apart, here = self._agent_apart(m, ep, other, ()), math.dist((m.x, m.y), (other.x, other.y))
             if apart < min(pair.STOP_APART_M, here - 0.005):  # 이미 더 가까이 서 있었으면 더 다가가지만 않으면 된다
                 why = f"the two robots would come within {apart:.2f} m"
+        if not why and not side.done and (trouble := self._agent_side_goes_on(m, ep, other, now)):
+            self._agent_failed_try(m, ep, now, f"{side.robot}: {trouble}")
+            return
+        if not why and not waits and ep.goal_id:
+            why = self._agent_watch_road(m, ep, now)
+            why = f"stopped on the way: {why}" if why else "it did not get there in time" if now >= ep.until else ""
         if not why and waits:
             why = self._agent_may_follow(m, ep, other, now)
         if why:
@@ -64,7 +67,7 @@ class AgentPair:
     def _agent_side_goes_on(self, m, ep, other, now: float) -> str:
         """달리는 중이면 지켜보고, 단계 사이면 새 지도로 다시 검사해 이어 보낸다. 서야 하면 까닭."""
         side = ep.side
-        if other is None or not self._agent_can_move(other):
+        if not self._agent_can_move(other):
             return "it cannot move now"
         if side.leg_done is None:
             if other.goal is None or other.goal.id != side.goal_id:
@@ -75,7 +78,7 @@ class AgentPair:
         fresh = self._agent_map_since(other, side.leg_done)
         if now < side.leg_done + GO_ON_S or (not fresh and now < side.leg_done + GO_ON_WAIT_S):
             return ""
-        trouble = "no new map came" if not fresh else drive.check(self._agent_frame_of(other, m, now), side.legs, inside_held)
+        trouble = "no new map or pose came" if not fresh else drive.check(self._agent_frame_of(other, m, now), side.legs, inside_held)
         if trouble:
             return f"stopped before '{drive.write(side.legs)}': {trouble}"
         self._agent_next_leg(other, side, now)
@@ -111,10 +114,10 @@ class AgentPair:
         """떠나도 되면 보낸다. 다른 로봇이 가는 동안에는 안 되면 기다리고(빈 글), 다 섰는데도 안 되면 까닭."""
         side, local = ep.side, self._agent_book().local.get(m.name)
         first = ep.legs == drive.parse(ep.action.args["stuck_steps"])
-        if now < ep.leg_done + GO_ON_S:
+        if not first and now < ep.leg_done + GO_ON_S:
             return ""
-        if not self._agent_map_since(m, ep.leg_done):
-            return "no new map came" if side.done and now >= ep.leg_done + GO_ON_WAIT_S else ""
+        if not self._agent_map_since(m, ep.leg_done):  # 첫 단계는 다른 로봇이 떠난 뒤의 것
+            return "no new map or pose came" if side.done and now >= ep.leg_done + GO_ON_WAIT_S else ""
         if not side.done:
             opened = math.dist((m.x, m.y), (other.x, other.y)) >= side.gap + OPEN_M
             if (first and not opened) or local.lmap.at <= side.looked:
@@ -132,8 +135,9 @@ class AgentPair:
         return ""
 
     def _agent_map_since(self, m, at: float) -> bool:
+        """at 뒤에 만든 지도와 at 뒤에 온 자세가 모두 있나."""
         local = self._agent_book().local.get(m.name)
-        return local is not None and local.lmap.at >= at
+        return local is not None and local.lmap.at >= at and m.health.pose_at is not None and m.health.pose_at >= at
 
     # ---- 두 로봇 사이 ----
     def _agent_apart(self, m, ep, other, legs) -> float:
