@@ -30,6 +30,7 @@ class Ride:
     until: float = 0.0
     done: bool = False  # 제 단계를 다 달리고 섰다
     looked: float = -math.inf  # 막힌 로봇이 떠나도 되는지 마지막으로 본 지도의 시각
+    opened: float | None = None  # 두 로봇 사이가 벌어진 것을 처음 본 시각
 
 
 class AgentPair:
@@ -52,12 +53,12 @@ class AgentPair:
             apart, here = self._agent_apart(m, ep, other, ()), math.dist((m.x, m.y), (other.x, other.y))
             if apart < min(pair.STOP_APART_M, here - 0.005):  # 이미 더 가까이 서 있었으면 더 다가가지만 않으면 된다
                 why = f"the two robots would come within {apart:.2f} m"
+        if not why and not waits and ep.goal_id:  # 이것도 그 전에 본다: 막힌 로봇이 서야 하면 다른 로봇도 더 보내지 않는다
+            why = self._agent_watch_road(m, ep, now)
+            why = f"stopped on the way: {why}" if why else "it did not get there in time" if now >= ep.until else ""
         if not why and not side.done and (trouble := self._agent_side_goes_on(m, ep, other, now)):
             self._agent_failed_try(m, ep, now, f"{side.robot}: {trouble}")
             return
-        if not why and not waits and ep.goal_id:
-            why = self._agent_watch_road(m, ep, now)
-            why = f"stopped on the way: {why}" if why else "it did not get there in time" if now >= ep.until else ""
         if not why and waits:
             why = self._agent_may_follow(m, ep, other, now)
         if why:
@@ -116,11 +117,17 @@ class AgentPair:
         first = ep.legs == drive.parse(ep.action.args["stuck_steps"])
         if not first and now < ep.leg_done + GO_ON_S:
             return ""
-        if not self._agent_map_since(m, ep.leg_done):  # 첫 단계는 다른 로봇이 떠난 뒤의 것
+        since = ep.leg_done
+        if first and not side.done:  # 벌어진 것을 본 뒤의 지도여야 다른 로봇에 가려졌던 것이 들어 있다
+            if math.dist((m.x, m.y), (other.x, other.y)) < side.gap + OPEN_M:
+                return ""
+            if side.opened is None:
+                side.opened = now
+            since = max(since, side.opened)
+        if not self._agent_map_since(m, since):
             return "no new map or pose came" if side.done and now >= ep.leg_done + GO_ON_WAIT_S else ""
         if not side.done:
-            opened = math.dist((m.x, m.y), (other.x, other.y)) >= side.gap + OPEN_M
-            if (first and not opened) or local.lmap.at <= side.looked:
+            if local.lmap.at <= side.looked:
                 return ""
             side.looked = local.lmap.at
         # 다른 로봇이 가는 동안에는 다음 단계만 본다: 그 뒤의 자리는 아직 비지 않았을 수 있고, 떠나기 전에 다시 본다

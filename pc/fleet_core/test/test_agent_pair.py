@@ -336,12 +336,28 @@ def test_the_stuck_robot_leaves_only_on_a_map_and_a_pose_made_after_the_other_le
     left, local = world.now, book.local["pode1"]
     assert ep.leg_done >= left - 0.11  # 다른 로봇이 떠난 틱
     for late in ("map", "pose"):
-        ep.legs, ep.leg_done, ep.side.looked = drive.parse(OUT), left, -math.inf
+        ep.legs, ep.leg_done, ep.side.looked, ep.side.opened = drive.parse(OUT), left, -math.inf, left
         world.bots["pode2"].x -= 0.05
         t._robots["pode2"].x -= 0.05
         book.local["pode1"] = replace(local, lmap=replace(local.lmap, at=left - 0.1 if late == "map" else left + 0.1))
         m.health.pose_at = left - 0.1 if late == "pose" else left + 0.1
         assert t._agent_may_follow(m, ep, t._robots["pode2"], left + GO_ON_S + 0.2) == "" and ep.goal_id == 0 and ep.leg_done == left, late
+
+
+def test_the_first_step_waits_for_a_map_made_after_the_gap_is_seen():
+    """명령 뒤에 만들었어도 다른 로봇이 비키기 전의 지도에는 그 로봇에 가려졌던 것이 없다."""
+    world, advisor, book = world_of([both()])
+    t = world.traffic
+    m, o, ep = t._robots["pode1"], t._robots["pode2"], book.eps["pode1"]
+    assert world.run_until(lambda: ep.side is not None, 20.0)
+    left, local = world.now, book.local["pode1"]
+    seen = left + GO_ON_S + 0.2  # 벌어진 것을 처음 보는 틱
+    world.bots["pode2"].x -= 0.05
+    o.x -= 0.05
+    for made, goes in ((left + 0.1, False), (seen + 0.1, True)):
+        book.local["pode1"] = replace(local, lmap=replace(local.lmap, at=made))
+        m.health.pose_at = seen + 0.1
+        assert t._agent_may_follow(m, ep, o, seen if not goes else seen + 0.1) == "" and bool(ep.goal_id) is goes, made
 
 
 @pytest.mark.parametrize("silent", ["pode1", "pode2"])
@@ -367,6 +383,23 @@ def test_the_next_step_of_the_other_robot_is_not_sent_when_the_two_would_come_cl
     assert world.run_until(lambda: ep.side is None, 5.0)
     world.step()
     assert len(backs(world, "pode2")) == sent and "would come within" in ep.tried[0]["result"]
+
+
+@pytest.mark.parametrize("trouble", ["", "a box"])
+def test_the_next_step_of_the_other_robot_is_not_sent_when_the_stuck_one_must_stop(trouble, monkeypatch):
+    """다른 로봇이 다음 단계를 받을 수 있는 바로 그 틱에 막힌 로봇의 길이 막힌다."""
+    world, advisor, book = world_of([both(), (None, {})])
+    t, sent = world.traffic, []
+    m, o, ep = t._robots["pode1"], t._robots["pode2"], book.eps["pode1"]
+    assert world.run_until(lambda: ep.side is not None and ep.side.leg_done is not None and ep.goal_id, 30.0), codes(world)
+    now, send = world.now, t._agent_next_leg
+    ep.side.leg_done, o.health.pose_at = now - GO_ON_S - 0.01, now
+    book.local["pode2"] = replace(book.local["pode2"], lmap=replace(book.local["pode2"].lmap, at=now))
+    monkeypatch.setattr(t, "_agent_watch_road", lambda r, ride, at: trouble if r is m else "")
+    monkeypatch.setattr(t, "_agent_next_leg", lambda r, ride, at: (sent.append(r.name), send(r, ride, at)))
+    t._agent_pair_acting(m, ep, now)
+    assert sent == ([] if trouble else ["pode2"]) and (ep.side is None) is bool(trouble)
+    assert not trouble or "pode1: stopped on the way: a box" in ep.tried[0]["result"]
 
 
 def test_when_the_fleet_pauses_nothing_goes_on_without_being_watched():
