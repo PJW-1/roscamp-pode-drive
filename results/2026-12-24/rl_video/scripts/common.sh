@@ -7,9 +7,9 @@ NS=${RLV_NS:-pode2}
 R=pinky@192.168.2.201
 DIR=ifp_rl1224                    # 로봇의 새 폴더. 통합 시험 폴더(ifp_it1224 등)는 건드리지 않는다
 POLICY=store_arena_demohistsym
-START="0.49 0.625 1.9199"         # x y yaw(110도)
+START="0.25 0.575 0"              # x y yaw(0도)
 GOAL="1.645 0.55 0"               # x y yaw(0도)
-BOXES="0.78,0.644,0.92,0.734 0.53,0.395,0.67,0.485"   # 상자 1, 상자 2(왼쪽 x, 아래 y, 오른쪽 x, 위 y)
+BOXES="0.855,0.404,0.945,0.544 1.355,0.614,1.445,0.754"   # 상자 1, 상자 2(왼쪽 x, 아래 y, 오른쪽 x, 위 y)
 # 11-27 Gazebo에서 이 장면을 통과한 설정(통로 먼저 켬, 길 유지 끔). 시작 자리 확인은 where.py로 한다:
 # pode_fsm의 확인(LOC_TRUST)은 안 맞으면 AMCL을 주차 자리로 옮기는데 이 출발점은 주차 자리가 아니다
 START_ENV="RL_POLICY=$POLICY AISLE_FIRST=1 PLAN_KEEP=0 LOC_TRUST=0"
