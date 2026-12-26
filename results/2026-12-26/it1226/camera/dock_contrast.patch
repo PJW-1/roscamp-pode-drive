@@ -1,0 +1,155 @@
+diff --git a/pode/pode_dock/pode_dock/aruco.py b/pode/pode_dock/pode_dock/aruco.py
+index cdd8f88a1..b33433571 100644
+--- a/pode/pode_dock/pode_dock/aruco.py
++++ b/pode/pode_dock/pode_dock/aruco.py
+@@ -18,6 +18,9 @@ MARKER_LENGTH = 0.05
+ MARKER_IDS = (1, 2, 3)
+ DICTIONARY_ID = cv2.aruco.DICT_4X4_50
+ 
++# 두 번째 찾기(대비를 높임)에 쓰는 문턱값. OpenCV 기본은 7
++BOOST_THRESH_CONSTANT = 3.0
++
+ _HALF = MARKER_LENGTH / 2
+ OBJECT_POINTS = np.array(
+     [[-_HALF, _HALF, 0], [_HALF, _HALF, 0], [_HALF, -_HALF, 0], [-_HALF, -_HALF, 0]],
+@@ -51,6 +54,7 @@ class Detector:
+     """ArUco 검출(R17).
+ 
+     OpenCV 4.6(DetectorParameters_create)과 4.7 이상(ArucoDetector)을 다 받는다.
++    원본에서 하나도 못 찾으면 대비를 높여 한 번 더 찾는다(하얗게 뜨고 흐린 화면).
+     """
+ 
+     def __init__(self, aruco=None):
+@@ -58,22 +62,42 @@ class Detector:
+         self.dictionary = self.aruco.getPredefinedDictionary(DICTIONARY_ID)
+         if hasattr(self.aruco, "ArucoDetector"):
+             self.api = "ArucoDetector"
+-            self._detector = self.aruco.ArucoDetector(
+-                self.dictionary, self.aruco.DetectorParameters())
++            plain, boost = self.aruco.DetectorParameters(), self.aruco.DetectorParameters()
++            boost.adaptiveThreshConstant = BOOST_THRESH_CONSTANT
++            self._detectors = {
++                False: self.aruco.ArucoDetector(self.dictionary, plain),
++                True: self.aruco.ArucoDetector(self.dictionary, boost)}
+         else:
+             self.api = "DetectorParameters_create"
+-            self._parameters = self.aruco.DetectorParameters_create()
++            plain, boost = (self.aruco.DetectorParameters_create() for _ in range(2))
++            boost.adaptiveThreshConstant = BOOST_THRESH_CONSTANT
++            self._parameters = {False: plain, True: boost}
+ 
+     def detect(self, gray):
+         """(corners, ids). ids는 없으면 None."""
++        corners, ids = self._find(gray, boosted=False)
++        if ids is None:
++            corners, ids = self._find(stretch_contrast(gray), boosted=True)
++        return corners, ids
++
++    def _find(self, gray, boosted):
+         if self.api == "ArucoDetector":
+-            corners, ids, _ = self._detector.detectMarkers(gray)
++            corners, ids, _ = self._detectors[boosted].detectMarkers(gray)
+         else:
+             corners, ids, _ = self.aruco.detectMarkers(
+-                gray, self.dictionary, parameters=self._parameters)
++                gray, self.dictionary, parameters=self._parameters[boosted])
+         return corners, ids
+ 
+ 
++def stretch_contrast(gray):
++    """밝기 1 % ~ 99 %를 0 ~ 255로 넓힌다. 밝기가 거의 고른 화면은 그대로 둔다."""
++    lo, hi = np.percentile(gray[::4, ::4], (1, 99))
++    if hi - lo < 10:
++        return gray
++    return cv2.convertScaleAbs(np.clip(gray.astype(np.float32) - lo, 0, hi - lo),
++                               alpha=255.0 / (hi - lo))
++
++
+ def camera_from_info(k, d):
+     """CameraInfo의 k(9개) · d → (3×3 행렬, 왜곡 계수)."""
+     matrix = np.asarray(k, dtype=np.float64).reshape(3, 3)
+diff --git a/pode/pode_dock/test/test_aruco.py b/pode/pode_dock/test/test_aruco.py
+index 6d362559e..b064890f9 100644
+--- a/pode/pode_dock/test/test_aruco.py
++++ b/pode/pode_dock/test/test_aruco.py
+@@ -182,6 +182,9 @@ def test_camera_from_info():
+ 
+ def test_detector_api_choice():
+     """R17: ArucoDetector가 있으면 그것을, 없으면 DetectorParameters_create를 쓴다."""
++    class Params:
++        adaptiveThreshConstant = 7.0
++
+     class Old:
+         DICT = cv2.aruco.DICT_4X4_50
+ 
+@@ -189,24 +192,64 @@ def test_detector_api_choice():
+             return "dict"
+ 
+         def DetectorParameters_create(self):
+-            return "params"
++            return Params()
+ 
+         def detectMarkers(self, gray, dictionary, parameters=None):
+-            return ("old", dictionary, parameters), None, None
++            return ("old", dictionary, parameters.adaptiveThreshConstant), "ids", None
+ 
+     class New(Old):
+         def DetectorParameters(self):
+-            return "params"
++            return Params()
+ 
+         def ArucoDetector(self, dictionary, parameters):
+             class _D:
+                 def detectMarkers(self, gray):
+-                    return ("new", dictionary, parameters), None, None
++                    return ("new", dictionary, parameters.adaptiveThreshConstant), "ids", None
+             return _D()
+ 
+     old = aruco.Detector(Old())
+     assert old.api == "DetectorParameters_create"
+-    assert old.detect(None)[0] == ("old", "dict", "params")
++    assert old._find(None, boosted=False)[0] == ("old", "dict", 7.0)
++    assert old._find(None, boosted=True)[0] == ("old", "dict", aruco.BOOST_THRESH_CONSTANT)
+     new = aruco.Detector(New())
+     assert new.api == "ArucoDetector"
+-    assert new.detect(None)[0] == ("new", "dict", "params")
++    assert new._find(None, boosted=False)[0] == ("new", "dict", 7.0)
++    assert new._find(None, boosted=True)[0] == ("new", "dict", aruco.BOOST_THRESH_CONSTANT)
++
++
++def washed_out(seed=3):
++    """출고대 앞에서 하얗게 뜨고 흐린 화면(실물 12-26): 검정이 185, 흰색이 252."""
++    g = np.full((480, 640), 255, np.uint8)
++    g[120:360, 200:440] = marker_image(1)
++    g = cv2.GaussianBlur(185 + g / 255.0 * 67, (0, 0), 6)
++    noise = np.random.default_rng(seed).normal(0, 1.5, g.shape)
++    return np.clip(g + noise, 0, 255).astype(np.uint8)
++
++
++def test_washed_out_marker_is_found_by_the_second_try():
++    gray = washed_out()
++    found = aruco.Detector()
++    assert found._find(gray, boosted=False)[1] is None      # 원본만으로는 못 찾는 화면
++    corners, ids = found.detect(gray)
++    assert ids.flatten().tolist() == [1]
++    want = np.array([[200, 120], [439, 120], [439, 359], [200, 359]])
++    assert np.abs(corners[0].reshape(4, 2) - want).max() <= 6
++
++
++def test_second_try_only_when_the_first_finds_nothing(monkeypatch):
++    found, calls = aruco.Detector(), []
++    real = found._find
++    monkeypatch.setattr(found, "_find", lambda g, boosted: calls.append(boosted) or real(g, boosted))
++    clear = np.full((480, 640), 255, np.uint8)
++    clear[120:360, 200:440] = marker_image(1)
++    assert found.detect(clear)[1].flatten().tolist() == [1]
++    assert calls == [False]
++
++
++def test_second_try_finds_no_marker_on_plain_or_noisy_images():
++    found = aruco.Detector()
++    noise = np.random.default_rng(5).normal(0, 3, (480, 640))
++    for level in (0, 40, 128, 236, 255):
++        flat = np.full((480, 640), level, np.uint8)
++        assert found.detect(flat)[1] is None
++        assert found.detect(np.clip(flat + noise, 0, 255).astype(np.uint8))[1] is None
