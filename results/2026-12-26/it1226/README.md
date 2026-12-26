@@ -20,7 +20,7 @@
 
 | 로봇 | it1226_1~4 | it1226_5~7 |
 |---|---|---|
-| pode1 | 묶음 `it1226_1` | 묶음 `it1226_5`(파일 `it1226_5c`, 13:41부터) |
+| pode1 | 묶음 `it1226_1` | 묶음 `it1226_5`(주문을 나른 것은 파일 `it1226_5c`, 13:41부터. 13:33~13:39는 `it1226_5` · `it1226_5b`) |
 | pode2 · pode3 | 묶음 `it1226_1` | 묶음 `it1226_5` |
 
 - 로봇 코드: aaa546024(12-24 마지막 회차와 같음). 로봇에는 새로 배포하지 않았다.
@@ -40,7 +40,7 @@ pode3만 작업대 · 출고대에서 마커를 놓쳤다. 표는 시도한 순�
 
 - 실패는 모두 `MARKER_NOT_FOUND`. 같은 회차에서 pode1의 작업대 · 출고대 도킹 7번은 모두 첫 시도에 성공했다.
 - 원인: pode3의 자동 노출이 멈춰 선 동안에도 약 1초 간격으로 오르내렸다. 노출 값 890 ↔ 1781, 감도 값 42~96, 화면 평균 밝기 136 ↔ 248(하얗게 뜸). 같은 설정의 pode1은 890 · 44로 고정이었다. pode3만 그런 까닭은 모른다.
-- 노출 상한(`camera/cam_cap.py`): 카메라 튜닝 파일의 사본에서 노출을 10 ms, 감도를 3.5배까지로 막고 `LIBCAMERA_RPI_TUNING_FILE`로 준다. 14:16에 pode3에만 적용. 그 뒤 노출 값 296 · 감도 값 56으로 고정, 밝기 95~115. 사본은 로봇의 `/tmp`에 있어 로봇을 껐다 켜면 다시 만들어야 한다.
+- 노출 상한(`camera/cam_cap.py`): 카메라 튜닝 파일의 사본에서 노출을 10 ms, 감도를 3.5배까지로 막고 카메라 송출을 켤 때 환경 변수 `LIBCAMERA_RPI_TUNING_FILE=/tmp/ov5647_cap_1226.json`으로 준다(스크립트는 사본만 만든다). 14:16에 pode3에만 적용. 그 뒤 노출 값 296 · 감도 값 56으로 고정, 밝기 95~115. 사본은 로봇의 `/tmp`에 있어 로봇을 껐다 켜면 다시 만들고, 그 환경 변수를 주어 카메라를 다시 켜야 한다.
 - 대비 보정(`camera/dock_contrast.patch`): 원본에서 마커를 하나도 못 찾으면 대비를 늘리고 검출 문턱을 7에서 3으로 낮춰 한 번 더 찾는다. 저장한 화면 2085장 중 15장에서 원본이 놓친 1번 마커를 찾았고, 2장에서는 없는 마커(34 · 37번)를 읽었다. 도킹은 1 · 2번만 받는다.
 - 노출 상한을 준 뒤의 작업대 · 출고대 도킹은 두 번뿐이라 더 확인해야 한다.
 
@@ -50,7 +50,7 @@ pode3만 작업대 · 출고대에서 마커를 놓쳤다. 표는 시도한 순�
 
 | 자리 | 내용 |
 |---|---|
-| `it1226_1`, `it1226_5` | 로봇별 bag(scan, odom, cmd_vel, amcl_pose, tf, plan, plan_kept, state, center_correction)과 `metadata_*.yaml` |
+| `it1226_1`, `it1226_5` | 로봇별 bag(scan, odom, cmd_vel, amcl_pose, tf, plan, plan_kept, state, center_correction)과 `metadata_*.yaml`. pode2에는 plan_kept · center_correction이 없고, 짧은 bag에는 빠진 토픽이 더 있다 |
 | `logs/<로봇>` | 로봇의 launch 로그(파일 이름 = 켠 시각), CPU 기록, bag 로그 |
 | `dockdiag` | 도킹 노드의 프레임 · 틱 · 목표 기록(파일 이름 = 회차) |
 | `camera` | 노출 상한을 만드는 스크립트, 대비 보정 패치 |
@@ -59,13 +59,14 @@ pode3만 작업대 · 출고대에서 마커를 놓쳤다. 표는 시도한 순�
 
 `zstd -d 파일.mcap.zst`. 한 묶음을 모두 푼 뒤 그 폴더에서 `sha256sum -c sha256_원본.txt`로 원본과 같은지 본다.
 
-재생하려면 bag마다 폴더를 따로 만들어 `metadata_<이름>.yaml`을 `metadata.yaml`로 넣는다. 예(이 폴더에서):
+재생하려면 로봇과 bag마다 폴더를 따로 만들어(pode2와 pode3은 bag 이름이 같다) `metadata_<이름>.yaml`을 `metadata.yaml`로 넣는다. 예(이 폴더에서):
 
 ```bash
-n=it1226_5c; mkdir -p /tmp/bag/$n
-zstd -d it1226_5/pode1/${n}_[0-9]*.mcap.zst --output-dir-flat /tmp/bag/$n
-cp it1226_5/pode1/metadata_$n.yaml /tmp/bag/$n/metadata.yaml
-ros2 bag info /tmp/bag/$n
+r=pode1 n=it1226_5c d=/tmp/bag/$r/$n; mkdir -p $d
+zstd -d it1226_5/$r/${n}_[0-9]*.mcap.zst --output-dir-flat $d
+cp it1226_5/$r/metadata_$n.yaml $d/metadata.yaml
+ros2 bag info $d
+ros2 bag play $d --clock
 ```
 
 - 로봇과 PC의 시계 차이(15:1x에 잰 값, 로봇 − PC): pode1 −0.019초, pode2 −0.020초, pode3 −0.017초. pode1 · pode2는 시험 뒤에 껐다 켠 다음 잰 값이라 시험 때와 다를 수 있다.
