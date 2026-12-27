@@ -12,7 +12,9 @@ source "$here/conf.sh" || exit 2
 TAG=${TAG:?TAG가 필요하다}
 [[ $TAG =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad TAG: $TAG"; exit 2; }
 source "$here/fleet_params.sh" || exit 2
+source "$here/agent_env.sh" || exit 2
 REPO=$(git -C "$here" rev-parse --show-toplevel)
+[ "${AGENT_RECOVERY:-}" != 1 ] || AGENT_ENV_DIR=${AGENT_ENV_DIR:-$REPO}   # .env는 저장소 맨 위에 둔다(관제를 띄운 폴더와 상관없이)
 runs=${OUT:-$HOME/iponic_runs/transport_cleaner}
 mkdir -p "$runs" || { echo "기록 폴더를 못 만듦: $runs"; exit 1; }
 say() { echo "$(date +%T) $*" | tee -a "$runs/run_$TAG.log"; }
@@ -35,6 +37,7 @@ params="$runs/fleet_params_$TAG.yaml"
 tmp=$(mktemp "$runs/.fleet_params_$TAG.XXXXXX") || die "임시 파일을 못 만듦"
 make_params "$src" "$tmp" || { rm -f "$tmp"; die "params 거절 또는 만들기 실패(위 이유)"; }
 source "$REPO/tools/real_pode/pc_env.sh" || { rm -f "$tmp"; die "pc_env.sh"; }
+agent_ready "${AGENT_ENV_DIR:-}" || { rm -f "$tmp"; die "AGENT_RECOVERY=1인데 에이전트를 띄울 수 없다(위 이유)"; }
 if [ "${VISION_LINK:-}" = 1 ]; then
   export VISION_PYTHON VISION_TRACKS   # 설정 파일에서 읽은 값도 vision.sh에 넘긴다
   "$here/vision.sh" check $names || { rm -f "$tmp"; die "VISION_LINK=1인데 검출을 띄울 수 없다(위 이유)"; }
@@ -50,7 +53,7 @@ diff = {k for k in base if base[k] != mine[k]}
 assert diff <= set(want), diff
 for k, v in want.items():
     got = mine[k]
-    exp = (v == "true") if isinstance(got, bool) else type(got)(v)
+    exp = (v == "true") if isinstance(got, bool) else type(got)(v.strip('"'))  # 글 값은 따옴표를 붙여 썼다
     assert got == exp, (k, got, v)
 PY
 # 같은 TAG로 동시에 띄워도 앞 판의 기록 · 파라미터를 덮지 않게, 기록 파일을 먼저 이 실행만 만든다(set -C)

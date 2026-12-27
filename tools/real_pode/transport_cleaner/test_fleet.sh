@@ -8,7 +8,7 @@ BASE_REV=${BASE_REV:-}   # 앞뒤 비교는 줄 때만(예: BASE_REV=a3b81e005, 
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 mkdir -p "$root/newkit" "$root/oldkit" "$root/bin" "$root/py/fleet_core/common"
-cp "$here/conf.sh" "$here/fleet.sh" "$here/fleet_params.sh" "$here/vision.sh" "$root/newkit/"
+cp "$here/conf.sh" "$here/fleet.sh" "$here/fleet_params.sh" "$here/vision.sh" "$here/agent_env.sh" "$root/newkit/"
 have_old=0
 if [ -n "$BASE_REV" ] && git -C "$repo0" cat-file -e "$BASE_REV:tools/real_pode/transport_cleaner/fleet.sh" 2>/dev/null; then
   for f in fleet.sh conf.sh; do git -C "$repo0" show "$BASE_REV:tools/real_pode/transport_cleaner/$f" > "$root/oldkit/$f"; done
@@ -27,6 +27,7 @@ if [ "$2" = pode_vision ]; then
   while :; do sleep 0.1; done
 fi
 printf "%s\n" "$@" > "$FAKE_ARGV"
+printf "%s" "$PYTHONPATH" > "$FAKE_ARGV.pyp"
 sleep "${FAKE_FLEET_S:-0}"
 [ -z "${FAKE_TRACKS_DIE:-}" ] || grep -c '^end' "$FAKE_ARGV.vision" > "$FAKE_ARGV.ends"   # 관제가 끝나는 순간 이미 끝난 검출 수
 exit 0
@@ -43,12 +44,15 @@ mkdir -p "$root/py/pode_vision"; : > "$root/py/pode_vision/__init__.py"
 printf 'import os\nif os.environ.get("FAKE_NO_TRACKS"):\n    raise ImportError("no track_node")\n' > "$root/py/pode_vision/track_node.py"
 # 가짜 fleet_core: "키: 값" 줄만 읽는다(기본 파일은 FAKE_PARAMS_DEFAULT)
 : > "$root/py/fleet_core/__init__.py"; : > "$root/py/fleet_core/common/__init__.py"
+echo '__version__ = "1.2.1"' > "$root/py/brotli.py"  # 이 PC의 brotli 판에 시험이 걸리지 않게
 cat > "$root/py/fleet_core/common/params.py" <<'EOF'
 import dataclasses, os, re
 from pathlib import Path
 
 
 def _v(s):
+    if s[:1] == '"':  # YAML처럼 따옴표를 벗긴다
+        return s.strip('"')
     if s in ("true", "false"):
         return s == "true"
     for t in (int, float):
@@ -70,6 +74,24 @@ def load_params(path=None):
     return dataclasses.make_dataclass("P", list(d))(**d)
 EOF
 
+# 가짜 에이전트 가상환경: 꾸러미 넷이 빈 모듈로 있다(venv_bad는 mcp가 없다). dotenv는 .env의 "키=값" 줄만 읽는다
+pyv=$(python3 -c 'import sys; print("python%d.%d" % sys.version_info[:2])')
+for v in venv_ok venv_bad; do
+  d=$root/$v/lib/$pyv/site-packages; mkdir -p "$d"
+  : > "$d/anthropic.py"; : > "$d/strands.py"; [ $v = venv_bad ] || : > "$d/mcp.py"
+  cat > "$d/dotenv.py" <<'EOF'
+import os
+
+
+def load_dotenv(path, override=False):  # 진짜처럼 이미 있는 환경 변수는 빈 값이어도 덮지 않는다
+    if os.path.isfile(path):
+        for line in open(path):
+            k, eq, v = line.rstrip("\n").partition("=")
+            if eq and (override or k not in os.environ):
+                os.environ[k] = v
+EOF
+done
+
 # 원본 params 셋: plain(dock_front · 원호 키 없음 = main a3b81e005 모양), dock(+dock_front: true), full(+원호 키), edge1(full에 가장자리 1)
 grep -vE '^(dock_front|clean_edge_corner_radius_m):' "$real_yaml" > "$root/plain.yaml"
 sed '1a dock_front: true              # 시험용' "$root/plain.yaml" > "$root/dock.yaml"
@@ -77,6 +99,10 @@ sed '/^clean_edge_every:/a clean_edge_corner_radius_m: 0  # 시험용' "$root/do
 sed -E 's/^clean_edge_every: *[0-9]+/clean_edge_every: 1/' "$root/full.yaml" > "$root/edge1.yaml"
 grep -vE '^clean_edge_(gap_m|end_in_m):' "$root/edge1.yaml" > "$root/noedgekey.yaml"
 grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
+grep -vE '^agent_recovery:' "$root/plain.yaml" > "$root/nokey2.yaml"
+grep -vE '^agent_touch:' "$root/plain.yaml" > "$root/notouch.yaml"
+grep -vE '^agent_pair:' "$root/plain.yaml" > "$root/nopair.yaml"
+grep -vE '^agent_more_s:' "$root/plain.yaml" > "$root/nomore.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
 grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_close_margin_m|clean_close_skip_dock|start_settle_s|clean_home_meet|clean_conflict_skip_start|clean_rejoin_check|clean_yield_band_ahead|clean_yield_margin_zero|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
@@ -92,7 +118,7 @@ mkrepo() {  # 이름 원본yaml 키트폴더
   printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
   git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
 }
-for y in plain dock full edge1 badspace nokey noca caon nochd nonew noedgekey; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+for y in plain dock full edge1 badspace nokey nokey2 notouch nopair nomore noca caon nochd nonew noedgekey; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
 [ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
 mkrepo real "$real_yaml" "$root/newkit"
 
@@ -103,8 +129,8 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_CLOSE_SKIP_DOCK -u START_SETTLE_S -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u VISION_TRACKS \
-    -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_CLOSE_SKIP_DOCK -u START_SETTLE_S -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u VISION_TRACKS -u AGENT_RECOVERY -u AGENT_TOUCH -u AGENT_PAIR -u AGENT_TIMEOUT_S -u AGENT_MORE_S -u AGENT_FAKE -u AGENT_MEMORY -u AGENT_LOG -u AGENT_RUN_ID -u AGENT_ENV_DIR -u ANTHROPIC_API_KEY \
+    -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER AGENT_VENV="$root/venv_ok" PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
     bash "$root/$r/tools/real_pode/transport_cleaner/fleet.sh" 2>&1); rc=$?
@@ -231,6 +257,116 @@ go nokey DOCK_EXIT_REPLAN=true
 check "원본에 dock_exit_replan 키가 없으면 DOCK_EXIT_REPLAN=true 거절" "$(refused nokey && grep -q 'dock_exit_replan 키가 없다' <<< "$O" && echo 0 || echo 1)"
 go nokey
 check "키가 없는 원본도 DOCK_EXIT_REPLAN이 비면 그대로 돈다(rc $rc)" "$(started && ! grep -q '^dock_exit_replan' "$P" && echo 0 || echo 1)"
+
+# 3b-1. AGENT_RECOVERY · AGENT_FAKE · AGENT_MEMORY · AGENT_RUN_ID
+grep -q '^agent_recovery: false' "$root/plain.yaml" || { echo "준비 실패: 원본에 agent_recovery: false가 없다"; exit 1; }
+go plain
+check "AGENT_*가 비면 그대로 두고 PARAM_KEYS에 없다(rc $rc)" \
+  "$(started && [ "$(key agent_recovery)" = false ] && [ "$(ndiff "$root/plain.yaml")" = 1 ] && ! grep -q 'agent_' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=0 AGENT_MEMORY=/tmp/agz/mem.jsonl AGENT_LOG=/tmp/agz/log.jsonl AGENT_RUN_ID=A1.agent ANTHROPIC_API_KEY=test
+check "AGENT_RECOVERY=1 · 기억 경로 · 판단 기록 경로 · 판 이름 · .env 폴더를 쓰고 바뀐 줄은 여섯(rc $rc)" \
+  "$(started && [ "$(key agent_recovery)" = true ] && [ "$(key agent_fake)" = false ] && [ "$(key agent_memory_path)" = '"/tmp/agz/mem.jsonl"' ] && [ "$(key agent_log_path)" = '"/tmp/agz/log.jsonl"' ] \
+     && [ "$(key agent_run_id)" = '"A1.agent"' ] && [ "$(key agent_env_dir)" = "\"$root/plain\"" ] && [ "$(ndiff "$root/plain.yaml")" = 6 ] && echo 0 || echo 1)"
+check "관제에 에이전트 가상환경의 꾸러미 폴더를 PYTHONPATH 끝에 넘긴다" "$([[ $(cat "$root/argv.pyp") == *":$root/venv_ok/lib/$pyv/site-packages" ]] && echo 0 || echo 1)"
+go plain
+check "AGENT_RECOVERY가 비면 PYTHONPATH를 건드리지 않는다(rc $rc)" "$(started && [ "$(cat "$root/argv.pyp")" = "$root/py" ] && echo 0 || echo 1)"
+if python3 -c 'import anthropic, dotenv, mcp, strands' 2>/dev/null; then echo "건너뜀: 이 python에는 에이전트 꾸러미가 이미 있다(없을 때의 거절 시험 둘)"; else
+  go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_VENV="$root/none"
+  check "에이전트 꾸러미가 없으면 AGENT_RECOVERY=1 거절" "$(refused plain && grep -q '에이전트 꾸러미가 없다' <<< "$O" && echo 0 || echo 1)"
+  go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_VENV="$root/venv_bad"
+  check "꾸러미 하나(mcp)를 못 읽어도 거절" "$(refused plain && grep -q "No module named 'mcp'" <<< "$O" && echo 0 || echo 1)"
+fi
+rm -rf "$root/py/__pycache__"; echo '__version__ = "1.1.0"' > "$root/py/brotli.py"  # Ubuntu 24.04의 apt판: 정상 응답도 APIConnectionError가 된다
+go plain AGENT_RECOVERY=1 ANTHROPIC_API_KEY=test
+check "brotli가 1.2보다 옛것이면 AGENT_RECOVERY=1 거절" "$(refused plain && grep -q 'brotli 1.1.0' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1
+check "가짜 응답은 옛 brotli로도 뜬다(rc $rc)" "$(started && echo 0 || echo 1)"
+go plain
+check "AGENT_RECOVERY가 비면 brotli를 보지 않는다(rc $rc)" "$(started && echo 0 || echo 1)"
+rm -rf "$root/py/__pycache__"; echo '__version__ = "1.2.1"' > "$root/py/brotli.py"
+go plain AGENT_RECOVERY=1
+check "키가 없으면 AGENT_RECOVERY=1 거절(가짜 응답으로 로봇을 움직이지 않는다)" "$(refused plain && grep -q 'ANTHROPIC_API_KEY가 없다' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1
+check "AGENT_FAKE=1이면 키 없이 뜬다(rc $rc)" "$(started && [ "$(key agent_fake)" = true ] && echo 0 || echo 1)"
+mkdir -p "$root/envdir"; echo 'ANTHROPIC_API_KEY=secret-test-value' > "$root/envdir/.env"
+go plain AGENT_RECOVERY=1 AGENT_ENV_DIR="$root/envdir"
+check "키를 .env에서 찾고 값은 찍지 않는다(rc $rc)" "$(started && [ "$(key agent_env_dir)" = "\"$root/envdir\"" ] && ! grep -q 'secret-test-value' <<< "$O" && echo 0 || echo 1)"
+for v in '' ' '; do
+  go plain AGENT_RECOVERY=1 AGENT_ENV_DIR="$root/envdir" ANTHROPIC_API_KEY="$v"
+  check "환경의 키가 빈 값('$v')이면 .env에 키가 있어도 거절(관제가 그 빈 값을 쓴다)" "$(refused plain && grep -q 'ANTHROPIC_API_KEY가 없다' <<< "$O" && echo 0 || echo 1)"
+done
+echo 'ANTHROPIC_API_KEY=test' > "$root/noexport.conf"
+go plain AGENT_RECOVERY=1 CONF="$root/noexport.conf"
+check "설정 파일에 export 없이 적은 키는 관제에 닿지 않으므로 거절" "$(refused plain && grep -q 'ANTHROPIC_API_KEY가 없다' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_ENV_DIR='a b'
+check "AGENT_RECOVERY가 비면 AGENT_ENV_DIR을 보지 않는다(rc $rc)" "$(started && [ "$(ndiff "$root/plain.yaml")" = 1 ] && echo 0 || echo 1)"
+echo 'ANTHROPIC_API_KEY=' > "$root/envdir/.env"
+go plain AGENT_RECOVERY=1 AGENT_ENV_DIR="$root/envdir"
+check ".env의 키가 비어 있으면 거절" "$(refused plain && grep -q 'ANTHROPIC_API_KEY가 없다' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=0
+check "AGENT_RECOVERY=0은 false를 쓴다(rc $rc)" "$(started && [ "$(key agent_recovery)" = false ] && grep -q 'agent_recovery=false' <<< "$O" && echo 0 || echo 1)"
+for v in true yes 2 ''\ ; do
+  go plain AGENT_RECOVERY="$v"
+  check "AGENT_RECOVERY='$v' 거절" "$(refused plain && echo 0 || echo 1)"
+done
+for v in 'a b' 'x#y' 'p"q' 'm|n'; do
+  go plain AGENT_MEMORY="$v"
+  check "AGENT_MEMORY='$v' 거절" "$(refused plain && echo 0 || echo 1)"
+  go plain AGENT_LOG="$v"
+  check "AGENT_LOG='$v' 거절" "$(refused plain && echo 0 || echo 1)"
+done
+go plain AGENT_RUN_ID=a/b
+check "AGENT_RUN_ID에 / 거절" "$(refused plain && echo 0 || echo 1)"
+go nokey2 AGENT_RECOVERY=1
+check "원본에 agent_recovery 키가 없으면 AGENT_RECOVERY=1 거절" "$(refused nokey2 && grep -q 'agent_recovery 키가 없다' <<< "$O" && echo 0 || echo 1)"
+
+# 3b-1b. AGENT_TOUCH: robots.sh와 같은 변수가 관제 agent_touch도 정한다. 1은 AGENT_RECOVERY=1과 함께만
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1
+check "AGENT_TOUCH가 비면 agent_touch는 그대로고 PARAM_KEYS에 없다(rc $rc)" "$(started && [ "$(key agent_touch)" = false ] && ! grep -q 'agent_touch' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_TOUCH=1
+check "AGENT_TOUCH=1은 agent_touch: true를 쓴다(rc $rc)" "$(started && [ "$(key agent_touch)" = true ] && [ "$(key agent_recovery)" = true ] && grep -q 'agent_touch=true' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_TOUCH=0
+check "AGENT_TOUCH=0은 AGENT_RECOVERY 없이도 false를 쓴다(rc $rc)" "$(started && [ "$(key agent_touch)" = false ] && grep -q 'agent_touch=false' <<< "$O" && echo 0 || echo 1)"
+for v in '' 0; do
+  go plain AGENT_RECOVERY="$v" AGENT_TOUCH=1
+  check "AGENT_RECOVERY='$v'인데 AGENT_TOUCH=1이면 거절" "$(refused plain && grep -q 'AGENT_TOUCH=1 거절' <<< "$O" && echo 0 || echo 1)"
+done
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_TOUCH=yes
+check "AGENT_TOUCH='yes' 거절" "$(refused plain && grep -q 'bad AGENT_TOUCH' <<< "$O" && echo 0 || echo 1)"
+go notouch AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_TOUCH=1
+check "원본에 agent_touch 키가 없으면 AGENT_TOUCH=1 거절" "$(refused notouch && grep -q 'agent_touch 키가 없다' <<< "$O" && echo 0 || echo 1)"
+
+# 3b-1c. AGENT_PAIR(답 한 번에 두 로봇을 함께 움직임, 관제만): 1은 AGENT_RECOVERY=1과 함께만
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1
+check "AGENT_PAIR가 비면 agent_pair는 그대로고 PARAM_KEYS에 없다(rc $rc)" "$(started && [ "$(key agent_pair)" = false ] && ! grep -q 'agent_pair' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_PAIR=1
+check "AGENT_PAIR=1은 agent_pair: true를 쓴다(rc $rc)" "$(started && [ "$(key agent_pair)" = true ] && [ "$(key agent_touch)" = false ] && grep -q 'agent_pair=true' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_PAIR=0
+check "AGENT_PAIR=0은 AGENT_RECOVERY 없이도 false를 쓴다(rc $rc)" "$(started && [ "$(key agent_pair)" = false ] && grep -q 'agent_pair=false' <<< "$O" && echo 0 || echo 1)"
+for v in '' 0; do
+  go plain AGENT_RECOVERY="$v" AGENT_PAIR=1
+  check "AGENT_RECOVERY='$v'인데 AGENT_PAIR=1이면 거절" "$(refused plain && grep -q 'AGENT_PAIR=1 거절' <<< "$O" && echo 0 || echo 1)"
+done
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_PAIR=yes
+check "AGENT_PAIR='yes' 거절" "$(refused plain && grep -q 'bad AGENT_PAIR' <<< "$O" && echo 0 || echo 1)"
+go nopair AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_PAIR=1
+check "원본에 agent_pair 키가 없으면 AGENT_PAIR=1 거절" "$(refused nopair && grep -q 'agent_pair 키가 없다' <<< "$O" && echo 0 || echo 1)"
+
+# 3b-1d. AGENT_TIMEOUT_S · AGENT_MORE_S(판단 시한, 관제만): AGENT_RECOVERY=1과 함께만
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1
+check "시한 스위치가 비면 agent_timeout_s 12.0 · agent_more_s 0 그대로고 PARAM_KEYS에 없다(rc $rc)" "$(started && [ "$(key agent_timeout_s)" = 12.0 ] && [ "$(key agent_more_s)" = 0 ] && ! grep -qE 'agent_(timeout|more)_s' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_TIMEOUT_S=25.0 AGENT_MORE_S=15.0
+check "AGENT_TIMEOUT_S=25.0 AGENT_MORE_S=15.0을 쓴다(rc $rc)" "$(started && [ "$(key agent_timeout_s)" = 25.0 ] && [ "$(key agent_more_s)" = 15.0 ] && grep -q 'agent_timeout_s=25.0 agent_more_s=15.0' <<< "$O" && echo 0 || echo 1)"
+for E in AGENT_TIMEOUT_S AGENT_MORE_S; do
+  go plain $E=20
+  check "AGENT_RECOVERY 없이 $E=20이면 거절" "$(refused plain && grep -q "$E=20 거절" <<< "$O" && echo 0 || echo 1)"
+  for v in -1 abc 1e3; do
+    go plain AGENT_RECOVERY=1 AGENT_FAKE=1 $E=$v
+    check "$E='$v' 거절" "$(refused plain && grep -q "bad $E" <<< "$O" && echo 0 || echo 1)"
+  done
+done
+go nomore AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_MORE_S=15
+check "원본에 agent_more_s 키가 없으면 AGENT_MORE_S 거절" "$(refused nomore && grep -q 'agent_more_s 키가 없다' <<< "$O" && echo 0 || echo 1)"
 
 # 3b-2. KEEPOUT_BACKOUT
 go plain
@@ -517,6 +653,8 @@ if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params i
   check "진짜 load_params: clean_avoid 없이 CLEAN_AVOID_REMEMBER=true는 거절" "$(refused real && echo 0 || echo 1)"
   PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true CLEAN_AVOID_REMEMBER=true
   check "진짜 load_params: CLEAN_AVOID와 함께면 CLEAN_AVOID_REMEMBER를 받는다(rc $rc)" "$(started && [ "$(key clean_avoid_remember)" = true ] && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real AGENT_RECOVERY=1 AGENT_TOUCH=1 AGENT_PAIR=1 AGENT_TIMEOUT_S=25.0 AGENT_MORE_S=15.0 AGENT_FAKE=1 AGENT_MEMORY=/tmp/agz/mem.jsonl AGENT_LOG=/tmp/agz/log.jsonl AGENT_RUN_ID=A1
+  check "진짜 load_params: 에이전트 스위치와 경로를 모두 받는다(rc $rc)" "$(started && [ "$(key agent_touch)" = true ] && [ "$(key agent_pair)" = true ] && [ "$(key agent_more_s)" = 15.0 ] && echo 0 || echo 1)"
   for E in CLEAN_AVOID_NEAR_SHELF CLEAN_AVOID_EDGE CLEAN_AVOID_HOLD CLEAN_AVOID_SWEEP; do
     PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=false $E=true
     check "진짜 load_params: clean_avoid 없이 $E=true는 거절" "$(refused real && echo 0 || echo 1)"

@@ -11,6 +11,7 @@
 | `fleet_params.sh` | source 전용. `fleet.sh`의 판별 params 사본 · 도킹 인자 · 가짜 팔 인자를 정한다 |
 | `md5_check.sh REV HOST...` | 로봇에 깔린 9개 패키지 소스와 실행 묶음이 커밋 `REV`와 같은지 본다 |
 | `robots.sh start TAG \| stop \| status` | 로봇 셋(또는 운반 1 + 청소 1의 둘)을 PC에서 ssh로 띄우고 내린다. `stop`은 비상 정지에도 쓴다 |
+| `agent_env.sh` | source 전용. `AGENT_RECOVERY=1`일 때 `fleet.sh`가 에이전트 꾸러미와 키를 확인한다(7절) |
 | `fleet.sh` | PC 관제를 띄운다(`TAG=<이름> fleet.sh`). 가짜 central · 팔, PC 도킹 대역 |
 | `vision.sh check \| run NS...` | PC에서 로봇마다 카메라 받기 + 검출 노드 + 사람 속도 계산(`track_node`)을 띄운다. `VISION_LINK=1`이면 `fleet.sh`가 부른다 |
 | `test_robots.sh` | `robots.sh` · `md5_check.sh` 시험(가짜 ssh, 로봇 · 네트워크 안 씀) |
@@ -19,7 +20,7 @@
 ## 1. 준비
 
 1. 설정: `run.conf.example`을 `~/.config/iponic/transport_cleaner.conf`로 복사하고 로봇 주소를 채웁니다. PC에서 세 로봇에 키로 ssh가 돼야 합니다.
-2. 배포: 로봇마다 `tools/real_pode/deploy.sh pinky@<주소>` 뒤 로봇에서 `cd ~/nav2fleet_ws && colcon build --parallel-workers 2 --packages-skip pode_turn_band`, 이어서 `NAV_CTL=tb`를 쓸 로봇이면 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`(실패해도 첫째와 `NAV_CTL=a3g`는 그대로, 그때는 tb를 쓰지 않음). `MovePlan` 메시지가 생겼으므로 `fleet_interfaces`와 `pode_fsm`이 다시 빌드돼야 합니다.
+2. 배포: 로봇마다 `tools/real_pode/deploy.sh pinky@<주소>` 뒤 로봇에서 `cd ~/nav2fleet_ws && colcon build --parallel-workers 2 --packages-skip pode_turn_band pode_touch_guard`, 이어서 `NAV_CTL=tb`를 쓸 로봇이면 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`(실패해도 첫째와 `NAV_CTL=a3g`는 그대로, 그때는 tb를 쓰지 않음). `MovePlan` 메시지가 생겼으므로 `fleet_interfaces`와 `pode_fsm`이 다시 빌드돼야 합니다.
 3. 확인: `md5_check.sh HEAD pinky@<pode1 주소> pinky@<pode2 주소> pinky@<pode3 주소>`가 세 대 모두 "같음"이어야 합니다.
 4. PC: 팀 저장소를 `colcon build`한 작업 공간과 디스커버리 서버(`tools/real_pode/discovery_server.sh`, 통신 값은 `tools/real_pode/net.sh`).
 5. 시작 자리(v7, 모두 북쪽): 청소 로봇은 집 **P-1**, 운반 로봇 둘은 `HOSTS`에 적은 순서대로 **P-2 · P-3**에 놓습니다. 청소 로봇이 P-1에 없으면 관제가 `CLEAN_NOT_HOME`으로 청소를 시작하지 않습니다.
@@ -177,3 +178,63 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 - 카메라 수신(`vision.launch.py`)과 로봇별 `udp_port` · 보정 파일 값은 `feat/pode-vision-s2`에 있고 dev에는 아직 없다(2026-12-16). 들어오면, 수신은 `$IPONIC_REPO/config/robots.yaml`에서 로봇별 `udp_port` · 보정 파일을 읽는다. 키트는 카메라를 띄우지 않지만 따로 띄울 때 `IPONIC_REPO`가 이 저장소를 가리켜야 한다.
 - PC 대역(`dock_wait_robots`, fake_robots real_dock_wait_node)은 기다린 뒤 자세가 0.15 m 안인지만 보고, 주차 Dock("P-x")은 도킹 자리가 아니라서 중단시킨다.
 - 그래서 `dock_front: false`(주차는 보통 nav goal, W · O 도킹만 대역)로 둔다. 팀 dev 동기화 뒤 `fleet_params.yaml`에 `dock_front: true`(시뮬 기본)가 들어와도 `fleet.sh`가 사본에서 끈다.
+
+## 7. 에이전트 복구와 강화학습 주행 켜기 (둘 다 기본 끔)
+
+아무것도 주지 않으면 관제 명령과 주행 설정은 이 기능이 없을 때와 같습니다. 둘 다 Gazebo에서만 확인했고 실물은 아직입니다.
+
+### 7.1 에이전트 복구
+
+막힌 운반 로봇을 LLM 에이전트가 맡아 도구 하나(후진 · 이동 · 대기 · 비키기 · 위치 다시 잡기 · 다른 길)를 고릅니다. 고르지 못하거나 시한을 넘기면 규칙이 이어받습니다. 비상정지가 걸리면 에이전트의 움직임도 거두고, 풀린 뒤에는 규칙이 이어받습니다.
+
+1. PC 가상환경(한 번):
+
+   ```bash
+   python3 -m venv --system-site-packages ~/.venvs/agent-recovery
+   ~/.venvs/agent-recovery/bin/pip install strands-agents==1.70.0 mcp==2.3.0 anthropic==2.23.0 python-dotenv==1.2.4 brotli==1.2.1
+   ```
+
+2. 키: 저장소 맨 위에서 `cp .env.example .env` 뒤 `ANTHROPIC_API_KEY`를 적습니다. `.env`는 커밋하지 않습니다.
+3. 로봇 빌드: 1절의 배포 · 빌드 뒤 운반 로봇마다 한 번(로봇 메모리가 작아 이것만 따로).
+
+   ```bash
+   cd ~/nav2fleet_ws && MAKEFLAGS=-j1 colcon build --packages-select pode_touch_guard --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF
+   ```
+
+4. 켜기: 설정 파일이나 프로필에 아래를 적고 로봇(`robots.sh start`)과 관제(`fleet.sh`)를 띄웁니다. 명령행으로 줄 때는 두 명령에 같은 값을 줍니다. 끄려면 지우고 둘 다 다시 띄웁니다.
+
+| 스위치 | 뜻 |
+|---|---|
+| `AGENT_RECOVERY=1` | 에이전트 복구. 운반 로봇에는 `AGENT_GUARD=1`(에이전트의 곧은 이동을 충돌 검사하는 controller로 보냄)이 붙는다 |
+| `AGENT_TOUCH=1` | 에이전트의 움직임만 "이미 겹쳐 보이는 물체에 더 가까워지지 않으면 간다"로 검사한다(`pode/pode_touch_guard/README.md`). 진열대에 붙어 선 로봇을 빼려면 있어야 한다. 3번 빌드가 필요 |
+| `AGENT_PAIR=1` | 답 한 번에 막힌 로봇과 비켜 줄 로봇을 함께 움직인다(관제에만 있음) |
+| `AGENT_TIMEOUT_S` · `AGENT_MORE_S` | 첫 답 시한과, 고른 답이 거절될 때마다 더 주는 시간(초). 비우면 12 · 0. 두 로봇을 함께 움직일 때는 25 · 15를 쓴다 |
+| `AGENT_LOG` · `AGENT_MEMORY` · `AGENT_RUN_ID` | 판단 기록 · 기억 파일 경로, 기억에 적는 판 이름 |
+| `AGENT_FAKE=1` | 키 없이 가짜 응답으로 돌린다(연결 확인용) |
+| `AGENT_ENV_DIR` · `AGENT_VENV` | `.env` 폴더(기본 저장소 맨 위) · 가상환경(기본 `~/.venvs/agent-recovery`) |
+
+표의 둘째 줄부터는 `AGENT_RECOVERY=1`과 함께 줄 때만 뜻이 있습니다. 관제의 나머지 값은 `fleet_params.yaml`의 `agent_*`에 있습니다. 꾸러미나 키가 없으면 `fleet.sh`가 까닭을 말하고 관제를 띄우지 않습니다.
+
+### 7.2 강화학습 주행
+
+학습한 정책(`store_arena_demohistsym`)을 Nav2 controller로 더해, 고른 동안만 RPP 대신 그 정책으로 달립니다(`pode/pode_rl_controller/README.md`). 로봇 한 대의 `start.sh` 스위치이고 `robots.sh`는 넘기지 않습니다.
+
+1. 배포 · 빌드: PC에서 `WITH_RL=1 tools/real_pode/deploy.sh pinky@<주소>`. 로봇에 `onnxruntime_vendor`나 RotationShim이 없으면 설치 방법을 말하고 아무것도 복사하지 않습니다. 있으면 복사한 뒤 RL 패키지까지 로봇에서 빌드합니다.
+2. 켜기: 로봇에서
+
+   ```bash
+   RL_POLICY=store_arena_demohistsym AISLE_FIRST=1 PLAN_KEEP=0 ~/nav2fleet_real/start.sh pode2 <x> <y> <방향 rad>
+   ```
+
+   주차 자리가 아닌 곳에서 출발하면 `LOC_TRUST=0`도 줍니다(켜 두면 시작 자세를 가까운 주차 자리로 옮길 수 있습니다). 이때는 시작 자세를 사람이 확인합니다.
+3. 바꾸기: 띄운 직후에는 그대로 RPP입니다. 아래의 `FollowPathRL`로 RL로 바꾸고 `FollowPathGoal`로 되돌립니다. 로봇 로그의 `FollowPathRL: 20 calls`로 바뀐 것을 확인합니다. 관제가 길을 직접 주는 구간(`follow_path`)은 늘 RPP입니다.
+
+   ```bash
+   ros2 topic pub --times 3 --rate 2 --keep-alive 1 --qos-durability transient_local --qos-reliability reliable /pode2/controller_selector std_msgs/msg/String "{data: FollowPathRL}"
+   ```
+
+4. 끄기: `RL_POLICY`를 빼고 `start.sh`를 다시 돌립니다.
+
+시뮬에서는 `ros2 launch fleet_gz_sim one_pode.launch.py nav_rl:=rl_demohistsym aisle_first:=true plan_keep:=false` 뒤 같은 토픽을 보냅니다.
+
+이 정책은 앞을 가로지르는 사람 앞에서 서지 않고, `SPEED`를 따르지 않고 0.12 m/s까지 달립니다. 사람이 없는 곳에서만 씁니다.

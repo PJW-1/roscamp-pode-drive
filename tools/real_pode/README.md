@@ -35,7 +35,7 @@ Nav2 goal을 모는 컨트롤러(FollowPathGoal)의 속도는 `nav2_params.yaml`
 ## 첫 실행 순서 (한 대, 0.12 m/s)
 
 1. PC에서 `tools/real_pode/deploy.sh pinky@<로봇 주소>` (커밋된 것만 간다).
-2. 로봇에서 `cd ~/nav2fleet_ws && colcon build --packages-skip pode_turn_band` 다음에 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`. 둘째는 `NAV_CTL=tb`(감속 회전)용 `pode_turn_band`만 따로 빌드한다. 실패해도 첫째와 `NAV_CTL=a3g`는 그대로다(그때는 tb를 쓰지 않는다).
+2. 로봇에서 `cd ~/nav2fleet_ws && colcon build --packages-skip pode_turn_band pode_touch_guard` 다음에 `MAKEFLAGS=-j1 colcon build --packages-select pode_turn_band --parallel-workers 1 --cmake-args -DBUILD_TESTING=OFF`. 둘째는 `NAV_CTL=tb`(감속 회전)용 `pode_turn_band`만 따로 빌드한다. 실패해도 첫째와 `NAV_CTL=a3g`는 그대로다(그때는 tb를 쓰지 않는다).
 3. 로봇을 아는 자리에 놓는다. 예: P-1 = (0.12, 0.103), 북쪽(yaw 1.5708). 주차 마커 도킹이 끝나는 자리다(관제 지도 v7 `dock_markers`).
 4. 로봇 옆에 들어 올릴 사람을 둔다.
 5. PC에서 디스커버리 서버를 먼저 켜 둔다(`tools/real_pode/discovery_server.sh`). 기본 설정의 `start.sh`는 서버에 붙으므로 서버가 없으면 로봇과 PC가 서로 못 찾는다. 서버를 안 쓰려면 로봇과 PC 양쪽 모두 `DISCOVERY_SERVER=off`로 한다. 자세한 것은 아래 "디스커버리 서버 (기본)".
