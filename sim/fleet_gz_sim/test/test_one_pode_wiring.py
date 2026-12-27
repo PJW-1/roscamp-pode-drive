@@ -342,6 +342,21 @@ def test_aisle_first_only_switches_the_nav2_argument(one, monkeypatch, tmp_path)
         "update_frequency": 2.0}}}}
 
 
+def test_nav_rl_adds_the_rl_overrides_only_when_chosen(one, monkeypatch, tmp_path):
+    need("fleet_gz_sim")
+    from fleet_gz_sim import launch_parts
+    real = launch_parts.share
+    (tmp_path / "policies").mkdir()
+    monkeypatch.setattr(launch_parts, "share",
+                        lambda p: tmp_path if p == launch_parts.RL_PACKAGE else real(p))
+    assert one.ARGS["nav_rl"][0] == ""
+    default, _ = pode_call(one, monkeypatch)
+    on, _ = pode_call(one, monkeypatch, nav_rl="rl_demohistsym")
+    server = on.pop("nav_overrides")["controller_server"]["ros__parameters"]
+    assert server["FollowPathRL"]["policy"] == "store_arena_demohistsym"
+    assert default.pop("nav_overrides") is None and on == default
+
+
 def test_one_pode_passes_aisle_first_to_nav2(one):
     need("pinky_description", "pode_nav_config", "pode_fsm")
     assert nav_arguments(run(one))["aisle_first"] == "false"

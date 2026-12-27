@@ -31,6 +31,8 @@ ARGS = {
                               " 비면 경기장의 마스크"),
     "still_pode": ("", "x,y,yaw: 서 있기만 하는 둘째 Pode(pode_still)를 놓는다. 비면 없음"),
     "nav_overrides": ("", "Nav2 설정 위에 덮을 yaml 파일(시뮬 전용, 비교용). 비면 없음"),
+    "nav_rl": ("", "rl_demohistsym이면 RL controller 둘(FollowPathRL, FollowPathRLAlone)을 더한다"
+                   "(gz.launch.py와 같다). 비면 없음"),
     "obstacles": ("", "상자를 놓았다 치우는 일정(fleet_gz_sim/obstacles의 이름이나 파일)"),
     "lidar_noise": ("", "라이다 거리 잡음 표준편차(m, 비교용). 비면 모델 기본값 0.02"),
     "wheel_shape": ("real", "바퀴 충돌 모양: real(기본)은 실물 폭(바퀴 바깥면 y ±0.056 m, 바닥은 원판만"
@@ -133,6 +135,7 @@ def _start(context):
     overrides = None
     if value("nav_overrides"):
         overrides = yaml.safe_load(Path(value("nav_overrides")).read_text(encoding="utf-8"))
+    overrides = launch_parts.with_rl(value("nav_rl"), overrides)
     obstacles_file = obstacles_path(value("obstacles"), launch_parts.share("fleet_gz_sim"))
     if obstacles_file:
         load_schedule(obstacles_file, site)  # 틀린 일정이면 Gazebo를 띄우기 전에 멈춘다

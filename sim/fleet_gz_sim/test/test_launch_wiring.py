@@ -669,6 +669,70 @@ def test_nav_bt_xml_names_a_tree_in_pode_nav_config_or_an_absolute_file(made, tm
         run(made, nav_bt_xml="no_such_tree.xml")
 
 
+# ---- RL controller(nav_rl): 저장소의 RL 설정 파일만 더한다 ----
+RL_NAMES = ("FollowPathRL", "FollowPathRLAlone")
+
+
+@pytest.fixture
+def rl_built(monkeypatch, tmp_path):
+    """pode_rl_controller가 빌드된 것처럼 보이게 한다(CI는 이 패키지를 빌드하지 않는다)."""
+    from fleet_gz_sim import launch_parts
+    real = launch_parts.share
+    built = tmp_path / "rl_share"
+    (built / "policies").mkdir(parents=True)
+    monkeypatch.setattr(launch_parts, "share",
+                        lambda p: built if p == launch_parts.RL_PACKAGE else real(p))
+    return built
+
+
+def test_nav_rl_adds_the_rl_controllers_from_the_repo_file(made, rl_built):
+    # 시뮬 Nav2 설정 파일은 로봇과 프로세스마다 이름이 같아 다음 펼침이 덮는다: 펼친 직후에 읽는다
+    plain = [_controllers(launch_args(nav)["params_file"])
+             for nav in includes(run(made), "nav2.launch.py")]
+    navs = includes(run(made, nav_rl="rl_demohistsym"), "nav2.launch.py")
+    assert len(navs) == 3
+    for nav, old in zip(navs, plain, strict=True):
+        controllers = _controllers(launch_args(nav)["params_file"])
+        shim = controllers["FollowPathRL"]
+        assert shim["plugin"] == "nav2_rotation_shim_controller::RotationShimController"
+        assert shim["primary_controller"] == "pode_rl_controller::FollowPathRL"
+        assert controllers["FollowPathRLAlone"]["plugin"] == "pode_rl_controller::FollowPathRL"
+        assert {controllers[name]["policy"] for name in RL_NAMES} == {"store_arena_demohistsym"}
+        # 다른 controller(FollowPathGoal 값 등)는 그대로다
+        assert {k: v for k, v in controllers.items()
+                if k not in (*RL_NAMES, "controller_plugins")} == {
+            k: v for k, v in old.items() if k != "controller_plugins"}
+        assert controllers["controller_plugins"] == [*old["controller_plugins"], *RL_NAMES]
+
+
+def test_nav_rl_is_off_by_default_and_a_wrong_choice_stops_the_launch(made):
+    assert made.ARGS["nav_rl"][0] == ""
+    for nav in includes(run(made), "nav2.launch.py"):
+        assert "FollowPathRL" not in _controllers(launch_args(nav)["params_file"])[
+            "controller_plugins"]
+    with pytest.raises(ValueError, match="nav_rl"):
+        run(made, nav_rl="mppi")
+
+
+def test_nav_rl_without_the_built_plugin_stops_the_launch(made, rl_built):
+    # onnxruntime_vendor 없이 빌드한 빈 패키지는 policies를 깔지 않는다
+    (rl_built / "policies").rmdir()
+    with pytest.raises(RuntimeError, match="needs pode_rl_controller"):
+        run(made, nav_rl="rl_demohistsym")
+
+
+def test_nav_rl_appends_to_the_users_controller_list_once(made, rl_built, tmp_path):
+    mine = tmp_path / "mine.yaml"
+    listed = ["FollowPathGoal", "FollowPath", "FollowPathThrough", "FollowPathReverse"]  # 순서를 바꾼 목록
+    mine.write_text(yaml.safe_dump({"controller_server": {"ros__parameters": {
+        "controller_plugins": listed}}}), encoding="utf-8")
+    for nav in includes(run(made, nav_rl="rl_demohistsym", nav_overrides=str(mine)),
+                        "nav2.launch.py"):
+        plugins = _controllers(launch_args(nav)["params_file"])["controller_plugins"]
+        assert plugins.count("FollowPathRL") == 1 and plugins.count("FollowPathRLAlone") == 1
+        assert [p for p in plugins if p not in (*RL_NAMES, "FollowPathMPPI")] == listed
+
+
 # ---- 청소 로봇: FollowWall(cleaners, cleaner_follow_wall) ----
 def _fsm_scope(actions):
     """로봇마다 (pode_fsm 인자, 그 include를 감싼 무리 안의 SetParameter 인자들)."""

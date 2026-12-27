@@ -102,6 +102,8 @@ ARGS = {
     "cleaner_plan_keep": ("true", "false면 청소 로봇(cleaners)만 길 유지를 끈다(Nav2 기본 트리, pode_fsm은"
                                    " plan, 길 유지 노드 없음). 운반 로봇은 plan_keep을 따른다."
                                    " 기본 true: plan_keep 그대로(12-12 cartq: 다시 보낸 goal에 56 s 전 길)"),
+    "nav_rl": ("", "rl_demohistsym이면 로봇마다 RL controller 둘(FollowPathRL, FollowPathRLAlone)을 더한다"
+                   "(pode_rl_controller가 있어야 한다). Nav2 goal에 쓰려면 controller 선택 토픽으로 고른다. 비면 없음"),
     "nav_bt_xml": ("", "로봇마다 navigate_to_pose 행동 트리(pode_nav_config/bt의 파일 이름이나 절대"
                        " 경로, 비교용). 비면 plan_keep에 따라 기본 트리나 길 유지 트리"),
     "nav_overrides": ("", "로봇마다 Nav2 설정 위에 깊이 덮을 yaml 파일(주행 값 비교용). 비면 없음."
@@ -418,7 +420,7 @@ def _start(context):
     params_file = params_for(params_file_of(value("fleet_params_file")), value("result_dir"),
                              value("battery_low_pct"))
     max_speed = launch_parts.speed_of(value("nav_max_speed"))
-    nav_overrides = overrides_of(value("nav_overrides"))
+    nav_overrides = launch_parts.with_rl(value("nav_rl"), overrides_of(value("nav_overrides")))
     late = late_of(value("nav_late"), poses)
     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
     battery = has_low_battery(data, scenario_seed)

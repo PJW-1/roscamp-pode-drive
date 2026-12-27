@@ -119,6 +119,11 @@ REVERSE_CONTROLLER = "FollowPathReverse"
 GOAL_CONTROLLER = "FollowPathGoal"
 # 비교용 Nav2 goal MPPI(ControllerSelector로 고를 때만 씀). 속도 상한은 vx_max
 MPPI_CONTROLLER = "FollowPathMPPI"
+# RL 주행 정책(launch 인자 nav_rl을 줄 때만 띄움). 속도 상한은 max_linear_vel
+RL_PACKAGE = "pode_rl_controller"
+RL_PLUGIN = "pode_rl_controller::FollowPathRL"
+RL_CONTROLLERS = ("FollowPathRL", "FollowPathRLAlone")
+RL_FILES = {"rl_demohistsym": "follow_path_rl_demohistsym.yaml"}
 # ---- 회피 패키지 ----
 AVOIDANCE_PACKAGE = "pode_avoidance"
 AVOIDANCE_FILE = Path("params") / "avoidance.yaml"
@@ -203,6 +208,33 @@ def goal_controller_of(text: str) -> str:
     return name
 
 
+def with_rl(choice: str, overrides: dict | None) -> dict | None:
+    """launch 인자 nav_rl: 비면 overrides 그대로, RL_FILES의 이름이면 그 설정 파일의 RL controller 둘을 더한 것.
+    사용자가 controller 목록을 주었으면 그 목록 뒤에 둘만 더한다. 플러그인이 안 깔렸으면 Gazebo를 띄우기 전에 멈춘다."""
+    choice = choice.strip()
+    if not choice:
+        return overrides
+    if choice not in RL_FILES:
+        raise ValueError(f"nav_rl must be one of {sorted(RL_FILES)} or empty, got {choice!r}")
+    from ament_index_python.packages import PackageNotFoundError
+    try:
+        built = (share(RL_PACKAGE) / "policies").is_dir()  # onnxruntime_vendor 없이 빌드하면 빈 패키지다
+    except PackageNotFoundError:
+        built = False
+    if not built:
+        raise RuntimeError(f"nav_rl:={choice} needs {RL_PACKAGE}: sudo apt install"
+                           " ros-jazzy-onnxruntime-vendor, then colcon build --packages-select"
+                           f" {RL_PACKAGE} --cmake-force-configure")
+    path = share("fleet_gz_sim") / "nav_overrides" / RL_FILES[choice]
+    rl = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mine = ((overrides or {}).get("controller_server") or {}).get(
+        "ros__parameters", {}).get("controller_plugins")
+    if mine is not None:
+        rl["controller_server"]["ros__parameters"]["controller_plugins"] = [
+            *mine, *(name for name in RL_CONTROLLERS if name not in mine)]
+    return merge(overrides or {}, rl)
+
+
 def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
                    max_speed: float | None = None, overrides: dict | None = None,
                    fixed_line_check: bool = True, avoidance: Path | None = None,
@@ -264,6 +296,12 @@ def sim_nav_params(base: Path, out: Path, amcl: dict | None = None,
             if "time_steps" in mppi:
                 capped["time_steps"] = round(int(mppi["time_steps"]) * own / capped["vx_max"])
             controllers[MPPI_CONTROLLER] = capped
+        for name, rl in list(controllers.items()):
+            if isinstance(rl, dict) and RL_PLUGIN in (rl.get("plugin"),
+                                                      rl.get("primary_controller")):
+                own = float(rl.get("max_linear_vel", 0.0))
+                top = min(own, float(max_speed)) if own > 0 else float(max_speed)
+                controllers[name] = {**rl, "max_linear_vel": top}
     out.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return out
 
