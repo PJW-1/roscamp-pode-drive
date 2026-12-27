@@ -38,6 +38,8 @@ ARGS = {
     "fsm_follow_resend_max": ("", "pode_fsm follow_resend_max(다시 보내기 상한). 비면 pode_fsm 기본"),
     "fsm_loc_trust": ("", "pode_fsm loc_trust(시작 자리 확인 G11). 비면 pode_fsm 기본(true, 켬)"),
     "fsm_loc_trust_recover": ("", "pode_fsm loc_trust_recover(시작 자리 복구). 비면 pode_fsm 기본"),
+    "fsm_fleet_speed_limit": ("", "pode_fsm fleet_speed_limit(실물 FLEET_PACE, 관제 merge_slowdown의 속도 상한 듣기)."
+                                  " 모든 로봇. 비면 pode_fsm 기본(끔)"),
     "amcl_start_offset": ("", "시험용 '로봇:dx,dy,dyaw도;...'(예 pode3:0.26,0,0). Gazebo 모델은"
                               " 그 자리에 두고 AMCL 시작 자세만 옮긴다(시작 자리 확인 시험)"),
     "sim_amcl": ("real", "AMCL 값: real(기본, 비어도)은 실물 nav2_params.yaml 그대로, legacy는 12-13 15시 전"
@@ -422,7 +424,8 @@ def _start(context):
     late = late_of(value("nav_late"), poses)
     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
     battery = has_low_battery(data, scenario_seed)
-    fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover")
+    fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover",
+                 "fleet_speed_limit")
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
                  if value(f"fsm_{name}").strip()}
     estop_stub = flag(value("estop_stub"), "estop_stub")
