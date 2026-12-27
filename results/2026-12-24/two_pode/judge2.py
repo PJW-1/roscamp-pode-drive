@@ -23,7 +23,7 @@ from pick_judge import RTF_MIN, events_of, widest_gap  # noqa: E402
 LETTERS = {"R": ("rule", "two"), "C": ("choose", "two"), "Z": ("choose", "one"), "H": ("hand", "two"), "P": ("choose", "pair"), "J": ("hand", "pair")}
 RUNS = {"R": 3, "C": 6, "Z": 3, "P": 6}
 NAME = {"R": "지금 규칙, 두 대", "C": "LLM, 두 대", "Z": "LLM, 뒤 로봇 없음", "H": "손 답(점검, 세지 않음)", "P": "LLM, 두 로봇을 함께", "J": "손 답, 두 로봇을 함께(점검, 세지 않음)"}
-PAIR_WAITS = {"agent_timeout_s": "25.0", "agent_more_s": "15.0"}  # 두 로봇 장면만의 시한(README 8.5절)
+PAIR_WAITS = {"agent_timeout_s": "25.0", "agent_more_s": "15.0"}  # 두 로봇 장면만의 시한(README 9.1절)
 BACK_M, RIGHT_M, MOVING_MS = 0.05, 0.03, 0.01  # README 8.2절: 후진 · 오른쪽으로 센 거리(m)와 움직인 것으로 보는 속도(m/s)
 START_M, START_DEG = 0.01, 2.0  # 장면이 열릴 때 참 자리가 정한 자리에서 이만큼 안이어야 한다
 TOLD = ("AGENT_TRIGGER", "AGENT_DECISION", "AGENT_REFUSED", "AGENT_ACT", "AGENT_MAKE_WAY", "AGENT_RETRY", "AGENT_SOLVED", "AGENT_HANDOFF", "AGENT_RELEASED", "GOAL_RETRY", "GOAL_FAILED", "ROBOT_ISOLATED")

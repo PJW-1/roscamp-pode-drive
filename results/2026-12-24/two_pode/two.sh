@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 두 대 장면의 판: two.sh check|main|paircheck|pair [판 이름 ...]
-#   paircheck = J1(점검, 세지 않음) · pair = P1 ~ P6(README.md 8절). P LLM(두 로봇을 함께 움직이는 agent_pair를 켬) · J 손 답
+#   paircheck = J1(점검, 세지 않음) · pair = P1 ~ P6(README.md 8 · 9절). P LLM(두 로봇을 함께 움직이는 agent_pair를 켬) · J 손 답
 #   앞 묶음(시한 12초, 8.4절)은 twocheck5 · twopode4에 있다
 # 앞 장면(README.md 2절 · 7.2절. 앞 묶음은 twocheck · twopode, twocheck2 · twopode2에, 어긋난 점검은 twocheck3에 있다)
 #   check = H1 R9 C9(점검, 세지 않음) · main = R1 C1 C2 R2 C3 C4 R3 C5 C6 Z1 Z2 Z3. R 지금 규칙(두 대) · C LLM(두 대) · Z LLM(뒤 로봇 없음) · H 손 답(두 대)
