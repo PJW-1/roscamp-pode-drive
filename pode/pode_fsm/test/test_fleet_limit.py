@@ -69,10 +69,10 @@ def test_a_senseless_value_is_no_limit(bad):
 
 
 def test_a_limit_above_the_robots_own_speed_never_speeds_it_up():
-    """RPP는 speed_limit을 순항 속도로 쓰므로 제 속도보다 큰 상한은 보내지 않는다."""
+    """RPP는 speed_limit을 순항 속도로 쓰므로 제 속도보다 큰 상한은 제 속도로 낮춰 보낸다."""
     fsm = on_nav_goal()
     fsm.fleet_speed_limit("o1", CAP + 0.05, 1.0)
-    assert tick(fsm, 1.0) == []
+    assert tick(fsm, 1.0) == [CAP]
 
 
 def test_a_limit_for_another_order_is_ignored():

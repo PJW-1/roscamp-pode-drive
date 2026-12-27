@@ -133,10 +133,11 @@ def test_a_claimed_node_goes_to_the_follower_when_it_is_released():
 def test_a_dropped_claim_leaves_the_node_free():
     g = grants()
     g.take("a", (), ["O_X"])
-    g.claim("b", "O_X")
-    g.claim("c", "O_X")  # 먼저 받기로 한 로봇이 남는다
+    assert g.claim("b", "O_X") and g.claim("b", "O_X")
+    assert not g.claim("c", "O_X")  # 먼저 받기로 한 로봇이 남는다
+    g.unclaim("c", "O_X")  # 받지 못한 로봇은 남의 것을 지우지 못한다
     assert g.claimed_by("b") == ("O_X",) and g.claimed_by("c") == ()
-    g.unclaim("O_X")
+    g.unclaim("b", "O_X")
     g.release_node("a", "O_X")
     assert g.node_holder("O_X") == ""
 

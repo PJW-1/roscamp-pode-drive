@@ -86,11 +86,12 @@ class ZoneGrants:
                 mine.append(node)
 
     # ---- 앞 로봇이 쥔 노드를 놓는 대로 받기 ----
-    def claim(self, robot: str, node: str) -> None:
-        self._claims.setdefault(node, robot)
+    def claim(self, robot: str, node: str) -> bool:
+        return self._claims.setdefault(node, robot) == robot
 
-    def unclaim(self, node: str) -> None:
-        self._claims.pop(node, None)
+    def unclaim(self, robot: str, node: str) -> None:
+        if self._claims.get(node) == robot:
+            del self._claims[node]
 
     def claimed_by(self, robot: str) -> tuple[str, ...]:
         return tuple(node for node, name in self._claims.items() if name == robot)

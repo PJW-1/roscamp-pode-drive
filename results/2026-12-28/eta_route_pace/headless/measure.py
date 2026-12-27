@@ -196,8 +196,8 @@ def judge(cell: str, on: list[dict], off: list[dict]) -> dict:
         return [f(a) - f(b) for a, b in zip(on, off, strict=True)]
 
     out, enough = {}, len(on) > 1
-    short = [r["seed"] for r in on if r["shipped"] != r["orders"]]
-    out["1 주문"] = (bool(on) and not short, f"못 낸 seed {short}" if short else "모두 냄")
+    short = [f"{word}{r['seed']}" for word, runs in (("", on), ("끔 ", off)) for r in runs if r["shipped"] != r["orders"]]
+    out["1 주문"] = (bool(on) and not short, f"못 낸 seed {', '.join(short)}" if short else "모두 냄")
     a, b = sum(r["contacts"] for r in on), sum(r["contacts"] for r in off)
     out["2 접촉"] = (a <= b, f"{a} (끔 {b})")
     rate = trend(diffs(lambda r: r["per_min"]))

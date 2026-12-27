@@ -162,7 +162,7 @@ class Progress:
         released = self._release_zones(m, zones)
         parked = m.phase == PARKED and m.node in site.parking and self._on_node(m)
         for node in set(grants.claimed_by(m.name)) - nodes:
-            grants.unclaim(node)
+            grants.unclaim(m.name, node)
         for node in grants.nodes_of(m.name):
             clear = node not in nodes and ((parked and node != m.node and self._in_bay(m, node))
                                            or self._gap(m, node) >= p.node_clear_m)

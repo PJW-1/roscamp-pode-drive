@@ -120,6 +120,12 @@ def test_each_criterion_alone_fails_the_cell(key, bad):
     assert not v["통과"] and [k for k, x in v.items() if k != "통과" and not x[0]] == [key]
 
 
+def test_an_unshipped_order_in_the_off_runs_counts_too():
+    off = [one(ms.OFF, 1, shipped=1), one(ms.OFF, 2)]
+    v = ms.judge(ms.PACE, [one(ms.PACE, s, zone_wait_s=40.0) for s in (1, 2)], off)
+    assert not v["1 주문"][0] and "끔" in v["1 주문"][1]
+
+
 def test_a_higher_order_rate_is_fine():
     assert verdict(ms.PACE, zone_wait_s=40.0, per_min=1.2)["통과"]
 

@@ -276,7 +276,7 @@ class Goals:
         claims = self._follow_ahead(m, route, start, end)
         if not grants.take(m.name, zones, nodes, lanes):
             for node in claims:
-                grants.unclaim(node)
+                grants.unclaim(m.name, node)
             return want
         route.granted = end
         self._note_aisle(m, route)

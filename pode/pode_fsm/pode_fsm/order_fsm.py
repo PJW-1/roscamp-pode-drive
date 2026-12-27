@@ -245,8 +245,8 @@ class OrderFsm(PodeFsm):
                 or (r is not None and r.backup_seq is not None)):
             return 0.0
         mps, at = self._fleet_cap
-        # RPP는 speed_limit을 순항 속도로 쓰므로 제 속도(horizon_cap_mps) 이상이면 보내지 않는다
-        return mps if now - at < FLEET_LIMIT_HOLD_S and mps < self.p.horizon_cap_mps else 0.0
+        # RPP는 speed_limit을 순항 속도로 쓴다. 순항 속도를 넘지 않는 horizon_cap_mps로 낮춰 더 빨라지지 않게 한다
+        return min(mps, self.p.horizon_cap_mps) if now - at < FLEET_LIMIT_HOLD_S else 0.0
 
     # ---- 지나간 구간 경계 세기와 주문 주기 감시, NavGoal 끝 가까이에서 다음 구간으로 ----
     def _count_bounds(self, pose, track: bool = False) -> None:

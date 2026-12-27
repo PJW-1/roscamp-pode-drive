@@ -57,7 +57,7 @@ class Express:
             last = len(ahead.edges) - (ahead.edges[-1].mode == DOCK_IN)
             clear = frees + p.node_clear_m / eta_speed(p, ahead.edges[index].mode)
             if (ahead.granted >= last > index + 1
-                    and clear + p.lane_follow_gap_s <= self._eta_left_s(m, route, i + 1, ARRIVE)):
-                self.grants.claim(m.name, spot)
+                    and clear + p.lane_follow_gap_s <= self._eta_left_s(m, route, i + 1, ARRIVE)
+                    and self.grants.claim(m.name, spot)):
                 claims.append(spot)
         return claims
