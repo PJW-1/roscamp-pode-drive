@@ -128,12 +128,13 @@ class SpotWaits:
             self._spot_wait_end(m, now, "left the wait")
 
     def _held_up(self, h) -> bool:
-        """h가 나아가지 못한다(구역 · 노드 · 차례 대기, base 끝 대기, 막힘 · 스스로 비킴 보고).
+        """h가 나아가지 못한다(구역 · 노드 · 차례 대기, base 끝 대기, 막힘 · 스스로 비킴 보고, 에이전트가 맡음).
         base 끝 대기는 갱신 수락을 기다리는 동안 이전 주문 쪽(mo.before의 끝 칸)도 본다."""
         mo = h.move_order
         return (h.name in self._wants or h.name in self.grants.waiting()
                 or h.watch.wait.since is not None
                 or h.report.robot_state in (BLOCKED, SELF_RECOVERING)
+                or self._agent_holds(h)  # agent_recovery: 원래 길의 허락을 쥔 채 물러나거나 서 있다(끄면 늘 False)
                 or (mo is not None and (mo.waiting
                                         or (mo.before is not None and mo.before[2]))))
 
