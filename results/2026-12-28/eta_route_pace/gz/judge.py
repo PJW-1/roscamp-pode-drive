@@ -436,6 +436,10 @@ def judge(folder):
     if paced and not any(fleet_caps.values()):  # 관제는 냈는데 녹화에 없으면 상한 셈이 비어 버린다
         why.append(f"{paced} PaceCmd in the record but no fleet_speed_limit in the bag")
 
+    docks = [f"{who} at {t:.0f} s" for t, who, code, detail in events
+             if code == "ROBOT_ISOLATED" and who in CARRIERS and detail.startswith("DOCK_FAILED")]
+    if docks:
+        why.append(f"dock stop: {', '.join(docks)}")
     laps = [[t for t, _, code, _ in events if code == c] for c in ("CLEAN_LAP_START", "CLEAN_LAP_DONE")]
     robots, things, low = contacts(folder, truth) if all(truth.values()) else ({}, {}, {})
     go = [leg for leg in trips if "wait_s" in leg]
@@ -447,7 +451,7 @@ def judge(folder):
         valid=not why, why=why, ended_by=ends[1] if ends else "", rtf=check.get("real_time_factor"),
         shipped=len(shipped), all_shipped=len(shipped) == ORDERS,
         robot_contacts=sum(map(len, robots.values())), thing_contacts=sum(map(len, things.values())), robot_contact_at=robots, thing_contact_at=things,
-        isolated=sorted({who for _, who, code, _ in events if code == "ROBOT_ISOLATED"}),
+        dock_stop=bool(docks), isolated=sorted({who for _, who, code, _ in events if code == "ROBOT_ISOLATED"}),
         orders_per_min=round(len(shipped) / span * 60.0, 3) if span else 0.0,
         order_s=took, order_mean_s=round(st.mean(took.values()), 1) if took else None,
         wait_s=round(sum(leg["wait_s"] for leg in go), 1), stops=sum(leg["stops"] for leg in go),

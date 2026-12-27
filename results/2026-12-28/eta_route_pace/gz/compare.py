@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""끔 · 켬 세 판씩을 견준 한국어 표. compare.py <판들이 든 폴더>  번호마다 유효한 판 하나(<칸>_<번호>, 무효면 뒤에 b가 붙은 판)를 쓴다."""
+"""끔 · 켬 세 판씩을 견준 한국어 표. compare.py <판들이 든 폴더>  번호마다 유효한 판 하나(<칸>_<번호>, 무효면 뒤에 b, c가 붙은 판)를 쓴다."""
 import json
 import math
 import statistics as st
@@ -16,12 +16,18 @@ ROWS = (  # (verdict 키, 이름, 단위)
     ("cap_count", "속도 상한이 걸린 횟수", "번"), ("cap_s", "속도 상한이 걸린 시간", "s"), ("first_lap_s", "청소 첫 바퀴(기록만)", "s"))
 
 
+def dock_stops(root):
+    """칸마다 운반 로봇의 도킹 실패로 끝낸 판 수(끔, 켬)."""
+    return [sum(json.loads(f.read_text(encoding="utf-8")).get("dock_stop", False) for f in Path(root).glob(f"{cell}_[123]*/verdict.json"))
+            for cell in ("off", "on")]
+
+
 def pick(root):
     """{칸: {번호: verdict}}와 못 쓴 판의 까닭."""
     runs, bad = {"off": {}, "on": {}}, []
     for cell, mine in runs.items():
         for k in (1, 2, 3):
-            for name in (f"{cell}_{k}", f"{cell}_{k}b"):
+            for name in (f"{cell}_{k}", f"{cell}_{k}b", f"{cell}_{k}c"):
                 f = root / name / "verdict.json"
                 if not f.exists():
                     continue
@@ -101,14 +107,16 @@ def report(root):
                    f"상한을 1 cm/s 넘은 시간의 몫 {st.mean(c['over'] for c in caps):.0%}. Nav2에 상한이 간 것 {sum(c['nav_min'] is not None for c in caps)}/{len(caps)}번")
     out += ["", "## 기준", ""]
     said = verdict(runs)
+    a, b = dock_stops(root)
+    said.insert(3, ("도킹 실패로 뺀 판이 끔보다 많지 않음", b <= a, f"끔 {a}판, 켬 {b}판"))
     word = {True: "됨", False: "안 됨", None: "말할 수 없음"}
     out += [f"- {word[ok]}: {name} — {why}" for name, ok, why in said]
-    must, gain = said[:3], said[3]
+    must, gain = said[:4], said[4]
     whole = len(runs["off"]) == len(runs["on"]) == 3
     if not whole or any(ok is None for _, ok, _ in must):
         out += ["", "**종합: 판이 모자라 판정하지 않는다.**"]
     else:
-        out += ["", f"**종합: 지켜야 할 셋은 {'모두 됨' if all(ok for _, ok, _ in must) else '안 된 것이 있음'}, 나아짐은 {word[gain[1]]}.**"]
+        out += ["", f"**종합: 지켜야 할 넷은 {'모두 됨' if all(ok for _, ok, _ in must) else '안 된 것이 있음'}, 나아짐은 {word[gain[1]]}.**"]
     return "\n".join(line for line in out if line is not None)
 
 

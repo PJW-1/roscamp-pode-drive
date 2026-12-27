@@ -128,7 +128,7 @@ def test_live_values():
 def fake(root, name, valid=True, **change):
     base = {key: 1.0 for key, _, _ in cp.ROWS} | {"valid": valid, "why": [] if valid else ["rtf"], "shipped": 6, "all_shipped": True, "robot_contacts": 0,
                                                  "isolated": [], "aisle_agree": "2/3", "caps": []}
-    (root / name).mkdir()
+    (root / name).mkdir(exist_ok=True)
     (root / name / "verdict.json").write_text(json.dumps(base | change))
 
 
@@ -153,3 +153,17 @@ def test_small_drop_is_not_a_gain(tmp_path):
         fake(tmp_path, f"on_{k}", wait_s=b, orders_per_min=1.0 + k / 100)
     assert cp.verdict(cp.pick(tmp_path)[0])[3][1] is None
     assert "나아짐은 말할 수 없음" in cp.report(tmp_path)
+
+
+def test_more_dock_stops_with_the_switches_on_is_not_a_pass(tmp_path):
+    for k, (a, b) in enumerate(((60, 40), (62, 42), (64, 44)), 1):
+        fake(tmp_path, f"off_{k}", wait_s=a, orders_per_min=1.0 + k / 100)
+        fake(tmp_path, f"on_{k}", wait_s=b, orders_per_min=1.0 + k / 100)
+    fake(tmp_path, "off_1", valid=False, dock_stop=True, wait_s=60)
+    fake(tmp_path, "off_1c", wait_s=60, orders_per_min=1.01)
+    assert cp.dock_stops(tmp_path) == [1, 0] and 1 in cp.pick(tmp_path)[0]["off"]
+    assert "모두 됨, 나아짐은 됨" in cp.report(tmp_path)
+    for name in ("on_1", "on_2"):
+        fake(tmp_path, name, valid=False, dock_stop=True, wait_s=40)
+        fake(tmp_path, name + "b", wait_s=41, orders_per_min=1.01)
+    assert cp.dock_stops(tmp_path) == [1, 2] and "안 된 것이 있음" in cp.report(tmp_path)

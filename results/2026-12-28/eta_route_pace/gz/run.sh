@@ -96,6 +96,9 @@ while kill -0 $lau 2>/dev/null; do
           echo "$r $k $got"; done; done > live_params.txt 7>&- 6>&- ) &
   fi
   [ "$avail" -lt 1800 ] && { end="MEMSTOP $avail MB"; break; }
+  # 운반 로봇이 도킹 실패로 격리되면 도크를 쥔 채라 주문이 더 나가지 않는다. 바로 끝낸다(README 5절, 두 칸 같음)
+  who=$(grep -hE '"code": "ROBOT_ISOLATED", "detail": "DOCK_FAILED' fleet_record.jsonl 2>/dev/null | grep -oE '"robot": "pode[12]"' | head -1 | grep -oE 'pode[12]')
+  [ -n "$who" ] && { end="DOCKSTOP $who"; break; }
   [ $((now - t0)) -ge "$limit" ] && { end="$limit s limit"; break; }
   [ -z "$mon" ] && [ $((now - t0)) -ge 240 ] && { end="fleet did not start in 240 s"; break; }
   if [ -n "$mon" ] && ! kill -0 "$mon" 2>/dev/null; then
