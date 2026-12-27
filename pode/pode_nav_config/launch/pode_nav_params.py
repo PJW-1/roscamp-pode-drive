@@ -151,6 +151,58 @@ def with_rpp_center(data: dict) -> dict:
     return data
 
 
+# ---- 관제 에이전트의 곧은 이동(agent_guard): 고정 경로 충돌 검사가 꺼져 있어도 이 controller는 본다 ----
+GUARDED = "FollowPathGuarded"
+GUARDED_TOP_MPS = 0.12  # 앞보기 시간(1.0 s)을 이 속도로 정했다
+GUARDED_KEYS = {
+    "use_collision_detection": True,
+    "max_allowed_time_to_collision_up_to_carrot": 1.0,
+    "rotate_to_heading_min_angle": 0.15,  # 관제는 "제자리에서 돌고 곧게 간다"로 검사한다
+    # 1.0 rad/s로 돌면 34도를 돌다 관성으로 7도를 넘어가, 관제의 가는 동안 감시가 진열대 옆에서 세웠다(12-24 두 대 장면 점검 H2)
+    "rotate_to_heading_angular_vel": 0.5,
+}
+
+
+def with_agent_guard(data: dict) -> dict:
+    """다 만들어진 FollowPath 블록을 본떠 FollowPathGuarded를 controller 목록 끝에 더한다.
+    다른 controller는 그대로다. rpp_center의 CenterShim은 안쪽 RPP의 충돌 예외를 그대로 올린다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    block = {**copy.deepcopy(controllers[FOLLOW_PATH]), **GUARDED_KEYS}
+    if RPP_PLUGIN not in (block["plugin"], block.get("center_inner_controller")):
+        raise ValueError(f"agent_guard:=true needs {FOLLOW_PATH} to be {RPP_PLUGIN},"
+                         f" got {block['plugin']}")
+    block["desired_linear_vel"] = min(float(block["desired_linear_vel"]), GUARDED_TOP_MPS)
+    controllers[GUARDED] = block
+    controllers["controller_plugins"] = [*controllers["controller_plugins"], GUARDED]
+    return data
+
+
+# ---- 에이전트 움직임의 충돌 검사 바꾸기(agent_touch): 이미 겹쳐 보이는 물체에 더 가까워지지 않으면 보낸다(pode_touch_guard) ----
+# 진열대에 붙어 선 로봇은 칸 크기 때문에 늘 겹쳐 보여, 보통 검사로는 나란히 물러나지도 못한다. 실물 키트에서는 AGENT_TOUCH=1(기본 끔)
+TOUCH_SHIM = "pode_touch_guard::TouchShim"
+TOUCH_REVERSE = "FollowPathReverseGuarded"  # 휘는 후진
+TOUCH_BACK = "backup_guarded"  # 곧은 후진(behavior_server)
+
+
+def with_agent_touch(data: dict) -> dict:
+    """FollowPathGuarded의 검사를 바꾸고, 에이전트의 후진용 controller와 후진 동작을 하나씩 더한다. 다른 것은 그대로다."""
+    controllers = data["controller_server"]["ros__parameters"]
+    if GUARDED not in controllers["controller_plugins"]:
+        raise ValueError("agent_touch:=true needs agent_guard:=true")
+    behaviors = data["behavior_server"]["ros__parameters"]
+    ahead = {GUARDED: (controllers[GUARDED], GUARDED_KEYS["max_allowed_time_to_collision_up_to_carrot"]),
+             TOUCH_REVERSE: (controllers["FollowPathReverse"], behaviors["simulate_ahead_time"])}
+    for name, (block, look_s) in ahead.items():
+        controllers[name] = {**copy.deepcopy(block), "plugin": TOUCH_SHIM, "touch_inner_controller": block["plugin"],
+                             "touch_look_s": float(look_s), "use_collision_detection": False}
+    controllers["controller_plugins"] = [*controllers["controller_plugins"], TOUCH_REVERSE]
+    body = data["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"]
+    behaviors[TOUCH_BACK] = {"plugin": "pode_touch_guard::TouchBackUp", "footprint": body,
+                             "patience_s": float(controllers["failure_tolerance"])}
+    behaviors["behavior_plugins"] = [*behaviors["behavior_plugins"], TOUCH_BACK]
+    return data
+
+
 # ---- 통로 먼저(aisle_first): 전역 장애물 층을 끈 채 시작하고 pode_aisle_first 노드가 켜고 끈다 ----
 AISLE_FIRST_COSTMAP = "global_costmap"
 

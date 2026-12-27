@@ -22,6 +22,7 @@ class BackUp:
     distance_m: float
     speed_mps: float
     time_allowance_s: float
+    guarded: bool = False  # 관제 에이전트의 후진: guarded_backup_action으로만 보낸다
 
 
 @dataclass(frozen=True)

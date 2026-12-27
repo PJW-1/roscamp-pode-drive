@@ -152,7 +152,7 @@ ros2 run pode_vision track_node --ros-args -r __ns:=/pode1 -r /tf:=tf -r /tf_sta
 |---|---|---|
 | 받음 `vision/detections` | `Detection3DArray` | 검출마다의 `header`(스캔 시각 · 틀)로 TF를 찾아 `odom` 틀에 옮긴다. 검출 `header` 시각이 비었으면 묶음 `header`를 씀(팀 `avoid_node` · 예전 검출 노드) |
 | 받음 `tf` · `tf_static` | TF | `odom`←검출 틀(스캔 시각), `map`←`odom`(최신) |
-| 냄 `vision/tracks` | `std_msgs/String`(JSON) | 10 Hz, best effort 5(기록용, 읽는 노드 없음. contract에는 아직 없다) |
+| 냄 `vision/tracks` | `std_msgs/String`(JSON) | 10 Hz, best effort 5(contract 1.13. 관제는 에이전트 복구(`agent_recovery`, 기본 끔)일 때만 읽음) |
 
 `vision/tracks` 형식:
 

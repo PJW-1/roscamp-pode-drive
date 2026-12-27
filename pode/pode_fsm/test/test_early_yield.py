@@ -302,3 +302,20 @@ def test_a_peer_just_seen_is_not_judged_before_a_full_window():
     assert not of(early, CancelNavGoal) and fsm.state() == MOVING
     later = run(fsm, 2.6, 3.4, driving, fast, peers_every=1)
     assert of(later, CancelNavGoal) and fsm.state() == RECOVERING
+
+
+# ---- 에이전트의 곧은 이동: 다시 갈 때 앞에 물체가 보여도 기다리지 않고 보낸다(충돌 검사하는 controller가 정한다) ----
+def test_a_guarded_line_never_waits_for_a_resend_after_a_hold():
+    from pode_fsm.commands import SendPath
+    from pode_fsm.core import FsmParams, PodeFsm
+    from pode_fsm.peer_moves import PeerHold
+    here = (0.0, 0.0, 0.0)
+    fsm = PodeFsm(FsmParams(agent_guard=True, early_yield=True))
+    fsm.tick(0.0, here, (0.0, 0.0), lambda _p: False)
+    fsm.see_costmap(0.0)
+    fsm.move("a1", 0.0, "AGENT", (0.5, 0.0, 0.0), [(0.0, 0.0), (0.5, 0.0)], here)
+    g = fsm._active
+    fsm._peer_hold = PeerHold("pode2", 0.0, g.route, 0.0, 0.0)
+    cmds = fsm.tick(0.5, here, (0.0, 0.0), lambda _p: True)  # 상대 소식이 없어 기다림이 끝난다
+    assert [c.guarded for c in cmds if isinstance(c, SendPath)] == [True]
+    assert g.waiting_since is None

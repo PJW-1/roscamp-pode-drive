@@ -1303,3 +1303,97 @@ def test_a_nav_lean_switch_that_is_not_true_or_false_stops_the_launch():
     from launch.substitutions.substitution_failure import SubstitutionFailure
     with pytest.raises((ValueError, SubstitutionFailure), match="nav_lean must be true or false"):
         _expand("true", nav_lean="yes")
+
+
+# ---- 에이전트의 곧은 이동 controller(agent_guard): 기본 끔. 켜면 FollowPath를 본뜬 블록 하나만 더한다 ----
+GUARDED = "FollowPathGuarded"
+GUARD_KEYS = {"use_collision_detection": True, "max_allowed_time_to_collision_up_to_carrot": 1.0,
+              "rotate_to_heading_min_angle": 0.15, "rotate_to_heading_angular_vel": 0.5}
+
+
+def _real_params(tmp_path, *args):
+    """실물 키트 make_params.py가 만든 사본(고정 경로 충돌 검사 끔)."""
+    import subprocess
+    import sys
+    kit = PKG.parents[1] / "tools" / "real_pode" / "make_params.py"
+    subprocess.run([sys.executable, str(kit), "--speed", "0.12", "--out", str(tmp_path), *args],
+                   check=True, capture_output=True)
+    return str(tmp_path / "nav2_params.yaml")
+
+
+@pytest.mark.parametrize("extra", [{}, {"rpp_center": "true"}, {"follow_wall": "true"},
+                                   {"keepout_mask": MASK, "keepout_escape": "true"}])
+def test_agent_guard_adds_one_controller_and_changes_nothing_else(tmp_path, extra):
+    if "follow_wall" in extra:
+        pytest.importorskip("ament_index_python")
+        try:
+            launch_ros.substitutions.FindPackageShare("pode_follow_wall").find("pode_follow_wall")
+        except Exception:  # noqa: BLE001 - 설치되지 않은 작업 공간
+            pytest.skip("pode_follow_wall not installed")
+    params = _real_params(tmp_path)
+    plain, off, on = (_param_files([n for n, _ in _expand(
+        "false", params_file=params, **extra, **more)[1]][NAMES.index("controller_server")])
+        for more in ({}, {"agent_guard": "false"}, {"agent_guard": "true"}))
+    assert off == plain and yaml.safe_dump(off, sort_keys=False) == yaml.safe_dump(plain, sort_keys=False)
+    ctl = on["pode1"]["controller_server"]["ros__parameters"]
+    guarded = ctl.pop(GUARDED)
+    assert ctl["controller_plugins"].pop() == GUARDED
+    assert on == plain  # FollowPath · Through · Reverse · Goal까지 그대로
+    assert ctl["FollowPath"]["use_collision_detection"] is False
+    assert guarded == {**ctl["FollowPath"], **GUARD_KEYS} and guarded["desired_linear_vel"] == 0.12
+
+
+def test_the_guarded_controller_never_drives_faster_than_the_checked_speed(tmp_path):
+    fast = tmp_path / "fast.yaml"
+    fast.write_text((PKG / "params" / "nav2_params.yaml").read_text(encoding="utf-8").replace(
+        "desired_linear_vel: 0.12", "desired_linear_vel: 0.2"), encoding="utf-8")
+    ctl = _controllers(_expand("false", params_file=str(fast), agent_guard="true")[1])
+    assert (ctl[GUARDED]["desired_linear_vel"], ctl["FollowPath"]["desired_linear_vel"]) == (0.12, 0.2)
+
+
+# ---- 에이전트 움직임의 검사 바꾸기(agent_touch): 기본 끔. 에이전트의 controller 둘과 후진 동작 하나만 바뀐다 ----
+@pytest.mark.parametrize("extra", [{}, {"rpp_center": "true"}])
+def test_agent_touch_changes_only_what_the_agent_uses(tmp_path, extra):
+    params = _real_params(tmp_path)
+    nodes = [NAMES.index("controller_server"), NAMES.index("behavior_server")]
+    plain, off, on = ([_param_files([n for n, _ in _expand(
+        "false", params_file=params, agent_guard="true", **extra, **more)[1]][i])["pode1"] for i in nodes]
+        for more in ({}, {"agent_touch": "false"}, {"agent_touch": "true"}))
+    assert off == plain
+    was, ctl = (d[0]["controller_server"]["ros__parameters"] for d in (plain, on))
+    reverse, guarded = ctl.pop("FollowPathReverseGuarded"), ctl[GUARDED]
+    assert ctl["controller_plugins"].pop() == "FollowPathReverseGuarded"
+    for block, name, look in ((guarded, GUARDED, 1.0), (reverse, "FollowPathReverse", 2.0)):
+        assert block == {**was[name], "plugin": "pode_touch_guard::TouchShim", "touch_inner_controller": was[name]["plugin"],
+                         "touch_look_s": look, "use_collision_detection": False}
+    ctl[GUARDED] = was[GUARDED]
+    beh = on[1]["behavior_server"]["ros__parameters"]
+    back = beh.pop("backup_guarded")
+    assert beh["behavior_plugins"].pop() == "backup_guarded"
+    assert back["plugin"] == "pode_touch_guard::TouchBackUp" and back["patience_s"] == ctl["failure_tolerance"]
+    assert back["footprint"] == on[0]["local_costmap"]["local_costmap"]["ros__parameters"]["footprint"]
+    # 보통 후진 · 고정 경로 · 도착 검사까지 그대로
+    assert ctl == was and beh == plain[1]["behavior_server"]["ros__parameters"]
+
+
+def test_agent_touch_needs_the_guarded_controller_and_a_true_or_false():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="agent_touch:=true needs agent_guard:=true"):
+        _expand("false", agent_touch="true")
+    with pytest.raises((ValueError, SubstitutionFailure), match="agent_touch must be true or false"):
+        _expand("false", agent_guard="true", agent_touch="yes")
+
+
+def test_the_real_kit_leaves_agent_touch_off_and_refuses_it_without_the_guard():
+    kit = PKG.parents[1] / "tools" / "real_pode"
+    assert 'DeclareLaunchArgument("agent_touch", default_value="false"' in (kit / "real_pode.launch.py").read_text("utf-8")
+    start = (kit / "start.sh").read_text("utf-8")
+    assert 'lean_on AGENT_TOUCH "${AGENT_TOUCH:-0}" agent_touch:=true' in start
+    assert "AGENT_TOUCH=1 needs AGENT_GUARD=1" in start
+    assert not [p.name for p in kit.rglob("*.conf*") if "AGENT_TOUCH=1" in p.read_text("utf-8")]
+
+
+def test_an_agent_guard_switch_that_is_not_true_or_false_stops_the_launch():
+    from launch.substitutions.substitution_failure import SubstitutionFailure
+    with pytest.raises((ValueError, SubstitutionFailure), match="agent_guard must be true or false"):
+        _expand("false", agent_guard="yes")

@@ -229,3 +229,10 @@ def test_the_real_launch_still_goes_down_when_the_fsm_dies_by_itself(tmp_path):
 def test_the_real_launch_stays_up_when_the_watcher_itself_dies(tmp_path):
     """감시는 보조 프로그램이다. 죽어도 주행 묶음은 그대로 두고, 감시는 다시 띄우지 않는다."""
     assert _killed_under_the_real_launch(tmp_path, name="pode_fsm_watch") == (1, False)
+
+
+@pytest.mark.parametrize("name", ["guarded_controller_id", "guarded_backup_action",
+                                  "guarded_reverse_controller_id"])
+def test_the_agent_controllers_are_empty_by_default_and_reach_the_node(name):
+    assert defaults()[name] == ""
+    assert f'"{name}": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
