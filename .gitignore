@@ -18,6 +18,7 @@ __pycache__/
 *.mcap
 *.pt
 *.onnx
+!pode/pode_rl_controller/policies/*/policy.onnx
 bags/
 
 # 내부 메모 (보내지 않은 메모 · 협의 초안)
