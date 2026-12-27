@@ -203,7 +203,31 @@ class AgentWatch:
         if not self._agent_on():
             return False
         ep = self._agent_book().eps.get(m.name)
-        return (ep is not None and ep.phase != VERIFYING) or self._agent_stands_aside(m)
+        return (ep is not None and ep.phase != VERIFYING) or self._agent_stands_aside(m) or bool(self._agent_ahead(m))
+
+    def _agent_ahead(self, m) -> str:
+        """m이 뒤따르는(급행 끝자리를 받기로 한, outbound_express) 앞 로봇을 에이전트가 움직이는 중이면 그 이름, 아니면 빈 글.
+        앞 로봇이 물러날 수 있으므로 뒤 로봇은 그동안 선다. 원래 길로 다시 나아가면(확인 단계) 이어서 간다."""
+        claims = self.grants.claimed_by(m.name)
+        if not claims or m.route is None:
+            return ""
+        left = {edge.b for edge in m.route.edges[m.route.done:]}
+        for h in (self._robots.get(self.grants.node_holder(node)) for node in claims if node in left):
+            if h is None or h is m:
+                continue
+            ep = self._agent_book().eps.get(h.name)
+            if self._agent_stands_aside(h) or (ep is not None and (ep.phase != VERIFYING or h.avoid.retreat_to)):
+                return h.name
+        return ""
+
+    def _agent_stop_behind(self) -> None:
+        for m in self._robots.values():
+            if m.goal is None or m.goal.kind != MOVE or m.result_lost_at is not None:
+                continue
+            ahead = self._agent_ahead(m)
+            if ahead:
+                self._cancel_goal(m)
+                self._event("INFO", "AGENT_STOP_BEHIND", f"stops behind {ahead}: the agent moves it", m.name)
 
     def _agent_stands_aside(self, m) -> bool:
         """다른 로봇의 막힘을 푸느라 통로 한쪽에 붙어 서는(선) 로봇인가. 그 로봇이 지나갈 때까지 관제의 다른 주행이 손대지 않는다."""
@@ -304,6 +328,7 @@ class AgentWatch:
                 self._agent_acting(m, ep, now)
             else:
                 self._agent_verifying(m, ep, now)
+        self._agent_stop_behind()
 
     def _agent_barred(self, m) -> bool:
         """관제가 이 로봇에 새 goal을 내지 않는 동안(STOP · PAUSE · 모드 대기 · 수동 보류 · 비상정지, drive.step과 같다). 가던 goal은
