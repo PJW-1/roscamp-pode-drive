@@ -918,3 +918,18 @@ def test_no_robot_gets_a_goal_controller_when_the_argument_is_empty(made):
 def test_a_misspelt_goal_controller_stops_the_launch(made):
     with pytest.raises(ValueError, match="goal_controller"):
         run(made, goal_controller="FollowPathMPPI_G_settle_A3_e_f")
+
+
+# ---- 관제 속도 상한(실물 FLEET_PACE) ----
+def _fsm_args(actions) -> dict:
+    return {launch_args(i)["namespace"]: launch_args(i) for i in includes(actions, "pode_fsm.launch.py")}
+
+
+def test_the_fleet_speed_cap_switch_reaches_every_robot(made):
+    fsm = _fsm_args(run(made, layout="d2", cleaners="pode3", fsm_fleet_speed_limit="true"))
+    assert {robot: fsm[robot]["fleet_speed_limit"] for robot in ROBOTS} == dict.fromkeys(ROBOTS, "true")
+
+
+def test_the_fleet_speed_cap_switch_is_off_by_default(made):
+    fsm = _fsm_args(run(made, layout="d2", cleaners="pode3"))
+    assert all("fleet_speed_limit" not in fsm[robot] for robot in ROBOTS)

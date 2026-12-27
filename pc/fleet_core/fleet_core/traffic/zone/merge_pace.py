@@ -13,8 +13,8 @@ from .robots import ORDER
 from .routes import ARRIVE, eta_speed, stretch_end
 
 USES_KEPT = 3  # 도크 점유 시간은 마지막 이만큼의 평균으로 본다(잰 적이 없으면 dock_wait_estimate_s)
-PACE_PERIOD_S = 1.0  # 속도를 이보다 자주 바꿔 보내지 않는다(풀 때는 바로)
-PACE_STEP_MPS = 0.01  # 이보다 덜 바뀐 속도는 보내지 않는다
+PACE_PERIOD_S = 1.0  # 상한이 켜 있는 동안 이 간격으로 보낸다(그대로여도 다시, 바뀌어도 이보다 자주는 아님). 풀 때는 바로
+PACE_STEP_MPS = 0.01  # 이보다 덜 바뀌면 앞 값을 다시 보낸다
 
 
 @dataclass
@@ -110,13 +110,17 @@ class MergePace:
     def _send_pace(self, m, speed: float, now: float) -> None:
         key = m.move_order.id if m.move_order is not None else None
         last, at = (m.pace[1], m.pace[2]) if m.pace is not None and m.pace[0] == key else (0.0, 0.0)
-        if speed == last or (speed and last and (now - at < PACE_PERIOD_S
-                                                 or abs(speed - last) < PACE_STEP_MPS)):
+        if not speed and not last:
             return
+        if speed and last:
+            if now - at < PACE_PERIOD_S:
+                return
+            if abs(speed - last) < PACE_STEP_MPS:
+                speed = last
         m.pace = (key, speed, now)
         if key is None or m.goal is None:
             return  # 주문이 끝나면 로봇 쪽 상한도 끝난다
-        self._out.append(PaceCmd(m.name, m.goal.id, speed))
+        self._out.append(PaceCmd(m.name, m.goal.id, speed, key))
         if speed and not last:
             self._event("INFO", "MERGE_SLOWDOWN",
                         f"slows to {speed:.3f} m/s to reach {m.dest} when its dock is free", m.name)

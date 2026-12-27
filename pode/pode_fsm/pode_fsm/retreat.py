@@ -104,8 +104,8 @@ class RetreatMoves:
         self._nav_running = True
         self._nav_live[g.seq] = math.inf
         poses = poses_backing(rounded_rest(g.route, s, self.p.turn_radius_m), self.p.path_step_m)
-        return self._limit_speed() + [SendPath(g.seq, poses, final_goal=True, reverse=True,
-                                               guarded=g.guarded)]
+        return self._limit_speed(now) + [SendPath(g.seq, poses, final_goal=True, reverse=True,
+                                                  guarded=g.guarded)]
 
     def _too_short(self, route: Polyline, pose: Sequence[float]) -> bool:
         return route.length - route.project(pose[:2])[0] < self.p.backup_min_m

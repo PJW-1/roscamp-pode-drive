@@ -105,7 +105,7 @@ grep -vE '^agent_pair:' "$root/plain.yaml" > "$root/nopair.yaml"
 grep -vE '^agent_more_s:' "$root/plain.yaml" > "$root/nomore.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
-grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_close_margin_m|clean_close_skip_dock|start_settle_s|clean_home_meet|clean_conflict_skip_start|clean_rejoin_check|clean_yield_band_ahead|clean_yield_margin_zero|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
+grep -vE '^(clean_route_legs|clean_wait_near_m|clean_skip_parked|clean_nav2_avoid|clean_trim_parked|clean_avoid_remember|clean_avoid_near_shelf|clean_avoid_edge|clean_avoid_hold|clean_avoid_sweep|clean_hold_eta|merge_slowdown|outbound_express|return_aisle|clean_no_prewait|clean_yield_fast|clean_close_on_pose|clean_close_margin_m|clean_close_skip_dock|start_settle_s|clean_home_meet|clean_conflict_skip_start|clean_rejoin_check|clean_yield_band_ahead|clean_yield_margin_zero|clean_private_leave|clean_private_goal_m|clean_share|eta_profile):' "$root/plain.yaml" > "$root/nonew.yaml"
 sed -E 's/^clean_avoid: *false/clean_avoid: true/' "$root/plain.yaml" > "$root/caon.yaml"
 sed -E 's/^clean_max_laps: /clean_max_laps:  /' "$root/plain.yaml" > "$root/badspace.yaml"
 grep -q '^clean_edge_every: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_edge_every: 0이 없다"; exit 1; }
@@ -129,7 +129,7 @@ go() {
   local r=$1 tag=${GO_TAG:-t$((n + 1))} targ=(); shift; n=$((n + 1))
   [ "$tag" = - ] || targ=(TAG="$tag")
   rm -f "$root/argv"
-  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_CLOSE_SKIP_DOCK -u START_SETTLE_S -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u VISION_TRACKS -u AGENT_RECOVERY -u AGENT_TOUCH -u AGENT_PAIR -u AGENT_TIMEOUT_S -u AGENT_MORE_S -u AGENT_FAKE -u AGENT_MEMORY -u AGENT_LOG -u AGENT_RUN_ID -u AGENT_ENV_DIR -u ANTHROPIC_API_KEY \
+  O=$(env -u PROFILE -u TAG -u CONF -u DOCK_FRONT -u DOCK_MODE -u ALLOW_DOCK_NODE -u CLEAN_EDGE_EVERY -u CLEAN_CORNER_R -u CLEAN_EDGE_GAP_M -u CLEAN_EDGE_END_IN_M -u DOCK_EXIT_REPLAN -u KEEPOUT_BACKOUT -u CLEAN_AVOID -u CLEAN_DOCK -u CLEAN_ROUTE_LEGS -u CLEAN_WAIT_NEAR_M -u CLEAN_SKIP_PARKED -u CLEAN_NAV2_AVOID -u CLEAN_TRIM_PARKED -u CLEAN_AVOID_REMEMBER -u CLEAN_AVOID_NEAR_SHELF -u CLEAN_AVOID_EDGE -u CLEAN_AVOID_HOLD -u CLEAN_AVOID_SWEEP -u CLEAN_HOLD_ETA -u MERGE_SLOWDOWN -u OUTBOUND_EXPRESS -u RETURN_AISLE -u FLEET_PACE -u CLEAN_NO_PREWAIT -u CLEAN_YIELD_FAST -u CLEAN_CLOSE_ON_POSE -u CLEAN_CLOSE_MARGIN_M -u CLEAN_CLOSE_SKIP_DOCK -u START_SETTLE_S -u CLEAN_HOME_MEET -u CLEAN_CONFLICT_SKIP_START -u CLEAN_REJOIN_CHECK -u CLEAN_YIELD_BAND_AHEAD -u CLEAN_YIELD_MARGIN_ZERO -u CLEAN_PRIVATE_LEAVE -u CLEAN_PRIVATE_GOAL_M -u CLEAN_SHARE -u ETA_PROFILE -u FAKE_ARMS -u VISION_LINK -u VISION_PYTHON -u VISION_TRACKS -u AGENT_RECOVERY -u AGENT_TOUCH -u AGENT_PAIR -u AGENT_TIMEOUT_S -u AGENT_MORE_S -u AGENT_FAKE -u AGENT_MEMORY -u AGENT_LOG -u AGENT_RUN_ID -u AGENT_ENV_DIR -u ANTHROPIC_API_KEY \
     -u CLEAN_MAX_LAPS -u HOSTS -u CLEANER AGENT_VENV="$root/venv_ok" PATH="$root/bin:$PATH" PYTHONPATH="${PYP:-$root/py}" \
     FAKE_PARAMS_DEFAULT="$root/$r/pc/fleet_core/fleet_core/data/fleet_params.yaml" FAKE_ARGV="$root/argv" \
     CONF=/dev/null ROBOTS="pode1 pode2 pode3" OUT="$root/out_$r" "${targ[@]}" "$@" \
@@ -432,7 +432,7 @@ check "원본에 clean_home_dock 키가 없으면 CLEAN_DOCK=true 거절" "$(ref
 
 # 3e. 12-14 새 관제 스위치: CLEAN_ROUTE_LEGS · CLEAN_SKIP_PARKED(true|false), CLEAN_WAIT_NEAR_M(0 이상 실수), ETA_PROFILE(rpp|mppi)
 for kk in clean_route_legs:CLEAN_ROUTE_LEGS clean_skip_parked:CLEAN_SKIP_PARKED clean_nav2_avoid:CLEAN_NAV2_AVOID clean_trim_parked:CLEAN_TRIM_PARKED clean_avoid_remember:CLEAN_AVOID_REMEMBER \
-  clean_avoid_near_shelf:CLEAN_AVOID_NEAR_SHELF clean_avoid_edge:CLEAN_AVOID_EDGE clean_avoid_hold:CLEAN_AVOID_HOLD clean_avoid_sweep:CLEAN_AVOID_SWEEP clean_hold_eta:CLEAN_HOLD_ETA clean_no_prewait:CLEAN_NO_PREWAIT clean_yield_fast:CLEAN_YIELD_FAST clean_close_on_pose:CLEAN_CLOSE_ON_POSE \
+  clean_avoid_near_shelf:CLEAN_AVOID_NEAR_SHELF clean_avoid_edge:CLEAN_AVOID_EDGE clean_avoid_hold:CLEAN_AVOID_HOLD clean_avoid_sweep:CLEAN_AVOID_SWEEP clean_hold_eta:CLEAN_HOLD_ETA merge_slowdown:MERGE_SLOWDOWN outbound_express:OUTBOUND_EXPRESS return_aisle:RETURN_AISLE clean_no_prewait:CLEAN_NO_PREWAIT clean_yield_fast:CLEAN_YIELD_FAST clean_close_on_pose:CLEAN_CLOSE_ON_POSE \
   clean_close_skip_dock:CLEAN_CLOSE_SKIP_DOCK clean_home_meet:CLEAN_HOME_MEET clean_conflict_skip_start:CLEAN_CONFLICT_SKIP_START clean_rejoin_check:CLEAN_REJOIN_CHECK \
   clean_yield_band_ahead:CLEAN_YIELD_BAND_AHEAD clean_yield_margin_zero:CLEAN_YIELD_MARGIN_ZERO \
   clean_private_leave:CLEAN_PRIVATE_LEAVE \
@@ -452,6 +452,10 @@ for kk in clean_route_legs:CLEAN_ROUTE_LEGS clean_skip_parked:CLEAN_SKIP_PARKED 
   go nonew "$E=true"
   check "원본에 $k 키가 없으면 $E=true 거절" "$(refused nonew && grep -q "$k 키가 없다" <<< "$O" && echo 0 || echo 1)"
 done
+go plain MERGE_SLOWDOWN=true
+check "MERGE_SLOWDOWN=true만 주면 로봇이 듣지 않는다고 경고하고 띄운다(rc $rc)" "$(started && grep -q '경고: MERGE_SLOWDOWN=true인데 FLEET_PACE=1이 아니다' <<< "$O" && echo 0 || echo 1)"
+go plain MERGE_SLOWDOWN=true FLEET_PACE=1
+check "FLEET_PACE=1과 함께면 경고가 없다(rc $rc)" "$(started && ! grep -q '경고: MERGE_SLOWDOWN' <<< "$O" && [ "$(key merge_slowdown)" = true ] && echo 0 || echo 1)"
 grep -q '^clean_wait_near_m: 0' "$root/plain.yaml" || { echo "준비 실패: 원본에 clean_wait_near_m: 0이 없다"; exit 1; }
 go plain CLEAN_WAIT_NEAR_M=0.8
 check "CLEAN_WAIT_NEAR_M=0.8을 쓰고 바뀐 줄은 둘(rc $rc)" "$(started && [ "$(key clean_wait_near_m)" = 0.8 ] && [ "$(ndiff "$root/plain.yaml")" = 2 ] && grep -q 'clean_wait_near_m=0.8' <<< "$O" && echo 0 || echo 1)"

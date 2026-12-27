@@ -49,6 +49,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   # ETA 시간 계획(12-16): 없으면 끔
                                   "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
                                   "clean_hold_eta", "clean_hold_eta_s",
+                                  # 직원통로로만 출고 · 돌아가는 통로 고르기(12-28): 없으면 끔
+                                  "outbound_express", "return_aisle",
                                   # 홀에서는 미리 서지 않기(12-17): 없으면 끔
                                   "clean_no_prewait",
                                   # 비킬 자리 찾기 시간 상한 · 새 자세로만 다가옴 판단(12-18): 없으면 끔

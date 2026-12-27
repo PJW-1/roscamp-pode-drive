@@ -25,6 +25,11 @@ class Turns:
                     return
                 yield step, True
                 return
+            express = self._express_spots(m)
+            if express:
+                for spot in express:
+                    yield spot, True
+                return
             wait, first = self._spot_wait(m, station)
             if wait:
                 return

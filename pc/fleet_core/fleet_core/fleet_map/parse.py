@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from itertools import pairwise
 
-from .geometry import inside, overlap_area, sample, segments_cross, within
+from .geometry import inside, overlap_area, sample, segment_rect_distance, segments_cross, within
 from .model import (
     AT_DOCK,
     DOCK,
@@ -21,6 +21,7 @@ from .model import (
     SWAP,
     WAIT,
     ZONE_KINDS,
+    Aisle,
     Edge,
     FleetMapError,
     Node,
@@ -360,7 +361,7 @@ def read_parking(raw, nodes: dict[str, Node]) -> tuple[str, ...]:
 
 
 # ---- 나눈 goal 읽기와 검사 ----
-def read_splits(raw, nodes: dict[str, Node], edges: dict, bounds: tuple) -> tuple[Split, ...]:
+def read_splits(raw, nodes: dict[str, Node], edges: dict, bounds: tuple, aisles=()) -> tuple[Split, ...]:
     splits: list[Split] = []
     for index, entry in enumerate(raw or ()):
         what = f"split {index + 1}"
@@ -397,8 +398,50 @@ def read_splits(raw, nodes: dict[str, Node], edges: dict, bounds: tuple) -> tupl
                 raise FleetMapError(f"{what}: the edge {a} -> {to} starts inside its area and "
                                     "would not be split")
         splits.append(Split(str(to), str(via), rects))
-    used = {split.via for split in splits}
+    used = {split.via for split in splits} | {aisle.via for aisle in aisles}
     for node in nodes.values():
         if node.via and node.id not in used:
             raise FleetMapError(f"node {node.id} is marked via but no split uses it")
     return tuple(splits)
+
+
+# ---- 돌아가는 통로(return_aisle) 읽기와 검사 ----
+def read_aisles(raw, nodes: dict[str, Node], edges: dict, bounds: tuple) -> tuple[Aisle, ...]:
+    aisles: list[Aisle] = []
+    for index, entry in enumerate(raw or ()):
+        name, to, via = str(entry.get("id") or ""), entry.get("to"), entry.get("via")
+        what = f"aisle {name or index + 1}"
+        if not name or name in {aisle.id for aisle in aisles}:
+            raise FleetMapError(f"{what}: give every aisle its own id")
+        for node in (to, via):
+            if node not in nodes:
+                raise FleetMapError(f"{what}: {node!r} is not a node")
+        if aisles and to != aisles[0].to:
+            raise FleetMapError(f"{what}: every aisle must lead to {aisles[0].to}")
+        # 두 goal이 한 base에 들어 서지 않고 넘어가려면 설 수 없는 지점이어야 한다
+        if nodes[via].kind != FORK or nodes[via].through or nodes[via].zone != nodes[to].zone:
+            raise FleetMapError(f"{what}: {via} must be a fork in the zone of {to}, not a through node")
+        edge = edges.get((via, to))
+        if edge is None or edge.mode != NAV_GOAL:
+            raise FleetMapError(f"{what}: there is no nav goal edge from {via} to {to}")
+        rect = read_rect(entry.get("rect"), what)
+        if not within(rect, bounds):
+            raise FleetMapError(f"{what}: {rect} is outside the floor {bounds}")
+        if inside(rect, nodes[to].x, nodes[to].y):
+            raise FleetMapError(f"{what}: {to} must stand outside {rect}")
+        way = []
+        for spot in entry.get("way") or ():
+            if isinstance(spot, str):
+                if spot not in nodes:
+                    raise FleetMapError(f"{what}: {spot!r} is not a node")
+                way.append((spot, nodes[spot].x, nodes[spot].y))
+            else:
+                x, y = (float(v) for v in spot)
+                way.append(("", x, y))
+            if way[-1][1] > rect[0] or not inside(bounds, *way[-1][1:]):
+                raise FleetMapError(f"{what}: way point {spot!r} must be on the floor west of {rect}")
+        # 고를 때 이 길이 통로에 들고 나는 시각을 쓴다(aisles.py)
+        if not way or segment_rect_distance(way[-1][1:], (nodes[via].x, nodes[via].y), rect) > 0.0:
+            raise FleetMapError(f"{what}: the way to {via} does not pass {rect}")
+        aisles.append(Aisle(name, str(to), str(via), rect, tuple(way)))
+    return tuple(aisles)

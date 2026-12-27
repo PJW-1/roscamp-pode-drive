@@ -221,6 +221,7 @@ class ZoneWorld(Commands, Link):
 
     def _move(self) -> None:
         for name, r in self.robots.items():
+            self._drop_old_cap(r)
             run = r.run
             if r.removed or run is None:
                 continue

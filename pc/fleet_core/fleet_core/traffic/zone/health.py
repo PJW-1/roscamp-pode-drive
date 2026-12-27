@@ -99,6 +99,8 @@ class Health:
             return None
         # ---- 구역 놓고 OUT_OF_SERVICE로 만들기 ----
         released = [zone for zone in zone_ids if self.grants.release_zone(robot, zone)]
+        for node in self.grants.claimed_by(robot):
+            self.grants.unclaim(robot, node)
         for node in self.grants.nodes_of(robot):
             self.grants.release_node(robot, node)
         self._stop_wanting(m)

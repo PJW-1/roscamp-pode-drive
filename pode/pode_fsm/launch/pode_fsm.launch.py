@@ -75,6 +75,8 @@ def _fsm_node(namespace):
             "plan_fail_retry": ParameterValue(LaunchConfiguration("plan_fail_retry"),
                                               value_type=bool),
             "early_yield": ParameterValue(LaunchConfiguration("early_yield"), value_type=bool),
+            "fleet_speed_limit": ParameterValue(LaunchConfiguration("fleet_speed_limit"),
+                                                value_type=bool),
             "hold_last_pose": ParameterValue(LaunchConfiguration("hold_last_pose"),
                                              value_type=bool),
             "vision_link": ParameterValue(LaunchConfiguration("vision_link"), value_type=bool),
@@ -205,6 +207,9 @@ def generate_launch_description():
         DeclareLaunchArgument("early_yield", default_value="false",
                               description="true면 다른 로봇이 앞길 가까이에서 다가올 때 우선순위가"
                                           " 낮은 쪽(청소 로봇은 늘 낮음)이 닿기 전에 선다"),
+        DeclareLaunchArgument("fleet_speed_limit", default_value="false",
+                              description="true면 관제의 속도 상한(fleet_speed_limit, 합류 감속)을 듣고"
+                                          " 자기 제한과 합쳐 더 낮은 값을 Nav2에 준다"),
         DeclareLaunchArgument("hold_last_pose", default_value="false",
                               description="true면 자세가 낡았을 때 빈 자세(0, 0, 0) 대신 마지막"
                                           " 자세를 그때 시각으로 보낸다(LOCALIZING은 그대로)"),

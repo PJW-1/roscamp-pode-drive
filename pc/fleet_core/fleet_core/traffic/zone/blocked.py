@@ -217,6 +217,7 @@ class Blocked:
                 self._mark_book.hold(mark, key)
         else:
             until = now + p.blocked_retry_s
+            self._shut_aisle(edge, until)
 
             def hold(key):
                 self._blocked[key] = until
