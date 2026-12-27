@@ -97,6 +97,28 @@ def test_early_yield_is_off_by_default_and_reaches_the_node():
     assert '"early_yield": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
 
 
+def test_the_fleet_speed_limit_is_off_by_default_and_reaches_the_node():
+    assert defaults()["fleet_speed_limit"] == "false"
+    assert '"fleet_speed_limit": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("given, want", [({}, "false"), ({"fleet_speed_limit": "true"}, "true")])
+def test_the_robot_launch_hands_the_fleet_speed_limit_to_the_fsm(given, want):
+    """실물 start.sh의 FLEET_PACE=1이 주는 fleet_speed_limit:=true가 pode_fsm.launch.py에 닿는다."""
+    pytest.importorskip("ament_index_python")
+    spec = importlib.util.spec_from_file_location("real_pode_launch", REAL)
+    real = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(real)
+    context = launch.LaunchContext()
+    params = REAL.parents[2] / "pode" / "pode_nav_config" / "params" / "nav2_params.yaml"
+    context.launch_configurations.update(
+        {"horizon_cap_mps": "0.1", "params_file": str(params), "follow_wall": "false",
+         "dock_aside": "false", **given})
+    [include] = [a for a in real._fsm(context)
+                 if isinstance(a, launch.actions.IncludeLaunchDescription)]
+    assert dict(include.launch_arguments)["fleet_speed_limit"] == want
+
+
 def test_vision_link_is_off_by_default_and_reaches_the_node():
     assert defaults()["vision_link"] == "false"
     assert '"vision_link": ParameterValue(' in LAUNCH.read_text(encoding="utf-8")

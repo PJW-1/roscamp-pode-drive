@@ -392,16 +392,16 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
         if self._handing_over(g):
             cmds += self._hand_over(now, g, pose, speed)
             if self._handing_over(self._active):
-                return cmds + self._limit_speed()
+                return cmds + self._limit_speed(now)
             g = self._active
         # ---- 사람 앞에서 서 있는 동안은 아래 막힘 · 양보 · 복구 감시를 쉰다 ----
         cmds += self._watch_person(now, g, pose, speed, obstacle)
         if self._hold is not None:
-            return cmds + self._limit_speed()
+            return cmds + self._limit_speed(now)
         # ---- 앞길로 다가오는 상대 앞에서 서 있는 동안도 아래 감시를 쉰다(early_yield) ----
         cmds += self._watch_peer(now, g, pose, obstacle)
         if self._peer_hold is not None or self._hold is not None:  # 사람 앞 기다리기로 넘겼을 수 있다
-            return cmds + self._limit_speed()
+            return cmds + self._limit_speed(now)
         if isinstance(g, NavGoal):
             self._goals.watch(g, now, pose)
             if self._plan_retry is not None and pose is not None:
@@ -434,7 +434,7 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
                 and g.route.length - g.s < self.p.refresh_within_m
                 and now - g.last_send >= self.p.refresh_every_s):
             cmds += self._send_rest(g, now, pose)
-        return cmds + self._limit_speed()
+        return cmds + self._limit_speed(now)
 
     # ---- 하트비트 끊김 판정과 속도 제한 명령 만들기 ----
     def _heartbeat_lost(self, now: float) -> bool:
@@ -443,7 +443,11 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
     def _stops_on_heartbeat_loss(self) -> bool:
         return True
 
-    def _limit_speed(self) -> list:
+    def _fleet_limit(self, now: float) -> float:
+        """관제가 준 지금 속도 상한(m/s). 0이면 없음. 주문을 아는 OrderFsm이 정한다."""
+        return 0.0
+
+    def _limit_speed(self, now: float) -> list:
         g = self._active
         limit = 0.0
         if (isinstance(g, Retreat) and g.route is not None
@@ -454,6 +458,9 @@ class PodeFsm(NavGoalMoves, RetreatMoves, LocalYield, NavYield, PlanRetryMoves, 
             left = max(0.0, left - self.p.horizon_cap_mps * self.p.horizon_latency_s)
             v = max(self.p.horizon_min_mps, math.sqrt(2.0 * self.p.horizon_decel_mps2 * left))
             limit = math.floor(v * 100.0) / 100.0 if v < self.p.horizon_cap_mps else 0.0
+        fleet = self._fleet_limit(now)
+        if fleet:
+            limit = min(limit, fleet) if limit else fleet
         if limit == self._speed_limit:
             return []
         self._speed_limit = limit
