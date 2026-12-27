@@ -23,11 +23,13 @@ class Goals:
         barred = m.name in self._cleaners
         front_only = getattr(site, "front_only", frozenset())
         shut = self._shut_exit(m, now)
+        side = self._side_exits(m)
         # 넓은 곳 줄의 앞 띠(clean_share)를 지나는 edge는 다 찬 공유 구역처럼 기다림을 더한다
         share = self._share_cost(m)
 
         def cost(edge) -> float:
-            if self._blocked.get((edge.a, edge.b), 0.0) > now or (edge.a, edge.b) == shut:
+            if (self._blocked.get((edge.a, edge.b), 0.0) > now or (edge.a, edge.b) == shut
+                    or (edge.a, edge.b) in side):
                 return math.inf
             # 도킹 전용 앞 자리는 지나가지 않는다: 서 있던 로봇만 빠져나가고, 끄면 들어가지도 않는다 (S7-2)
             if (edge.a in front_only and edge.a != m.node) or (
@@ -54,7 +56,7 @@ class Goals:
                     seconds += TRANSIT_WAIT_S
             if share is not None:
                 seconds += share(edge, TRANSIT_WAIT_S)
-            return seconds + self._node_wait(m, edge.b)
+            return seconds if edge.aisle else seconds + self._node_wait(m, edge.b)
         return cost
 
     def _node_wait(self, m, node: str) -> float:
@@ -86,7 +88,7 @@ class Goals:
         for name, zones in self._reach(zone).items():
             if self._blocked.get((HERE + m.name, name), 0.0) > now:
                 continue
-            rest = self._path(m, name, goal, cost)
+            rest = self._path(m, name, goal, cost, aisle=False)
             if rest is None:
                 continue
             first = self._split(m, name, zones, cost, now)
@@ -97,7 +99,7 @@ class Goals:
                      + sum(cost(edge) for edge in (*first[1:], *rest)))
             if total < best_cost:
                 best, best_cost = [*first, *rest], total
-        return best
+        return self._by_aisle(m, best)
 
     # ---- 나눈 goal(해결안 B): 두 길 값이 비슷한 출발 자리면 중간 지점을 거쳐 둘로 ----
     def _split(self, m, name: str, zones, cost, now: float):
@@ -118,13 +120,13 @@ class Goals:
         return front.node if front is not None else ""
 
     # ---- 길: 마커 도크로 가면 앞 자리까지 짜고 끝에 도킹 구간(Dock 액션)을 붙인다 ----
-    def _path(self, m, start: str, goal: str, cost=None):
+    def _path(self, m, start: str, goal: str, cost=None, aisle: bool = True):
         cost = cost or self._cost(m)
         front = self._front(goal)
         if not front or start == goal:
-            return self._map_path(m, start, goal, cost)
+            return self._map_path(m, start, goal, cost, aisle)
         if start != front:
-            head = self._map_path(m, start, front, cost)
+            head = self._map_path(m, start, front, cost, aisle)
         elif m.node == front and abs(math.remainder(
                 m.yaw - self.site.fronts[goal].yaw, math.tau)) > FRONT_FACING_RAD:
             head = [free_edge(self.site, m.x, m.y, front)]  # 선 자리에서 마커 쪽으로 돈다
@@ -133,8 +135,11 @@ class Goals:
         return None if head is None else [*head, self.site.dock_ins[goal]]
 
     # ---- 노드에서 짠 길: 나눌 대상으로 끝나는 nav_goal 사슬(through로 합쳐짐)의 출발 노드가 사각형 안이면 ----
-    def _map_path(self, m, start: str, goal: str, cost):
-        edges = shortest_path(self.site, start, goal, cost)
+    def _map_path(self, m, start: str, goal: str, cost, aisle: bool = True):
+        edges = self._split_path(m, shortest_path(self.site, start, goal, cost), cost)
+        return self._by_aisle(m, edges) if aisle else edges
+
+    def _split_path(self, m, edges, cost):
         if not edges or not self.params.plan_split:
             return edges
         site, now = self.site, self._clock()
@@ -268,9 +273,13 @@ class Goals:
             if self.lanes.refusal(m.name, lane, want, now, self._rivals(m, lane, lanes[lane])):
                 return want
         empty = [lane for lane in entered if not grants.holders(lane)]
+        claims = self._follow_ahead(m, route, start, end)
         if not grants.take(m.name, zones, nodes, lanes):
+            for node in claims:
+                grants.unclaim(node)
             return want
         route.granted = end
+        self._note_aisle(m, route)
         self._stop_wanting(m)
         for lane in empty:
             self._lane_set(m, lane, want, now)

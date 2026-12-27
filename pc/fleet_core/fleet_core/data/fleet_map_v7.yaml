@@ -158,6 +158,11 @@ nav:  # Nav2 goal 이음(HALL 안). keepout, 진열대, 서 있는 로봇에 너
 splits:
   - {to: Q2, via: GAP_S, from: [[0.75, 0.404, 1.20, 0.803], [0.0, 0.404, 0.40, 0.803]]}
   - {to: Q2, via: M_E, from: [[0.40, 0.51, 0.75, 0.803], [0.575, 0.404, 0.75, 0.51]]}
+# 작업대 줄로 돌아가는 통로(return_aisle을 켤 때만 쓴다). 관제가 예상 시간을 견줘 하나를 고르고 via를 거치는 goal로 알린다.
+# rect는 통로 바닥(진열대 사이), way는 서쪽 어귀. 노드 이름을 적으면 지나가는 동안 쥔다
+aisles:
+  - {id: middle, to: Q2, via: M_E, rect: [0.654, 0.404, 1.574, 0.754], way: [[0.60, 0.58]]}
+  - {id: south, to: Q2, via: GAP_S, rect: [0.654, 0.0, 1.574, 0.364], way: [E-3]}
 stations:
   WORK: {dock: W, queue: [Q1, Q2], line: true, server: workcell, arms: [arm_left, arm_right], action: fill}
   # 대기 자리 둘 중 길 값이 싼 쪽으로 간다(W에서는 급행 끝 O_X, 넓은 곳에서는 O_IN)

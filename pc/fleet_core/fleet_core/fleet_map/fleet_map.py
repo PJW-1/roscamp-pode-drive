@@ -19,6 +19,7 @@ from .geometry import inside, overlap_area, point_rect_distance
 from .markers import check_fronts, read_dock_markers
 from .model import DOCK_IN, WAITING_KINDS, Edge, FleetMapError
 from .parse import (
+    read_aisles,
     read_clean_regions,
     read_edges,
     read_keepout_extra,
@@ -72,7 +73,8 @@ class FleetMap:
         self.parking = read_parking(data.get("parking"), self.nodes)
         self.docks = {station.dock for station in self.stations.values()}
         self._read_dock_ins()
-        self.splits = read_splits(data.get("splits"), self.nodes, self._edges, self._bounds)
+        self.aisles = read_aisles(data.get("aisles"), self.nodes, self._edges, self._bounds)
+        self.splits = read_splits(data.get("splits"), self.nodes, self._edges, self._bounds, self.aisles)
         check_lane_waits(self)
         check_clearance(self, float(data.get("clearance_m", BODY_CLEARANCE_M)))
         check_reach(self)
