@@ -115,3 +115,17 @@ def test_slows_only_in_the_last_stretch_and_clear_of_the_cleaning_lines():
                            for a, b, _ in lines)
                 paced += 1
     assert paced
+
+
+def test_the_limit_ends_three_seconds_after_the_last_command():
+    """로봇(pode_fsm FLEET_LIMIT_HOLD_S)과 같다: 3 s 동안 다시 오지 않으면 제 속도로 돌아간다."""
+    w, _ = run(False, seconds=5.0)
+    r = w.robots["pode1"]
+    full = r.run.sub.speed
+    w.send(PaceCmd("pode1", r.run.goal_id, 0.05))
+    w.run(2.0)
+    w.send(PaceCmd("pode1", r.run.goal_id, 0.05))
+    w.run(2.9)
+    assert r.run.sub.speed == 0.05
+    w.run(0.2)
+    assert (r.speed_cap, r.run.sub.speed) == (0.0, full)

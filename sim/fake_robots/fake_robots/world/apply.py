@@ -26,6 +26,8 @@ from .obstacle_view import clear_answer
 from .order_run import OrderRun, refusal
 from .runs import MOVE, DockRun, FollowRun, Result, RetreatRun
 
+PACE_HOLD_S = 3.0  # 다시 오지 않은 속도 상한을 붙드는 시간(로봇 pode_fsm FLEET_LIMIT_HOLD_S와 같게)
+
 
 class Commands:
     """ZoneWorld에 섞는다. self.robots, self.manager, self.params, self.queued 등을 쓴다."""
@@ -140,9 +142,16 @@ class Commands:
         if not self._reachable(cmd.robot) or not isinstance(r.run, OrderRun) or (
                 r.run.goal_id != cmd.goal_id):
             return
-        r.speed_cap = cmd.speed_mps
-        if isinstance(r.run.sub, (FollowRun, NavGoalRun)):
+        self._set_cap(r, cmd.speed_mps)
+
+    def _set_cap(self, r, mps: float) -> None:
+        r.speed_cap, r.speed_cap_at = mps, self.t
+        if isinstance(r.run, OrderRun) and isinstance(r.run.sub, (FollowRun, NavGoalRun)):
             r.run.sub.speed = self._order_speed(r)
+
+    def _drop_old_cap(self, r) -> None:
+        if r.speed_cap and self.t - r.speed_cap_at >= PACE_HOLD_S - 1e-9:
+            self._set_cap(r, 0.0)
 
     def _order_speed(self, r) -> float:
         full = self.top_speed_mps * r.profile.speed_factor
