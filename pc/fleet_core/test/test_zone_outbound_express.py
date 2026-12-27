@@ -109,6 +109,17 @@ def test_on_it_follows_the_robot_ahead_before_that_one_leaves_the_express_end():
     assert world.problems == []
 
 
+def test_a_follower_taken_out_by_hand_does_not_inherit_the_node():
+    world = follow(True)
+    core = world.traffic
+    assert core.grants.claimed_by("pode1") == ("O_X",)
+    core._robots["pode1"].base_until = 0.0  # base를 다 간 뒤에 사람이 치운다
+    assert core.confirm_clear("pode1", core.grants.held_by("pode1"), "lifted") is not None
+    assert core.grants.claimed_by("pode1") == ()
+    core.grants.release_node("pode2", "O_X")
+    assert core.grants.node_holder("O_X") == ""
+
+
 def test_off_the_same_robot_goes_around():
     assert out_nodes(follow(False))[0] == "M_E"
 
