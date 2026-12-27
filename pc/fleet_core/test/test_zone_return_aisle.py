@@ -298,6 +298,8 @@ def test_the_map_file_names_the_two_aisles():
     ("to: Q2, via: M_E, rect", "to: Q2, via: O_OUT, rect", "no nav goal edge"),
     ("rect: [0.654, 0.0, 1.574, 0.364]", "rect: [0.654, 0.0, 1.70, 0.364]", "must stand outside"),
     ("way: [[0.60, 0.58]]", "way: [[0.90, 0.58]]", "west of"),
+    ("rect: [0.654, 0.0, 1.574, 0.364]", "rect: [0.654, 0.80, 1.574, 0.98]", "does not pass"),
+    ("way: [E-3]", "way: []", "does not pass"),
 ])
 def test_a_wrong_aisle_is_refused(old, new, why):
     text = SITE.source_text

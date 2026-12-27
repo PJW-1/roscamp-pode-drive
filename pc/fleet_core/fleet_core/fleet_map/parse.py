@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from itertools import pairwise
 
-from .geometry import inside, overlap_area, sample, segments_cross, within
+from .geometry import inside, overlap_area, sample, segment_rect_distance, segments_cross, within
 from .model import (
     AT_DOCK,
     DOCK,
@@ -440,5 +440,8 @@ def read_aisles(raw, nodes: dict[str, Node], edges: dict, bounds: tuple) -> tupl
                 way.append(("", x, y))
             if way[-1][1] > rect[0] or not inside(bounds, *way[-1][1:]):
                 raise FleetMapError(f"{what}: way point {spot!r} must be on the floor west of {rect}")
+        # 고를 때 이 길이 통로에 들고 나는 시각을 쓴다(aisles.py)
+        if not way or segment_rect_distance(way[-1][1:], (nodes[via].x, nodes[via].y), rect) > 0.0:
+            raise FleetMapError(f"{what}: the way to {via} does not pass {rect}")
         aisles.append(Aisle(name, str(to), str(via), rect, tuple(way)))
     return tuple(aisles)
