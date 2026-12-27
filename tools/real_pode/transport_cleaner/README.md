@@ -114,6 +114,8 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 | `CLEAN_PRIVATE_GOAL_M` (관제) | `0` (끔) | `0` · 0.18 이상의 실수(m) · 비움 | `clean_private_goal_m`: 청소 로봇이 설 자리(줄 시작 · 끝, 비켜 설 자리)를 그런 지점에서 이 거리보다 멀리 둔다. 줄은 그 안에 드는 부분을 안 닦는다 |
 | `CLEAN_SHARE` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_share`: 넓은 곳 줄에서 앞 띠 0.30 m만 쥐고 운반 로봇 옆을 지나간다(results/2026-12-17/clean_small/d13) |
 | `MERGE_SLOWDOWN` (관제) | 없음(끔) | `true` · `false` · 비움 | `merge_slowdown`: 곧 빌 도크의 대기 지점 앞 0.40 m 안에서 운반 로봇을 늦춰, 서지 않고 들어가게 한다. 로봇이 `FLEET_PACE=1`이어야 듣는다(아니면 경고만 하고 그대로 띄운다). 원본에 키가 없으면 거절 |
+| `OUTBOUND_EXPRESS` (관제) | 없음(끔) | `true` · `false` · 비움 | `outbound_express`: 작업대에서 출고대로는 직원통로(급행)로만 간다. 앞 로봇이 있으면 간격을 두고 뒤따르고, 직원통로가 막힘으로 표시된 동안만 가운데 통로로 나간다(12-28 사용자). 원본에 키가 없으면 거절 |
+| `RETURN_AISLE` (관제) | 없음(끔) | `true` · `false` · 비움 | `return_aisle`: 출고대 · 주차에서 작업대 줄로 돌아갈 때 관제가 가운데 · 남쪽 통로 가운데 예상 시간이 짧은 쪽을 골라 중간 지점으로 알린다. 떠난 뒤에는 그 통로가 막혔을 때만 바꾼다. 12-02의 "통로 선택을 묶지 않는다"는 켰을 때 적용하지 않는다(12-28 사용자). 지도에 `aisles`가 있어야 한다. 원본에 키가 없으면 거절 |
 | `CLEAN_NO_PREWAIT` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_no_prewait`: 청소 줄을 운반 로봇이 쥔 지점 · 앞길 · base 때문에 미리 막지 않는다. 운반 로봇이 설 자리(Q1 · Q2 · O_IN · 도크 앞)와 정해진 길로 곧 지날 구간은 전처럼 비워 두고, 0.30 m 안으로 다가오면 비킨다. 판정 기록은 개인 저장소 가지 `exp/clean-no-prewait2-2026-12-18`의 `results/2026-12-18/clean_no_prewait2/README.md` |
 | `CLEAN_YIELD_FAST` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_yield_fast`: 청소 로봇이 비킬 자리를 찾을 때 후보마다 길을 다듬지 않고 고른 하나만 다듬는다. 한 번 찾는 데 `clean_yield_budget_s`(0.3 s)를 넘기면 그만 찾고 집으로 간다(관제가 최대 9.79 s 멈춘 것, results/2026-12-18/yield_stall) |
 | `CLEAN_CLOSE_ON_POSE` (관제) | 없음(끔) | `true` · `false` · 비움 | `clean_close_on_pose`: 운반 로봇이 다가오는지를 그 로봇의 새 자세가 들어온 차례에만 다시 판단한다(보냈다 세웠다 되풀이, results/2026-12-18/yield_stall) |
