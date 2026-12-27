@@ -74,6 +74,8 @@ class ZoneBase:
         self._blocked: dict = {}
         self._marks: dict = {}
         self._near: dict = {}
+        self._aisle_shut: dict = {}  # 통로 이름 -> 물체 자리를 모르는 막힘이 끝나는 시각(aisles.py)
+        self._aisle_told: dict = {}  # 로봇 -> 마지막으로 고른 까닭
         self._dock_uses: dict = {}  # 도크 노드 -> 점유 시간 기록(merge_pace.py)
         self.order_fault = ""
         self.clear_reason = ""

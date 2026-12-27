@@ -64,6 +64,8 @@ class Edge:
     length: float
     lane: str = ""
     extra_m: float = 0.0
+    aisle: str = ""  # 관제가 고른 통로의 중간 지점까지 가는 구간(return_aisle). 지나가기만 하므로 끝 노드 대신 passes를 쥔다
+    passes: tuple[str, ...] = ()
 
     @property
     def price_m(self) -> float:
@@ -76,6 +78,16 @@ class Split:
     to: str
     via: str
     rects: tuple[Rect, ...]
+
+
+# 돌아가는 통로(return_aisle): to로 갈 때 via를 거치면 rect 안을 지난다. way는 출발 쪽 어귀의 (노드 이름 또는 "", x, y)
+@dataclass(frozen=True)
+class Aisle:
+    id: str
+    to: str
+    via: str
+    rect: Rect
+    way: tuple[tuple[str, float, float], ...]
 
 
 @dataclass(frozen=True)

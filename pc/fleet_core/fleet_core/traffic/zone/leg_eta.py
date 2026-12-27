@@ -66,7 +66,9 @@ class LegEta:
         chain = done + nav_stretch(edges[done:end]) if end > done else done
         # 보고 경로가 덮는 조각이 nav_goal 사슬과 꼭 맞을 때만 바꾼다(아니면 지금 ETA)
         if chain != chain_end:
-            return base
+            if not edges[chain_end - 1].aisle or chain_end > chain:
+                return base
+            path_m += sum(edge.length for edge in edges[chain_end:chain])  # 고른 통로의 중간 지점 뒤
         end_turn = 0.0
         if ending == STOP and chain < end:
             ending = PASS

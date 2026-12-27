@@ -174,6 +174,7 @@ class Robot:
     stand: object = None  # 조각 중간에 선 시간(stand_wait.StandClock)
     along: tuple | None = None  # (주문, 길을 따라 지나온 거리 m). eta_query.py가 쓴다
     pace: tuple | None = None  # 보낸 속도 상한 (주문, m/s, 시각). merge_pace.py가 쓴다
+    aisle: object = None  # 떠난 통로(aisles.AislePick). 줄 입구에 닿거나 통로를 벗어나면 None
     spot_wait: object = None  # 곧 비워질 대기 자리 기다림 기록(spot_wait.SpotWait)
     base_until: float = 0.0
     attempts: int = 0

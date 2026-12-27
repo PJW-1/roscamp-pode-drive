@@ -18,7 +18,7 @@ from fleet_core.traffic.mission import (
     SELF_RECOVERING,
 )
 
-from .routes import passed
+from .routes import held_nodes, passed
 from .stand_wait import StandClock, leg_key
 
 # ---- 노드 키 접두사와 구역 놓는 거리 ----
@@ -150,7 +150,7 @@ class Progress:
             zones.update(crossed)
             for edge in edges[1:]:
                 zones.update(edge.zones)
-            nodes.update(edge.b for edge in edges)
+            nodes.update(node for edge in edges for node in held_nodes(edge))
         return zones, nodes
 
     # ---- 지나온 구역과 노드 놓기 ----
@@ -161,6 +161,8 @@ class Progress:
         zones, nodes = self._still_needed(m) if keep_route else (set(), set())
         released = self._release_zones(m, zones)
         parked = m.phase == PARKED and m.node in site.parking and self._on_node(m)
+        for node in set(grants.claimed_by(m.name)) - nodes:
+            grants.unclaim(m.name, node)
         for node in grants.nodes_of(m.name):
             clear = node not in nodes and ((parked and node != m.node and self._in_bay(m, node))
                                            or self._gap(m, node) >= p.node_clear_m)

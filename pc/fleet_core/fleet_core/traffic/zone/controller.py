@@ -1,6 +1,7 @@
 # ---- 믹스인들을 모아 ZoneTraffic 조립 ----
 from __future__ import annotations
 
+from .aisles import Aisles
 from .backoff import Backoff
 from .base import ZoneBase
 from .blocked import Blocked
@@ -10,6 +11,7 @@ from .cleaning import Cleaning
 from .dock_exit import DockExit
 from .drive import Drive
 from .eta_query import EtaQuery
+from .express import Express
 from .goal_life import GoalLife
 from .goals import Goals
 from .health import Health
@@ -28,7 +30,7 @@ from .yard_retreat import YardRetreat
 
 
 # ---- ZoneTraffic 클래스와 틱 순서 ----
-class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
+class ZoneTraffic(Calls, Goals, Aisles, Express, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
                   Results, Redock, Progress, Placement, Blocked, DockExit, YardRetreat, Health, Watch,
                   Backoff, GoalLife, CleanShare, Cleaning, ZoneBase):
     # ---- 조회 위임 ----
@@ -91,6 +93,7 @@ class ZoneTraffic(Calls, Goals, Turns, SpotWaits, Drive, MoveOrders, MergePace, 
             # 마지막 그물이라 붙잡힘(_held) 전체가 아니라 비상정지로 선 것만 뺀다(모드 대기 중에도 하던 goal은 감시)
             self._silent.watch_silent(m, now, self.running, self._estop_waits(m))
             self._spot_wait_watch(m)
+            self._watch_aisle(m)
         self._watch_near(now)
         if self.params.merge_slowdown or self.params.clean_hold_eta:
             self._watch_dock_uses(now)

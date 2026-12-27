@@ -12,6 +12,7 @@ class ZoneGrants:
         self._gap = follow_gap_s
         self._holders: dict[str, dict[str, float]] = {zone: {} for zone in site.zones}
         self._nodes: dict[str, str] = dict.fromkeys(site.nodes, "")
+        self._claims: dict[str, str] = {}  # 앞 로봇이 놓는 대로 받기로 한 노드(outbound_express)
         self._direction: dict[str, str] = {}
         self._held: dict[str, list[str]] = {}
         self._held_nodes: dict[str, list[str]] = {}
@@ -26,7 +27,7 @@ class ZoneGrants:
                 found[zone] = others
         for node in nodes:
             holder = self._nodes[node]
-            if holder and holder != robot:
+            if holder and holder != robot and self._claims.get(node) != robot:
                 found[node] = (holder,)
         return found
 
@@ -79,9 +80,21 @@ class ZoneGrants:
                     self._direction[zone] = lanes[zone]
         mine = self._held_nodes.setdefault(robot, [])
         for node in nodes:
-            if self._nodes[node] != robot:
+            later = self._nodes[node] and self._claims.get(node) == robot  # 앞 로봇이 놓을 때 받는다
+            if self._nodes[node] != robot and not later:
                 self._nodes[node] = robot
                 mine.append(node)
+
+    # ---- 앞 로봇이 쥔 노드를 놓는 대로 받기 ----
+    def claim(self, robot: str, node: str) -> bool:
+        return self._claims.setdefault(node, robot) == robot
+
+    def unclaim(self, robot: str, node: str) -> None:
+        if self._claims.get(node) == robot:
+            del self._claims[node]
+
+    def claimed_by(self, robot: str) -> tuple[str, ...]:
+        return tuple(node for node, name in self._claims.items() if name == robot)
 
     # ---- 대기 기록 ----
     def stop_waiting(self, robot: str) -> None:
@@ -108,6 +121,10 @@ class ZoneGrants:
             return False
         self._nodes[node] = ""
         self._held_nodes[robot].remove(node)
+        heir = self._claims.pop(node, "")
+        if heir:
+            self._nodes[node] = heir
+            self._held_nodes.setdefault(heir, []).append(node)
         return True
 
     # ---- 허락 기록 조회 ----

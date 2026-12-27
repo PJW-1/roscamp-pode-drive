@@ -42,14 +42,18 @@ def stretch_end(site, edges, start: int) -> int:
     return len(edges)
 
 
+# 구간이 쥐는 노드. 고른 통로의 중간 지점은 지나가기만 하므로 어귀의 노드만 쥔다(return_aisle)
+def held_nodes(edge) -> tuple:
+    return edge.passes if edge.aisle else (edge.b,)
+
+
 def needs(edges) -> tuple[list, list, dict]:
     zones, nodes, lanes = [], [], {}
     for edge in edges:
         zones.extend(zone for zone in edge.zones if zone not in zones)
         if edge.lane:
             lanes.setdefault(edge.lane, edge.a)
-        if edge.b not in nodes:
-            nodes.append(edge.b)
+        nodes.extend(node for node in held_nodes(edge) if node not in nodes)
     return zones, nodes, lanes
 
 
