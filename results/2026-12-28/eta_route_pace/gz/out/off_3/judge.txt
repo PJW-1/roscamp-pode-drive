@@ -1,0 +1,18 @@
+[INFO] [1798395955.927215381] [rosbag2_compression]: Decompressing /home/pjw/gz_runs/eta_route_pace_1228c/off_3/bag/bag_0.mcap.zstd
+robot=pode1 frm=start to=WORK t0=16.3 t1=35.1 done=True wait_s=4.1 stops=2 still_s=0 wait_near_node_s=0 drove=south seen=['south'] gap=False chose= changed=0 agree=None
+robot=pode2 frm=start to=WORK t0=32.2 t1=59.3 done=True wait_s=10.0 stops=3 still_s=5.8 wait_near_node_s=6.5 drove=south seen=['south'] gap=False chose= changed=0 agree=None
+robot=pode1 frm=WORK to=OUTBOUND t0=52.4 t1=71.0 done=True wait_s=2.1 stops=1 still_s=0 wait_near_node_s=0 express=True
+robot=pode2 frm=WORK to=OUTBOUND t0=74.5 t1=103.5 done=True wait_s=12.0 stops=2 still_s=9.9 wait_near_node_s=9.9 express=True
+robot=pode1 frm=OUTBOUND to=P-2 t0=92.0 t1=101.3 done=True
+robot=pode1 frm=P-2 to=WORK t0=113.1 t1=143.8 done=True wait_s=6.4 stops=5 still_s=0.1 wait_near_node_s=3.6 drove=middle seen=['middle'] gap=False chose= changed=0 agree=None
+robot=pode2 frm=OUTBOUND to=P-2 t0=124.3 t1=133.4 done=True
+robot=pode2 frm=P-2 to=WORK t0=145.2 t1=167.9 done=True wait_s=4.9 stops=4 still_s=0.4 wait_near_node_s=1.1 drove=south seen=['south'] gap=False chose= changed=0 agree=None
+robot=pode1 frm=WORK to=OUTBOUND t0=161.1 t1=179.8 done=True wait_s=2.2 stops=1 still_s=0.1 wait_near_node_s=0 express=True
+robot=pode2 frm=WORK to=OUTBOUND t0=183.4 t1=214.9 done=True wait_s=14.6 stops=2 still_s=12.5 wait_near_node_s=12.5 express=True
+robot=pode1 frm=OUTBOUND to=WORK t0=200.3 t1=238.5 done=True wait_s=13.0 stops=5 still_s=0.7 wait_near_node_s=0 drove=middle seen=['middle'] gap=True chose= changed=0 agree=None
+robot=pode2 frm=OUTBOUND to=WORK t0=235.6 t1=267.7 done=True wait_s=7.2 stops=5 still_s=0.0 wait_near_node_s=2.0 drove=middle seen=['middle'] gap=False chose= changed=0 agree=None
+robot=pode1 frm=WORK to=OUTBOUND t0=256.4 t1=275.3 done=True wait_s=2.2 stops=1 still_s=0.0 wait_near_node_s=0 express=True
+robot=pode2 frm=WORK to=OUTBOUND t0=283.1 t1=306.6 done=True wait_s=6.6 stops=2 still_s=4.4 wait_near_node_s=4.4 express=True
+robot=pode1 frm=OUTBOUND to=P-2 t0=295.4 t1=306.6 done=True
+robot=pode2 frm=OUTBOUND to=P-3 t0=327.3 t1=339.8 done=True
+{"valid": true, "why": [], "ended_by": "finished", "rtf": 1.0, "shipped": 6, "all_shipped": true, "robot_contacts": 0, "thing_contacts": 0, "robot_contact_at": {}, "thing_contact_at": {}, "dock_stop": false, "isolated": [], "orders_per_min": 1.131, "order_s": {"R-001": 83.0, "R-002": 104.3, "R-003": 160.2, "R-004": 175.6, "R-005": 215.3, "R-006": 227.3}, "order_mean_s": 160.9, "wait_s": 85.3, "stops": 33, "still_s": 33.9, "wait_near_node_s": 40.0, "wait_work_s": 45.6, "wait_outbound_s": 39.7, "out_trips": 6, "express_share": 1, "back_trips": 6, "back_middle": 3, "back_south": 3, "back_gap": 1, "aisle_changes": 0, "aisle_agree": "0/0", "cap_count": 0, "cap_s": 0, "caps": [], "first_lap_s": 119.0, "violations": [], "min_cm": {"pode1:shelves": 3.3, "pode1:walls": 1.4, "pode1:middle_1": 1.5, "pode1:south": 3.6, "pode2:shelves": 3.5, "pode2:walls": 1.3, "pode2:middle_1": 2.6, "pode2:south": 1.9, "pode3:shelves": 2.3, "pode3:walls": 2.3, "pode3:middle_1": 5.3, "pode3:south": 1.5, "pode1:pode2": 7.3, "pode1:pode3": 6.2, "pode2:pode3": 9.9}}

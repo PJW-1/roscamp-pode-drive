@@ -1,0 +1,197 @@
+{
+ "valid": false,
+ "why": [
+  "dock stop: pode2 at 178 s"
+ ],
+ "ended_by": "DOCKSTOP pode2",
+ "rtf": 1.0,
+ "shipped": 2,
+ "all_shipped": false,
+ "robot_contacts": 0,
+ "thing_contacts": 0,
+ "robot_contact_at": {},
+ "thing_contact_at": {},
+ "dock_stop": true,
+ "isolated": [
+  "pode2"
+ ],
+ "orders_per_min": 1.025,
+ "order_s": {
+  "R-001": 85.1,
+  "R-002": 106.3
+ },
+ "order_mean_s": 95.7,
+ "wait_s": 42.8,
+ "stops": 20,
+ "still_s": 14.1,
+ "wait_near_node_s": 17.5,
+ "wait_work_s": 26.6,
+ "wait_outbound_s": 16.2,
+ "out_trips": 3,
+ "express_share": 1,
+ "back_trips": 4,
+ "back_middle": 1,
+ "back_south": 3,
+ "back_gap": 0,
+ "aisle_changes": 0,
+ "aisle_agree": "4/4",
+ "cap_count": 0,
+ "cap_s": 0,
+ "caps": [],
+ "first_lap_s": 159.0,
+ "violations": null,
+ "min_cm": {
+  "pode1:shelves": 3.7,
+  "pode1:walls": 1.5,
+  "pode1:middle_1": 5.8,
+  "pode1:south": 4.0,
+  "pode2:shelves": 3.6,
+  "pode2:walls": 1.5,
+  "pode2:middle_1": 20.4,
+  "pode2:south": 2.9,
+  "pode3:shelves": 2.9,
+  "pode3:walls": 2.4,
+  "pode3:middle_1": 7.3,
+  "pode3:south": 3.0,
+  "pode1:pode2": 12.8,
+  "pode1:pode3": 14.3,
+  "pode2:pode3": 9.8
+ },
+ "trips": [
+  {
+   "robot": "pode1",
+   "frm": "start",
+   "to": "WORK",
+   "t0": 16.3,
+   "t1": 37.3,
+   "done": true,
+   "wait_s": 5.6,
+   "stops": 3,
+   "still_s": 0,
+   "wait_near_node_s": 0,
+   "drove": "south",
+   "seen": [
+    "south"
+   ],
+   "gap": false,
+   "chose": "south",
+   "changed": 0,
+   "agree": true
+  },
+  {
+   "robot": "pode2",
+   "frm": "start",
+   "to": "WORK",
+   "t0": 33.9,
+   "t1": 61.4,
+   "done": true,
+   "wait_s": 9.8,
+   "stops": 5,
+   "still_s": 4.1,
+   "wait_near_node_s": 4.8,
+   "drove": "south",
+   "seen": [
+    "south"
+   ],
+   "gap": false,
+   "chose": "south",
+   "changed": 0,
+   "agree": true
+  },
+  {
+   "robot": "pode1",
+   "frm": "WORK",
+   "to": "OUTBOUND",
+   "t0": 54.6,
+   "t1": 73.3,
+   "done": true,
+   "wait_s": 2.1,
+   "stops": 1,
+   "still_s": 0,
+   "wait_near_node_s": 0,
+   "express": true
+  },
+  {
+   "robot": "pode2",
+   "frm": "WORK",
+   "to": "OUTBOUND",
+   "t0": 76.6,
+   "t1": 105.7,
+   "done": true,
+   "wait_s": 12.0,
+   "stops": 2,
+   "still_s": 9.9,
+   "wait_near_node_s": 9.9,
+   "express": true
+  },
+  {
+   "robot": "pode1",
+   "frm": "OUTBOUND",
+   "to": "P-2",
+   "t0": 94.3,
+   "t1": 103.4,
+   "done": true
+  },
+  {
+   "robot": "pode1",
+   "frm": "P-2",
+   "to": "WORK",
+   "t0": 115.2,
+   "t1": 143.4,
+   "done": true,
+   "wait_s": 5.8,
+   "stops": 4,
+   "still_s": 0.0,
+   "wait_near_node_s": 2.8,
+   "drove": "middle",
+   "seen": [
+    "middle"
+   ],
+   "gap": false,
+   "chose": "middle",
+   "changed": 0,
+   "agree": true
+  },
+  {
+   "robot": "pode2",
+   "frm": "OUTBOUND",
+   "to": "P-2",
+   "t0": 126.3,
+   "t1": 135.1,
+   "done": true
+  },
+  {
+   "robot": "pode2",
+   "frm": "P-2",
+   "to": "WORK",
+   "t0": 149.3,
+   "t1": 173.4,
+   "done": true,
+   "wait_s": 5.4,
+   "stops": 4,
+   "still_s": 0.1,
+   "wait_near_node_s": 0,
+   "drove": "south",
+   "seen": [
+    "south"
+   ],
+   "gap": false,
+   "chose": "south",
+   "changed": 0,
+   "agree": true
+  },
+  {
+   "robot": "pode1",
+   "frm": "WORK",
+   "to": "OUTBOUND",
+   "t0": 160.9,
+   "t1": 179.6,
+   "done": true,
+   "wait_s": 2.1,
+   "stops": 1,
+   "still_s": 0,
+   "wait_near_node_s": 0,
+   "express": true
+  }
+ ]
+}
