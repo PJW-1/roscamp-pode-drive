@@ -20,6 +20,7 @@ CARRIERS = tuple(r for r in ROBOTS if r != CLEANER)
 ORDERS = 6  # gz_v7_6.yaml의 주문 수
 SWITCHES = ("merge_slowdown", "outbound_express", "return_aisle")
 STOPPED = 0.01  # m/s. 이보다 느리면 선 것
+STALL_S = 180.0  # 주문이 남았는데 운반 로봇 명령이 이만큼 없으면 멈춘 판(정상 판에서 가장 긴 사이는 21 s)
 STOP_MIN_S = 0.5  # 이보다 짧은 멈춤은 횟수로 세지 않는다(시간에는 넣는다)
 SPEED_SPAN_S = 0.3  # 속도는 앞뒤 이만큼의 이동 거리로 잰다
 WAIT_NODES = {"Q1": (1.8291, 0.26), "Q2": (1.66, 0.15), "O_IN": (0.46, 0.62), "O_X": (0.66, 0.882)}  # fleet_map_v7.yaml
@@ -186,12 +187,27 @@ def trips_of(rows, end):
             leg = live.setdefault(robot, {"robot": robot, "frm": at.get(robot, "start"), "to": "", "t0": r["t"], "t1": end, "done": False})
             ends = [s["end_node"] for s in [*r.get("base", []), *r.get("horizon", [])]]
             leg["to"] = STATION_OF.get(ends[-1], "") if ends else leg["to"]
+            leg["t1"] = end
+        elif r.get("code") == "ROBOT_ISOLATED" and robot in live:  # 격리된 뒤 선 시간은 기다림이 아니다(다시 떠나면 위에서 되돌린다)
+            live[robot]["t1"] = r["t"]
         elif r.get("out") == "DockCmd":
             leg = live.pop(robot, None)
             if leg:
                 out.append({**leg, "to": r["dock_id"], "t1": r["t"], "done": True})
             at[robot] = r["dock_id"]
     return sorted([*out, *live.values()], key=lambda leg: leg["t0"])
+
+
+def stalled(rows):
+    """멈춘 판이면 운반 로봇에 마지막으로 명령한 때, 아니면 None."""
+    last, now, sold = None, 0.0, set()
+    for r in rows:
+        now = r.get("t", now)
+        if r.get("robot") in CARRIERS and r.get("out") in ("MoveOrderCmd", "MoveCmd", "DockCmd", "RetreatCmd"):
+            last = now
+        elif r.get("out") == "ReportOrderCmd" and r.get("status") == "SHIPPED":
+            sold.add(r["order_id"])
+    return last if last is not None and now - last >= STALL_S and len(sold) < ORDERS else None
 
 
 def order_times(rows):
@@ -354,6 +370,7 @@ def problems(folder, truth, clock, params, rtf):
         out += live_problems(text_of(folder, "live_params.txt"), on)
     if end is None:
         out.append("no end time")
+    out += re.findall(r"^end: (MEMSTOP \d+ MB)", text_of(folder, "meta.txt"), re.M)
     placed = [float(t) for t in re.findall(r"^placed .* t (\d+\.\d+)$", text_of(folder, "place.txt"), re.M)]
     for robot, track in truth.items():
         if not track:
@@ -468,6 +485,10 @@ def judge(folder):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--stalled":  # run.sh가 판이 도는 동안 묻는다: 멈췄으면 그때를 찍는다
+        since = stalled(records(Path(sys.argv[2])))
+        print("" if since is None else f"{since:.0f}")
+        sys.exit()
     folder = Path(sys.argv[1])
     verdict = judge(folder)
     (folder / "verdict.json").write_text(json.dumps(verdict, ensure_ascii=False, indent=1), encoding="utf-8")

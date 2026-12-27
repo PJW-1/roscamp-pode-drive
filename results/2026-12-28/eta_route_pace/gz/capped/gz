@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Gazebo만 메모리 상한 아래에서 띄운다. gz sim은 1초에 10 MB쯤씩 메모리를 놓지 않아(어느 판이나) 800 s면 11 GB가 된다.
+# 상한을 넘은 몫은 다시 쓰지 않는 메모리라 WSL 스왑 파일로 간다. run.sh가 launch의 PATH 맨 앞에 이 폴더를 둔다
+exec systemd-run --user --scope -q --collect -p "MemoryHigh=${GZ_MEM_HIGH:-8G}" /opt/ros/jazzy/opt/gz_tools_vendor/bin/gz "$@"

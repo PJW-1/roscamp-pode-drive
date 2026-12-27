@@ -16,10 +16,19 @@ ROWS = (  # (verdict 키, 이름, 단위)
     ("cap_count", "속도 상한이 걸린 횟수", "번"), ("cap_s", "속도 상한이 걸린 시간", "s"), ("first_lap_s", "청소 첫 바퀴(기록만)", "s"))
 
 
+AGAIN = ("", "b", "c")  # 무효 판을 다시 돈 이름 끝
+
+
 def dock_stops(root):
     """칸마다 운반 로봇의 도킹 실패로 끝낸 판 수(끔, 켬)."""
-    return [sum(json.loads(f.read_text(encoding="utf-8")).get("dock_stop", False) for f in Path(root).glob(f"{cell}_[123]*/verdict.json"))
-            for cell in ("off", "on")]
+    return [sum(dock_stopped(Path(root) / f"{cell}_{k}{again}") for k in (1, 2, 3) for again in AGAIN) for cell in ("off", "on")]
+
+
+def dock_stopped(folder):
+    """판정기가 죽어 verdict.json이 없어도 meta.txt의 끝 줄로 안다."""
+    verdict, meta = folder / "verdict.json", folder / "meta.txt"
+    return (verdict.exists() and json.loads(verdict.read_text(encoding="utf-8")).get("dock_stop", False)) or (
+        meta.exists() and "\nend: DOCKSTOP " in meta.read_text(encoding="utf-8"))
 
 
 def pick(root):
@@ -27,7 +36,7 @@ def pick(root):
     runs, bad = {"off": {}, "on": {}}, []
     for cell, mine in runs.items():
         for k in (1, 2, 3):
-            for name in (f"{cell}_{k}", f"{cell}_{k}b", f"{cell}_{k}c"):
+            for name in (f"{cell}_{k}{again}" for again in AGAIN):
                 f = root / name / "verdict.json"
                 if not f.exists():
                     continue
@@ -75,8 +84,8 @@ def verdict(runs):
     x, y = values(off, "express_share"), values(on, "express_share")
     if x and y:
         a, b, d, _ = stats(x, y)
-        out.append(("급행 스위치: 급행으로 간 몫이 늘어남", None if a >= 1.0 and b >= 1.0 else d > 0,
-                    f"{a:.0%} → {b:.0%}" + (" (끌 때 이미 모두 급행이라 늘 수 없음)" if a >= 1.0 and b >= 1.0 else "")))
+        out.append(("급행 스위치: 급행으로 간 몫이 늘어남", d > 0,
+                    f"{a:.0%} → {b:.0%}" + (" (끌 때 이미 모두 급행이라 늘 수 없음)" if a >= 1.0 else "")))
     return out
 
 

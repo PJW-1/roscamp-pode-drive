@@ -167,3 +167,50 @@ def test_more_dock_stops_with_the_switches_on_is_not_a_pass(tmp_path):
         fake(tmp_path, name, valid=False, dock_stop=True, wait_s=40)
         fake(tmp_path, name + "b", wait_s=41, orders_per_min=1.01)
     assert cp.dock_stops(tmp_path) == [1, 2] and "안 된 것이 있음" in cp.report(tmp_path)
+
+
+def test_dock_stops_counts_only_run_folders_and_does_not_need_a_verdict(tmp_path):
+    for name in ("off_10", "off_1_backup", "off_1.old"):
+        fake(tmp_path, name, valid=False, dock_stop=True)
+    (tmp_path / "on_2b").mkdir()  # 판정기가 죽은 판: 끝 줄만 남는다
+    (tmp_path / "on_2b" / "meta.txt").write_text("on_2b cell on layout 2\nend: DOCKSTOP pode1 2026-12-28T01:46:06+09:00\n")
+    fake(tmp_path, "on_2", valid=False, dock_stop=True)
+    assert cp.dock_stops(tmp_path) == [0, 2]
+
+
+def test_express_share_already_full_is_a_fail(tmp_path):
+    for k in (1, 2, 3):
+        fake(tmp_path, f"off_{k}", express_share=1.0)
+        fake(tmp_path, f"on_{k}", express_share=1.0)
+    name, ok, why = cp.verdict(cp.pick(tmp_path)[0])[-1]
+    assert name.startswith("급행 스위치") and ok is False and "늘 수 없음" in why
+
+
+def test_a_memory_stop_is_not_a_valid_run(tmp_path):
+    (tmp_path / "meta.txt").write_text("off_1 cell off layout 1\nend: MEMSTOP 1700 MB 2026-12-28T01:46:06+09:00\n")
+    assert "MEMSTOP 1700 MB" in jd.problems(tmp_path, {}, None, {}, 0.99)
+    (tmp_path / "meta.txt").write_text("off_1 cell off layout 1\nend: MEMSTOP 150 MB swap 2026-12-28T01:46:06+09:00\n")
+    assert "MEMSTOP 150 MB" in jd.problems(tmp_path, {}, None, {}, 0.99)
+    (tmp_path / "meta.txt").write_text("off_1 cell off layout 1\nend: finished 2026-12-28T01:46:06+09:00\n")
+    assert not any("MEMSTOP" in w or "finished" in w for w in jd.problems(tmp_path, {}, None, {}, 0.99))
+
+
+def moves(*times, robot="pode1"):
+    return [{"t": t, "out": "MoveOrderCmd", "robot": robot, "base": [{"end_node": "W_F"}]} for t in times]
+
+
+def test_a_run_with_no_transport_command_for_180_s_is_stalled():
+    tick = [{"t": 290.0, "in": "tick", "args": []}]
+    sold = [{"t": 100.0 + k, "out": "ReportOrderCmd", "order_id": f"R-00{k}", "status": "SHIPPED"} for k in range(1, 7)]
+    assert jd.stalled([*moves(20, 100), *tick]) == 100.0
+    assert jd.stalled([*moves(20, 115), *tick]) is None  # 175 s
+    assert jd.stalled([*moves(20, 100), *moves(200, robot="pode3"), *tick]) == 100.0  # 청소 로봇은 세지 않는다
+    assert jd.stalled([*moves(20, 100), *sold, *tick]) is None  # 다 출고했고 청소만 남았다
+    assert jd.stalled(tick) is None  # 아직 아무도 떠나지 않았다
+
+
+def test_an_isolated_robot_does_not_wait():
+    rows = [*moves(20), {"t": 60.0, "out": "EventOut", "robot": "pode1", "code": "ROBOT_ISOLATED", "detail": "NAV_ABORTED; holds ['HALL']"},
+            *moves(70, robot="pode2")]
+    legs = {leg["robot"]: leg for leg in jd.trips_of(rows, 300.0)}
+    assert legs["pode1"]["t1"] == 60.0 and not legs["pode1"]["done"] and legs["pode2"]["t1"] == 300.0

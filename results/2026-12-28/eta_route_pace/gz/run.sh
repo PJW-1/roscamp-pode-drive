@@ -67,7 +67,7 @@ if [ "$DRY" = 1 ]; then echo "profile $got"; cat params.txt obstacles.yaml; echo
 cat meta.txt >> "$ROOT/runs.txt"
 setsid ros2 bag record -s mcap -o "$OUT/bag" --compression-mode file --compression-format zstd \
   -e '^/pode[123]/(plan|plan_kept|move_plan|cmd_vel|amcl_pose|state|sim/truth|global_costmap/costmap|fleet_speed_limit|speed_limit)$|^/central/events$' > bag.log 2>&1 7>&- 6>&- & bag=$!
-setsid ros2 launch fleet_gz_sim gz.launch.py "${ARGS[@]}" > launch.log 2>&1 7>&- 6>&- & lau=$!
+PATH="$HERE/capped:$PATH" setsid ros2 launch fleet_gz_sim gz.launch.py "${ARGS[@]}" > launch.log 2>&1 7>&- 6>&- & lau=$!
 mon=; echo "launch $lau bag $bag" > pids.txt
 stop_group() { [ -n "$1" ] || return 0; kill -INT -- "-$1" 2>/dev/null; for _ in $(seq 25); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
                kill -TERM -- "-$1" 2>/dev/null; sleep 5; kill -KILL -- "-$1" 2>/dev/null; }
@@ -82,7 +82,8 @@ done
 wait $pl || { echo "no obstacles"; cat place.txt; stop_group $lau; stop_group $bag; exit 1; }
 t0=$(date +%s); end=""; done_at=; limit=${ERP_WALL_LIMIT_S:-2400}
 while kill -0 $lau 2>/dev/null; do
-  now=$(date +%s); avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); echo "$((now - t0)) $avail" >> mem.txt
+  now=$(date +%s); avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); swap=$(awk '/SwapFree/ {print int($2/1024)}' /proc/meminfo)
+  echo "$((now - t0)) $avail $swap" >> mem.txt
   if [ -z "$mon" ] && grep -q "fleet_manager_node-[0-9]*\]: process started" launch.log; then
     setsid python3 "$HERE/monitor_laps.py" --ros-args -r __node:=scenario_monitor -p use_sim_time:=true -p map_file:=v7 \
       -p scenario_file:="$HERE/gz_v7_6.yaml" -p params_file:="$OUT/fleet_params.yaml" -p result_dir:="$OUT" > monitor.log 2>&1 7>&- 6>&- & mon=$!
@@ -96,6 +97,11 @@ while kill -0 $lau 2>/dev/null; do
           echo "$r $k $got"; done; done > live_params.txt 7>&- 6>&- ) &
   fi
   [ "$avail" -lt 1800 ] && { end="MEMSTOP $avail MB"; break; }
+  [ "$swap" -lt 200 ] && { end="MEMSTOP $swap MB swap"; break; }  # 스왑이 차면 상한에 걸린 Gazebo가 느려진다
+  # 주문이 남았는데 운반 로봇 명령이 180 s 없으면 더 볼 것이 없다: 유효한 판으로 끝낸다(README 5절, 두 칸 같음)
+  if [ $(((now - t0) % 10)) = 0 ] && [ -f fleet_record.jsonl ]; then
+    since=$(python3 "$HERE/judge.py" --stalled "$OUT" 2>/dev/null); [ -n "$since" ] && { end="STALLED no transport command since $since s"; break; }
+  fi
   # 운반 로봇이 도킹 실패로 격리되면 도크를 쥔 채라 주문이 더 나가지 않는다. 바로 끝낸다(README 5절, 두 칸 같음)
   who=$(grep -hE '"code": "ROBOT_ISOLATED", "detail": "DOCK_FAILED' fleet_record.jsonl 2>/dev/null | grep -oE '"robot": "pode[12]"' | head -1 | grep -oE 'pode[12]')
   [ -n "$who" ] && { end="DOCKSTOP $who"; break; }
