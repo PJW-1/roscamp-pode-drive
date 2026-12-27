@@ -150,6 +150,15 @@ class StartWatch:
     done: bool = False
 
 
+# ---- 도킹 실패 뒤 다시 보기(redock_look): 서 있는지와 돈 횟수. 실패마다 새로 만든다 ----
+@dataclass
+class DockLook:
+    began: float | None = None  # 서기를 기다리기 시작한 시각
+    pose: tuple | None = None  # 그대로인지 보는 자세
+    since: float = 0.0  # 그 자세를 처음 들은 시각
+    turns: int = 0
+
+
 # ---- 로봇 한 대의 관제 상태: 위치와 보고 ----
 @dataclass
 class Robot:
@@ -178,6 +187,7 @@ class Robot:
     base_until: float = 0.0
     attempts: int = 0
     dock_tries: int = 0
+    look: DockLook = field(default_factory=DockLook)
     docking_to: str = ""  # 도크 앞 자리에서 Dock으로 들어갈 도크(지도 노드). 그동안 그 노드와 구역을 쥔다 (S7-2)
     front_misses: int = 0  # 도크 앞 자리에서 마커 쪽을 보지 못한 횟수(회전 '도착한 셈'에도 이어 센다)
     retry_at: float = 0.0

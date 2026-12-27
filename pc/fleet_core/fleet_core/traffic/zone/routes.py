@@ -25,6 +25,7 @@ class Route:
     turn: bool = False
     standby: bool = False
     face: str = ""  # 끝 노드에서 이 도크의 앞 자리 방향(마커 쪽)을 보고 선다(청소 로봇 집 칸 도킹)
+    aim: float | None = None  # 도크 앞 자리에서 설 방향을 이것으로 바꾼다(도킹 재시도 전 다시 보기 redock_look)
 
     @property
     def finished(self) -> bool:
@@ -150,9 +151,11 @@ def front_yaw(site, after) -> float | None:
 
 
 def move_command(site, robot: str, goal_id: int, edges, x: float, y: float,
-                 after=None, priority: int = -1) -> MoveCmd:
+                 after=None, priority: int = -1, aim: float | None = None) -> MoveCmd:
     node = site.nodes[edges[-1].b]
     facing = front_yaw(site, after)
+    if facing is not None and aim is not None:
+        facing = aim
     if edges[0].mode == NAV_GOAL:
         if facing is not None:
             yaw = facing

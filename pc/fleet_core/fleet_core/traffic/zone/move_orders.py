@@ -37,7 +37,7 @@ class MoveOrders:
             path = retreat_command(self.params, m.name, 0, edges, x, y).path
             return SegmentOut(seq, mode, node, zones, path, *path[-1], CONTROLLER[mode])
         after = next_edge(self.site, route, end)
-        cmd = move_command(self.site, m.name, 0, edges, x, y, after)
+        cmd = move_command(self.site, m.name, 0, edges, x, y, after, aim=route.aim)
         return SegmentOut(seq, mode, node, zones, cmd.path, cmd.x, cmd.y, cmd.yaw, CONTROLLER[mode])
 
     # ---- base와 horizon 조각, 도크까지 이은 route ----

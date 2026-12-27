@@ -57,6 +57,8 @@ class Drive:
         elif m.phase == DOCKING:
             if m.watch.redock.key and self._reapproach(m):
                 return
+            if self._look_again(m, self.site.stations[m.dest].dock):
+                return
             self._send_dock(m, m.dest)
 
     def _send_dock(self, m, dock_id: str) -> None:
@@ -68,9 +70,12 @@ class Drive:
     def _dock_from_front(self, m) -> None:
         route = m.route
         dock = route.edges[route.sent].b
-        off = abs(math.remainder(m.yaw - self.site.fronts[dock].yaw, math.tau)) > FRONT_FACING_RAD
+        facing = self.site.fronts[dock].yaw if route.aim is None else route.aim
+        off = abs(math.remainder(m.yaw - facing, math.tau)) > FRONT_FACING_RAD
         if off and not m.heard_since_success:
             return  # 선 뒤 보고를 한 번 더 듣고 정한다(회전 전 방향일 수 있다)
+        if not off and dock in self.site.parking and self._on_node(m) and self._look_again(m, dock):
+            return  # 주차 도킹 재시도도 서서 마커를 보고 한다(스테이션은 DOCKING 단계가 본다)
         self._drop_route(m)
         if not self._on_node(m):
             return  # 앞 자리에 서지 못했다: 다음 차례에 다시 짠다
@@ -191,7 +196,7 @@ class Drive:
         else:
             after = next_edge(self.site, route, end)
             self._out.append(move_command(self.site, m.name, goal_id, edges, m.x, m.y, after,
-                                          self._goal_priority(m)))
+                                          self._goal_priority(m), route.aim))
             code = "NAV_GOAL_SENT" if mode == NAV_GOAL else "FOLLOW_SENT"
             self._event("INFO", code, f"to {target}", m.name)
         self._set_goal(m, Goal(RETREAT if mode == RETREAT else MOVE, goal_id, end, target, mode))

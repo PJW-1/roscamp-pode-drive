@@ -28,7 +28,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_rejoin_check", "clean_rejoin_min_m",
                        "queue_spot_wait", "queue_spot_soon_s", "queue_spot_wait_max_s",
                        "swap_timeout_by_arm", "report_retry_max_s",
-                       "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "clean_avoid",
+                       "clean_edge_corner_radius_m", "dock_exit_replan", "keepout_backout", "redock_look", "clean_avoid",
                        "clean_avoid_look_m", "clean_avoid_margin_m", "clean_avoid_map_age_s",
                        "clean_avoid_known_m",
                        "clean_avoid_costmap_topic", "clean_avoid_detour_half_m",
@@ -132,6 +132,7 @@ class FleetParams:
     pose_jump_m: float = 0.15
     pose_jump_quiet_s: float = 5.0
     redock_wait_s: float = 10.0
+    redock_look: bool = False  # 도킹 실패 뒤 완전히 서고 마커 쪽으로 돈 다음 다시 도킹(dock_front일 때만)
     lost_dock_reach_m: float = 0.15
     lost_dock_yaw_deg: float = 15.0
     retreat_clear_m: float = 0.20
