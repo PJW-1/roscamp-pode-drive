@@ -4,6 +4,7 @@
     python run.py --out verdict                                        # 판정: 칸 다섯 x seed 401 ~ 420
     python run.py --out dev --seeds 990-991 --cells 끔 "1 속도"          # 도구 확인(판정 아님)
     python run.py --report verdict                                     # 저장한 판으로 표만
+    python run.py --three --out three --cells 끔 "2 직원통로" "모두 켬"    # 보조(기록만): 청소 없이 운반 3대
 
 판정 seed는 401 ~ 420이다. 201 ~ 220, 301 ~ 330, 351 ~ 375, 901 ~ 906은 전에 썼으니 쓰지 않는다.
 장면: gz_v7 시나리오(주문 8건, 운반 pode1 · pode2, 청소 pode3), 자세는 0.2 s마다 관제에 닿음, 도킹은 홀수 seed 3 s ·
@@ -86,14 +87,14 @@ def slow_poses(w) -> None:
         line.push = push
 
 
-def make_world(cell: str, seed: int, scene: dict):
+def make_world(cell: str, seed: int, scene: dict, cleaners: tuple = (CLEANER,)):
     from fake_robots.world.world import ZoneWorld
     from fleet_core.common.params import load_params
     from fleet_core.manager import FleetManager
     dock_s = dock_s_of(seed)
     w = ZoneWorld(layout="v7", seed=seed, params=load_params(PROFILE), overrides=dict(ms.CELLS[cell]),
                   robots=dict(scene["robots"]), rng_per_robot=True,
-                  manager_factory=lambda *args: FleetManager(*args, cleaners=(CLEANER,)),
+                  manager_factory=lambda *args: FleetManager(*args, cleaners=cleaners),
                   orders=[dict(o) for o in scene["orders"]], stock=dict(scene["stock"]),
                   arm_s_per_item=scene["arm_s_per_item"], swap_step_s=scene["swap_step_s"], dock_s=dock_s)
     nth, dock_run = Counter(), w._dock_run
@@ -108,30 +109,31 @@ def make_world(cell: str, seed: int, scene: dict):
     return w
 
 
-def run(cell: str, seed: int, keep: list | None = None) -> dict:
-    """한 판. keep을 주면 끝난 세계를 거기에 넣는다(사건을 눈으로 볼 때)."""
+def run(cell: str, seed: int, three: bool = False, keep: list | None = None) -> dict:
+    """한 판. three면 청소 로봇 없이 셋 다 운반한다(보조). keep을 주면 끝난 세계를 거기에 넣는다(사건을 눈으로 볼 때)."""
     from fake_robots.world.order_run import OrderRun
     from fleet_core.coverage import covered_by
 
     began, scene = time.monotonic(), scenario()
-    w = make_world(cell, seed, scene)
+    w = make_world(cell, seed, scene, () if three else (CLEANER,))
+    movers = (*TRANSPORTS, CLEANER) if three else TRANSPORTS
     t = w.traffic
     x0, y0, x1, y1 = w.site.bounds()
     res = 0.025  # 물체 없는 비용 지도(clean_avoid가 켜져 있어 1 s마다 넣는다)
     empty = (res, x0 - 0.05, y0 - 0.05, math.ceil((x1 - x0 + 0.1) / res), math.ceil((y1 - y0 + 0.1) / res), [])
-    job, got = t._cleaners[CLEANER], t._robots[CLEANER]
+    job, got = t._cleaners.get(CLEANER), t._robots[CLEANER]
     at = {o["id"]: o["at_s"] for o in scene["orders"]}
     q2 = w.site.node_pose("Q2")[:2]
-    trips = {n: ms.Trips(scene["robots"][n], q2) for n in TRANSPORTS}
-    stops = {n: ms.Stops() for n in TRANSPORTS}
-    wait = {n: {"to_work": 0.0, "to_outbound": 0.0, "docked": 0.0} for n in TRANSPORTS}
+    trips = {n: ms.Trips(scene["robots"][n], q2) for n in movers}
+    stops = {n: ms.Stops() for n in movers}
+    wait = {n: {"to_work": 0.0, "to_outbound": 0.0, "docked": 0.0} for n in movers}
     blocked = Counter()
     last = {n: (r.x, r.y, r.yaw) for n, r in w.robots.items()}
-    feed, orders_end, lap, reports, seen, guards = 0.0, None, None, {}, 0, 0
+    feed, orders_end, lap, reports, seen, guards = 0.0, None, "" if three else None, {}, 0, 0
     touched = {pair: [] for pair in combinations(w.robots, 2)}  # 쌍 -> 접촉 걸음의 시각
     min_centre, min_body, touch, trails, trail, step_max = math.inf, math.inf, 0, [], [], 0.0
     while w.t < LIMIT_S and (orders_end is None or lap is None):
-        if w.t >= feed:
+        if job is not None and w.t >= feed:
             w.manager.on_costmap(CLEANER, *empty)
             feed = w.t + 1.0
         t0 = time.perf_counter()
@@ -140,7 +142,7 @@ def run(cell: str, seed: int, keep: list | None = None) -> dict:
         for rep in w.central.reports[len(reports):]:
             reports[rep.order_id] = (w.t, rep.status)
         # 운반 로봇: 기다림 · 멈춤 · 지나간 길
-        for n in TRANSPORTS:
+        for n in movers:
             r, before, now = w.robots[n], last[n], (w.robots[n].x, w.robots[n].y, w.robots[n].yaw)
             last[n] = now
             trips[n].step(r.docked_at, now[:2])
@@ -188,6 +190,7 @@ def run(cell: str, seed: int, keep: list | None = None) -> dict:
         trails.append(trail)
     plan = t._clean_plan
     hit = covered_by(plan.grid, plan.params, trails) if trails else None
+    lines = f"{len(job.done)}/{len(job.segs)}" if job is not None else "-"
     m = LAP.match(lap or "")
     shipped = {i: when for i, (when, status) in reports.items() if status == "SHIPPED"}
     codes = Counter(e.code for _, e in w.events)
@@ -197,7 +200,7 @@ def run(cell: str, seed: int, keep: list | None = None) -> dict:
 
     if keep is not None:
         keep.append(w)
-    return {"cell": cell, "seed": seed, "dock_s": dock_s_of(seed), "profile": profile_sha(), "t_end": w.t,
+    return {"cell": cell, "seed": seed, "three": three, "dock_s": dock_s_of(seed), "profile": profile_sha(), "t_end": w.t,
             "orders": len(at), "shipped": len(shipped),
             # 못 낸 주문은 상한까지 걸린 것으로 친다(1번 기준에서 이미 불합격)
             "order_s": {i: round(shipped.get(i, LIMIT_S) - at[i], 1) for i in at},
@@ -214,11 +217,11 @@ def run(cell: str, seed: int, keep: list | None = None) -> dict:
             "wait": {n: {k: round(v, 1) for k, v in x.items()} for n, x in wait.items()},
             "blocked_s": round(sum(blocked.values()), 1),
             "stops": sum(s.count for s in stops.values()), "stops_by": {n: s.count for n, s in stops.items()},
-            "outbound": [lane for n in TRANSPORTS for lane in trips[n].outbound],
-            "back": [{"robot": n, **b} for n in TRANSPORTS for b in trips[n].back],
+            "outbound": [lane for n in movers for lane in trips[n].outbound],
+            "back": [{"robot": n, **b} for n in movers for b in trips[n].back],
             "aisle_chosen": aisles("AISLE_CHOSEN"), "aisle_changed": aisles("AISLE_CHANGED"),
             "slowdowns": codes["MERGE_SLOWDOWN"],
-            "lap_s": float(m[1]) if m else None, "lines": f"{m[2]}/{m[3]}" if m else f"{len(job.done)}/{len(job.segs)}",
+            "lap_s": float(m[1]) if m else None, "lines": f"{m[2]}/{m[3]}" if m else lines,
             "lap_text": lap, "covered": round(float((hit & plan.free).sum() / plan.free.sum()), 4) if hit is not None else 0.0,
             "wall_s": round(time.monotonic() - began, 1), "step_max_s": round(step_max, 4)}
 
@@ -241,6 +244,7 @@ def main() -> int:
     ap.add_argument("--seeds", help="처음-끝(기본 401-420, --report는 저장한 seed 전부)")
     ap.add_argument("--cells", nargs="+", default=list(ms.CELLS), choices=list(ms.CELLS))
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--three", action="store_true", help="보조: 청소 로봇 없이 셋 다 운반한다(판정하지 않는다)")
     args = ap.parse_args()
     out = HERE / (args.report or args.out)
     log = out / "runs.jsonl"
@@ -256,13 +260,13 @@ def main() -> int:
     if not args.report:
         if bad := unknown_keys(args.cells):
             sys.exit(f"이 트리의 관제에 없는 파라미터: {', '.join(bad)}")
-        if any(r["profile"] != profile_sha() for r in runs):
-            sys.exit(f"{log}의 판은 다른 profile.yaml로 돌았다. --out 이름을 바꾼다")
+        if any((r["profile"], r["three"]) != (profile_sha(), args.three) for r in runs):
+            sys.exit(f"{log}의 판은 다른 profile.yaml이나 다른 로봇 구성으로 돌았다. --out 이름을 바꾼다")
         out.mkdir(exist_ok=True)
         have = {(r["cell"], r["seed"]) for r in runs}
         todo = [(c, s) for s in seeds for c in args.cells if (c, s) not in have]
         with ProcessPoolExecutor(args.workers, initializer=low_priority) as pool:
-            jobs = {pool.submit(run, *k): k for k in todo}
+            jobs = {pool.submit(run, *k, args.three): k for k in todo}
             for fut in as_completed(jobs):
                 try:
                     r = fut.result()

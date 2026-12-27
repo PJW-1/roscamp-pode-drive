@@ -144,3 +144,12 @@ def test_compare(tmp_path):
     assert "모두 됨, 나아짐은 됨" in cp.report(tmp_path)
     (tmp_path / "on_3/verdict.json").write_text(json.dumps(json.loads((tmp_path / "on_3/verdict.json").read_text()) | {"robot_contacts": 1}))
     assert "안 된 것이 있음" in cp.report(tmp_path)
+
+
+def test_small_drop_is_not_a_gain(tmp_path):
+    """줄었어도 표준오차의 2배 안이면 나아졌다고 하지 않는다."""
+    for k, (a, b) in enumerate(((60, 59), (70, 71), (80, 77)), 1):
+        fake(tmp_path, f"off_{k}", wait_s=a, orders_per_min=1.0 + k / 100)
+        fake(tmp_path, f"on_{k}", wait_s=b, orders_per_min=1.0 + k / 100)
+    assert cp.verdict(cp.pick(tmp_path)[0])[3][1] is None
+    assert "나아짐은 말할 수 없음" in cp.report(tmp_path)

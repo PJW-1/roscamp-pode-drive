@@ -62,8 +62,10 @@ def verdict(runs):
             continue
         a, b, d, se = stats(x, y)
         clear = "" if se is None else ", 표준오차의 2배를 넘음" if abs(d) > 2 * se else ", 표준오차의 2배 안이라 우연일 수 있음"
-        better.append((d < 0, f"{name} {a:.1f} → {b:.1f} s({d:+.1f}{clear})"))
-    out.append(("나아짐: 선 시간이나 주문 시간이 줄어듦", any(ok for ok, _ in better), "; ".join(t for _, t in better)))
+        better.append((False if d >= 0 else True if se is not None and d < -2 * se else None, f"{name} {a:.1f} → {b:.1f} s({d:+.1f}{clear})"))
+    marks = [ok for ok, _ in better]
+    out.append(("나아짐: 선 시간이나 주문 시간이 표준오차의 2배 넘게 줄어듦", True if True in marks else None if None in marks else False,
+                "; ".join(t for _, t in better)))
     x, y = values(off, "express_share"), values(on, "express_share")
     if x and y:
         a, b, d, _ = stats(x, y)
