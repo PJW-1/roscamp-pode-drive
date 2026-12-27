@@ -12,7 +12,7 @@ import rclpy
 from action_msgs.msg import GoalStatusArray
 from fleet_interfaces.msg import EStop, MovePlan, RobotState, RobotStatusArray
 from fleet_interfaces.srv import CheckClear, ForceInput, RobotCommand, SetLock, SetMode
-from geometry_msgs.msg import Point32, Pose2D
+from geometry_msgs.msg import Point32, Pose2D, TwistStamped
 from nav2_msgs.msg import SpeedLimit
 from nav2_msgs.srv import ClearEntireCostmap
 from nav_msgs.msg import OccupancyGrid, Odometry, Path
@@ -141,6 +141,8 @@ class PodeFsmNode(Node):
         declare("compute_path_action", "compute_path_to_pose")
         declare("global_costmap_topic", "global_costmap/costmap")
         declare("speed_limit_topic", "speed_limit")
+        # true면 관제의 속도 상한(/<robot_id>/fleet_speed_limit, 합류 감속)을 듣는다(기본 끔)
+        declare("fleet_speed_limit", False)
         declare("battery_topic", "")
         declare("battery_type", "BatteryState")
         declare("state_rate_hz", 5.0)
@@ -280,6 +282,13 @@ class PodeFsmNode(Node):
                                  to_ros_qos(contract.qos("heartbeat")), callback_group=group)
         self.create_subscription(RobotStatusArray, contract.name("robots"), self._on_fleet_robots,
                                  to_ros_qos(contract.qos("robots")), callback_group=group)
+        if get("fleet_speed_limit").value:
+            # 표준 메시지라 fleet_interfaces를 다시 빌드하지 않아도 되게 계약(contract.yaml) 밖의 이름을 쓴다.
+            # header.frame_id = 주문 id, twist.linear.x = 상한 m/s(0이면 풀기), stamp는 보낸 때(기록용)
+            self.create_subscription(
+                TwistStamped, f"/{self.robot_id}/fleet_speed_limit", self._on_fleet_speed_limit,
+                QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                           durability=DurabilityPolicy.VOLATILE), callback_group=group)
         if estop_required:
             self.create_subscription(EStop, contract.name("estop"), self._on_estop,
                                      to_ros_qos(contract.qos("estop")), callback_group=group)
@@ -523,6 +532,10 @@ class PodeFsmNode(Node):
             self._fsm.heartbeat(now)
             if self._beat_file is not None:
                 self._beat_file.mark(now)
+
+    def _on_fleet_speed_limit(self, msg: TwistStamped) -> None:
+        with self._lock:
+            self._fsm.fleet_speed_limit(msg.header.frame_id, msg.twist.linear.x, time.monotonic())
 
     # ---- 비상정지: tick을 기다리지 않고 그 자리에서 멈춘다 ----
     def _on_estop(self, msg: EStop) -> None:

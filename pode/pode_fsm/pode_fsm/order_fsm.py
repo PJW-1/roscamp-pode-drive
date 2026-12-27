@@ -28,6 +28,7 @@ from pode_fsm.results import (  # noqa: F401 - 결과 이름은 여기서도 내
 
 # ---- 주문 설정값과 구간 묶음 키 ----
 THROUGH = "FollowPathThrough"
+FLEET_LIMIT_HOLD_S = 3.0  # 관제 속도 상한이 다시 오지 않으면 이만큼 뒤 버린다(관제는 1 s마다 다시 보낸다)
 HorizonCheck = Callable[[Seg], str]
 
 
@@ -62,6 +63,7 @@ class OrderFsm(PodeFsm):
         self._warning = ""
         self._orders = 0
         self._runs = 0
+        self._fleet_cap: tuple[float, float] | None = None  # 지금 주문의 관제 속도 상한과 받은 시각
 
     def state(self) -> str:
         s = super().state()
@@ -232,6 +234,20 @@ class OrderFsm(PodeFsm):
         return (self._blocked or self._hold is not None or getattr(g, "blocked", False)
                 or getattr(g, "waiting_since", None) is not None)
 
+    # ---- 관제 속도 상한(fleet_speed_limit): 지금 주문의 것만 붙들고 다음 tick에 반영한다 ----
+    def fleet_speed_limit(self, order_id: str, mps: float, now: float) -> None:
+        if self._q is not None and order_id == self._q.order_id:
+            self._fleet_cap = (float(mps), now) if math.isfinite(mps) and mps > 0.0 else None
+
+    def _fleet_limit(self, now: float) -> float:
+        g, r = self._active, self._recovery
+        if (self._fleet_cap is None or not isinstance(g, (Move, NavGoal)) or g.goal_id != self._key
+                or (r is not None and r.backup_seq is not None)):
+            return 0.0
+        mps, at = self._fleet_cap
+        # RPP는 speed_limit을 순항 속도로 쓰므로 제 속도(horizon_cap_mps) 이상이면 보내지 않는다
+        return mps if now - at < FLEET_LIMIT_HOLD_S and mps < self.p.horizon_cap_mps else 0.0
+
     # ---- 지나간 구간 경계 세기와 주문 주기 감시, NavGoal 끝 가까이에서 다음 구간으로 ----
     def _count_bounds(self, pose, track: bool = False) -> None:
         g = self._active
@@ -369,6 +385,7 @@ class OrderFsm(PodeFsm):
         owner, done = self._owner, self._q.done
         self._q = self._owner = self._key = None
         self._run, self._bounds, self._waiting, self._warning = [], [], False, ""
+        self._fleet_cap = None
         return [Finish(owner, success, reason, done)]
 
     def _close(self, reason: str) -> list:
