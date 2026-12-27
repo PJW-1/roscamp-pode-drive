@@ -2,6 +2,7 @@
 import math
 
 import pytest
+from pode_fsm.backup import BackUp
 from pode_fsm.core import FsmParams, LimitSpeed, SendPath
 from pode_fsm.nav_goal import SendNavGoal
 from pode_fsm.order_fsm import FLEET_LIMIT_HOLD_S
@@ -171,10 +172,12 @@ def test_a_retreat_goal_after_the_order_is_not_slowed():
 
 def test_the_back_up_of_the_self_recovery_is_not_slowed():
     fsm = ready(local_yield=False)
-    [send] = of(order(fsm, "g1", 0.1, [S1]), SendPath)
+    there = (0.6, 0.3, 0.0)  # 물러날 지나온 길이 있다
+    order(fsm, "g1", 0.1, [S1])
     fsm.fleet_speed_limit("o1", 0.03, 0.2)
-    assert tick(fsm, 0.2) == [0.03]
+    assert tick(fsm, 0.2, there) == [0.03]
     fsm.heartbeat(0.3)
-    fsm.nav_result(send.seq, "aborted", 0.3, HERE, no_obstacle)
-    assert fsm._recovery.backup_seq is not None
-    assert tick(fsm, 0.4) == [0.0]
+    [back] = of(fsm.nav_result(fsm._active.seq, "aborted", 0.3, there, no_obstacle), BackUp)
+    assert tick(fsm, 0.4, there) == [0.0]
+    fsm.backup_result(back.seq, "succeeded", 0.5, (0.5, 0.3, 0.0))
+    assert tick(fsm, 0.6, (0.5, 0.3, 0.0)) == [0.03]
