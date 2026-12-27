@@ -1,0 +1,26 @@
+# gz_v7의 앞 주문 6건(사용자 12-17 19:45, 8건에서 줄임). 주문 시각 · 물건 · seed · 로봇 자리는 gz_v7 그대로다
+#   run.sh가 scenario:=<이 파일>로 준다
+map: v7
+seed: 65
+timeout_s: 1800
+stock: {arm_left: {A: 20, B: 20}, arm_right: {C: 20, D: 20}}
+orders:
+  - {at_s: 0, id: R-001, items: {A: 1, C: 1}}
+  - {at_s: 20, id: R-002, items: {B: 1}}
+  - {at_s: 40, id: R-003, items: {D: 1, A: 1}}
+  - {at_s: 60, id: R-004, items: {C: 1}}
+  - {at_s: 80, id: R-005, items: {B: 1, D: 1}}
+  - {at_s: 100, id: R-006, items: {A: 1}}
+robots:
+  pode1: {start: P-3}
+  pode2: {start: P-2}
+  pode3: {start: P-1}
+arm: {seconds_per_item: 4.0, swap_seconds: 8.0, fail_rate: 0.0}
+dock: {duration_s: 3.0, error_cm: 1.0}
+faults: []
+expect:
+  all_orders_finished: true
+  orders_shipped: 6
+  orders_partial: 0
+  orders_held: 0
+  events_include: [ORDER_BOUND, ORDER_SHIPPED]
