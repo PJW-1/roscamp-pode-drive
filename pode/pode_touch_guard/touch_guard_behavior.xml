@@ -1,0 +1,5 @@
+<library path="pode_touch_guard_behavior">
+  <class type="pode_touch_guard::TouchBackUp" base_class_type="nav2_core::Behavior">
+    <description>Nav2 BackUp with the same check as TouchShim</description>
+  </class>
+</library>

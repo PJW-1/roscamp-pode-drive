@@ -1,0 +1,5 @@
+<library path="pode_touch_guard_controller">
+  <class type="pode_touch_guard::TouchShim" base_class_type="nav2_core::Controller">
+    <description>Stops the inner controller only when it would get closer to something the body already touches in the costmap, or touch something new</description>
+  </class>
+</library>
