@@ -187,6 +187,8 @@ NAV_CTL=rpp PROFILE=tools/real_pode/transport_cleaner/demo_1214.conf tools/real_
 
 아무것도 주지 않으면 관제 명령과 주행 설정은 이 기능이 없을 때와 같습니다. 둘 다 Gazebo에서만 확인했고 실물은 아직입니다.
 
+`MERGE_SLOWDOWN` · `FLEET_PACE` · `OUTBOUND_EXPRESS` · `RETURN_AISLE`과 함께 켠 것은 PC의 관제 시험에서만 확인했습니다(Gazebo · 실물은 아직). `OUTBOUND_EXPRESS`와 에이전트 복구를 함께 켜면, 에이전트가 앞 로봇을 움직이는 동안 뒤따르던 로봇은 섭니다. `FLEET_PACE`의 속도 상한은 강화학습 주행에도 걸립니다.
+
 ### 7.1 에이전트 복구
 
 막힌 운반 로봇을 LLM 에이전트가 맡아 도구 하나(후진 · 이동 · 대기 · 비키기 · 위치 다시 잡기 · 다른 길)를 고릅니다. 고르지 못하거나 시한을 넘기면 규칙이 이어받습니다. 비상정지가 걸리면 에이전트의 움직임도 거두고, 풀린 뒤에는 규칙이 이어받습니다.
