@@ -14,7 +14,7 @@ CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # clean_avoid가 켜져 있어야 하는 앞 막힘 검사 스위치(12-17)
 CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_hold", "clean_avoid_sweep")
 # 에이전트 복구(agent_recovery, 기본 끔)의 키. 모두 yaml에 없어도 된다
-AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_call_cap",
+AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_more_s", "agent_call_cap",
               "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s", "agent_pose_fit",
               "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path", "agent_log_path",
               "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot", "agent_by_rule",
@@ -50,7 +50,7 @@ ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "s
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
                             "clean_wait_near_m", "clean_yield_eta_s", "clean_private_goal_m",
                             "clean_edge_gap_m", "clean_edge_end_in_m", "clean_close_margin_m",
-                            "plan_fail_backup_m", "agent_back_first_m"})
+                            "plan_fail_backup_m", "agent_back_first_m", "agent_more_s"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -331,6 +331,7 @@ class FleetParams:
     agent_still_s: float = 3.0  # 이만큼 제자리면 부른다(정상으로 서 있는 때는 뺀다)
     agent_still_m: float = 0.03  # 이만큼 움직이면(또는 0.15 rad 돌면) 제자리가 아니다
     agent_timeout_s: float = 12.0  # 판단 하나의 시한. 넘으면 룰 복구가 이어받는다
+    agent_more_s: float = 0.0  # 고른 도구가 거절되어 모델이 다시 고를 때마다 그 시한에 더하는 시간. 0이면 안 더한다
     agent_call_cap: int = 20  # 판(관제 한 번 띄움)마다 모델 요청 상한
     agent_verify_s: float = 12.0  # 행동 뒤 풀렸는지 보는 시간
     agent_solved_m: float = 0.25  # 막힌 자리에서 이만큼 벗어나면(또는 다음 노드를 지나면) 풀린 것
@@ -421,6 +422,11 @@ class FleetParams:
             if (isinstance(back, bool) or not isinstance(back, (int, float)) or not _finite(back)
                     or (back != 0 and not 0.03 <= back <= 0.15)):
                 raise ValueError(f"{name} must be 0 (off) or in [0.03, 0.15], got {back!r}")
+        more = self.agent_more_s
+        if isinstance(more, bool) or not isinstance(more, (int, float)) or not _finite(more) or more < 0:
+            raise ValueError(f"agent_more_s must be a finite number >= 0 (0 = no extra time), got {more!r}")
+        if more and self.agent_on_robot:
+            raise ValueError("agent_more_s is only for the model that the fleet PC asks, not with agent_on_robot")
         if self.agent_by_rule is True and self.agent_recovery is not True:
             raise ValueError("agent_by_rule needs agent_recovery: it only replaces who picks the move")
         if self.agent_rl_only is True and (not self.agent_recovery or not self.agent_rl_policy or self.agent_by_rule):

@@ -213,7 +213,7 @@ class AgentWatch:
         def make(dispatch):
             from fleet_core.agent_recovery.advisor import Advisor, AdvisorConfig
             config = AdvisorConfig(model_id=p.agent_model, effort=p.agent_effort,
-                                   timeout_s=p.agent_timeout_s, call_cap=p.agent_call_cap,
+                                   timeout_s=p.agent_timeout_s, more_s=p.agent_more_s, call_cap=p.agent_call_cap,
                                    fake=True if p.agent_fake else None, pair=p.agent_pair)
             return Advisor(config, dispatch, p.agent_env_dir or os.getcwd())
 
@@ -663,7 +663,7 @@ class AgentWatch:
             elif ep.gather is not None:
                 self._agent_ask(m, ep, now)
             return
-        limit = ep.asked_at + p.agent_timeout_s + ANSWER_SLACK_S
+        limit = ep.asked_at + p.agent_timeout_s + p.agent_more_s * (C.MAX_TOOL_CALLS - 1) + ANSWER_SLACK_S  # 일꾼이 다시 고르느라 더 받을 수 있는 시간까지
         if not job.done():
             if now > limit:
                 job.cancel()
@@ -684,25 +684,33 @@ class AgentWatch:
 
     def _agent_decided(self, m, ep: Episode, d: C.Decision, now: float) -> None:
         ep.calls += d.calls
+        chosen, least = ep.gate.chosen, ep.gate.least_short()
+        if least is not None:  # 받아들인 답이 없다: 돌 자리만 모자란 답 가운데 가장 덜 모자란 것을 쓴다(두 로봇을 함께 움직이는 답, agent_pair)
+            chosen = least[1]
         self._agent_log(m, ep, now, "decision", sent=ep.sent, looked_s=round(ep.asked_at - ep.looked_at, 3), source=d.source, model=self._agent_model(m, d),
-                        tools=_calls(ep.gate), chosen=_said(ep.gate.chosen),
+                        tools=_calls(ep.gate), chosen=_said(chosen), short_m=least and round(least[0], 4),
                         handoff=d.handoff, note=d.note, talk=d.talk, latency_s=round(d.latency_s, 3), calls=d.calls,
                         input_tokens=d.input_tokens, output_tokens=d.output_tokens, cost_usd=d.cost_usd)
         for tool, args, status, why in ep.gate.calls:
             if status != C.ACCEPTED:
                 self._event("INFO", C.EV_REFUSED, f"{d.source or '-'} {tool} {args} {status}: {why}", m.name)
-                ep.tried.append({"tool": tool, "args": args, "result": status, "solved": False,
+                if least is not None and C.Action(tool, args) == chosen:
+                    continue  # 이제 실행한다: 그 결과로 적는다(_agent_apply)
+                ep.tried.append({"tool": tool, "args": args, "result": f"{status}: {why}" if "stuck_steps" in args else status, "solved": False,
                                  "method": method_of(C.Action(tool, args), ep.at), "source": d.source})
-        chosen = ep.gate.chosen
         detail = (f"{d.source or '-'} {chosen.tool if chosen else 'none'} "
                   f"{chosen.args if chosen else ''} in {d.latency_s:.2f} s, calls {d.calls}"
-                  f"{', ' + d.handoff if d.handoff else ''}{': ' + d.note[:200] if d.note else ''}")
+                  f"{', ' + d.handoff if d.handoff else ''}{': ' + d.note[:200] if d.note else ''}"
+                  f"{f'; no answer gives room to turn, runs the least short one ({least[0] * 100:.1f} cm)' if least else ''}")
         self._event("INFO", C.EV_DECISION, detail, m.name)
         if d.source in (C.FROM_LLM, C.FROM_FAKE):
             usage = self._agent_runner().usage()
             if usage:
                 self._event("INFO", C.EV_USAGE, " ".join(f"{k}={v}" for k, v in sorted(usage.items())),
                             m.name)
+        if least is not None:
+            self._agent_apply(m, ep, chosen, d.source or C.FROM_LLM, now)
+            return
         if d.handoff in NO_ANSWER:
             self._agent_no_answer(m, ep, now, d.handoff, d.note or "no tool chosen")
             return

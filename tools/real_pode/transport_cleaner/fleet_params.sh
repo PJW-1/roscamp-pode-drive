@@ -38,6 +38,8 @@
 #   AGENT_RECOVERY  비면 그대로. 0 또는 1을 agent_recovery(false · true)에 쓴다(키가 없으면 거절, LLM 에이전트 복구, 기본 끔)
 #   AGENT_TOUCH     비면 그대로. 0 또는 1을 agent_touch에 쓴다(키가 없으면 거절). 1은 AGENT_RECOVERY=1과 함께만. robots.sh가 같은 변수로 로봇도 켠다
 #   AGENT_PAIR      비면 그대로. 0 또는 1을 agent_pair에 쓴다(키가 없으면 거절, 답 한 번에 두 로봇을 함께 움직이기). 1은 AGENT_RECOVERY=1과 함께만. 관제에만 있다
+#   AGENT_TIMEOUT_S 비면 그대로. 0보다 큰 실수(초)를 agent_timeout_s에 쓴다(판단 하나의 첫 답 시한)
+#   AGENT_MORE_S    비면 그대로. 0 이상의 실수(초)를 agent_more_s에 쓴다(거절되어 다시 고를 때마다 더 주는 시간. 키가 없으면 거절). 둘 다 AGENT_RECOVERY=1과 함께만
 #   AGENT_FAKE      비면 그대로. 0 또는 1을 agent_fake에 쓴다(1이면 키가 있어도 가짜 응답. 가짜 판은 결과로 세지 않는다)
 #   AGENT_MEMORY    비면 그대로. 에이전트 기억 JSONL 경로를 agent_memory_path에 쓴다(글자 A-Za-z0-9 _ . / ~ -만)
 #   AGENT_LOG       비면 그대로. 에이전트 판단 기록 JSONL 경로를 agent_log_path에 쓴다(모델에 보낸 상태 · 고른 도구와 까닭. 같은 글자만)
@@ -135,6 +137,15 @@ make_params() {
     case $sv in 0) sv=false ;; 1) sv=true ;; *) echo "bad $sn: $sv (0 또는 1)" >&2; return 2 ;; esac
     grep -Eq "^$sk: *[a-z]+( |\$)" "$src" || { echo "$sn 거절: $src에 $sk 키가 없다" >&2; return 2; }
     sedargs+=(-e "s/^$sk: *[a-z]+( |\$)/$sk: $sv\\1/")
+    PARAM_KEYS+=" $sk=$sv"
+  done
+  for sw in AGENT_TIMEOUT_S:agent_timeout_s AGENT_MORE_S:agent_more_s; do
+    sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
+    [ -n "$sv" ] || continue
+    [ "${AGENT_RECOVERY:-}" = 1 ] || { echo "$sn=$sv 거절: 에이전트의 판단 시한이라 AGENT_RECOVERY=1과 함께 준다" >&2; return 2; }
+    [[ $sv =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad $sn: $sv (초, 0 이상의 실수)" >&2; return 2; }
+    grep -Eq "^$sk: *[0-9.]+( |\$)" "$src" || { echo "$sn 거절: $src에 $sk 키가 없다" >&2; return 2; }
+    sedargs+=(-e "s/^$sk: *[0-9.]+( |\$)/$sk: $sv\\1/")
     PARAM_KEYS+=" $sk=$sv"
   done
   for sw in AGENT_MEMORY:agent_memory_path:'^[A-Za-z0-9_./~-]+$' AGENT_LOG:agent_log_path:'^[A-Za-z0-9_./~-]+$' AGENT_RUN_ID:agent_run_id:'^[A-Za-z0-9_.-]+$' AGENT_ENV_DIR:agent_env_dir:'^[A-Za-z0-9_./~-]+$'; do

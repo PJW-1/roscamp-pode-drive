@@ -94,7 +94,7 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   # 에이전트 복구(12-21): 없으면 끔
                                   "plan_fail_backup_m",
                                   "agent_recovery", "agent_still_s", "agent_still_m",
-                                  "agent_timeout_s", "agent_call_cap", "agent_verify_s",
+                                  "agent_timeout_s", "agent_more_s", "agent_call_cap", "agent_verify_s",
                                   "agent_solved_m", "agent_max_tries", "agent_rest_s",
                                   "agent_map_age_s", "agent_pose_fit", "agent_model", "agent_effort", "agent_fake",
                                   "agent_sync", "agent_memory_path", "agent_log_path", "agent_run_id",
@@ -308,7 +308,7 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         # 0이면 길 찾기 실패 뒤 물러나지 않는다(12-23)
                                         "plan_fail_backup_m",
                                         # 0이면 에이전트에 바로 묻는다(12-23)
-                                        "agent_back_first_m"})
+                                        "agent_back_first_m", "agent_more_s"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

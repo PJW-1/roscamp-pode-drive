@@ -148,6 +148,13 @@ def place(pose, rel) -> tuple:
     return (x + rel[0] * c - rel[1] * s, y + rel[0] * s + rel[1] * c, math.remainder(yaw + rel[2], math.tau))
 
 
+def stops(pose, legs) -> list:
+    """legs를 다 달려 설 자리. 앞으로 가며 끝나면 SHORT_M 덜 가서 서는 자리도 함께 준다."""
+    for leg in legs:
+        start, pose = pose, place(pose, road(leg)[-1])
+    return [pose] if leg.way < 0 else [pose, place(start, road(replace(leg, m=leg.m - SHORT_M, bend=leg.bend * (1 - SHORT_M / leg.m)))[-1])]
+
+
 def body_frame(pose, at) -> tuple:
     """지도 자세 at을 pose에 선 몸 기준으로."""
     dx, dy = at[0] - pose[0], at[1] - pose[1]
@@ -197,13 +204,10 @@ def suggest(f, inside_held, can_turn) -> list:
         legs = parse(text)
         if check(f, legs, inside_held):
             return None
-        end = f.pose
-        for leg in legs:
-            start, end = end, place(end, road(leg)[-1])
-        stops = [end] if leg.way < 0 else [end, place(start, road(replace(leg, m=leg.m - SHORT_M, bend=leg.bend * (1 - SHORT_M / leg.m)))[-1])]
-        return {"steps": text, "end": {"x": round(end[0], 3), "y": round(end[1], 3),
-                                       "yaw_deg": round(math.degrees(end[2]))},
-                "can_turn_after": all(can_turn(standing(f, q)) for q in stops)}
+        ends = stops(f.pose, legs)
+        x, y, yaw = ends[0]
+        return {"steps": text, "end": {"x": round(x, 3), "y": round(y, 3), "yaw_deg": round(math.degrees(yaw))},
+                "can_turn_after": all(can_turn(standing(f, q)) for q in ends)}
 
     def first(texts):
         """돌 자리가 나는 첫 보기, 없으면 되는 것 가운데 마지막."""

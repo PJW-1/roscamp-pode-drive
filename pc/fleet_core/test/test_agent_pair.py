@@ -11,8 +11,16 @@ import pytest
 from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery import drive, pair
 from fleet_core.agent_recovery.memory import action_of, method_of
-from fleet_core.agent_recovery.prompts import SYSTEM_PROMPT, system_prompt
-from fleet_core.agent_recovery.view import FrozenGateway, can_turn, inside_held, snapshot
+from fleet_core.agent_recovery.prompts import PAIR_PROMPT, SYSTEM_PROMPT, system_prompt
+from fleet_core.agent_recovery.runner import Runner
+from fleet_core.agent_recovery.view import (
+    FrozenGateway,
+    can_turn,
+    inside_held,
+    refusal,
+    snapshot,
+    turn_room,
+)
 from fleet_core.common.commands import CancelCmd, MoveCmd
 from fleet_core.common.params import load_params
 from fleet_core.traffic.zone.agent_pair import OPEN_M
@@ -24,6 +32,9 @@ A, B = (1.130, 0.709, 0.0), (0.810, 0.580, 0.0)  # 막힌 로봇과, 몸 사이 
 AWAY = "back 0.12 left 40; back 0.12 right 40"  # 검사를 통과하는 단계의 하나일 뿐이다: 모델에 알리지 않는다
 OUT = "back 0.15; back 0.15; back 0.15; back 0.15"
 STOPPED = pair.STOP_APART_M
+# 관제의 충돌 검사는 통과하지만 다 움직여도 막힌 로봇이 돌 자리가 안 나는 답들(steps, stuck_steps, 모자란 cm)
+SHORT = (("back 0.10 left 10; back 0.10 left 10", "back 0.15; back 0.10", 5.2), ("back 0.10 left 10; back 0.10 left 10", "back 0.15; back 0.10 left 20", 3.4),
+         ("back 0.15; back 0.15", "back 0.15; back 0.15", 5.2))
 
 
 def scene(a=A, b=B, on_=True, **kw):
@@ -61,6 +72,50 @@ def test_each_robot_gets_the_check_of_drive_in_its_own_surroundings(steps, stuck
     got, _ = ask(scene(), steps=steps, stuck_steps=stuck_steps)
     assert got.ok is (why == "")
     assert why == "" or (got.detail.startswith(f"{robot} '") and why in got.detail), got.detail
+
+
+def test_an_answer_that_leaves_no_room_to_turn_moves_nothing_and_says_how_much_is_missing():
+    """다 움직인 뒤 막힌 로봇이 제자리에서 돌 자리가 모자라면 되돌린다(사용자 지시 12-28). 충돌 검사는 그대로다."""
+    f, gate = scene(), None
+    gate = FrozenGateway(f)
+    for steps, stuck, cm in SHORT:
+        assert pair.trouble(f, "pode2", drive.parse(steps), drive.parse(stuck), inside_held) == ""
+        got = gate.make_way("pode1", "pode2", C.STEPS, steps, stuck)
+        assert got.status == C.REJECTED and f"{cm:.1f} cm short" in got.detail and "room to turn" in got.detail, got.detail
+    assert gate.chosen is None
+    assert gate.least_short() == (pytest.approx(SHORT[1][2] / 100, abs=0.001), C.Action(C.MAKE_WAY, {"other_robot": "pode2", "to": C.STEPS, "steps": SHORT[1][0], "stuck_steps": SHORT[1][1]}))
+
+
+def test_the_least_short_answer_is_one_that_passed_the_check_and_only_while_nothing_was_taken():
+    gate = FrozenGateway(scene())
+    assert not gate.make_way("pode1", "pode2", C.STEPS, "back 0.05", OUT).ok  # 닿는 답은 돌 자리가 나도 후보가 아니다
+    assert gate.least_short() is None
+    assert not gate.make_way("pode1", "pode2", C.STEPS, *SHORT[0][:2]).ok and gate.least_short() is not None
+    assert gate.make_way("pode1", "pode2", C.STEPS, AWAY, OUT).ok and gate.least_short() is None
+    late = FrozenGateway(scene())
+    late.close()
+    assert not late.make_way("pode1", "pode2", C.STEPS, *SHORT[0][:2]).ok and late.least_short() is None  # 닫힌 뒤에 온 답은 쓰지 않는다
+
+
+def test_the_room_is_the_one_the_fleet_looks_for_before_it_sends_the_route():
+    """다 움직인 자리의 둘레에서 _agent_cannot_turn과 같은 셈(turn_room, TURN_ROOM_M)이다. 앞으로 끝나면 덜 가서 서는 자리도 본다."""
+    f = scene()
+    legs, mine = drive.parse(AWAY), drive.parse(OUT)
+    there = drive.standing(pair.stands_at(f, "pode2", pair.end(B, legs)), pair.end(A, mine))
+    assert pair.room_after(f, "pode2", legs, mine, turn_room) == pytest.approx(turn_room(f.site, there.near)) and can_turn(there)
+    ahead = (*mine, *drive.parse("back 0.10; forward 0.10"))
+    stops = drive.stops(A, ahead)
+    assert len(stops) == 2 and stops[0][0] - stops[1][0] == pytest.approx(drive.SHORT_M) and len(drive.stops(A, mine)) == 1
+    around = pair.stands_at(f, "pode2", pair.end(B, legs))
+    assert pair.room_after(f, "pode2", legs, ahead, turn_room) == pytest.approx(min(turn_room(f.site, drive.standing(around, q).near) for q in stops))
+
+
+def test_a_move_of_the_other_robot_alone_and_a_drive_are_taken_as_before():
+    """돌 자리를 미리 보는 것은 두 로봇이 함께 움직이는 답뿐이다. 다른 로봇만 움직이면 다 선 뒤에 새 지도로 다시 묻는다."""
+    assert ask(scene(), steps=SHORT[0][0])[0].ok
+    assert FrozenGateway(scene()).drive("pode1", "back 0.15").ok
+    f = scene()
+    assert refusal(f, C.Action(C.MAKE_WAY, {"other_robot": "pode2", "to": C.STEPS, "steps": SHORT[0][0], "stuck_steps": SHORT[0][1]})) == ""  # 떠나기 직전의 검사는 충돌만 본다
 
 
 def test_the_check_of_the_other_robot_is_the_one_of_drive():
@@ -153,6 +208,17 @@ def test_what_is_added_for_the_model_says_how_it_works_and_not_which_way_to_go()
     assert "stuck_steps" in str(tool.model_dump()) and "steps" not in str(before.model_dump())
 
 
+def test_the_principles_for_choosing_are_there_without_a_single_length_or_angle():
+    """사용자 지시 12-28: 판단 원칙은 적되 어느 쪽으로 · 몇 cm · 몇 도는 적지 않는다."""
+    import re
+    said = " ".join(PAIR_PROMPT.split())
+    order = [said.index(w) for w in ("what blocks", "the stuck robot alone", "together with", "parking' or detour")]
+    assert order == sorted(order)
+    for part in ("room to turn on the spot", "one answer", "way out of the stuck robot", "two or three", "cm short"):
+        assert part in said, part
+    assert not re.search(r"\d", PAIR_PROMPT)
+
+
 def test_the_steps_reach_the_fleet_and_are_told_apart():
     pytest.importorskip("mcp")
     import asyncio
@@ -208,6 +274,50 @@ def test_the_steps_are_part_of_the_remembered_method():
         assert action_of(method_of(action, A), A, snap) == action
 
 
+def test_every_time_the_model_chooses_again_it_gets_more_time():
+    """첫 답의 시한은 timeout_s, 거절되어 다시 고를 때마다 more_s를 더 준다(사용자 지시 12-28)."""
+    pytest.importorskip("strands")
+    import asyncio
+    import time
+
+    from fleet_core.agent_recovery.advisor import Advisor, AdvisorConfig, FakeModel
+    answers = [SHORT[0][:2], SHORT[1][:2], (AWAY, OUT)]
+
+    class Slow(FakeModel):
+        def __init__(self, waits):
+            super().__init__()
+            self.waits = list(waits)
+
+        async def stream(self, messages, tool_specs=None, system_prompt=None, **kwargs):
+            n = sum(m["role"] == "assistant" for m in messages)
+            await asyncio.sleep(self.waits[n])
+            steps, stuck = answers[n]
+            yield {"messageStart": {"role": "assistant"}}
+            yield {"contentBlockStart": {"start": {"toolUse": {"name": C.MAKE_WAY, "toolUseId": f"t{n}"}}}}
+            yield {"contentBlockDelta": {"delta": {"toolUse": {"input": json.dumps({"other_robot": "pode2", "to": "steps", "steps": steps, "stuck_steps": stuck})}}}}
+            yield {"contentBlockStop": {}}
+            yield {"messageStop": {"stopReason": "tool_use"}}
+            yield {"metadata": {"usage": {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}, "metrics": {"latencyMs": 0}}}
+
+    def decide(waits, **kw):
+        f = scene()
+        gate = FrozenGateway(f)
+        adv = Advisor(AdvisorConfig(pair=True, **kw), gate, None, model=Slow(waits))
+        try:
+            t0 = time.monotonic()
+            return adv.decide({"robot": "pode1"}), gate, time.monotonic() - t0
+        finally:
+            adv.close()
+    d, gate, _ = decide((0.6, 0.9, 0.9), timeout_s=1.5, more_s=1.5)  # 다 합쳐 2.4 s: 첫 시한은 넘지만 더 받은 시한 안이다
+    assert d.action is not None and gate.chosen.args["stuck_steps"] == OUT and d.calls == 3, d
+    d, gate, took = decide((0.6, 9.0, 0.0), timeout_s=1.5, more_s=1.0)
+    assert d.handoff == C.TIMEOUT and 2.4 <= took < 4.5 and "2.5 s" in d.note and gate.least_short() is not None, (d, took)
+    d, gate, took = decide((9.0, 0.0, 0.0), timeout_s=1.0, more_s=5.0)  # 첫 답에는 더 주지 않는다
+    assert d.handoff == C.TIMEOUT and took < 2.5 and gate.least_short() is None, (d, took)
+    d, gate, took = decide((0.6, 9.0, 0.0), timeout_s=1.5)  # 기본은 더 주지 않는다
+    assert d.handoff == C.TIMEOUT and took < 3.0 and "1.5 s" in d.note, (d, took)
+
+
 # ---- 스위치 ----
 @pytest.mark.parametrize("more", [{"agent_recovery": False}, {"agent_by_rule": True}, {"agent_on_robot": "pode1"},
                                   {"agent_rl_only": True, "agent_rl_policy": "store_arena_escape_E1"}])
@@ -215,6 +325,14 @@ def test_the_switch_is_off_and_only_for_the_model_on_the_fleet_pc(more):
     with pytest.raises(ValueError, match="agent_pair"):
         replace(load_params(), **{"agent_recovery": True, "agent_pair": True, **more})
     assert load_params().agent_pair is False
+
+
+@pytest.mark.parametrize("bad", [{"agent_more_s": -1.0}, {"agent_more_s": math.nan}, {"agent_more_s": True}, {"agent_more_s": 15.0, "agent_on_robot": "pode1"}])
+def test_the_extra_time_is_none_by_default_and_a_number_of_seconds(bad):
+    assert load_params().agent_more_s == 0.0
+    assert replace(load_params(), agent_recovery=True, agent_more_s=15.0).agent_more_s == 15.0
+    with pytest.raises(ValueError, match="agent_more_s"):
+        replace(load_params(), **{"agent_recovery": True, **bad})
 
 
 # ---- 관제 안에서 ----
@@ -231,10 +349,10 @@ class World(S.SceneWorld):
         return [*super().local_bodies(bot), *((o.x, o.y, 0.05) for o in self.bots.values() if o is not bot)]
 
 
-def world_of(plan, **kw):
+def world_of(plan, many=None, **kw):
     world = World(starts={"pode1": "P-3", "pode2": "P-2"}, params=on(agent_pair=True, agent_touch=True, **kw), layout="v7", poses={"pode1": A, "pode2": B},
                   things=[S.Thing(1.075, 0.509, 0.05), S.Thing(1.280, 0.649, 0.055)])
-    advisor = give(world, plan)
+    advisor = give(world, plan) if many is None else Several(world, many)
     world.traffic.set_basket_check("pode2", True)  # 사람의 확인을 기다리며 서 있는 로봇
     world.report()
     world.call("WORK", "pode1")
@@ -277,6 +395,67 @@ def test_the_other_robot_leaves_first_and_both_move_at_the_same_time():
     assert world.traffic._agent_holds(m)  # 지나갈 때까지는 그대로 둔다
     world.things.clear()  # 시험 세계의 계획기는 상자를 돌아가지 못한다
     assert world.run_until(lambda: not world.traffic._agent_holds(m), 40.0)
+
+
+class Several:
+    """물음마다 답을 여러 번 고르는 가짜 advisor: 받아들여질 때까지 차례로 부른다. 끝(handoff)은 물음마다 정한다."""
+
+    def __init__(self, world, plan):
+        self.plan, self.asked = list(plan), []
+        book = world.traffic._agent_book()
+        book.runner = Runner(self.start, sync=True)
+        book.runner._get()
+
+    def start(self, dispatch):
+        self.dispatch = dispatch
+        return self
+
+    def decide(self, snapshot):
+        self.asked.append(snapshot)
+        answers, handoff = self.plan.pop(0) if self.plan else ((), C.NO_ACTION)
+        for steps, stuck, *_ in answers:
+            got = self.dispatch.make_way("pode1", "pode2", C.STEPS, steps, stuck)
+            if got.ok:
+                return C.Decision(C.FROM_LLM, C.Action(*both(steps, stuck)), got, calls=1, latency_s=0.5)
+        return C.Decision(C.FROM_LLM, handoff=handoff, calls=len(answers), latency_s=0.5)
+
+
+@pytest.mark.parametrize("answers, handoff", [(SHORT, C.NO_ACTION), (SHORT[:2], C.TIMEOUT), ((("back 0.05", OUT), *SHORT[1:]), C.NO_ACTION)])
+def test_when_no_answer_gives_the_room_the_least_short_one_is_run(answers, handoff, tmp_path):
+    """세 번 모두 모자라면(다시 고르다 시한이 끝나도) 충돌 검사를 통과한 답 가운데 가장 덜 모자란 것을 실행한다(사용자 지시 12-28)."""
+    path = tmp_path / "log.jsonl"
+    world, _, book = world_of([], agent_max_tries=2, agent_log_path=str(path), many=[(answers, handoff), ((), C.NO_ACTION)])
+    assert world.run_until(lambda: "AGENT_RETRY" in codes(world), 60.0), codes(world)
+    said = [e.detail for e in world.events if e.code == "AGENT_ACT" and e.robot == "pode1"]
+    assert len(said) == 1 and SHORT[1][0] in said[0] and SHORT[1][1] in said[0]
+    assert len(backs(world, "pode2")) == 2 and len(backs(world, "pode1")) == 2
+    decision = next(r for r in map(json.loads, path.read_text(encoding="utf-8").splitlines()) if r["what"] == "decision")
+    assert decision["chosen"]["args"]["stuck_steps"] == SHORT[1][1] and decision["short_m"] == pytest.approx(0.034, abs=0.001) and decision["handoff"] == handoff
+    tried = book.eps["pode1"].tried
+    assert [t["args"].get("stuck_steps") for t in tried].count(SHORT[1][1]) == 1  # 실행한 것을 거절된 것으로 또 적지 않는다
+    assert all("cm short" in t["result"] for t in tried if (t["args"].get("steps"), t["args"].get("stuck_steps")) == SHORT[2][:2])
+
+
+def test_with_nothing_that_passed_the_check_the_rules_take_over():
+    world, _, _ = world_of([], many=[((("back 0.05", OUT),) * 3, C.NO_ACTION)])
+    assert world.run_until(lambda: "AGENT_HANDOFF" in codes(world), 30.0) and not backs(world, "pode2") and not backs(world, "pode1")
+
+
+def test_the_fleet_waits_for_the_extra_time_too():
+    """일꾼이 돌아오지 않을 때의 상한: 첫 시한에 두 번 다시 고를 시간을 더한 만큼 기다린다."""
+    from concurrent.futures import Future
+    world, _, book = world_of([(None, {})], agent_timeout_s=25.0, agent_more_s=15.0, agent_rest_s=0.0)
+    t = world.traffic
+    m = t._robots["pode1"]
+    from fleet_core.traffic.zone.agent_watch import Episode
+    ep = book.eps["pode1"] = Episode("pode1", C.PLAN_FAIL, "", world.now, (m.x, m.y, m.yaw), 0)
+    t._agent_ask(m, ep, world.now)
+    ep = book.eps["pode1"] = Episode("pode1", C.PLAN_FAIL, "", world.now, (m.x, m.y, m.yaw), 0)
+    ep.gate, ep.job, ep.asked_at = FrozenGateway(scene()), Future(), world.now
+    t._agent_poll(m, ep, world.now + 55.9)
+    assert "pode1" in book.eps
+    t._agent_poll(m, ep, world.now + 56.1)
+    assert "pode1" not in book.eps
 
 
 def test_without_steps_for_the_stuck_robot_it_is_asked_again():

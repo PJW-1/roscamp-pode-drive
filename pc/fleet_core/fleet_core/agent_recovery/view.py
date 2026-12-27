@@ -287,12 +287,18 @@ class FrozenGateway:
     _open: bool = True
     chosen: Action | None = None
     calls: list = field(default_factory=list)  # (도구, 값, 결과, 까닭)
+    _short: list = field(default_factory=list)  # (모자란 m, 행동): 충돌 검사는 통과했지만 다 움직여도 막힌 로봇이 돌 자리가 안 나는 답
 
     def close(self) -> None:
         with self._lock:
             self._open = False
 
-    def _answer(self, tool: str, args: dict, result: ActionResult) -> ActionResult:
+    def least_short(self) -> tuple | None:
+        """받아들인 답 없이 끝난 물음에서 쓸 것: 돌 자리만 모자란 답 가운데 가장 덜 모자란 것 (모자란 m, 행동). 없으면 None."""
+        with self._lock:
+            return None if self.chosen is not None else min(self._short, key=lambda one: one[0], default=None)
+
+    def _answer(self, tool: str, args: dict, result: ActionResult, short: float = 0.0) -> ActionResult:
         with self._lock:
             if not self._open:
                 result = ActionResult(REJECTED, "this decision is closed")
@@ -300,6 +306,8 @@ class FrozenGateway:
                 result = ActionResult(REJECTED, "an action was already accepted for this decision")
             elif result.ok:
                 self.chosen = Action(tool, dict(args))
+            elif short:
+                self._short.append((short, Action(tool, dict(args))))
             self.calls.append((tool, dict(args), result.status, result.detail))
         return result
 
@@ -344,6 +352,9 @@ class FrozenGateway:
         bad = self._mine(robot) or _check_make_way(self.frame, other, to, steps, stuck_steps)
         if bad is None and to == STEPS:  # 고쳐 적은 글로 남긴다(drive와 같다)
             args.update({n: drive.write(drive.parse(args[n])) for n in ("steps", "stuck_steps") if n in args})
+            if (short := _turn_short(self.frame, args)) > 0.0:
+                bad = ActionResult(REJECTED, f"nothing moved: after these steps {robot} would have no room to turn on the spot ({math.ceil(short * 1000) / 10:.1f} cm short)")
+                return self._answer(MAKE_WAY, args, bad, short)
         return self._answer(MAKE_WAY, args, bad or ActionResult(ACCEPTED, _way_made(self.frame, args)))
 
     def relocalize(self, robot: str) -> ActionResult:
@@ -490,6 +501,15 @@ def _check_make_way(f: Frame, other: str, to: str, steps: str = "", stuck_steps:
         return ActionResult(REJECTED, why) if why else None
     why, _ = aside.plan(f.asides[other], to)
     return ActionResult(REJECTED, f"{other} cannot stand at its {to} side: {why}") if why else None
+
+
+def _turn_short(f: Frame, args: dict) -> float:
+    """두 로봇이 다 움직인 뒤 막힌 로봇이 돌 자리가 모자란 만큼(m). 나거나, 둘레를 몰라 셀 수 없거나, 막힌 로봇에게 준 단계가 없으면(다른 로봇이
+    선 뒤에 다시 묻는다) 0."""
+    if "stuck_steps" not in args:
+        return 0.0
+    room = pair.room_after(f, args["other_robot"], drive.parse(args["steps"]), drive.parse(args["stuck_steps"]), turn_room)
+    return 0.0 if room is None else max(0.0, TURN_ROOM_M - room)
 
 
 def _may_ask(f: Frame, other: str) -> ActionResult | None:

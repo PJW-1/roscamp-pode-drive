@@ -80,9 +80,11 @@ class AdvisorConfig:
     model_id: str = "claude-opus-5-6"
     effort: str = "low"  # output_config.effort. 빈 글이면 보내지 않는다
     timeout_s: float = 12.0  # decide 시작부터의 벽시계 시한
+    more_s: float = 0.0  # 거절되어 다시 고를 때마다 그 시한에 더하는 시간(agent_more_s)
     call_cap: int = 20  # 판(Advisor 하나)의 모델 요청 수 상한
     max_tool_calls: int = c.MAX_TOOL_CALLS  # 판단 하나에서 부를 수 있는 도구 수(거절되면 다시)
-    max_tokens: int = 2048  # 1024에서는 두 로봇을 함께 움직이는 물음의 첫 답이 다섯 번에 두 번 잘렸다(12-26, claude-opus-5-6)
+    # 1024에서는 두 로봇을 함께 움직이는 물음의 첫 답이 다섯 번에 두 번 잘렸다(12-26, claude-opus-5-6). 초당 100토큰쯤이라 시한이 25 s면 2048도 넘을 수 있다
+    max_tokens: int = 4096
     fake: bool | None = None  # None = 키가 없을 때 가짜
     fake_delay_s: float = 0.0  # 가짜 모델의 인공 지연(시한 시험용)
     pair: bool = False  # make_way가 두 로봇의 단계도 받는다(agent_pair)
@@ -251,7 +253,7 @@ def make_anthropic_model(config: AdvisorConfig, api_key: str) -> Model:
     # 시한이 짧으니 SDK 재시도는 끄고 요청 시한을 판단 시한에 맞춘다
     # 연결은 요청마다 닫는다: strands는 판단마다 이벤트 루프를 새로 열고 닫아서, 살려 둔 연결은 닫힌 루프에 묶여 다음 요청이 바로 실패한다
     return AnthropicModel(
-        client_args={"api_key": api_key, "timeout": config.timeout_s, "max_retries": 0,
+        client_args={"api_key": api_key, "timeout": config.timeout_s + config.more_s * (config.max_tool_calls - 1), "max_retries": 0,
                      "default_headers": {"Connection": "close"},
                      **({"base_url": config.base_url} if config.base_url else {})}, **kwargs
     )
@@ -261,6 +263,7 @@ def make_anthropic_model(config: AdvisorConfig, api_key: str) -> Model:
 @dataclass
 class _Slot:
     robot: str
+    deadline: float  # 이 시각(monotonic)까지 받아들일 답을 기다린다. 다시 고를 때마다 늘어난다
     open: bool = True
     permits: list[str] = dc_field(default_factory=list)
     tool_calls: int = 0
@@ -443,6 +446,8 @@ class Advisor:
         def after_tools(event: AfterToolsEvent) -> None:
             with self._lock:
                 done = not is_live() or slot.action is not None or slot.tool_calls >= cfg.max_tool_calls
+                if not done:  # 고른 것이 거절되어 모델이 다시 고른다
+                    slot.deadline += cfg.more_s
             if done:
                 event.end_turn = _END_TEXT
 
@@ -469,7 +474,7 @@ class Advisor:
         return ""
 
     def decide(self, snapshot: dict, timeout_s: float | None = None) -> c.Decision:
-        """판단 하나(timeout_s를 주면 이번만 그 시한). 한 번에 한 판단만 돈다(도구가 막힌 로봇을 current_robot 하나로 알기 때문). 앞 판단이
+        """판단 하나(timeout_s를 주면 이번만 그 시한. 거절되어 다시 고를 때마다 more_s가 더해진다). 한 번에 한 판단만 돈다(도구가 막힌 로봇을 current_robot 하나로 알기 때문). 앞 판단이
         시한 안에 안 끝나면 기다린 만큼 시한을 쓰고, 다 쓰면 TIMEOUT."""
         t0 = time.monotonic()
         limit = self.config.timeout_s if timeout_s is None else timeout_s
@@ -490,7 +495,7 @@ class Advisor:
             self._decide_lock.release()
 
     def _decide(self, snapshot: dict, t0: float, deadline: float) -> c.Decision:
-        slot = _Slot(robot=str(snapshot["robot"]))
+        slot = _Slot(robot=str(snapshot["robot"]), deadline=deadline)
         with self._lock:
             self._slot = slot
         box: dict[str, Any] = {}
@@ -512,7 +517,8 @@ class Advisor:
         if agent is not None:
             worker = threading.Thread(target=run, name=f"advisor-{slot.robot}", daemon=True)
             worker.start()
-            worker.join(max(0.0, deadline - time.monotonic()))
+            while worker.is_alive() and (left := slot.deadline - time.monotonic()) > 0.0:  # 기다리는 사이 시한이 늘었을 수 있다
+                worker.join(left)
         with self._lock:  # 닫으면 그 뒤 어떤 도구 호출도 Gateway에 닿지 않는다
             slot.open = False
             if self._slot is slot:
@@ -537,7 +543,7 @@ class Advisor:
             decision.action, decision.result = slot.action, slot.result
         elif timed_out:
             decision.handoff = c.TIMEOUT
-            decision.note = f"no accepted action within {deadline - t0:.1f} s"
+            decision.note = f"no accepted action within {slot.deadline - t0:.1f} s"
         elif "error" in box:
             exc = box["error"]
             decision.handoff = c.ERROR

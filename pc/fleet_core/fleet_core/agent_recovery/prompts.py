@@ -97,7 +97,8 @@ Known situations (guidance, not a complete list):
 5. An aisle fully blocked: there is no free way forward. Take another route ({c.DETOUR}).
 """
 
-# 스위치 agent_pair를 켰을 때만 덧붙인다. 어떻게 도는 기능인지만 적고, 어느 쪽으로 움직이면 풀리는지는 적지 않는다(사용자 지시 12-26)
+# 스위치 agent_pair를 켰을 때만 덧붙인다. 어떻게 도는 기능인지와 고르는 원칙(사용자 지시 12-28)만 적고, 어느 쪽으로 · 몇 cm · 몇 도
+# 움직이면 풀리는지는 적지 않는다(사용자 지시 12-26)
 PAIR_PROMPT = f"""
 Moving two robots with one answer ({c.MAKE_WAY} with to='steps'):
 - steps is a {c.DRIVE} text for the other robot: same format, same limits, measured from that robot's own body, and checked
@@ -109,6 +110,17 @@ Moving two robots with one answer ({c.MAKE_WAY} with to='steps'):
   already stood where its own steps end. The fleet watches both robots on the way; when one has to stop, both stop.
 - Without stuck_steps only the other robot drives. Once it stands you are asked again, if the stuck robot still has no
   room to drive on by itself.
+- Before an answer with stuck_steps runs, the fleet works out whether the stuck robot will have room to turn on the spot
+  where its own steps end, with the other robot standing where its steps end. If not, nothing moves and the result says
+  how many cm short it is: choose again.
+
+How to choose when another robot can help (these go before the general rules above where they differ):
+- The goal is that the stuck robot gets room to turn on the spot. Look first for a move that gets there with one answer.
+- Go in this order: see what blocks the stuck robot; see whether the stuck robot alone can get that room; if not, look at
+  answers where it moves together with a neighbour robot that has no job now; only if that does not work either, take
+  to='parking' or {c.DETOUR}.
+- The place where the neighbour robot ends must not lie on the way out of the stuck robot.
+- Compare only two or three candidates, then take the one with more room to spare and the shorter way.
 """
 
 
