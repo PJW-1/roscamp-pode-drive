@@ -41,6 +41,8 @@ ARGS = {
     "fsm_plan_fail_retry": ("", "pode_fsm plan_fail_retry(실물 PLAN_FAIL_RETRY). 운반 로봇만. 비면 pode_fsm 기본"),
     "fsm_hold_last_pose": ("", "pode_fsm hold_last_pose(실물 POSE_HOLD). 모든 로봇. 비면 pode_fsm 기본"),
     "fsm_early_yield": ("", "pode_fsm early_yield(실물 EARLY_YIELD). 모든 로봇. 비면 pode_fsm 기본"),
+    "fsm_fleet_speed_limit": ("", "pode_fsm fleet_speed_limit(실물 FLEET_PACE, 관제 merge_slowdown의 속도 상한 듣기)."
+                                  " 모든 로봇. 비면 pode_fsm 기본(끔)"),
     "fsm_amcl_refresh": ("", "pode_fsm amcl_refresh(실물 AMCL_REFRESH). 모든 로봇. 비면 pode_fsm 기본"),
     "fsm_vision_link": ("", "pode_fsm vision_link(실물 VISION_LINK). 모든 로봇. 검출 대역(tools/vision_stand_in)을 따로 띄운다"),
     "fsm_person_dodge": ("", "pode_fsm person_dodge(실물 PERSON_DODGE). 모든 로봇. vision_link와 함께. 비면 pode_fsm 기본(끔)"),
@@ -444,7 +446,8 @@ def _start(context):
     # low_battery가 있을 때만 pode_fsm이 sim_stand_in의 배터리를 본다
     battery = has_low_battery(data, scenario_seed)
     fsm_names = ("follow_watch_s", "follow_resend_max", "loc_trust", "loc_trust_recover",
-                 "hold_last_pose", "early_yield", "amcl_refresh", "vision_link", "person_dodge")
+                 "hold_last_pose", "early_yield", "fleet_speed_limit", "amcl_refresh", "vision_link",
+                 "person_dodge")
     fsm_extra = {name: value(f"fsm_{name}").strip() for name in fsm_names
                  if value(f"fsm_{name}").strip()}
     estop_stub = flag(value("estop_stub"), "estop_stub")

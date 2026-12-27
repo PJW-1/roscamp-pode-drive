@@ -864,11 +864,11 @@ def _fsm_args(actions) -> dict:
 def test_real_profile_switches_reach_the_robots_the_kit_gives_them_to(made):
     actions = run(made, layout="d2", cleaners="pode3", fsm_plan_fail_retry="true",
                   fsm_hold_last_pose="true", fsm_early_yield="true", fsm_amcl_refresh="true",
-                  plan_keep_timed="true", rpp_center="true", keepout_escape="true")
+                  fsm_fleet_speed_limit="true", plan_keep_timed="true", rpp_center="true", keepout_escape="true")
     fsm = _fsm_args(actions)
     for robot in ROBOTS:  # 모든 로봇(실물 robots.sh ALL_SW)
-        assert (fsm[robot]["hold_last_pose"], fsm[robot]["early_yield"],
-                fsm[robot]["amcl_refresh"]) == ("true", "true", "true")
+        assert (fsm[robot]["hold_last_pose"], fsm[robot]["early_yield"], fsm[robot]["amcl_refresh"],
+                fsm[robot]["fleet_speed_limit"]) == ("true", "true", "true", "true")
     # 운반 로봇만
     assert {r: fsm[r].get("plan_fail_retry") for r in ROBOTS} == {
         "pode1": "true", "pode2": "true", "pode3": None}
@@ -883,4 +883,5 @@ def test_real_profile_switches_reach_the_robots_the_kit_gives_them_to(made):
 def test_the_real_profile_switches_are_off_by_default(made):
     fsm = _fsm_args(run(made, layout="d2", cleaners="pode3"))
     for robot in ROBOTS:
-        assert not {"hold_last_pose", "early_yield", "amcl_refresh", "plan_fail_retry"} & set(fsm[robot])
+        assert not {"hold_last_pose", "early_yield", "amcl_refresh", "plan_fail_retry",
+                    "fleet_speed_limit"} & set(fsm[robot])
