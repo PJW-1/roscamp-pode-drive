@@ -24,7 +24,7 @@ host=${*: -2:1}; cmd=${*: -1}; h=${host#pinky@}
 # FAKE_LOG가 있으면 로봇마다 받은 원격 명령을 남긴다(앞뒤 비교용)
 [ -n "${FAKE_LOG:-}" ] && printf '%s\n---\n' "$cmd" >> "$FAKE_LOG.$h"
 # 실제 ssh처럼 PC의 LOC_TRUST · 주행 스위치 · PLAN_KEEP는 로봇에 따라가지 않는다(명령 안에 적어야 닿는다)
-HOME="$FAKE_ROOT/$h" exec env -u DISCOVERY_SERVER -u NET_DOMAIN -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u AMCL_REFRESH -u AMCL_ALPHA -u NAV_PROGRESS_S -u MPPI_REGEN -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF -u FSM_WATCH bash -c "$cmd"
+HOME="$FAKE_ROOT/$h" exec env -u DISCOVERY_SERVER -u NET_DOMAIN -u LOC_TRUST -u NAV_CTL -u NAV_PLANNER -u LOCAL_INFLATION -u PLAN_KEEP -u CLEANER_PLAN_KEEP -u KEEP_TIMED -u BAG_COSTMAP -u AISLE_FIRST -u PLAN_FAIL_RETRY -u KEEPOUT_ESCAPE -u RPP_CENTER -u NO_JSP -u NO_JOINT_STATES -u POSE_RELAY -u FSM_LEAN -u WATCHDOG_CPP -u NAV_LEAN -u BAG_LEAN -u IMU_REC -u BAG_IMU -u POSE_HOLD -u EARLY_YIELD -u FLEET_PACE -u AMCL_REFRESH -u AMCL_ALPHA -u NAV_PROGRESS_S -u MPPI_REGEN -u EKF -u SCAN_DESKEW -u VISION_LINK -u VISION_OFF -u FSM_WATCH bash -c "$cmd"
 EOF
 # 가짜 ros2: /<ns>/state를 $FAKE_ROOT/state_<ns> 파일에서 읽는다(없으면 IDLE). 값이 IDLE이면 order에 "idle <ns>"를 남긴다
 cat > "$root/bin/ros2" <<'EOF'
@@ -43,7 +43,7 @@ setup() {  # 로봇 셋의 가짜 실행 묶음을 새로 만든다
     k="$root/$h/nav2fleet_real"
     rm -rf "${k:?}"; mkdir -p "$k/logs"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; date +%%s.%%N >> logs/stop_called; [ -e fail_stop ] && exit 1; rm -f logs/started; echo stopped\n' > "$k/stop.sh"
-    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "${FSM_WATCH-unset}" > logs/fsmwatch; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${KEEPOUT_ESCAPE-unset}" > logs/escape; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "${IMU_REC-unset}" > logs/imu; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${EARLY_YIELD-unset}" > logs/earlyyield; echo "${AMCL_REFRESH-unset}" > logs/amclrefresh; echo "${VISION_LINK-unset}" > logs/vision; echo "${AMCL_ALPHA-unset} ${EKF-unset}" > logs/loc; echo "${SCAN_DESKEW-unset}" > logs/deskew; echo "${TRAY_FILTER-unset}" > logs/tray; echo "${NAV_PROGRESS_S-unset} ${MPPI_REGEN-unset}" > logs/mppistuck; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
+    printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ -e fail_start ] && { touch logs/started; exit 1; }; sleep "${FAKE_START_DELAY:-0}"; date +%%s.%%N >> logs/start_count; touch logs/started logs/start_ran; echo "${FSM_WATCH-unset}" > logs/fsmwatch; echo "$* ${PEER_ROBOTS:-} ${DOCK_STUB:-}" > logs/start_args; echo "${LOC_TRUST-unset}" > logs/loc_trust; echo "${NAV_CTL-unset} ${NAV_PLANNER-unset} ${LOCAL_INFLATION-unset}" > logs/nav; echo "${PLAN_KEEP-unset}" > logs/plan_keep; echo "${KEEP_TIMED-unset}" > logs/keep_timed; echo "${AISLE_FIRST-unset}" > logs/aisle; echo "${RPP_CENTER-unset}" > logs/center; echo "${PLAN_FAIL_RETRY-unset}" > logs/planfail; echo "${KEEPOUT_ESCAPE-unset}" > logs/escape; echo "${NO_JSP-unset}" > logs/nojsp; echo "${NO_JOINT_STATES-unset} ${POSE_RELAY-unset} ${FSM_LEAN-unset} ${WATCHDOG_CPP-unset} ${NAV_LEAN-unset}" > logs/lean; echo "${IMU_REC-unset}" > logs/imu; echo "${POSE_HOLD-unset}" > logs/posehold; echo "${EARLY_YIELD-unset}" > logs/earlyyield; echo "${FLEET_PACE-unset}" > logs/fleetpace; echo "${AMCL_REFRESH-unset}" > logs/amclrefresh; echo "${VISION_LINK-unset}" > logs/vision; echo "${AMCL_ALPHA-unset} ${EKF-unset}" > logs/loc; echo "${SCAN_DESKEW-unset}" > logs/deskew; echo "${TRAY_FILTER-unset}" > logs/tray; echo "${NAV_PROGRESS_S-unset} ${MPPI_REGEN-unset}" > logs/mppistuck; echo "start $1" >> "$FAKE_ROOT/order"; echo started\n' > "$k/start.sh"
     printf '#!/usr/bin/env bash\ncd "$(dirname "$0")"; [ "$1" = stop ] && touch logs/bag_stop_called; [ "$1" = start ] && { echo "${BAG_COSTMAP-unset}" > logs/bag_costmap; echo "${BAG_LEAN-unset}" > logs/bag_lean; echo "${BAG_IMU-unset}" > logs/bag_imu; touch logs/bag_waiting; sleep "${FAKE_BAG_DELAY:-0}"; }; exit 0\n' > "$k/bag_record.sh"
     # 실물에서 본 것처럼 SIGINT를 무시하는 로거
     printf 'import signal, time\nsignal.signal(signal.SIGINT, signal.SIG_IGN)\nwhile True:\n    time.sleep(0.2)\n' > "$k/cpu_log.py"
@@ -1137,6 +1137,21 @@ check "틀린 EARLY_YIELD는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ]
 setup; sed -i 's/EARLY_YIELD/EARLY_X/g' "$k1/start.sh"
 EARLY_YIELD=1 run start t70c > "$root/out" 2>&1; rc=$?
 check "start.sh가 EARLY_YIELD를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 EARLY_YIELD를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
+
+# 77b. FLEET_PACE: EARLY_YIELD와 같다. MERGE_SLOWDOWN=true인데 FLEET_PACE=1이 아니면 경고만 하고 켠다
+setup; run start t77a > /dev/null 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "FLEET_PACE가 없으면 로봇에 넘기지 않는다(rc $rc, $(lean fleetpace))" "$([ $rc = 0 ] && [ "$(lean fleetpace)" = "unset|unset|unset|" ] && echo 0 || echo 1)"
+setup; MERGE_SLOWDOWN=true FLEET_PACE=1 run start t77b > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "FLEET_PACE=1은 세 대 모두에 넘기고 경고가 없다(rc $rc, $(lean fleetpace))" \
+  "$([ $rc = 0 ] && [ "$(lean fleetpace)" = "1|1|1|" ] && grep -q '관제 속도 상한 1(모든 로봇)' "$root/out" && ! grep -q '경고: MERGE_SLOWDOWN' "$root/out" && echo 0 || echo 1)"
+setup; MERGE_SLOWDOWN=true run start t77c > "$root/out" 2>&1; rc=$?; run stop > /dev/null 2>&1
+check "MERGE_SLOWDOWN=true인데 FLEET_PACE가 없으면 경고하고 켠다(rc $rc)" \
+  "$([ $rc = 0 ] && [ "$(lean fleetpace)" = "unset|unset|unset|" ] && grep -q '경고: MERGE_SLOWDOWN=true인데 FLEET_PACE=1이 아니다' "$root/out" && echo 0 || echo 1)"
+setup; FLEET_PACE=yes run start t77d > "$root/out" 2>&1; rc=$?
+check "틀린 FLEET_PACE는 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 2 ] && none_started && grep -q 'bad FLEET_PACE' "$root/out" && echo 0 || echo 1)"
+setup; sed -i 's/FLEET_PACE/FLEET_X/g' "$k1/start.sh"
+FLEET_PACE=1 run start t77e > "$root/out" 2>&1; rc=$?
+check "start.sh가 FLEET_PACE를 모르는 묶음이면 아무 로봇도 안 켠다(rc $rc)" "$([ $rc = 1 ] && none_started && grep -q 'start.sh는 FLEET_PACE를 쓰지 않는다' "$root/out" && echo 0 || echo 1)"
 
 # 78. DISCOVERY_SERVER · NET_DOMAIN: 따로 띄운 서버를 쓰면 start가 로봇 셋 모두에 같은 값을 준다. 없으면 명령에 없다
 nets() { local h; for h in "${H[@]}"; do cat "$root/$h/nav2fleet_real/logs/net" 2>/dev/null || echo none; done | tr '\n' '|'; }

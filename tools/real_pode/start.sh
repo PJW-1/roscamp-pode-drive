@@ -41,6 +41,8 @@
 #   그때 시각으로 알린다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # 닿기 전 양보는 EARLY_YIELD=1 start.sh ...  (early_yield:=true, 기본 끔. 다른 로봇이 앞길 가까이에서 다가오면 낮은 쪽(청소 로봇은
 #   늘 낮음)이 닿기 전에 선다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
+# 관제 속도 상한 듣기는 FLEET_PACE=1 start.sh ...  (fleet_speed_limit:=true, 기본 끔. 관제의 합류 감속(merge_slowdown)이 보낸 상한과
+#   자기 제한 가운데 낮은 값으로 달린다. 3 s 끊기거나 주문이 끝나면 원래 속도다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
 # AMCL 바퀴 믿음 값은 AMCL_ALPHA=0.05 start.sh ...  (alpha1 ~ 4를 그 값으로, 0.05 ~ 0.4. 비우면 파일 값. 청소 로봇도 받는다)
 # 서 있는 동안 AMCL 다시 맞추기는 AMCL_REFRESH=1 start.sh ...  (amcl_refresh:=true, 기본 끔. 1 s 서 있으면 pode_fsm이
 #   request_nomotion_update를 2 s마다 불러 AMCL이 지금 스캔으로 다시 맞춘다. 청소 로봇도 받는다. NO_MOTION=1과는 함께 받지 않는다)
@@ -74,7 +76,7 @@ if [ -n "$nomo" ]; then
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${AMCL_ALPHA:-}${NAV_PROGRESS_S:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA/NAV_PROGRESS_S (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
-      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE POSE_HOLD EARLY_YIELD EKF SCAN_DESKEW VISION_LINK \
+      POSE_RELAY FSM_LEAN WATCHDOG_CPP NAV_LEAN PLAN_FAIL_RETRY IMU_REC KEEPOUT_ESCAPE POSE_HOLD EARLY_YIELD FLEET_PACE EKF SCAN_DESKEW VISION_LINK \
       AMCL_REFRESH MPPI_REGEN FSM_WATCH; do
     case ${!v:-} in ''|0) ;; *) echo "NO_MOTION=1 does not take $v (no Nav2, no wheels)"; exit 2 ;; esac
   done
@@ -241,6 +243,8 @@ fi
 lean_on POSE_HOLD "${POSE_HOLD:-0}" hold_last_pose:=true
 # 닿기 전 양보도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on EARLY_YIELD "${EARLY_YIELD:-0}" early_yield:=true
+# ---- 관제 속도 상한 듣기: 1이면 관제의 합류 감속 상한을 pode_fsm이 듣는다. 기본은 넘기지 않아 pode_fsm 기본(끔) 그대로다 ----
+lean_on FLEET_PACE "${FLEET_PACE:-0}" fleet_speed_limit:=true
 # 비전 연결도 launch 인자 하나만 더한다(청소 로봇도 받는다)
 lean_on VISION_LINK "${VISION_LINK:-0}" vision_link:=true
 # 서 있는 동안 AMCL 다시 맞추기도 launch 인자 하나만 더한다(청소 로봇도 받는다)
