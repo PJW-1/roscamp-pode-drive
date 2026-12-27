@@ -37,7 +37,7 @@ from fleet_interfaces.srv import (
     ReportTrip,
     TripCommand,
 )
-from geometry_msgs.msg import Pose, PoseStamped
+from geometry_msgs.msg import Pose, PoseStamped, TwistStamped
 from nav_msgs.msg import Path
 
 # ---- 공통 상수와 시간·주문 품목 변환 ----
@@ -355,6 +355,14 @@ def move_order_goal(cmd) -> MoveTo.Goal:
         if end is not None:
             goal.target_pose.x, goal.target_pose.y, goal.target_pose.theta = map(float, end)
     return goal
+
+
+def pace_to_msg(cmd, now: float) -> TwistStamped:
+    """속도 상한: frame_id = 주문 id(MoveTo goal의 order_id와 같다), linear.x = m/s(0이면 풀기)."""
+    msg = TwistStamped()
+    msg.header.stamp, msg.header.frame_id = to_time(now), cmd.order_id
+    msg.twist.linear.x = float(cmd.speed_mps)
+    return msg
 
 
 def retreat_goal(cmd) -> Retreat.Goal:

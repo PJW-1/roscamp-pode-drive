@@ -72,6 +72,7 @@ from fleet_interfaces.srv import (
     SetPause,
     TripCommand,
 )
+from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import OccupancyGrid
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.action import ActionClient
@@ -333,6 +334,7 @@ class FleetManagerNode(Node):
         self._dock = {}
         self._retreat = {}
         self._check_clear = {}
+        self._pace_pubs = {}
         for robot in robots:
             self.create_subscription(
                 RobotState, name("robot_state", pode=robot),
@@ -350,6 +352,13 @@ class FleetManagerNode(Node):
                                                 callback_group=inbox)
             self._check_clear[robot] = self.create_client(
                 CheckClear, name("check_clear", pode=robot), callback_group=inbox)
+            # merge_slowdown: 주문의 속도 상한. 표준 메시지라 fleet_interfaces를 다시 빌드하지 않아도 되게 계약
+            # (contract.yaml) 밖의 이름을 쓴다. 로봇 pode_fsm의 fleet_speed_limit(기본 끔)이 켜져 있어야 듣는다
+            if self.core.params.merge_slowdown and robot in self._transports:
+                self._pace_pubs[robot] = self.create_publisher(
+                    TwistStamped, f"/{robot}/fleet_speed_limit",
+                    QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                               durability=DurabilityPolicy.VOLATILE))
             # clean_avoid: 청소 로봇의 Nav2 전역 비용 지도(map 틀, transient local로 내보냄)
             if self.core.params.clean_avoid and robot in self._cleaners:
                 topic = self.core.params.clean_avoid_costmap_topic.format(robot=robot)
@@ -1676,9 +1685,7 @@ class FleetManagerNode(Node):
             case CheckClearCmd():
                 self._ask_clear(command)
             case PaceCmd():
-                # 로봇에 속도 상한을 보내는 인터페이스가 아직 없다. 켜도 로봇은 제 속도로 간다
-                self.get_logger().warning("merge_slowdown has no robot interface yet: the speed "
-                                          "limit is not sent", once=True)
+                self._pace_pubs[command.robot].publish(adapters.pace_to_msg(command, now))
             case CancelCmd():
                 if not self._drop_held_arm_goal(command):
                     self._goals.cancel((command.robot, command.goal_id), now)
