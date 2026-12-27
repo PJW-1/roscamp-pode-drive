@@ -8,6 +8,8 @@
 # 길 유지 시간 조건(D24 안 ①, 막힘 hold_s · 되돌아감 return_s · 막힌 자리 memory_s)은 기본 꺼짐.
 #   켜려면 KEEP_TIMED=1 start.sh ...  (PLAN_KEEP=0과 함께 주면 거절. docs/keeper_timed_1214/)
 # 시작 자리 확인(loc_trust)은 기본 켬. 끄려면 LOC_TRUST=0 start.sh ...
+# RL 정책 controller를 더하려면 RL_POLICY=store_arena_demohistsym start.sh ...  (기본 끔. WITH_RL=1 deploy.sh로 깔려 있어야.
+#   처음에는 그대로 RPP로 달리고, /<로봇>/controller_selector에 FollowPathRL을 보내면 RL로 바뀐다. Nav2 log_level은 info)
 # 비상정지(/safety/estop)를 따르게 하려면 ESTOP_REQUIRED=1 start.sh ... (estop 노드가 있어야 움직인다)
 # 청소 로봇은 CLEANER=1 start.sh ...  (FollowWall controller, pode_follow_wall이 깔려 있어야)
 # MPPI 측정은 MPPI=1 start.sh ...  (Nav2 goal을 FollowPathMPPI L1 + TimingShim으로.
@@ -75,6 +77,7 @@ if [ -n "$nomo" ]; then
   [ $# -eq 1 ] || [ $# -eq 4 ] || { echo "usage: NO_MOTION=1 start.sh NAMESPACE [X Y YAW]"; exit 2; }
   # 실주행 선택은 함께 받지 않는다(PEER_ROBOTS는 비어야, 나머지는 비었거나 0이어야 한다)
   [ -z "${PEER_ROBOTS:-}" ] || { echo "NO_MOTION=1 does not take PEER_ROBOTS (no Nav2, no wheels)"; exit 2; }
+  [ -z "${RL_POLICY:-}" ] || { echo "NO_MOTION=1 does not take RL_POLICY (no Nav2, no wheels)"; exit 2; }
   [ -z "${NAV_CTL:-}${MPPI_A3:-}${NAV_PLANNER:-}${LOCAL_INFLATION:-}${AMCL_ALPHA:-}${NAV_PROGRESS_S:-}" ] ||
     { echo "NO_MOTION=1 does not take NAV_CTL/MPPI_A3/NAV_PLANNER/LOCAL_INFLATION/AMCL_ALPHA/NAV_PROGRESS_S (no Nav2, no wheels)"; exit 2; }
   for v in DOCK_STUB FIXED_LINE_CHECK PLAN_KEEP KEEP_TIMED CLEANER MPPI AISLE_FIRST RPP_CENTER NO_JSP NO_JOINT_STATES \
@@ -300,6 +303,13 @@ if [ -n "$goal" ] && [ -n "$wall" ]; then
 fi
 nav=()
 [ -z "$goal" ] || nav=(--nav-ctl "$navctl")
+# RL_POLICY는 정책 이름이면 RL controller 둘을 params에 더하고(이름 검사는 make_params.py) RL 로그(INFO)가 보이게 한다. 비면 끔
+rlp=${RL_POLICY:-}
+if [ -n "$rlp" ]; then
+  [ -z "$mppi" ] || { echo "MPPI=1 does not take RL_POLICY (one test controller at a time)"; exit 2; }
+  [ -z "$goal" ] || { echo "NAV_CTL=$navctl does not take RL_POLICY (one test controller at a time)"; exit 2; }
+  nav+=(--rl-policy "$rlp"); lean+=" log_level:=info"
+fi
 # NAV_PLANNER는 전역 계획기다. 비었거나 navfn이면 지금과 같고, smac2d면 GridBased를 Smac 2D로. 그 밖의 값은 거절한다
 planner=${NAV_PLANNER:-}
 case $planner in
@@ -358,6 +368,14 @@ if [ "$navctl" = tb ]; then
   for p in "${prefixes[@]}"; do [ -f "$p/share/pode_turn_band/package.xml" ] && tbpkg=$p; done
   [ -n "$tbpkg" ] || { echo "NAV_CTL=tb needs pode_turn_band built on this robot (cd ~/nav2fleet_ws &&" \
     "colcon build --packages-select pode_turn_band); not started. Use NAV_CTL=a3g instead"; exit 1; }
+fi
+# RL은 pode_rl_controller가 이 로봇에 빌드돼 있어야 한다(WITH_RL=1 deploy.sh가 보내고 빌드한다). 없으면 launch 전에 멈춘다
+if [ -n "$rlp" ]; then
+  rlpkg=
+  IFS=: read -ra prefixes <<< "${AMENT_PREFIX_PATH:-}"
+  for p in "${prefixes[@]}"; do [ -f "$p/lib/libpode_rl_controller.so" ] && rlpkg=$p; done
+  [ -n "$rlpkg" ] || { echo "RL_POLICY=$rlp needs pode_rl_controller built on this robot" \
+    "(PC: WITH_RL=1 tools/real_pode/deploy.sh <robot>); not started. Leave RL_POLICY unset to drive with RPP"; exit 1; }
 fi
 # 통로 먼저는 pode_aisle_first가 이 로봇에 빌드돼 있어야 한다(deploy.sh가 보냄). 없으면 launch 전에 멈춘다
 if [ -n "$aisle" ]; then
@@ -491,6 +509,7 @@ if [ -n "$nomo" ]; then
   echo "started NO MOTION at ($2, $3, $4) (group $(cat logs/launch.pid)), log $PWD/$log"
 else
   echo "started (speed $speed m/s, group $(cat logs/launch.pid)), log $PWD/$log"
+  [ -z "$rlp" ] || echo "rl policy $rlp loaded as FollowPathRL, FollowPathRLAlone (active: FollowPathGoal)"
   [ -z "$goal" ] || echo "nav ctl $navctl: Nav2 goals start with $goal (FollowPathGoal stays selectable)"
   [ -z "$aisle" ] || echo "aisle first on: global obstacle layer off until the robot is stuck (pode_aisle_first)"
   [ -z "$center" ] || echo "rpp center on: fixed paths keep to the middle of narrow corridors (pode_rpp_center)"
