@@ -18,6 +18,8 @@
 #   CLEAN_AVOID_NEAR_SHELF · CLEAN_AVOID_EDGE · CLEAN_AVOID_HOLD · CLEAN_AVOID_SWEEP  비면 그대로. true 또는 false면 SRC의 같은 이름 키(소문자)에 쓴다
 #                   (키가 없으면 거절). true는 clean_avoid도 켜져 있어야 한다(아니면 load_params가 거절)
 #   CLEAN_HOLD_ETA  비면 그대로. true 또는 false면 SRC의 clean_hold_eta 키에 쓴다(키가 없으면 거절, 막힌 줄이 늦게 풀리면 다른 줄부터)
+#   MERGE_SLOWDOWN  비면 그대로. true 또는 false면 SRC의 merge_slowdown 키에 쓴다(키가 없으면 거절, 곧 빌 도크 앞에서 운반 로봇을 늦추기).
+#                   로봇이 FLEET_PACE=1이어야 듣는다. 아니면 경고만 한다(상한이 닿지 않는다)
 #   CLEAN_NO_PREWAIT 비면 그대로. true 또는 false면 SRC의 clean_no_prewait 키에 쓴다(키가 없으면 거절, 청소 줄을 운반 로봇의 예약 · 앞길 때문에 미리 막지 않기)
 #   CLEAN_YIELD_FAST 비면 그대로. true 또는 false면 SRC의 clean_yield_fast 키에 쓴다(키가 없으면 거절, 비킬 자리 찾기를 빠르게 · 시간 상한)
 #   CLEAN_CLOSE_ON_POSE 비면 그대로. true 또는 false면 SRC의 clean_close_on_pose 키에 쓴다(키가 없으면 거절, 다가옴은 새 자세로만 판단)
@@ -104,7 +106,7 @@ make_params() {
     PARAM_KEYS+=" clean_home_dock=$chd"
   fi
   for sw in KEEPOUT_BACKOUT:keepout_backout CLEAN_ROUTE_LEGS:clean_route_legs CLEAN_SKIP_PARKED:clean_skip_parked CLEAN_NAV2_AVOID:clean_nav2_avoid CLEAN_TRIM_PARKED:clean_trim_parked CLEAN_AVOID_REMEMBER:clean_avoid_remember \
-    CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep CLEAN_HOLD_ETA:clean_hold_eta CLEAN_NO_PREWAIT:clean_no_prewait CLEAN_YIELD_FAST:clean_yield_fast CLEAN_CLOSE_ON_POSE:clean_close_on_pose \
+    CLEAN_AVOID_NEAR_SHELF:clean_avoid_near_shelf CLEAN_AVOID_EDGE:clean_avoid_edge CLEAN_AVOID_HOLD:clean_avoid_hold CLEAN_AVOID_SWEEP:clean_avoid_sweep CLEAN_HOLD_ETA:clean_hold_eta MERGE_SLOWDOWN:merge_slowdown CLEAN_NO_PREWAIT:clean_no_prewait CLEAN_YIELD_FAST:clean_yield_fast CLEAN_CLOSE_ON_POSE:clean_close_on_pose \
     CLEAN_CLOSE_SKIP_DOCK:clean_close_skip_dock CLEAN_HOME_MEET:clean_home_meet CLEAN_CONFLICT_SKIP_START:clean_conflict_skip_start CLEAN_REJOIN_CHECK:clean_rejoin_check \
     CLEAN_YIELD_BAND_AHEAD:clean_yield_band_ahead CLEAN_YIELD_MARGIN_ZERO:clean_yield_margin_zero \
     CLEAN_PRIVATE_LEAVE:clean_private_leave \
@@ -116,6 +118,9 @@ make_params() {
     sedargs+=(-e "s/^$sk: *[a-z]+( |\$)/$sk: $sv\\1/")
     PARAM_KEYS+=" $sk=$sv"
   done
+  if [ "${MERGE_SLOWDOWN:-}" = true ] && [ "${FLEET_PACE:-}" != 1 ]; then
+    echo "경고: MERGE_SLOWDOWN=true인데 FLEET_PACE=1이 아니다. 관제가 보내는 속도 상한을 로봇이 듣지 않아 늦추지 않는다" >&2
+  fi
   if [ -n "$wn" ]; then
     [[ $wn =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "bad CLEAN_WAIT_NEAR_M: $wn (0 이상의 실수, 0=끔)" >&2; return 2; }
     grep -Eq '^clean_wait_near_m: *[0-9.]+( |$)' "$src" || { echo "CLEAN_WAIT_NEAR_M 거절: $src에 clean_wait_near_m 키가 없다" >&2; return 2; }
