@@ -113,10 +113,10 @@ def test_order_report_keeps_the_team_0_6_text():
 
 
 # ---- 계약 0.9: 인터페이스 명세 v0.2 ----
-def test_the_contract_is_version_1_12():
+def test_the_contract_is_version_1_13():
     import yaml
-    # 따옴표로 써야 글자 "1.12"로 읽힌다
-    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.12"
+    # 따옴표로 써야 글자 "1.13"로 읽힌다
+    assert yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))["version"] == "1.13"
 
 
 # ---- 계약 1.7: 개발자 강제 종료 · 수동 출고 완료 명령, 사건 코드 ----

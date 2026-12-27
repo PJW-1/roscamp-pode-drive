@@ -93,6 +93,12 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_share_ahead_m",
                                   # ETA 프로필 이름(12-11): 없으면 rpp
                                   "eta_profile",
+                                  # 에이전트 복구(12-21): 없으면 끔
+                                  "agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_more_s",
+                                  "agent_call_cap", "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s",
+                                  "agent_map_age_s", "agent_pose_fit", "agent_model", "agent_effort", "agent_fake",
+                                  "agent_sync", "agent_memory_path", "agent_log_path", "agent_run_id", "agent_env_dir",
+                                  "agent_relocalize", "agent_touch", "agent_pair",
                                   # 가장자리 틈(12-14): 없으면 0(coverage 기본 3 cm)
                                   "clean_edge_gap_m",
                                   # 가장자리 다리 끝점 안쪽으로(12-17): 없으면 0(끔)
@@ -303,7 +309,9 @@ def test_zero_means_off_keys_are_the_documented_ones():
                                         # 0이면 다가옴 판단에 문턱 여유 없음(12-18)
                                         "clean_close_margin_m", "start_settle_s",
                                         # 0이면 첫 주문을 보자마자 청소를 시작한다(12-23)
-                                        "clean_order_delay_s"})
+                                        "clean_order_delay_s",
+                                        # 0이면 다시 고를 때 시한을 더 주지 않는다
+                                        "agent_more_s"})
 
 
 @pytest.mark.parametrize("key", sorted(ZERO_MEANS_OFF - OPTIONAL))

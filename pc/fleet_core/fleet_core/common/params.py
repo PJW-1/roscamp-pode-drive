@@ -13,6 +13,11 @@ COMM_LOSS_POLICIES = ("stop", "base_end")
 CLEAN_CHECK_MODES = ("all", "ahead", "off")
 # clean_avoid가 켜져 있어야 하는 앞 막힘 검사 스위치(12-17)
 CLEAN_AVOID_MORE = ("clean_avoid_near_shelf", "clean_avoid_edge", "clean_avoid_hold", "clean_avoid_sweep")
+# 에이전트 복구(agent_recovery, 기본 끔)의 키. 모두 yaml에 없어도 된다
+AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout_s", "agent_more_s", "agent_call_cap",
+              "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s", "agent_pose_fit",
+              "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path", "agent_log_path",
+              "agent_run_id", "agent_env_dir", "agent_relocalize", "agent_touch", "agent_pair")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order", "clean_order_delay_s",
@@ -37,14 +42,14 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_edge_gap_m", "clean_edge_end_in_m",
                        "clean_route_legs", "clean_wait_near_m", "clean_skip_parked",
                        "clean_nav2_avoid", "clean_trim_parked", "clean_avoid_remember", "clean_home_dock",
-                       "eta_profile", "stand_kinds", "stand_enabled", "stand_timeout_s"})
+                       "eta_profile", "stand_kinds", "stand_enabled", "stand_timeout_s", *AGENT_KEYS})
 # 0이 '끔'인 키. 다른 시간·거리 키는 0보다 커야 한다
 ZERO_MEANS_OFF = frozenset({"zone_clear_m", "idle_watch_s", "silent_limit_s", "start_limit_s",
                             "battery_low_pct", "nav_pass_m", "nav_turn_rps",
                             "clean_edge_corner_radius_m", "clean_avoid_detour_half_m",
                             "clean_wait_near_m", "clean_yield_eta_s", "clean_private_goal_m",
                             "clean_edge_gap_m", "clean_edge_end_in_m", "clean_close_margin_m",
-                            "start_settle_s", "clean_order_delay_s"})
+                            "start_settle_s", "clean_order_delay_s", "agent_more_s"})
 # ETA 프로필: Nav2 controller에 따라 달라지고 ETA에만 쓰는 값. 맨 위 키가 기본 프로필 rpp의 값이고,
 # 다른 프로필(eta_profiles)은 이 키만 덮는다. 설명과 controller가 바뀔 때 할 일은 docs/eta_profile.md
 ETA_PROFILE_KEYS = ("nav_eta_speed_ratio", "nav_turn_rps", "nav_goal_tolerance_m")
@@ -324,6 +329,41 @@ class FleetParams:
     clean_private_goal_m: float = 0.0
     # ETA_PROFILE_KEYS 값을 고른 프로필 이름(기록용). 값은 load_params가 맨 위 키에 넣는다
     eta_profile: str = BASE_ETA_PROFILE
+    # ---- 에이전트 복구(agent_watch.py, fleet_core/agent_recovery/). 기본 끔 ----
+    # 켜면 막힌 운반 로봇(제자리 agent_still_s, 길 찾기 실패, 같은 실패 2번)을 LLM 에이전트가 맡아 도구 하나를 고르고,
+    # 관제가 검사해 명령을 낸 뒤 풀렸는지 본다. 맡은 동안 룰 복구는 그 로봇에 손대지 않는다. 끄면 지금과 같다
+    agent_recovery: bool = False
+    agent_still_s: float = 3.0  # 이만큼 제자리면 부른다(정상으로 서 있는 때는 뺀다)
+    agent_still_m: float = 0.03  # 이만큼 움직이면(또는 0.15 rad 돌면) 제자리가 아니다
+    agent_timeout_s: float = 12.0  # 판단 하나의 시한. 넘으면 룰 복구가 이어받는다
+    agent_more_s: float = 0.0  # 고른 도구가 거절되어 모델이 다시 고를 때마다 그 시한에 더하는 시간. 0이면 안 더한다
+    agent_call_cap: int = 20  # 판(관제 한 번 띄움)마다 모델 요청 상한
+    agent_verify_s: float = 12.0  # 행동 뒤 풀렸는지 보는 시간
+    agent_solved_m: float = 0.25  # 막힌 자리에서 이만큼 벗어나면(또는 다음 노드를 지나면) 풀린 것
+    agent_max_tries: int = 3  # 한 막힘에 행동을 이만큼 해 보고도 못 풀면 룰 복구로 넘긴다
+    agent_rest_s: float = 20.0  # 넘긴 로봇은 이만큼 다시 맡지 않는다
+    # 막힌 로봇의 local costmap(2 Hz)이 이보다 오래되면 둘레를 모르는 것으로 보고 후진 · 이동을 거절한다
+    agent_map_age_s: float = 1.5
+    # 로봇이 보는 벽 · 진열대가 지도와 맞는 정도(0 ~ 1)가 이보다 낮으면 보고 자세가 틀린 것으로 보고 다시 찾는다. 확실히 못 찾으면
+    # 원래 길을 보내지 않는다(traffic/zone/agent_place.py). 0이면 보지 않는다
+    agent_pose_fit: float = 0.18
+    agent_model: str = "claude-opus-5-6"
+    agent_effort: str = "low"
+    agent_fake: bool = False  # 켜면 키가 있어도 가짜 응답(시험). 키가 없으면 늘 가짜
+    agent_sync: bool = False  # 머리 없는 세계 전용: 판단을 틱 안에서 끝내고 걸린 벽시계 시간만큼 세계 시간 뒤 따른다
+    agent_memory_path: str = "~/.ros/fleet_agent_memory.jsonl"  # 기억 JSONL(판을 넘어 모은다). 빈 글이면 판 안에서만
+    # 판단 기록 JSONL: 모델에 보낸 상태, 부른 도구와 결과 · 까닭, 주고받은 글, 걸린 시간. 빈 글이면 안 적는다(기본). 키는 적지 않는다
+    agent_log_path: str = ""
+    agent_run_id: str = ""  # 기억에 적는 판 이름. 빈 글이면 띄운 시각
+    agent_env_dir: str = ""  # .env를 찾을 폴더. 빈 글이면 관제를 띄운 폴더
+    agent_relocalize: bool = True  # 위치 다시 잡기(AMCL nomotion update) 도구를 쓸 수 있다
+    # 켜면 에이전트가 시킨 후진(back_up · drive)을 target_id "AGENT_BACK" 이동으로 보낸다: 로봇이 이미 겹쳐 보이는 물체에 더
+    # 가까워지지 않는지, 새 물체에 닿지 않는지 보며 간다. 로봇의 agent_touch · guarded_backup_action ·
+    # guarded_reverse_controller_id와 함께 켠다(안 켠 로봇은 거절하고, 이것을 모르는 옛 로봇은 앞으로 가는 이동으로 받는다)
+    agent_touch: bool = False
+    # 막힌 로봇 하나의 답으로 두 로봇을 함께 움직인다: make_way에 다른 로봇의 단계(steps)와 막힌 로봇의 단계(stuck_steps)를
+    # 직접 짜 넣고, 상태에 다른 로봇의 움직임 보기를 더한다(traffic/zone/agent_pair.py). 끄면 지시문 · 도구 · 상태가 전과 같다
+    agent_pair: bool = False
 
     # ---- 파라미터 값 검사 ----
     def __post_init__(self):
@@ -367,6 +407,12 @@ class FleetParams:
         for name in CLEAN_AVOID_MORE:
             if getattr(self, name) is True and self.clean_avoid is not True:
                 raise ValueError(f"{name} needs clean_avoid: it widens what that one sees")
+        more = self.agent_more_s
+        if isinstance(more, bool) or not isinstance(more, (int, float)) or not _finite(more) or more < 0:
+            raise ValueError(f"agent_more_s must be a finite number >= 0 (0 = no extra time), got {more!r}")
+        for name in ("agent_touch", "agent_pair"):
+            if getattr(self, name) is True and self.agent_recovery is not True:
+                raise ValueError(f"{name} needs agent_recovery: it changes only the agent's own moves")
         late = self.clean_yield_eta_s
         if (isinstance(late, bool) or not isinstance(late, (int, float)) or not _finite(late)
                 or late < 0):

@@ -3,7 +3,7 @@ from setuptools import setup
 setup(
     name='fleet_core',
     version='0.1.0',
-    packages=['fleet_core', 'fleet_core.arm', 'fleet_core.common', 'fleet_core.fleet_map',
+    packages=['fleet_core', 'fleet_core.agent_recovery', 'fleet_core.arm', 'fleet_core.common', 'fleet_core.fleet_map',
               'fleet_core.orders', 'fleet_core.traffic', 'fleet_core.traffic.zone'],
     package_data={'fleet_core': ['data/*.yaml']},
     data_files=[

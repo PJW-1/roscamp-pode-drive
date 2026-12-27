@@ -39,6 +39,8 @@ class Results:
         return m
 
     def on_move_result(self, robot, goal_id, success, reason, last_done_seq=0) -> None:
+        if self._agent_result(robot, goal_id, success, reason):
+            return  # agent_recovery 행동 goal의 결과(끄면 늘 False)
         m = self._robots.get(robot)
         if m is not None and reason == RESULT_ESTOP:
             self._estop_result(m, goal_id)  # 청소 · 이동 갱신 · 결과 모름 갈래보다 먼저 (ES-09)
@@ -63,6 +65,8 @@ class Results:
 
     # ---- 물러나기 결과와 도킹 결과 ----
     def on_retreat_result(self, robot, goal_id, success, reason="") -> None:
+        if self._agent_result(robot, goal_id, success, reason):
+            return  # agent_recovery 후진 goal의 결과(끄면 늘 False)
         m = self._robots.get(robot)
         if m is not None and reason == RESULT_ESTOP:
             self._estop_result(m, goal_id)
@@ -400,4 +404,4 @@ class Results:
                 self._drop_route(m)
         if reason == NAV_ABORTED:
             m.health.aborted_at = self._clock()
-        self._goal_failed(m, reason)
+        self._goal_failed(m, reason, agent_may_take=True)
