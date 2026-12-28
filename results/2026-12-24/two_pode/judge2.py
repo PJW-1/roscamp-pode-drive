@@ -27,7 +27,7 @@ NAME = {"R": "지금 규칙, 두 대", "C": "LLM, 두 대", "Z": "LLM, 뒤 로�
 PAIRS, TOLD_FACTS = ("pair", "north", "south"), "FNS"  # 두 로봇을 함께 움직이는 장면 · agent_facts를 켠 칸
 PAIR_WAITS = {"agent_timeout_s": "25.0", "agent_more_s": "15.0"}  # 두 로봇 장면만의 시한(README 9.1절)
 BACK_M, RIGHT_M, MOVING_MS = 0.05, 0.03, 0.01  # README 8.2절: 후진 · 오른쪽으로 센 거리(m)와 움직인 것으로 보는 속도(m/s)
-SHELF_X, SHELF_Y = (0.654, 1.574), (0.404, 0.754)  # 가운데 통로: 북쪽 진열대의 양 끝과 두 진열대 앞면(지도 v7, m)
+SHELF_X, SHELF_Y, SOUTH_X0 = (0.654, 1.574), (0.404, 0.754), 0.704  # 가운데 통로: 북쪽 진열대의 양 끝과 두 진열대 앞면, 남쪽 진열대의 서쪽 끝(지도 v7, m)
 START_M, START_DEG = 0.01, 2.0  # 장면이 열릴 때 참 자리가 정한 자리에서 이만큼 안이어야 한다
 TOLD = ("AGENT_TRIGGER", "AGENT_DECISION", "AGENT_REFUSED", "AGENT_ACT", "AGENT_MAKE_WAY", "AGENT_RETRY", "AGENT_SOLVED", "AGENT_HANDOFF", "AGENT_RELEASED", "GOAL_RETRY", "GOAL_FAILED", "ROBOT_ISOLATED")
 SHOWN = re.compile(r"^(\S+) kind \w layout \d arm (\w+) .*?built (\S+) script (\S+) scene (\w+) (\S+) start")
@@ -167,12 +167,19 @@ def row(folder):
     b = [p for p in tracks[r["aside"]["other"]] if t0 <= p[0] <= t1]
     yaw = b[0][3]
     side = [(p[1] - b[0][1]) * math.sin(yaw) - (p[2] - b[0][2]) * math.cos(yaw) for p in b]  # 처음 방향의 오른쪽이 +
+    back, last = 0.0, b[0]
+    for p in b[1:]:
+        if p[0] - last[0] >= 0.5:
+            mid = last[3] + math.remainder(p[3] - last[3], math.tau) / 2
+            gone = (p[1] - last[1]) * math.cos(mid) + (p[2] - last[2]) * math.sin(mid)
+            back, last = back + (-gone if gone < -0.001 else 0.0), p
     a = [p for p in tracks[stuck] if t0 <= p[0] <= t1]
     off = next((p for p in a if not (SHELF_X[0] < p[1] < SHELF_X[1] and SHELF_Y[0] < p[2] < SHELF_Y[1])), None)
-    way = "못 나감" if off is None else ("서쪽 끝" if off[1] <= SHELF_X[0] else "동쪽 끝" if off[1] >= SHELF_X[1] else "남쪽 진열대 사이") + f"(x {off[1] * 100:.0f}, y {off[2] * 100:.0f})"
-    asked = [x for x in map(json.loads, (folder / "agent_log.jsonl").read_text(encoding="utf-8").splitlines()) if x["what"] == "decision" and x.get("source") == "llm"]
-    return (f"{r['run']} {r['outcome']} {r['why']} 접촉 {r['contacts'] or '없음'} | 물음 {len(asked)} {[round(x['latency_s'], 1) for x in asked]} 합 {sum(x['latency_s'] for x in asked):.1f} s | 푼 시간 {r['took_s']} s | "
-            f"뒤로 {r['aside']['back_m'] * 100:.0f} · 왼쪽 {max(0.0, -min(side)) * 100:.0f} · 오른쪽 {max(0.0, max(side)) * 100:.0f} cm(끝 자리 x {b[-1][1] * 100:.0f}, y {b[-1][2] * 100:.0f}) | 함께 {r['aside']['together_s']} s | "
+    way = "못 나감" if off is None else ("서쪽 끝" if off[1] <= SHELF_X[0] or off[2] <= SHELF_Y[0] and off[1] < SOUTH_X0 else "동쪽 끝" if off[1] >= SHELF_X[1] else "남쪽 진열대 사이") + f"(x {off[1] * 100:.0f}, y {off[2] * 100:.0f})"
+    asked = [x for x in map(json.loads, (folder / "agent_log.jsonl").read_text(encoding="utf-8").splitlines()) if x["what"] == "decision"
+             and x.get("source") in ("llm", "") and x["robot"] == stuck and t0 <= x["asked_at"] <= t1]  # 시한을 넘긴 물음은 source가 빈 글이다
+    return (f"{r['run']} {r['outcome']} {r['why']} 접촉 {r['contacts'] or '없음'} | 물음 {len(asked)} {[round(x['latency_s'], 1) for x in asked]}{' (시한 넘김 ' + str(sum(x['source'] == '' for x in asked)) + ')' if any(x['source'] == '' for x in asked) else ''} 합 {sum(x['latency_s'] for x in asked):.1f} s | 푼 시간 {r['took_s']} s | "
+            f"뒤로 {back * 100:.0f} · 왼쪽 {max(0.0, -min(side)) * 100:.0f} · 오른쪽 {max(0.0, max(side)) * 100:.0f} cm(끝 자리 x {b[-1][1] * 100:.0f}, y {b[-1][2] * 100:.0f}) | 함께 {r['aside']['together_s']} s | "
             f"나간 길 {way}, 끝 x {a[-1][1] * 100:.0f} y {a[-1][2] * 100:.0f} | {r['usage'].get('cost_usd', 0):.3f}달러 | 실시간 비 {r['rtf']}")
 
 
