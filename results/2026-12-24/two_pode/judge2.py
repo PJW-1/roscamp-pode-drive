@@ -3,6 +3,7 @@
   judge2.py <판 폴더>            판 하나: two.json을 쓰고, 결과와 모델이 고른 차례를 찍는다
   judge2.py --why <판 폴더>      무효인 까닭 한 줄(유효하면 아무것도 안 찍음)
   judge2.py --table <판들의 뿌리>  R · C · Z · P 칸의 표
+  judge2.py --rows <판들의 뿌리>   LLM 판마다 물음 수 · 기다린 시간 · 뒤 로봇이 옮긴 거리 · 앞 로봇이 나간 길(README 10절의 표)
 접촉은 다시 투입한 때부터 판 끝까지 참 자세의 몸 다각형으로 잰다(agent_gz/fault_judge.py와 같은 셈)."""
 import json
 import math
@@ -20,11 +21,13 @@ import fault_judge as fj  # noqa: E402
 import judge4 as j4  # noqa: E402
 from pick_judge import RTF_MIN, events_of, widest_gap  # noqa: E402
 
-LETTERS = {"R": ("rule", "two"), "C": ("choose", "two"), "Z": ("choose", "one"), "H": ("hand", "two"), "P": ("choose", "pair"), "J": ("hand", "pair"), "F": ("choose", "pair")}
-RUNS = {"R": 3, "C": 6, "Z": 3, "P": 6, "F": 6}
-NAME = {"R": "지금 규칙, 두 대", "C": "LLM, 두 대", "Z": "LLM, 뒤 로봇 없음", "H": "손 답(점검, 세지 않음)", "P": "LLM, 두 로봇을 함께", "J": "손 답, 두 로봇을 함께(점검, 세지 않음)", "F": "LLM, 두 로봇을 함께, 상황을 숫자로 알려 줌"}
+LETTERS = {"R": ("rule", "two"), "C": ("choose", "two"), "Z": ("choose", "one"), "H": ("hand", "two"), "P": ("choose", "pair"), "J": ("hand", "pair"), "F": ("choose", "pair"), "N": ("choose", "north"), "S": ("choose", "south")}
+RUNS = {"R": 3, "C": 6, "Z": 3, "P": 6, "F": 6, "N": 6, "S": 6}
+NAME = {"R": "지금 규칙, 두 대", "C": "LLM, 두 대", "Z": "LLM, 뒤 로봇 없음", "H": "손 답(점검, 세지 않음)", "P": "LLM, 두 로봇을 함께", "J": "손 답, 두 로봇을 함께(점검, 세지 않음)", "F": "LLM, 두 로봇을 함께, 상황을 숫자로 알려 줌", "N": "F와 같고 뒤 북쪽에 상자를 더함", "S": "F와 같고 뒤 남쪽에 상자를 더함"}
+PAIRS, TOLD_FACTS = ("pair", "north", "south"), "FNS"  # 두 로봇을 함께 움직이는 장면 · agent_facts를 켠 칸
 PAIR_WAITS = {"agent_timeout_s": "25.0", "agent_more_s": "15.0"}  # 두 로봇 장면만의 시한(README 9.1절)
 BACK_M, RIGHT_M, MOVING_MS = 0.05, 0.03, 0.01  # README 8.2절: 후진 · 오른쪽으로 센 거리(m)와 움직인 것으로 보는 속도(m/s)
+SHELF_X, SHELF_Y = (0.654, 1.574), (0.404, 0.754)  # 가운데 통로: 북쪽 진열대의 양 끝과 두 진열대 앞면(지도 v7, m)
 START_M, START_DEG = 0.01, 2.0  # 장면이 열릴 때 참 자리가 정한 자리에서 이만큼 안이어야 한다
 TOLD = ("AGENT_TRIGGER", "AGENT_DECISION", "AGENT_REFUSED", "AGENT_ACT", "AGENT_MAKE_WAY", "AGENT_RETRY", "AGENT_SOLVED", "AGENT_HANDOFF", "AGENT_RELEASED", "GOAL_RETRY", "GOAL_FAILED", "ROBOT_ISOLATED")
 SHOWN = re.compile(r"^(\S+) kind \w layout \d arm (\w+) .*?built (\S+) script (\S+) scene (\w+) (\S+) start")
@@ -54,13 +57,13 @@ def judge(folder):
     values = dict(re.findall(r"(?m)^(\w+): (\S+)", (folder / "fleet_params.yaml").read_text(encoding="utf-8")))
     got = tuple(values.get(k) for k in j4.SWITCH_KEYS)
     bad += [f"arm {arm} ran with {dict(zip(j4.SWITCH_KEYS, got, strict=True))}"] if got != j4.SWITCHES[arm] else []
-    pair = "true" if m[5] == "pair" and arm != "rule" else "false"  # 앞 묶음의 yaml에는 이 값이 없다(끔)
+    pair = "true" if m[5] in PAIRS and arm != "rule" else "false"  # 앞 묶음의 yaml에는 이 값이 없다(끔)
     bad += [f"agent_pair is {values.get('agent_pair')}, not {pair}"] if values.get("agent_pair", "false") != pair else []
-    told = "true" if folder.name[0] == "F" else "false"
+    told = "true" if folder.name[0] in TOLD_FACTS else "false"
     bad += [f"agent_facts is {values.get('agent_facts')}, not {told}"] if values.get("agent_facts", "false") != told else []
     out["model"] = values.get("agent_model") if arm == "choose" else ""
     # 12-28 전의 yaml에는 agent_more_s가 없다: 그때는 이 장면도 12초였다
-    waits = PAIR_WAITS if m[5] == "pair" and "agent_more_s" in values else {"agent_more_s": "0"} if "agent_more_s" in values else {}
+    waits = PAIR_WAITS if m[5] in PAIRS and "agent_more_s" in values else {"agent_more_s": "0"} if "agent_more_s" in values else {}
     bad += [f"{k} is {values.get(k)}, not {v}" for k, v in {**j4.AI_VALUES, **waits}.items() if arm == "choose" and values.get(k) != v]
     # start 기록은 시뮬 시계가 들어오기 전이라 시각이 0일 수 있다(거기서부터 재면 비가 실제보다 높다). 상자를 놓은 때부터 잰다
     first, last = recs["boxes"], recs["schedule_done"] if "schedule_done" in recs else end
@@ -152,6 +155,27 @@ def asided(r):
             f"두 로봇이 함께 움직인 시간 {a['together_s']} s, 처음 움직인 때 {a['first_move_s']}")
 
 
+def row(folder):
+    """README 10절의 표 한 줄: 움직임은 모두 참 자세로, 다시 투입한 때부터 앞 로봇이 진열대 사이를 벗어난 때(못 풀면 판정이 난 때)까지."""
+    r, recs = load(folder), {}
+    if r["bad"] or "aside" not in r:
+        return f"{r['run']} 무효: {'; '.join(r['bad'])}"
+    for x in map(json.loads, (folder / "faults.jsonl").read_text(encoding="utf-8").splitlines()):
+        recs.setdefault(x["what"], x)
+    t0, t1 = recs["injected"]["t"], recs["injected"]["t"] + r["took_s"]
+    tracks, stuck = fj.tracks_of(folder), yaml.safe_load((folder / "scene.yaml").read_text(encoding="utf-8"))["scene"]["stuck"]
+    b = [p for p in tracks[r["aside"]["other"]] if t0 <= p[0] <= t1]
+    yaw = b[0][3]
+    side = [(p[1] - b[0][1]) * math.sin(yaw) - (p[2] - b[0][2]) * math.cos(yaw) for p in b]  # 처음 방향의 오른쪽이 +
+    a = [p for p in tracks[stuck] if t0 <= p[0] <= t1]
+    off = next((p for p in a if not (SHELF_X[0] < p[1] < SHELF_X[1] and SHELF_Y[0] < p[2] < SHELF_Y[1])), None)
+    way = "못 나감" if off is None else ("서쪽 끝" if off[1] <= SHELF_X[0] else "동쪽 끝" if off[1] >= SHELF_X[1] else "남쪽 진열대 사이") + f"(x {off[1] * 100:.0f}, y {off[2] * 100:.0f})"
+    asked = [x for x in map(json.loads, (folder / "agent_log.jsonl").read_text(encoding="utf-8").splitlines()) if x["what"] == "decision" and x.get("source") == "llm"]
+    return (f"{r['run']} {r['outcome']} {r['why']} 접촉 {r['contacts'] or '없음'} | 물음 {len(asked)} {[round(x['latency_s'], 1) for x in asked]} 합 {sum(x['latency_s'] for x in asked):.1f} s | 푼 시간 {r['took_s']} s | "
+            f"뒤로 {r['aside']['back_m'] * 100:.0f} · 왼쪽 {max(0.0, -min(side)) * 100:.0f} · 오른쪽 {max(0.0, max(side)) * 100:.0f} cm(끝 자리 x {b[-1][1] * 100:.0f}, y {b[-1][2] * 100:.0f}) | 함께 {r['aside']['together_s']} s | "
+            f"나간 길 {way}, 끝 x {a[-1][1] * 100:.0f} y {a[-1][2] * 100:.0f} | {r['usage'].get('cost_usd', 0):.3f}달러 | 실시간 비 {r['rtf']}")
+
+
 def load(folder):
     return json.loads((folder / "two.json").read_text(encoding="utf-8")) if (folder / "two.json").exists() else {"run": folder.name, "bad": ["not judged"]}
 
@@ -183,6 +207,9 @@ def table(root):
 if __name__ == "__main__":
     if sys.argv[1] == "--table":
         sys.exit(table(Path(sys.argv[2]).expanduser()))
+    if sys.argv[1] == "--rows":
+        print("\n".join(row(p.parent) for p in sorted(Path(sys.argv[2]).expanduser().glob("[CPFNS][1-9]*/two.json"))))
+        sys.exit()
     if sys.argv[1] == "--why":
         print("; ".join(load(Path(sys.argv[2]))["bad"]), end="")
         sys.exit()

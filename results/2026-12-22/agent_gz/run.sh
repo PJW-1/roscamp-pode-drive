@@ -10,7 +10,7 @@
 #   PICK_CASES에 후보 파일을 주면 그것을 쓴다
 # 새 비교 판(README.md 8절)은 CMP="P4 P1 ..."를 준다: 종류 A · B의 주문을 12건으로 늘린 파일을 쓰고, 고장은 고르는 판의 것(pick.py)을 차례로 넣는다.
 #   주문이 다 끝나도 넣은 고장은 치울 때까지 기다린다
-# 운반 로봇 한두 대를 막힌 자리에서 시작하는 판(results/2026-12-24/two_pode)은 SCENE=two|one|pair를 준다(pair: 두 로봇을 함께 움직이는 agent_pair를 켜고, 이 장면만 판단 시한을 첫 답 25초 + 다시 고를 때마다 15초로 준다): 로봇 · 상자 · 주문이 그 폴더의 것이고 청소 로봇이 없다.
+# 운반 로봇 한두 대를 막힌 자리에서 시작하는 판(results/2026-12-24/two_pode)은 SCENE=two|one|pair|north|south를 준다(north · south는 pair에 상자 하나만 더한 것이라 스위치가 pair와 같다. pair: 두 로봇을 함께 움직이는 agent_pair를 켜고, 이 장면만 판단 시한을 첫 답 25초 + 다시 고를 때마다 15초로 준다): 로봇 · 상자 · 주문이 그 폴더의 것이고 청소 로봇이 없다.
 #   종류 · 자리 번호는 쓰지 않는다(A 1). FILM=1이면 천장 카메라로 녹화한다(film.mp4). AI 기억은 판마다 비운다
 # 무거운 작업 잠금 둘(.heavy_run.lock, .heavy_run.lock2)을 판마다 함께 쥔다: Gazebo는 한 번에 하나
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -27,7 +27,7 @@ INJECT=("$HERE/inject.py" "$KIND"); PICK_DIR=$(dirname "$HERE")/agent_pick
 [ -z "${PICK:-}" ] || { SCEN=$PICK_DIR/gz_v7_pick.yaml; INJECT=("$PICK_DIR/pick.py" --plan "$PICK"); }
 TWO=$(readlink -f "$HERE/../../2026-12-24/two_pode"); BOTS=(pode1 pode2 pode3); CLEANERS=pode3; BELIEVED=; START_AT=
 if [ -n "${SCENE:-}" ]; then
-  [ -z "${PICK:-}${CMP:-}" ] && [[ $SCENE =~ ^(one|two|pair)$ ]] && [[ $ARM =~ ^(rule|hand|choose)$ ]] || { echo "SCENE is one, two or pair, without PICK and CMP, arm rule|hand|choose"; exit 2; }
+  [ -z "${PICK:-}${CMP:-}" ] && [[ $SCENE =~ ^(one|two|pair|north|south)$ ]] && [[ $ARM =~ ^(rule|hand|choose)$ ]] || { echo "SCENE is one, two, pair, north or south, without PICK and CMP, arm rule|hand|choose"; exit 2; }
   SCEN=$TWO/$SCENE.yaml; INJECT=("$TWO/scene.py" "$SCEN"); CLEANERS=; BELIEVED=$(python3 "$TWO/scene.py" --believed "$SCEN") && START_AT=$(python3 "$TWO/scene.py" --starts "$SCEN") || exit 2
   BOTS=(pode1); [ "$SCENE" = one ] || BOTS+=(pode2)
 fi
@@ -90,7 +90,7 @@ if [ -n "${PICK:-}${SCENE:-}" ]; then
   [ -z "${FACTS:-}" ] || sw[agent_facts]=true
   case $ARM in back) sw[plan_fail_backup_m]=0.10 ;; moves) sw[agent_by_rule]=true ;; rl) sw[agent_rl_only]=true sw[agent_rl_policy]=store_arena_escape_E1 ;;
     hand) sw[agent_touch]=true ;; choose) sw[agent_back_first_m]=0.10 sw[agent_rl_policy]=store_arena_escape_E1 sw[agent_touch]=true ;; esac
-  [ "${SCENE:-}" != pair ] || [ "$ARM" = rule ] || { sw[agent_pair]=true sw[agent_timeout_s]=25.0 sw[agent_more_s]=15.0; }
+  [[ ! ${SCENE:-} =~ ^(pair|north|south)$ ]] || [ "$ARM" = rule ] || { sw[agent_pair]=true sw[agent_timeout_s]=25.0 sw[agent_more_s]=15.0; }
   for k in "${!sw[@]}"; do sed -i -E "s/^$k: \S+ /$k: ${sw[$k]} /" fleet_params.yaml; grep -qF "$k: ${sw[$k]} " fleet_params.yaml || { echo "$k is not ${sw[$k]}: rebuild"; exit 1; }; done
 fi
 grep -q "^agent_recovery: $([[ $ARM =~ ^(rule|back)$ ]] && echo false || echo true)" fleet_params.yaml || { echo "agent_recovery not set for $ARM"; exit 1; }
