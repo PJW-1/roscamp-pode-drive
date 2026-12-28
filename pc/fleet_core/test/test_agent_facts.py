@@ -139,7 +139,8 @@ def test_testing_a_move_gives_the_answer_of_the_real_tools_and_chooses_nothing()
 
 def least(said: str) -> float:
     """계산 도구가 말한 길의 여유(cm)."""
-    return float(re.search(r"on the way pode1 keeps (\d+\.\d) cm more than needed \(least \d+ cm into step \d", said)[1])
+    got = re.search(r"on the way pode1 keeps (\d+\.\d) cm more than needed \(least \d+ cm into step \d", said)
+    return float(got[1]) if got else math.nan
 
 
 def test_a_passing_test_says_how_near_the_way_comes_to_being_stopped():
@@ -159,11 +160,72 @@ def test_a_passing_test_says_how_near_the_way_comes_to_being_stopped():
                 pose = way[-1]
             spare = least(said) / 100
             for v in facts.views(there.near):
-                far = local_map._per_thing(local_map._signed_gap(v._solid, local_map.BODY), v._thing) >= local_map.TOUCH_M + v.cell_m + local_map.NEARER_M
-                gaps = min(float(local_map._signed_gap(local_map._turned(v._solid[far] - (x, y), -a), local_map.BODY).min()) for x, y, a in way) - v.cell_m - local_map.TOUCH_M
+                now = local_map._per_thing(local_map._signed_gap(v._solid, local_map.BODY), v._thing)
+                least_gap = np.min([local_map._signed_gap(local_map._turned(v._solid - (x, y), -a), local_map.BODY) for x, y, a in way], axis=0)
+                counted = (now >= local_map.TOUCH_M + v.cell_m + local_map.NEARER_M) & (least_gap < now - facts.COMES_M)  # 멀리 있다가 다가오는 것
+                gaps = float(least_gap[counted].min(initial=9.0)) - v.cell_m - local_map.TOUCH_M
                 assert gaps >= spare - 1e-9, (text, said, gaps)
                 seen.add(round(spare, 3)) if gaps < spare + 0.001 else None  # 버림한 값이 이 지도에서 나온 것
     assert len(seen) > 5, seen
+
+
+def by_the_wall():
+    """남쪽 벽과 나란히, 중심이 벽에서 13 cm(원으로는 4.5 cm) 떨어져 선 로봇 하나."""
+    f = replace(told(), others=(), near=None, asides={})
+    return replace(f, scene=type(f.scene)(f.site, f.scene.body_m, ()), pose=(1.10, f.site.bounds()[1] + 0.13, 0.0))
+
+
+def spare_of(f, text: str) -> tuple:
+    return facts.tightest(drive.stages(f, drive.parse(text)))
+
+
+def test_the_room_on_the_way_counts_the_check_that_sees_the_body_as_a_circle():
+    """검사는 진열대 · 벽을 몸 모양으로도, 원으로도 본다. 더 엄한 쪽을 알려 준다."""
+    f = by_the_wall()
+    text = "back 0.10 left 20"  # 뒤로 왼쪽으로 휘면 중심이 오른쪽(벽)으로 간다
+    path = [drive.place(f.pose, q)[:2] for q in drive.shape(drive.parse(text)[0])]
+    least_gap = min(map(f.scene._fixed_gap, path))
+    room, said = spare_of(f, text)
+    assert least_gap < f.scene._fixed_gap(f.pose[:2]) - 0.001 and room <= least_gap - 0.015 + 1e-9, (room, least_gap, said)
+    assert "wall" not in (spare_of(f, "back 0.05") or (0, ""))[1]  # 나란히 가면 벽에는 다가가지 않는다
+
+
+def test_what_the_robot_leaves_behind_is_not_called_tight():
+    """3 cm를 막 벗어난 진열대에서 멀어지는 단계에서는 그 진열대에 걸릴 수 없다."""
+    f = told()
+    near = [t for t in facts.near_things(f) if t["what"] == facts.SHELF]
+    assert near and near[0]["gap_m"] < 0.03
+    text = "back 0.15; back 0.10 left 10; back 0.12 left 20; back 0.12"
+    for s in drive.stages(f, drive.parse(text)):
+        got = facts.tightest([s])
+        assert got is None or not got[1].startswith("least 0 cm"), got
+
+
+def test_a_thing_that_was_near_counts_again_when_the_robot_comes_back_to_it():
+    """단계마다 문턱을 다시 잰다: 처음에 3 cm 안이던 것도 멀어졌다가 다시 다가가면 센다."""
+    f = told()
+    legs = drive.parse("back 0.15 left 25; back 0.15 right 25; back 0.10")
+    stages = drive.stages(f, legs)
+    assert [n for n, *_ in stages] == [1, 2, 3] and stages[1][1].pose == pytest.approx(pair.end(f.pose, legs[:1]))
+    alone = [facts.tightest([s]) for s in stages]
+    assert any(a is not None for a in alone)
+    assert facts.tightest(stages)[0] == min(a[0] for a in alone if a is not None)
+
+
+def test_no_robot_and_no_person_is_named_when_there_is_none():
+    f = replace(told(), others=(), near=None, asides={})
+    f = replace(f, scene=type(f.scene)(f.site, f.scene.body_m, ()))
+    got = spare_of(f, "back 0.05")
+    assert got is None or "robot or a person" not in got[1]
+
+
+def test_how_near_a_shelf_or_a_wall_may_come_counts_the_circle_too():
+    f = by_the_wall()
+    f = replace(f, near=told().near.at(f.pose))
+    wall = min((t for t in facts.near_things(f) if t["what"] == facts.WALL), key=lambda t: t["gap_m"])
+    path = [(f.pose[0], f.pose[1] - k * wall["may_close_m"] / 5) for k in range(6)]
+    assert 0.0 < wall["may_close_m"] < wall["gap_m"] - local_map.TOUCH_M and f.scene.path_ok(path, nearer=local_map.NEARER_M), wall
+    assert not f.scene.path_ok([*path, (path[-1][0], path[-1][1] - 0.002)], nearer=local_map.NEARER_M)
 
 
 def test_the_way_of_the_other_robot_is_told_only_when_it_is_tight():

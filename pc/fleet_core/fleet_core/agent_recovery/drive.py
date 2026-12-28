@@ -180,15 +180,12 @@ def check(f, legs, inside_held) -> str:
     return ""
 
 
-def way(legs) -> list:
-    """legs가 지나는 모든 자세: (단계 번호, 그 단계에서 간 m, 떠나는 몸 기준 자세)."""
-    out, start = [], (0.0, 0.0, 0.0)
+def stages(f, legs) -> list:
+    """check가 보는 그대로: 단계마다 (번호, 떠나는 자리의 Frame, 그 몸 기준 자세들)."""
+    out = []
     for n, leg in enumerate(legs, 1):
-        gone, last = 0.0, (0.0, 0.0)
-        for q in shape(leg):
-            gone, last = gone + math.dist(last, q[:2]), q[:2]
-            out.append((n, gone, place(start, q)))
-        start = place(start, road(leg)[-1])
+        out.append((n, f, shape(leg)))
+        f = standing(f, place(f.pose, road(leg)[-1]))
     return out
 
 

@@ -578,8 +578,10 @@ def _tested(f: Frame, one: dict) -> str:
 
 def _way_room(f: Frame, legs, under: float = math.inf) -> str:
     """이 로봇이 가는 길에서 검사에 걸리기까지 남는 거리. under보다 넉넉하면 적지 않는다(비켜 주는 로봇은 좁을 때만 알린다)."""
-    got = facts.tightest(f, drive.way(legs)) if legs else None
-    if got is None or got[0] >= under:
+    got = facts.tightest(drive.stages(f, legs)) if legs else None
+    if got is None:
+        return f"; on the way {f.robot} comes nearer to nothing that is more than 3 cm away" if legs and under == math.inf else ""
+    if got[0] >= under:
         return ""
     return f"; on the way {f.robot} keeps {math.floor(max(got[0], 0.0) * 1000 + 1e-6) / 10:.1f} cm more than needed ({got[1]})"
 

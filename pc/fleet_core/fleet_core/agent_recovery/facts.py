@@ -29,6 +29,7 @@ THINGS_MAX = 6
 JOIN_M = 0.03  # 이만큼 안에 이어진 칸은 한 물체로 묶는다(두 칸 남짓)
 SHELF, WALL, ROBOT, OTHER = "shelf", "arena wall", "robot", "object not on the map"
 WALLS = 4  # local_map._things의 번호: 0 ~ 3은 벽, 그 뒤는 진열대
+COMES_M = 0.001  # 한 단계에서 이보다 더 가까워져야 다가가는 것으로 센다
 CIRCLE_KEEP_M = 0.015  # geometry.Scene.path_ok가 원과 원 사이에 남기는 것(MARGIN_M - 5 mm)
 
 
@@ -134,12 +135,17 @@ def _add_known(f, found: list) -> None:
         low = f.pose[1] < (r[1] + r[3]) / 2  # 로봇 쪽 긴 면
         ends[n] = ((r[0], r[1 if low else 3]), (r[2], r[1 if low else 3])) if r[2] - r[0] >= r[3] - r[1] else (
             (r[0 if f.pose[0] < (r[0] + r[2]) / 2 else 2], r[1]), (r[0 if f.pose[0] < (r[0] + r[2]) / 2 else 2], r[3]))
+    start = f.scene._fixed_gap(f.pose[:2])
+    fixed = max(min(start, CIRCLE_KEEP_M + 0.005) - 0.005, min(start, 0.0) - NEARER_M)
     for k, gap in gaps.items():
         if gap >= LOOK_M:
             continue
         a, b = (np.array(p) for p in ends[k])
         line = _turned(a + (b - a) * np.linspace(0.0, 1.0, 101)[:, None] - f.pose[:2], -f.pose[2])
-        _merge(found, WALL if k < WALLS else SHELF, k, line, gap, far[k], line[np.hypot(line[:, 0], line[:, 1]).argmin()])
+        name = WALL if k < WALLS else SHELF
+        _merge(found, name, k, line, gap, far[k], line[np.hypot(line[:, 0], line[:, 1]).argmin()])
+        # 진열대 · 벽도 몸을 원으로 한 번 더 본다: 더 엄한 쪽을 알려 준다
+        next(t for t in found if t["name"] == name and t["key"] == k)["limit"] = far[k] - f.scene.body_m - fixed
 
 
 def _told(t: dict) -> dict:
@@ -284,15 +290,16 @@ def _by_circles(f, rel):
 
 
 # ---- 통과한 길에서 가장 아슬아슬한 곳 ----
-def tightest(f, way) -> tuple | None:
-    """way(단계 번호, 그 단계에서 간 m, 지금 몸 기준 자세의 차례)를 지나는 동안, 떠날 때 3 cm보다 멀리 있던 것과 필요한 만큼을 빼고 남는
-    거리(m)가 가장 작은 곳과 그 글. 처음부터 3 cm 안에 있던 것은 near_things가 이미 알려 주므로 세지 않는다. 볼 것이 없으면 None."""
-    rel = [q for *_, q in way]
-    spots = [*_far_on_map(f, rel), *_far_on_site(f, rel), *_far_circles(f, rel)]
+def tightest(stages) -> tuple | None:
+    """stages(drive.stages: 단계 번호, 떠나는 자리의 Frame, 그 몸 기준 자세들)를 지나는 동안, 필요한 만큼을 빼고 남는 거리(m)가 가장 작은 곳과
+    그 글. 검사처럼 단계마다 떠나는 자리에서 다시 잰다. 그 단계를 떠날 때 이미 3 cm 안에 있던 것(2 mm까지만 다가갈 수 있다는 규칙과
+    near_things가 알려 준다)과, 그 단계에서 다가가지 않는 것(걸릴 수 없다)은 세지 않는다. 다가가는 것이 없으면 None."""
+    spots = [(room, n, rel, k, part, what) for n, f, rel in stages
+             for room, k, part, what in (*_far_on_map(f, rel), *_far_on_site(f, rel), *_far_circles(f, rel))]
     if not spots:
         return None
-    room, k, part, what = min(spots, key=lambda q: q[0])
-    n, gone, _ = way[k]
+    room, n, rel, k, part, what = min(spots, key=lambda q: q[0])
+    gone = sum(math.dist(p[:2], q[:2]) for p, q in zip(rel[:k], rel[1:k + 1], strict=True))
     return room, f"least {100 * gone:.0f} cm into step {n}, {f'between the {part} of its body and' if part else 'from'} {what}"
 
 
@@ -300,7 +307,7 @@ def _far_on_map(f, rel):
     if f.near is None:
         return
     for v, cells, things, now, seen, gaps in _swept(f, rel, LOOK_M):
-        far = np.flatnonzero(now - NEARER_M >= TOUCH_M + v.cell_m)
+        far = np.flatnonzero((now - NEARER_M >= TOUCH_M + v.cell_m) & (gaps.min(axis=0) < now - COMES_M))
         if len(far):
             k, n = np.unravel_index(int(gaps[:, far].argmin()), (len(rel), len(far)))
             n = far[n]
@@ -315,18 +322,22 @@ def _far_on_site(f, rel):
             continue
         gaps = [measure(b) for b in path]
         k = min(range(len(gaps)), key=gaps.__getitem__)
+        if gaps[k] >= measure(here) - COMES_M:
+            continue
         part = side_of(BODY[min(range(len(path[k])), key=lambda i, k=k, far=far: far(path[k][i]))])
         yield gaps[k] - TOUCH_M, k, part, _said(name, _turned(np.array([(at[0] - x, at[1] - y)]), -yaw)[0])
 
 
 def _far_circles(f, rel):
-    keep = _circle_keep(f)
-    if f.scene._disc_gap(f.pose[:2]) < CIRCLE_KEEP_M + 0.005:
-        return
-    gaps = [f.scene._disc_gap(q[:2]) for q in _on_map(f.pose, rel)]
-    if gaps and min(gaps) < math.inf:
+    """몸을 원으로 보는 검사(geometry.Scene.path_ok): 진열대 · 벽과, 다른 로봇 · 사람."""
+    path = _on_map(f.pose, rel)
+    for gap, what in ((f.scene._fixed_gap, "a shelf or a wall"), *(((f.scene._disc_gap, "another robot or a person"),) if f.scene.discs else ())):
+        if gap(f.pose[:2]) < CIRCLE_KEEP_M + 0.005:
+            continue
+        gaps = [gap(q[:2], math.inf) for q in path]
         k = min(range(len(gaps)), key=gaps.__getitem__)
-        yield gaps[k] - keep, k, "", "another robot or a person"
+        if gaps[k] < gap(f.pose[:2], math.inf) - COMES_M:
+            yield gaps[k] - CIRCLE_KEEP_M, k, "", what
 
 
 def lacks_room(f, needs_m: float) -> str:
