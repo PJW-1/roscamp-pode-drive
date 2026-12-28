@@ -155,3 +155,8 @@ def test_the_wait_table_counts_only_ways_with_a_held_place():
     free = {"kinds": [], "real": 9.0, "added": 0.0, "fixed": 0.0, "eta": 0.0, "blind": False}
     rows = [x for x in ms.report(runs_of(ms.CELLS, (1, 2), waits=[held, free]), [1, 2]).splitlines() if x.startswith("| 켬 | 도크")]
     assert rows == ["| 켬 | 도크 | 10 | 3.0 | 3.0 / 3.0 / 3.0 | 3.0 / 3.0 / 3.0 | 1.0 / 1.0 / 1.0 | 0 |"]
+
+
+def test_runs_without_a_cleaner_leave_the_lap_column_empty():
+    row = [x for x in ms.report(runs_of(ms.CELLS, (1, 2), lap_s=None), [1, 2]).splitlines() if x.startswith("| " + ms.BASE)][1]
+    assert row.split(" | ")[-2] == "-"

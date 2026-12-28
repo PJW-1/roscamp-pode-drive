@@ -229,6 +229,8 @@ def _num(v: float, n: int) -> str:
 
 
 def _pair(on, off, f, n: int) -> str:
+    if not on:
+        return "-"
     mean, se = mean_se([f(a) - f(b) for a, b in zip(on, off, strict=True)])
     return f"{_num(st.mean(map(f, off)), n)} → {_num(st.mean(map(f, on)), n)} ({mean:+.{n}f} ± {_num(se, n)})"
 
