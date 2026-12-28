@@ -11,6 +11,8 @@ from fleet_core.fleet_map import DOCK_IN, FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED
 ON_NODE_M = 0.03
 # Nav2 goal 끝 보정 종류
 PASS, ARRIVE, STOP = "pass", "arrive", "stop"
+# 길을 따라가는 시계(wait_from_eta): (닿는 때, 허락을 기다릴 자리를 떠나는 때). 지금부터 잰 초
+NOW = (0.0, 0.0)
 
 
 # ---- edge 목록과 진행 위치를 담은 route ----

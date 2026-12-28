@@ -54,7 +54,7 @@ class MergePace:
     def _dock_free_in(self, m, station, now: float):
         """도크 구역이 빌 때까지 남은 시간(s). 쥔 로봇이 하나가 아니거나 내 앞 차례가 또 있으면 None."""
         holders = [h for h in self.grants.holders(self.site.nodes[station.dock].zone) if h != m.name]
-        use = self._dock_uses[station.dock]
+        use = self._dock_uses.get(station.dock, DockUse())
         mean = use.mean_s(self.params.dock_wait_estimate_s)
         if len(holders) != 1:
             return None

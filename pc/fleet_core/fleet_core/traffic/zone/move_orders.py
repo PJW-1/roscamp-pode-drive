@@ -54,8 +54,8 @@ class MoveOrders:
         return tuple(self._segment(m, route, cut, False) for cut in mo.cuts[mo.given:])
 
     def _through(self, m, route):
-        dock = self.site.stations[m.dest].dock
-        rest = self._path(m, route.goal, dock)
+        dock, cost = self.site.stations[m.dest].dock, self._cost(m)
+        rest = self._path(m, route.goal, dock, cost, at=self._walked(cost, route.edges))
         return Route(dock, [*route.edges, *rest]) if rest else route
 
     # ---- 첫 주문 보내기와 갱신 보내기 ----
@@ -175,7 +175,7 @@ class MoveOrders:
         return goal.edges
 
     def _way_after(self, m, end: int, goal: str):
-        rest = self._path(m, m.route.edges[end - 1].b, goal)
+        rest = self._path(m, m.route.edges[end - 1].b, goal, at=self._end_of(m, m.route, end))
         return [*m.route.edges[:end], *rest] if rest else None
 
     def _turn_order(self, m, fresh) -> None:
@@ -202,8 +202,11 @@ class MoveOrders:
         if now - mo.horizon_at < HORIZON_HOLD_S:
             return False
         old = route.edges[route.granted:]
-        fresh = self._path(m, route.edges[route.granted - 1].b, route.goal)
+        cost, at = self._cost(m), self._end_of(m, route, route.granted)
+        fresh = self._path(m, route.edges[route.granted - 1].b, route.goal, cost, at=at)
         if not fresh or [(k.a, k.b) for k in fresh] == [(k.a, k.b) for k in old]:
+            return False
+        if self._keeps_way(cost, old, fresh, at):
             return False
         station = self.site.stations.get(m.dest) if m.dest else None
         if station is not None and station.line:

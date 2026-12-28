@@ -28,13 +28,14 @@ from .redock import Redock
 from .results import Results
 from .spot_wait import SpotWaits
 from .turns import Turns
+from .waits import Waits
 from .watch import Watch
 from .yard_retreat import YardRetreat
 
 
 # ---- ZoneTraffic 클래스와 틱 순서 ----
 class ZoneTraffic(AgentWatch, AgentPair, AgentPlace,
-                  Calls, Goals, Aisles, Express, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
+                  Calls, Goals, Waits, Aisles, Express, Turns, SpotWaits, Drive, MoveOrders, MergePace, LegEta, EtaQuery, OrderAnswers,
                   Results, Redock, Progress, Placement, Blocked, DockExit, YardRetreat, Health, Watch,
                   Backoff, GoalLife, CleanShare, Cleaning, ZoneBase):
     # ---- 조회 위임 ----
@@ -101,7 +102,7 @@ class ZoneTraffic(AgentWatch, AgentPair, AgentPlace,
             self._spot_wait_watch(m)
             self._watch_aisle(m)
         self._watch_near(now)
-        if self.params.merge_slowdown or self.params.clean_hold_eta:
+        if self.params.merge_slowdown or self.params.clean_hold_eta or self.params.wait_from_eta:
             self._watch_dock_uses(now)
         if self.params.merge_slowdown:
             self._merge_pace(now)

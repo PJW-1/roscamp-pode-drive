@@ -51,6 +51,8 @@ def test_the_only_intended_omission_is_zone_clear_m():
                                   "clean_hold_eta", "clean_hold_eta_s",
                                   # 직원통로로만 출고 · 돌아가는 통로 고르기(12-28): 없으면 끔
                                   "outbound_express", "return_aisle",
+                                  # 길 값의 기다림을 예측값으로(12-28): 없으면 끔
+                                  "wait_from_eta",
                                   # 홀에서는 미리 서지 않기(12-17): 없으면 끔
                                   "clean_no_prewait",
                                   # 비킬 자리 찾기 시간 상한 · 새 자세로만 다가옴 판단(12-18): 없으면 끔

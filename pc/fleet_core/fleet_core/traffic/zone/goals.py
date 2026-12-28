@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import math
 
-from fleet_core.fleet_map import AT_DOCK, LANE, NAV_GOAL, SHARED, WAIT, Edge, shortest_path
+from fleet_core.fleet_map import AT_DOCK, LANE, NAV_GOAL, SHARED, WAIT, Edge
 from fleet_core.traffic.mission import TO_OUTBOUND, TO_PARK, TO_WORK
 
 from .base import HERE
 from .lane_policy import Want
-from .routes import ARRIVE, Route, back_edge, free_edge, needs, segment_end, speed, stretch_end
+from .routes import ARRIVE, NOW, Route, back_edge, free_edge, needs, segment_end, speed, stretch_end
 
 FRONT_FACING_RAD = math.radians(15.0)  # 앞 자리에서 마커 쪽과 이보다 틀어져 섰으면 먼저 돈다
 
@@ -26,8 +26,9 @@ class Goals:
         side = self._side_exits(m)
         # 넓은 곳 줄의 앞 띠(clean_share)를 지나는 edge는 다 찬 공유 구역처럼 기다림을 더한다
         share = self._share_cost(m)
+        memo: dict = {}  # wait_from_eta: 자리 -> 빌 때까지 남은 시간(모르면 None)
 
-        def cost(edge) -> float:
+        def cost(edge, at=NOW) -> float:
             if (self._blocked.get((edge.a, edge.b), 0.0) > now or (edge.a, edge.b) == shut
                     or (edge.a, edge.b) in side):
                 return math.inf
@@ -38,12 +39,18 @@ class Goals:
             # 청소 로봇에는 dock·lane 구역을 지나는 edge가 없다
             if barred and any(site.zones[zone].kind != SHARED for zone in edge.zones):
                 return math.inf
-            seconds = edge.price_m / speed(p, edge.mode)
+            seconds, frees = edge.price_m / speed(p, edge.mode), 0.0
             for zone in edge.zones:
                 holders = grants.holders(zone)
                 others = [name for name in holders if name != m.name]
                 if not others or m.name in holders:
                     continue
+                if p.wait_from_eta:
+                    if (zone, edge.a) not in memo:
+                        memo[zone, edge.a] = self._zone_free_in(m, edge, zone, others, now)
+                    if memo[zone, edge.a] is not None:
+                        frees = max(frees, memo[zone, edge.a])
+                        continue
                 spec = site.zones[zone]
                 if spec.kind == SHARED:
                     seconds += TRANSIT_WAIT_S if len(others) >= spec.capacity else 0.0
@@ -56,7 +63,14 @@ class Goals:
                     seconds += TRANSIT_WAIT_S
             if share is not None:
                 seconds += share(edge, TRANSIT_WAIT_S)
-            return seconds if edge.aisle else seconds + self._node_wait(m, edge.b)
+            if not edge.aisle:
+                if p.wait_from_eta and edge.b not in memo:
+                    memo[edge.b] = self._node_free_in(m, edge.b, now)
+                if memo.get(edge.b) is None:
+                    seconds += self._node_wait(m, edge.b)
+                else:
+                    frees = max(frees, memo[edge.b])
+            return seconds + max(0.0, frees - at[1])
         return cost
 
     def _node_wait(self, m, node: str) -> float:
@@ -67,6 +81,11 @@ class Goals:
         if not holder.available or holder.phase not in (TO_WORK, TO_OUTBOUND, TO_PARK):
             return STANDING_WAIT_S
         return self.params.dock_wait_estimate_s
+
+    def _node_cost(self, m, node: str, now: float) -> float:
+        """지금 떠날 때 node에 들어가려고 기다릴 시간(s)."""
+        left = self._node_free_in(m, node, now) if self.params.wait_from_eta else None
+        return self._node_wait(m, node) if left is None else left
 
     # ---- 현재 위치에서 목적지까지 edge 찾기 ----
     def _way(self, m, goal: str):
@@ -88,15 +107,15 @@ class Goals:
         for name, zones in self._reach(zone).items():
             if self._blocked.get((HERE + m.name, name), 0.0) > now:
                 continue
-            rest = self._path(m, name, goal, cost, aisle=False)
-            if rest is None:
-                continue
             first = self._split(m, name, zones, cost, now)
             if first is None:
                 first = [free_edge(site, m.x, m.y, name, zones)]
-            total = (first[0].length / self.params.nav_speed_mps
-                     + self._node_wait(m, first[0].b)
-                     + sum(cost(edge) for edge in (*first[1:], *rest)))
+            total = first[0].length / self.params.nav_speed_mps + self._node_cost(m, first[0].b, now)
+            at = self._walk(NOW, first[0], total)
+            rest = self._path(m, name, goal, cost, aisle=False, at=self._walked(cost, first[1:], at))
+            if rest is None:
+                continue
+            total += self._spent(cost, (*first[1:], *rest), at)
             if total < best_cost:
                 best, best_cost = [*first, *rest], total
         return self._by_aisle(m, best)
@@ -120,13 +139,13 @@ class Goals:
         return front.node if front is not None else ""
 
     # ---- 길: 마커 도크로 가면 앞 자리까지 짜고 끝에 도킹 구간(Dock 액션)을 붙인다 ----
-    def _path(self, m, start: str, goal: str, cost=None, aisle: bool = True):
+    def _path(self, m, start: str, goal: str, cost=None, aisle: bool = True, at: tuple = NOW):
         cost = cost or self._cost(m)
         front = self._front(goal)
         if not front or start == goal:
-            return self._map_path(m, start, goal, cost, aisle)
+            return self._map_path(m, start, goal, cost, aisle, at)
         if start != front:
-            head = self._map_path(m, start, front, cost, aisle)
+            head = self._map_path(m, start, front, cost, aisle, at)
         elif m.node == front and abs(math.remainder(
                 m.yaw - self.site.fronts[goal].yaw, math.tau)) > FRONT_FACING_RAD:
             head = [free_edge(self.site, m.x, m.y, front)]  # 선 자리에서 마커 쪽으로 돈다
@@ -135,8 +154,8 @@ class Goals:
         return None if head is None else [*head, self.site.dock_ins[goal]]
 
     # ---- 노드에서 짠 길: 나눌 대상으로 끝나는 nav_goal 사슬(through로 합쳐짐)의 출발 노드가 사각형 안이면 ----
-    def _map_path(self, m, start: str, goal: str, cost, aisle: bool = True):
-        edges = self._split_path(m, shortest_path(self.site, start, goal, cost), cost)
+    def _map_path(self, m, start: str, goal: str, cost, aisle: bool = True, at: tuple = NOW):
+        edges = self._split_path(m, self._shortest(start, goal, cost, at), cost)
         return self._by_aisle(m, edges) if aisle else edges
 
     def _split_path(self, m, edges, cost):

@@ -25,7 +25,7 @@ OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "skip_cancel_before_move", "eta_from_plan",
                        "eta_expected_wait", "person_wait_s",
                        "clean_yield_eta_s", "merge_slowdown", "merge_min_speed_mps", "merge_zone_m",
-                       "clean_hold_eta", "clean_hold_eta_s", "outbound_express", "return_aisle",
+                       "clean_hold_eta", "clean_hold_eta_s", "outbound_express", "return_aisle", "wait_from_eta",
                        "clean_no_prewait", "clean_yield_fast", "clean_yield_budget_s", "clean_close_on_pose",
                        "clean_close_margin_m", "clean_close_skip_dock", "clean_home_meet", "start_settle_s",
                        "clean_conflict_skip_start",
@@ -242,6 +242,9 @@ class FleetParams:
     # 12-28 사용자 결정. 켜면 출고대 · 주차에서 작업대 줄(Q2)로 갈 때 관제가 지도의 aisles 가운데 예상 시간이 짧은 통로를
     # 골라 중간 지점으로 알린다(aisles.py). 12-02의 "통로 선택을 묶지 않는다"는 켰을 때 적용하지 않는다. 기본 끔
     return_aisle: bool = False
+    # 12-28 사용자 결정. 켜면 길 값에 더하는 기다림(도크 dock_wait_estimate_s, 급행 뒤따르기 lane_follow_gap_s, 다 찬 구역 6 s)을
+    # 그 자리가 빌 예상 시각 - 내가 닿는 시각으로 잰다(waits.py). 예측할 수 없으면 고정값 그대로. 기본 끔
+    wait_from_eta: bool = False
     # 켜면 청소 줄을 운반 로봇이 쥔 지점 · 앞길 · base 때문에 미리 막지 않는다. 운반 로봇이 설 자리(대기 지점,
     # 도크 앞)와 정해진 길로 곧 지날 구간만 비워 두고 가까이 오면 비킨다(clean_prewait.py). 기본 끔
     clean_no_prewait: bool = False

@@ -149,3 +149,7 @@ class ZoneGrants:
     def acquired_at(self, zone: str) -> float | None:
         times = self._holders[zone].values()
         return min(times) if times else None
+
+    def last_entry(self, zone: str) -> float | None:
+        """가장 늦게 허락받은 로봇이 허락받은 시각(뒤따르는 간격은 여기서부터 잰다)."""
+        return max(self._holders[zone].values(), default=None)

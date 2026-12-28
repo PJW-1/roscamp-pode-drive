@@ -57,7 +57,7 @@ class Turns:
 
     def _price(self, m, spot: str, cost) -> float:
         edges = self._way(m, spot)
-        return math.inf if edges is None else sum(cost(edge) for edge in edges)
+        return math.inf if edges is None else self._spent(cost, edges)
 
     # ---- 줄(line) 스테이션: 빈 앞자리로 한 칸 당기기, 새 로봇은 맨 뒤 로봇 바로 뒤로 ----
     def _line_step(self, m, station):
@@ -113,6 +113,10 @@ class Turns:
         if not m.watch.wait.queued:
             m.watch.wait.queued = True
             self._event("INFO", "DOCK_QUEUED", f"{station.id} is busy, waits at {m.node}", m.name)
+
+    def _stays_for(self, m, station) -> bool:
+        """m이 station의 도크를 기다리며 선 것으로 적혀 있다(다른 자리를 기다리는 것이 아니다)."""
+        return m.watch.wait.key == (self.site.nodes[station.dock].zone,)
 
     def _may_stay(self, m) -> bool:
         return (self._on_node(m) and self.site.can_wait(m.node)
