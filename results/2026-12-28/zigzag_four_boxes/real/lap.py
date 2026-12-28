@@ -1,4 +1,5 @@
-# 한 바퀴 bag에서 시간 · 멈춤 · 몸 둘레의 가장 가까운 라이다 거리 · 상자 자리를 뽑는다(읽기만): lap.py <bag> <ns>
+# 한 바퀴 bag에서 시간 · 멈춤 · 몸 둘레의 가장 가까운 라이다 거리 · 상자 자리를 뽑는다(읽기만): lap.py <bag> <ns> [시작 끝]
+# 거리 0.0은 점이 몸 둘레 안에 찍혔다는 뜻이다. 접촉 여부는 이 값으로 정하지 않는다
 import sys,math,numpy as np,rosbag2_py
 from rclpy.serialization import deserialize_message as de
 from rosidl_runtime_py.utilities import get_message
@@ -25,7 +26,7 @@ def pose(t):
 near=[]; P=[]
 for t,m in M(f"/{ns}/scan"):
     if not a-1<=t<=b+.5: continue
-    R=np.array(m.ranges); A=math.pi+m.angle_min+np.arange(len(R))*m.angle_increment; k=np.isfinite(R)&(R>.10)&(R<1.5); x=R[k]*np.cos(A[k])-0.017; y=R[k]*np.sin(A[k])
+    R=np.array(m.ranges); A=math.pi+m.angle_min+np.arange(len(R))*m.angle_increment; k=np.isfinite(R)&(R>.05)&(R<1.5); x=R[k]*np.cos(A[k])-0.017; y=R[k]*np.sin(A[k])
     dx=np.maximum(np.maximum(x-.040,-.076-x),0); dy=np.maximum(abs(y)-.056,0); d=np.hypot(dx,dy); i=d.argmin(); X,Y,H=pose(t)
     near.append((d[i],t-a,X,Y,X+x[i]*math.cos(H)-y[i]*math.sin(H),Y+x[i]*math.sin(H)+y[i]*math.cos(H))); P.append(np.c_[X+x*math.cos(H)-y*math.sin(H),Y+x*math.sin(H)+y*math.cos(H)])
 near.sort()
