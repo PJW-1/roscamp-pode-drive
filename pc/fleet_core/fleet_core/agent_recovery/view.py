@@ -50,6 +50,7 @@ ESCAPE_FACTS = ("a learned policy drives for at most 5 s, about 1 s when it work
 # 돌다가 진열대에 닿은 자리의 여유는 -1.5 cm였고, 3.6 cm부터는 모두 돌고도 닿지 않았다. 그 사이의 표본은 없다
 # (results/2026-12-22/agent_gz README 8.3). turn_room은 칸 크기 때문에 실제보다 0 ~ 1.8 cm 좁게 잰다
 TURN_ROOM_M = 0.005
+LITTLE_M = 0.02  # 비켜 주는 로봇이 가는 길의 여유가 이보다 작을 때만 모델에 알린다(agent_facts)
 DOUBT_M = 0.02  # 보고 자세의 몸이 진열대 · 벽에 이보다 깊이 겹치면 위치를 의심한다(사용자 지시 12-24)
 TURN_STEP_M = 0.01  # 몇 cm 물러나면 돌 수 있는지 이 간격으로 찾는다
 MAKE_WAY_REACH_M = 1.2  # 이 안의 로봇만 비키게 한다
@@ -563,15 +564,24 @@ def _tested(f: Frame, one: dict) -> str:
     if why:
         return f"fails: {why}"
     around = pair.stands_at(f, other, pair.end(f.asides[other].pose, drive.parse(steps))) if steps else f
+    way = _way_room(around, legs) + (_way_room(f.asides[other], drive.parse(steps), LITTLE_M) if steps else "")
     ends = [drive.standing(around, q) for q in (drive.stops(f.pose, legs) if legs else [f.pose])]
     rooms = [turn_room(e.site, e.near) for e in ends]
     if None in rooms:
-        return "passes; the room to turn at the end is unknown"
+        return f"passes{way}; the room to turn at the end is unknown"
     spare = min(rooms) - TURN_ROOM_M
     told = facts.lacks_room(ends[rooms.index(min(rooms))], BODY_REACH_M + TURN_ROOM_M)
     if spare >= 0.0:
-        return f"passes; at the end {math.floor(spare * 1000) / 10:.1f} cm to spare for a turn on the spot{told}"
-    return f"passes the checks on the way, but at the end it is {math.ceil(-spare * 1000) / 10:.1f} cm short of room to turn on the spot{told}"
+        return f"passes{way}; at the end {math.floor(spare * 1000) / 10:.1f} cm to spare for a turn on the spot{told}"
+    return f"passes the checks on the way, but at the end it is {math.ceil(-spare * 1000) / 10:.1f} cm short of room to turn on the spot{told}{way}"
+
+
+def _way_room(f: Frame, legs, under: float = math.inf) -> str:
+    """이 로봇이 가는 길에서 검사에 걸리기까지 남는 거리. under보다 넉넉하면 적지 않는다(비켜 주는 로봇은 좁을 때만 알린다)."""
+    got = facts.tightest(f, drive.way(legs)) if legs else None
+    if got is None or got[0] >= under:
+        return ""
+    return f"; on the way {f.robot} keeps {math.floor(max(got[0], 0.0) * 1000 + 1e-6) / 10:.1f} cm more than needed ({got[1]})"
 
 
 def _may_ask(f: Frame, other: str) -> ActionResult | None:

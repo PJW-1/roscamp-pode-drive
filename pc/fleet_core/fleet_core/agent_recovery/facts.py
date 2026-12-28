@@ -200,20 +200,8 @@ def _by_map(f, rel):
     """로봇의 지도로 보는 검사(NearView.sweep)."""
     if f.near is None:
         return
-    p = np.asarray(rel, dtype=float)
-    c, s = np.cos(p[:, 2])[:, None], np.sin(p[:, 2])[:, None]
-    for v in views(f.near):
-        reach = BODY_REACH_M + TOUCH_M + v.cell_m
-        low, high = np.minimum(p[:, :2].min(axis=0), 0.0) - reach, np.maximum(p[:, :2].max(axis=0), 0.0) + reach
-        near = ((v._solid > low) & (v._solid < high)).all(axis=1)
-        cells, things = v._solid[near], v._thing[near]
-        if not len(cells):
-            continue
-        now = _per_thing(_signed_gap(cells, BODY), things)
+    for v, cells, things, now, seen, gaps in _swept(f, rel):
         floor = np.minimum(now - NEARER_M, TOUCH_M + v.cell_m)
-        dx, dy = cells[:, 0] - p[:, 0][:, None], cells[:, 1] - p[:, 1][:, None]
-        seen = np.stack((dx * c + dy * s, -dx * s + dy * c), axis=2)
-        gaps = _signed_gap(seen.reshape(-1, 2), BODY).reshape(len(p), -1)
         bad = (gaps < floor).any(axis=1)
         if not bad.any():
             continue
@@ -222,25 +210,49 @@ def _by_map(f, rel):
         yield k, _part(seen[k, n]), _said(_name(f, v, cells[n], things[n]), cells[n]), now[n] - v.cell_m, gaps[k, n] - v.cell_m, floor[n] - v.cell_m
 
 
+def _swept(f, rel, more: float = 0.0):
+    """장마다 (장, 길 둘레의 칸, 칸의 물체, 지금 거리, 자세마다 그 몸에서 본 칸, 그때의 거리). more만큼 더 먼 칸까지 본다."""
+    p = np.asarray(rel, dtype=float)
+    c, s = np.cos(p[:, 2])[:, None], np.sin(p[:, 2])[:, None]
+    for v in views(f.near):
+        reach = BODY_REACH_M + TOUCH_M + v.cell_m + more
+        low, high = np.minimum(p[:, :2].min(axis=0), 0.0) - reach, np.maximum(p[:, :2].max(axis=0), 0.0) + reach
+        near = ((v._solid > low) & (v._solid < high)).all(axis=1)
+        cells, things = v._solid[near], v._thing[near]
+        if not len(cells):
+            continue
+        dx, dy = cells[:, 0] - p[:, 0][:, None], cells[:, 1] - p[:, 1][:, None]
+        seen = np.stack((dx * c + dy * s, -dx * s + dy * c), axis=2)
+        yield v, cells, things, _per_thing(_signed_gap(cells, BODY), things), seen, _signed_gap(seen.reshape(-1, 2), BODY).reshape(len(p), -1)
+
+
 def _name(f, view, cell, thing) -> str:
     if thing >= 0:
         return WALL if thing < WALLS else SHELF
     return next((name for name, body in _robots(f) if np.hypot(*(body - cell).T).min() <= MOVED_M), OTHER)
 
 
-def _by_site(f, rel):
-    """지도의 진열대 · 벽으로 보는 검사(known_map.comes_closer)."""
+def _sides(f) -> list:
+    """지도의 벽 · 진열대마다 (이름, 몸까지의 거리, 점까지의 거리, 지금 자리에서 가장 가까운 점)."""
     x0, y0, x1, y1 = f.site.bounds()
-    x, y, yaw = f.pose
-    c, s = math.cos(yaw), math.sin(yaw)
-    path = [(x + a * c - b * s, y + a * s + b * c, yaw + t) for a, b, t in rel]
-    # (이름, 몸까지의 거리, 점까지의 거리, 지금 자리에서 가장 가까운 점)
+    x, y, _ = f.pose
     sides = [(WALL, lambda b, far=far: min(map(far, b)), far, at) for far, at in (
         (lambda p: p[0] - x0, (x0, y)), (lambda p: x1 - p[0], (x1, y)), (lambda p: p[1] - y0, (x, y0)), (lambda p: y1 - p[1], (x, y1)))]
-    sides += [(SHELF, lambda b, r=r: known_map._apart(b, r), lambda p, r=r: _to_box(p, r),
-               (min(max(x, r[0]), r[2]), min(max(y, r[1]), r[3]))) for r in f.site.shelves]
-    here = known_map._body(f.pose)
-    for name, measure, far, at in sides:
+    return sides + [(SHELF, lambda b, r=r: known_map._apart(b, r), lambda p, r=r: _to_box(p, r),
+                     (min(max(x, r[0]), r[2]), min(max(y, r[1]), r[3]))) for r in f.site.shelves]
+
+
+def _on_map(pose, rel) -> list:
+    x, y, yaw = pose
+    c, s = math.cos(yaw), math.sin(yaw)
+    return [(x + a * c - b * s, y + a * s + b * c, yaw + t) for a, b, t in rel]
+
+
+def _by_site(f, rel):
+    """지도의 진열대 · 벽으로 보는 검사(known_map.comes_closer)."""
+    x, y, yaw = f.pose
+    path, here = _on_map(f.pose, rel), known_map._body(f.pose)
+    for name, measure, far, at in _sides(f):
         now = measure(here)
         floor = min(now - NEARER_M, TOUCH_M)
         for k, q in enumerate(path):
@@ -269,6 +281,52 @@ def _by_circles(f, rel):
             who = next((f"{ROBOT} {o.name}" for o in f.others if math.dist((o.x, o.y), (cx, cy)) < 1e-6), "a person")
             yield k, None, who, math.dist((x, y), (cx, cy)), gap + both, keep + both
             return
+
+
+# ---- 통과한 길에서 가장 아슬아슬한 곳 ----
+def tightest(f, way) -> tuple | None:
+    """way(단계 번호, 그 단계에서 간 m, 지금 몸 기준 자세의 차례)를 지나는 동안, 떠날 때 3 cm보다 멀리 있던 것과 필요한 만큼을 빼고 남는
+    거리(m)가 가장 작은 곳과 그 글. 처음부터 3 cm 안에 있던 것은 near_things가 이미 알려 주므로 세지 않는다. 볼 것이 없으면 None."""
+    rel = [q for *_, q in way]
+    spots = [*_far_on_map(f, rel), *_far_on_site(f, rel), *_far_circles(f, rel)]
+    if not spots:
+        return None
+    room, k, part, what = min(spots, key=lambda q: q[0])
+    n, gone, _ = way[k]
+    return room, f"least {100 * gone:.0f} cm into step {n}, {f'between the {part} of its body and' if part else 'from'} {what}"
+
+
+def _far_on_map(f, rel):
+    if f.near is None:
+        return
+    for v, cells, things, now, seen, gaps in _swept(f, rel, LOOK_M):
+        far = np.flatnonzero(now - NEARER_M >= TOUCH_M + v.cell_m)
+        if len(far):
+            k, n = np.unravel_index(int(gaps[:, far].argmin()), (len(rel), len(far)))
+            n = far[n]
+            yield float(gaps[k, n]) - TOUCH_M - v.cell_m, int(k), _part(seen[k, n]), _said(_name(f, v, cells[n], things[n]), cells[n])
+
+
+def _far_on_site(f, rel):
+    x, y, yaw = f.pose
+    path, here = [known_map._body(q) for q in _on_map(f.pose, rel)], known_map._body(f.pose)
+    for name, measure, far, at in _sides(f):
+        if measure(here) - NEARER_M < TOUCH_M:
+            continue
+        gaps = [measure(b) for b in path]
+        k = min(range(len(gaps)), key=gaps.__getitem__)
+        part = side_of(BODY[min(range(len(path[k])), key=lambda i, k=k, far=far: far(path[k][i]))])
+        yield gaps[k] - TOUCH_M, k, part, _said(name, _turned(np.array([(at[0] - x, at[1] - y)]), -yaw)[0])
+
+
+def _far_circles(f, rel):
+    keep = _circle_keep(f)
+    if f.scene._disc_gap(f.pose[:2]) < CIRCLE_KEEP_M + 0.005:
+        return
+    gaps = [f.scene._disc_gap(q[:2]) for q in _on_map(f.pose, rel)]
+    if gaps and min(gaps) < math.inf:
+        k = min(range(len(gaps)), key=gaps.__getitem__)
+        yield gaps[k] - keep, k, "", "another robot or a person"
 
 
 def lacks_room(f, needs_m: float) -> str:

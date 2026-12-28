@@ -180,6 +180,18 @@ def check(f, legs, inside_held) -> str:
     return ""
 
 
+def way(legs) -> list:
+    """legs가 지나는 모든 자세: (단계 번호, 그 단계에서 간 m, 떠나는 몸 기준 자세)."""
+    out, start = [], (0.0, 0.0, 0.0)
+    for n, leg in enumerate(legs, 1):
+        gone, last = 0.0, (0.0, 0.0)
+        for q in shape(leg):
+            gone, last = gone + math.dist(last, q[:2]), q[:2]
+            out.append((n, gone, place(start, q)))
+        start = place(start, road(leg)[-1])
+    return out
+
+
 def _leg_trouble(f, path, inside_held) -> str:
     if not in_keepout(f.site, *f.xy) and any(in_keepout(f.site, *q[:2]) for q in path):
         return "it enters a keepout zone"

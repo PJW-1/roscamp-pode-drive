@@ -129,12 +129,50 @@ def test_testing_a_move_gives_the_answer_of_the_real_tools_and_chooses_nothing()
     said = gate.test_moves("pode1", asked).split("\n")
     assert [s[:3] for s in said] == ["1. ", "2. ", "3. ", "4. "]
     room = pair.room_after(f, "pode2", drive.parse(AWAY), drive.parse(OUT), view.turn_room) - view.TURN_ROOM_M
-    assert said[0].startswith(f"1. passes; at the end {math.floor(room * 1000) / 10:.1f} cm to spare")
+    assert said[0].startswith("1. passes; on the way ") and f"; at the end {math.floor(room * 1000) / 10:.1f} cm to spare" in said[0]
     assert said[1] == f"2. fails: {FrozenGateway(f).drive('pode1', OUT).detail}"
     assert said[2].startswith("3. passes the checks on the way, but") and f"{SHORT[0][2]:.1f} cm short" in said[2]
     assert said[3].startswith("4. fails: cannot read 'jump'")
     assert gate.chosen is None and gate.calls == [] and gate.least_short() is None
     assert gate.make_way("pode1", "pode2", C.STEPS, AWAY, OUT).ok  # 계산해 본 뒤에 고른다
+
+
+def least(said: str) -> float:
+    """계산 도구가 말한 길의 여유(cm)."""
+    return float(re.search(r"on the way pode1 keeps (\d+\.\d) cm more than needed \(least \d+ cm into step \d", said)[1])
+
+
+def test_a_passing_test_says_how_near_the_way_comes_to_being_stopped():
+    """적은 만큼은 길 어디서나 정말 더 남는다: 검사와 같은 자세 · 칸으로 다시 잰다."""
+    seen, rng = set(), np.random.default_rng(7)
+    for at in (A, (1.110, 0.690, 0.10), (1.140, 0.695, -0.10), (1.120, 0.680, 0.0)):
+        f = told(a=at)
+        there = pair.stands_at(f, "pode2", pair.end(B, drive.parse(AWAY)))
+        for n in (1, 2, 2, 3) * 4:
+            text = "; ".join(f"back {rng.uniform(0.05, 0.15):.2f} {rng.choice(('left', 'right'))} {rng.integers(5, 15)}" for _ in range(n))
+            said = FrozenGateway(f).test_moves("pode1", [{"stuck_steps": text, "other_robot": "pode2", "steps": AWAY}])
+            if "passes" not in said:
+                continue
+            way, pose = [], (0.0, 0.0, 0.0)
+            for leg in drive.parse(text):
+                way += [drive.place(pose, q) for q in drive.shape(leg)]
+                pose = way[-1]
+            spare = least(said) / 100
+            for v in facts.views(there.near):
+                far = local_map._per_thing(local_map._signed_gap(v._solid, local_map.BODY), v._thing) >= local_map.TOUCH_M + v.cell_m + local_map.NEARER_M
+                gaps = min(float(local_map._signed_gap(local_map._turned(v._solid[far] - (x, y), -a), local_map.BODY).min()) for x, y, a in way) - v.cell_m - local_map.TOUCH_M
+                assert gaps >= spare - 1e-9, (text, said, gaps)
+                seen.add(round(spare, 3)) if gaps < spare + 0.001 else None  # 버림한 값이 이 지도에서 나온 것
+    assert len(seen) > 5, seen
+
+
+def test_the_way_of_the_other_robot_is_told_only_when_it_is_tight():
+    f = told()
+    said = FrozenGateway(f).test_moves("pode1", [{"other_robot": "pode2", "steps": "back 0.10", "stuck_steps": ""}, {"stuck_steps": "back 0.04"}])
+    for line in said.split("\n"):
+        for spare in re.findall(r"pode2 keeps (\d+\.\d) cm", line):
+            assert float(spare) < 100 * view.LITTLE_M
+    assert "pode1 keeps" not in said.split("\n")[0]
 
 
 def test_a_candidate_may_leave_the_stuck_robot_where_it_is():
@@ -232,7 +270,7 @@ def test_the_fleet_the_model_and_the_test_tool_are_really_connected(monkeypatch)
         assert world.run_until(lambda: backs(world, "pode2") and backs(world, "pode1"), 60.0), (heard, world.log[-20:])
     finally:
         world.traffic._agent_book().runner.close()
-    assert len(heard) == 1 and heard[0].startswith("1. passes; at the end"), heard
+    assert len(heard) == 1 and heard[0].startswith("1. passes; on the way pode1 keeps "), heard
     prompt, tools, first = sent[0]
     assert prompt == prompts.system_prompt(True, True) and C.TEST_MOVES in tools and "near_things" in json.dumps(first)
     assert codes(world).count(C.EV_DECISION) == 1 and C.EV_REFUSED not in codes(world)

@@ -152,9 +152,14 @@ How the fleet checks a drive, and what gets a step rejected:
   least 0.09 there.
 - A rejection says how far into which step it happened, which part of the body, which thing, and by how many cm.
 
-How well real drives match what the fleet works out: after five drives of two robots in simulation, the room to turn was 0.7
-to 2.1 cm smaller than worked out. An answer that passes with less room to spare than that can end without room to turn;
-then the robot is still stuck and you are asked again.
+How well real drives match what the fleet works out (measured in simulation): a robot that backed away ended 0 to 2.3 cm
+before the place worked out, up to 1.9 cm beside it and often turned less than asked; one step of 3 cm hardly turned at
+all. So both numbers of a test that passes matter:
+- On the way: the fleet repeats the check while the robot moves and before every step, and stops it when it does not pass any
+  more. Of six answers, the four that kept 0.9 to 1.1 cm more than needed were driven to the end; the two that kept 0.8 and
+  0.0 cm were stopped half-way, and the robot then stood in a tighter place than before. There is no sharp limit.
+- At the end: the room to turn was 0.7 to 2.1 cm smaller than worked out.
+When either goes wrong the robot is still stuck and you are asked again.
 
 Working out a move: do not calculate clearances yourself. The fleet does that exactly and at once with {c.TEST_MOVES}, which
 moves nothing. The robots stand still while you think, so look at the fields above, decide which way there is room, write

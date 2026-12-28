@@ -10,7 +10,7 @@
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); GZ=$(readlink -f "$HERE/../../2026-12-22/agent_gz"); ARMS=$(readlink -f "$HERE/../../2026-12-23/agent_arm"); SPOTS=$(readlink -f "$HERE/../../2026-12-23/tight_spots")
 MODE=$1; shift
 case $MODE in check) ROOT=twocheck4 NAMES="H1 R9 C9" ;; main) ROOT=twopode3 NAMES="R1 C1 C2 R2 C3 C4 R3 C5 C6 Z1 Z2 Z3" ;;
-  paircheck) ROOT=twocheck6 NAMES=J1 ;; pair) ROOT=twopode5 NAMES="P1 P2 P3 P4 P5 P6" ;; facts) ROOT=twofacts1 NAMES="F1 F2 F3 F4 F5 F6" ;; *) echo "usage: two.sh check|main|paircheck|pair|facts [runs]"; exit 2 ;; esac
+  paircheck) ROOT=twocheck6 NAMES=J1 ;; pair) ROOT=twopode5 NAMES="P1 P2 P3 P4 P5 P6" ;; facts) ROOT=twofacts2 NAMES="F1 F2 F3 F4 F5 F6" ;; *) echo "usage: two.sh check|main|paircheck|pair|facts [runs]"; exit 2 ;; esac
 [ $# -gt 0 ] || set -- $NAMES
 export GZ_OUT=${GZ_OUT:-$HOME/gz_runs/$ROOT} SRC=${SRC:-$HOME/gg_build/tight/src} RUN_MAX_S=${RUN_MAX_S:-420} AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent} LIMIT_USD=100 FILM=${FILM:-1}
 export VISION_STANDIN_CMD="python3 $SPOTS/no_people.py"  # 카메라 대역: 보이는 사람 없음
