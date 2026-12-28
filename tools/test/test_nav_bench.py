@@ -55,6 +55,21 @@ def test_a_mover_goes_back_and_forth_along_its_path():
     assert mv.pose_at(m, 2.25)[:2] == pytest.approx((0.25, 0.0))
 
 
+def test_a_standing_box_keeps_its_yaw_in_the_pose_and_the_distance(tmp_path):
+    text = ("movers: {b: {shape: box, size: [0.09, 0.14, 0.2], path: PATH, speed: 0.1, yaw_deg: 90}}\n"
+            "scenarios: {s: [b]}\n")
+    f = tmp_path / "s.yaml"
+    f.write_text(text.replace("PATH", "[[1.0, 0.5]]"), encoding="utf-8")
+    m = mv.load(f)["movers"]["b"]
+    assert mv.pose_at(m, 0.0) == pytest.approx((1.0, 0.5, math.pi / 2))
+    point = mv.rect(1.10, 0.50, 1.11, 0.51)
+    assert mv.poly_dist(mv.mover_shape(m, mv.pose_at(m, 0.0)), point) == pytest.approx(0.03)
+    assert mv.pose_at(mv.Mover("b", "box", (0.1, 0.1, 0.2), ((1.0, 0.5),), 0.0), 0.0) == (1.0, 0.5, 0.0)
+    f.write_text(text.replace("PATH", "[[1.0, 0.5], [1.2, 0.5]]"), encoding="utf-8")
+    with pytest.raises(ValueError, match="yaw_deg"):
+        mv.load(f)
+
+
 def test_a_one_way_mover_stops_at_the_end_and_yields_to_the_robot():
     m = mv.Mover("r", "box", (0.1, 0.1, 0.2), ((0.0, 0.0), (1.0, 0.0)), 0.5, once=True,
                  yield_m=0.25)
