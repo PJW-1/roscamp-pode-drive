@@ -111,7 +111,8 @@ for r in statics[4:]:
 for n in cfg["scenarios"][scene]:
     m = cfg["movers"][n]
     ax.fill(*(100 * np.array(mv.mover_shape(m, mv.pose_at(m, 0.0)))).T, fc="#e8c39e", ec="#8a5a2b", lw=1.2)
-    ax.text(100 * m.path[0][0], 100 * m.path[0][1], "남쪽 통로를\n막은 물체" if n == "box_5" else f"상자 {n[4]}", ha="center", va="center", fontsize=11)
+    side, name = (8, "남쪽 통로를 막은 물체") if n == "box_5" else (0, f"상자 {n[4]}")
+    ax.text(100 * m.path[0][0] + side, 100 * m.path[0][1], name, ha="left" if side else "center", va="center", fontsize=11)
 for i, t in enumerate(tracks):
     ax.plot(*(100 * t).T, color="#2a78d6", lw=1.3, alpha=.8, label=f"시뮬 {len(tracks)}판 (참 위치)" if i == 0 else None)
 ax.plot(*(100 * real["track"]).T, color="#d6452a", lw=2.6, label="실물 1회 (AMCL 추정 위치)")
