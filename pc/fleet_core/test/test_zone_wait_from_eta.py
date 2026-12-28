@@ -355,13 +355,16 @@ def clocks_of(world, call):
     return seen
 
 
-def test_the_way_after_backing_off_starts_when_the_robot_is_back():
-    world = world_with(pode1="O_IN", pode2="P-2", pode3="P-3")
+@pytest.mark.parametrize("node, stands", [("O_IN", True), ("O_OUT", False)])
+def test_the_way_after_backing_off_starts_when_the_robot_is_back(node, stands):
+    """설 수 없는 노드(O_OUT)로 물러나면 그다음 구간까지 지금 자리에서 한꺼번에 허락받으므로 기다림은 지금부터 잰다."""
+    world = world_with(pode1="O_X", pode2="P-2", pode3="P-3")
     m = going(world, "pode1", "OUTBOUND")
-    m.avoid.retreat_to = "O_OUT"
+    m.avoid.retreat_to = node
     back = world.traffic._back_edge(m)
+    took = back.length / world.params.retreat_speed_mps
     (at,) = clocks_of(world, lambda: world.traffic._way(m, "O"))
-    assert at[0] == pytest.approx(back.length / world.params.retreat_speed_mps) and at[0] > 0.0
+    assert took > 0.0 and at == pytest.approx((took, took if stands else 0.0))
 
 
 def test_the_way_to_the_dock_past_a_waiting_spot_counts_only_what_is_left_to_drive():
