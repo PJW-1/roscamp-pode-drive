@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# 12-28 실물 두 주행의 상자 자리를 Gazebo에서 5판씩 돌린다: run.sh <새 결과 폴더> rl|mppi
+# 12-28 실물 두 주행의 상자 자리를 Gazebo에서 5판씩 돌린다: run.sh <새 결과 폴더> rl|mppi|rl_block|mppi_block
 #   녹화 · 판 돌리기 · 판정은 results/2026-12-24/rl_video/gz의 것을 그대로 부른다. 환경 값: BUILD(작업공간), BENCH_REPEATS(기본 5)
 #   파란 통로 선은 뺀다(BUILD에 설치된 월드의 모양뿐인 path_ 줄을 지운다)
 HERE=$(dirname "$(readlink -f "$0")"); REPO=$(git -C "$HERE" rev-parse --show-toplevel); G=$REPO/results/2026-12-24/rl_video/gz
 O=${1:+$(realpath -m "$1")} S=${2:-}; B=${BUILD:-$HOME/ros2camp/build_repro1228} N=${BENCH_REPEATS:-5}
 case $S in  # 실물과 같은 설정(PLAN_KEEP=0은 둘 다)
-  rl) CTL=FollowPathRL; args=(aisle_first:=true nav_overrides:="$REPO/sim/fleet_gz_sim/nav_overrides/follow_path_rl_demohistsym.yaml") ;;
-  mppi) CTL=FollowPathMPPI_G_settle_A3_e_f_g; args=(aisle_first:=false goal_controller:=$CTL) ;;
+  rl|rl_block) CTL=FollowPathRL; args=(aisle_first:=true nav_overrides:="$REPO/sim/fleet_gz_sim/nav_overrides/follow_path_rl_demohistsym.yaml") ;;
+  mppi|mppi_block) CTL=FollowPathMPPI_G_settle_A3_e_f_g; args=(aisle_first:=false goal_controller:=$CTL) ;;
   *) O= ;;
 esac
-[ -n "$O" ] && [ ! -e "$O" ] || { echo "usage: run.sh NEW_DIR rl|mppi"; exit 2; }
+[ -n "$O" ] && [ ! -e "$O" ] || { echo "usage: run.sh NEW_DIR rl|mppi|rl_block|mppi_block"; exit 2; }
 if pgrep -f "gz sim" > /dev/null; then echo "다른 Gazebo가 돈다"; exit 3; fi
 unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT ROS_STATIC_PEERS ROS_LOCALHOST_ONLY
 source /opt/ros/jazzy/setup.bash; source "$B/install/setup.bash" || exit 1

@@ -30,7 +30,10 @@ movers:  # 9 x 14 x 20 cm. path는 중심
   box_2_mppi: {shape: box, size: [0.09, 0.14, 0.20], path: [[1.082, 0.435]], yaw_deg: 0, speed: 0.0}
   box_3_mppi: {shape: box, size: [0.09, 0.14, 0.20], path: [[1.327, 0.693]], yaw_deg: 3, speed: 0.0}
   box_4_mppi: {shape: box, size: [0.09, 0.14, 0.20], path: [[1.521, 0.421]], yaw_deg: -8, speed: 0.0}
+  box_5: {shape: box, size: [0.34, 0.04, 0.20], path: [[0.588, 0.236]], yaw_deg: 56, speed: 0.0}  # 남쪽 통로 입구를 막은 물체(실물 두 주행 모두)
 
 scenarios:
   rl: [box_1_rl, box_2_rl, box_3_rl, box_4_rl]
   mppi: [box_1_mppi, box_2_mppi, box_3_mppi, box_4_mppi]
+  rl_block: [box_1_rl, box_2_rl, box_3_rl, box_4_rl, box_5]
+  mppi_block: [box_1_mppi, box_2_mppi, box_3_mppi, box_4_mppi, box_5]
