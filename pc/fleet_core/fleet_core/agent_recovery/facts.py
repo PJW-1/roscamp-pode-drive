@@ -90,6 +90,11 @@ def near_things(f) -> list | None:
     for name, body in _robots(f):
         gaps = _signed_gap(body, BODY)
         _merge(found, name, name, body, float(gaps.min()) - OUTLINE_STEP_M / 2, float(np.hypot(body[:, 0], body[:, 1]).min()), body[gaps.argmin()])
+    keep = _circle_keep(f)
+    for t in found:  # 로봇끼리는 중심 사이도 본다: 더 엄한 쪽을 알려 준다
+        for o in f.others:
+            if t["key"] == f"{ROBOT} {o.name}":
+                t["limit"] = math.dist(f.pose[:2], (o.x, o.y)) - f.scene.body_m - o.body_m - keep
     out = [_told(t) for t in sorted(found, key=lambda t: t["gap"]) if t["gap"] < LOOK_M]
     return out[:THINGS_MAX]
 
@@ -105,6 +110,12 @@ def _merge(found: list, name, key, cells, gap: float, centre: float, at) -> None
     same["centre"] = min(same["centre"], centre)
     if key is None:
         same["cells"] = np.vstack((same["cells"], cells))
+
+
+def _circle_keep(f) -> float:
+    """다른 로봇 · 사람의 원과 남겨야 하는 거리(geometry.Scene.path_ok와 같은 셈: 지금 가장 가까운 원으로 정한다)."""
+    start = f.scene._disc_gap(f.pose[:2])
+    return max(min(start, CIRCLE_KEEP_M + 0.005) - 0.005, min(start, 0.0))
 
 
 def _joined(a: np.ndarray, b: np.ndarray) -> bool:
@@ -133,12 +144,13 @@ def _add_known(f, found: list) -> None:
 
 def _told(t: dict) -> dict:
     cells = t["cells"]
-    close = cells[np.hypot(cells[:, 0], cells[:, 1]) <= max(END_M, t["centre"] + 0.05)]
+    far = np.hypot(cells[:, 0], cells[:, 1])
+    close = cells[far <= max(END_M, float(far.min()) + 0.05)]
     span = close - close.mean(axis=0)
     axis = np.linalg.svd(span, full_matrices=False)[2][0] if len(close) > 1 else np.array((1.0, 0.0))
     along = span @ axis
     a, b = sorted((close[along.argmax()], close[along.argmin()]), key=lambda p: (-p[0], -p[1]))
-    return {"what": t["name"], "side": side_of(t["at"]), "gap_m": _down(t["gap"]), "may_close_m": _down(max(NEARER_M, t["gap"] - TOUCH_M)),
+    return {"what": t["name"], "side": side_of(t["at"]), "gap_m": _down(t["gap"]), "may_close_m": _down(min(max(NEARER_M, t["gap"] - TOUCH_M), t.get("limit", math.inf))),
             "centre_m": _down(t["centre"]), "from": [round(float(v), 2) for v in a], "to": [round(float(v), 2) for v in b]}
 
 
@@ -246,18 +258,17 @@ def _to_box(p, r) -> float:
 
 
 def _by_circles(f, rel):
-    """다른 로봇과 중심끼리 보는 검사(geometry.Scene.path_ok의 원)."""
+    """다른 로봇 · 사람과 중심끼리 보는 검사(geometry.Scene.path_ok의 원)."""
     x, y, yaw = f.pose
-    c, s = math.cos(yaw), math.sin(yaw)
-    for o in f.others:
-        both = f.scene.body_m + o.body_m
-        start = math.dist(f.pose[:2], (o.x, o.y)) - both
-        need = max(min(start, CIRCLE_KEEP_M + 0.005) - 0.005, min(start, 0.0))
-        for k, (a, b, _) in enumerate(rel):
-            gap = math.dist((x + a * c - b * s, y + a * s + b * c), (o.x, o.y)) - both
-            if gap < need:
-                yield k, None, f"{ROBOT} {o.name}", start + both, gap + both, need + both
-                break
+    c, s, keep = math.cos(yaw), math.sin(yaw), _circle_keep(f)
+    for k, (a, b, _) in enumerate(rel):
+        p = (x + a * c - b * s, y + a * s + b * c)
+        gap, (cx, cy, r) = min(((math.dist(p, d[:2]) - d[2] - f.scene.body_m, d) for d in f.scene.discs), default=(math.inf, (0.0, 0.0, 0.0)))
+        if gap < keep:
+            both = f.scene.body_m + r
+            who = next((f"{ROBOT} {o.name}" for o in f.others if math.dist((o.x, o.y), (cx, cy)) < 1e-6), "a person")
+            yield k, None, who, math.dist((x, y), (cx, cy)), gap + both, keep + both
+            return
 
 
 def lacks_room(f, needs_m: float) -> str:

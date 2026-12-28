@@ -5,13 +5,14 @@ import math
 import re
 from dataclasses import replace
 
+import agent_scenes as S
 import numpy as np
 import pytest
 from fleet_core.agent_recovery import contract as C
 from fleet_core.agent_recovery import drive, facts, local_map, pair, prompts, view
 from fleet_core.agent_recovery.view import FrozenGateway, inside_held, snapshot
 from fleet_core.common.params import load_params
-from test_agent_pair import AWAY, OUT, SHORT, A, B, scene
+from test_agent_pair import AWAY, OUT, SHORT, A, B, World, backs, codes, on, scene
 
 
 def told(**kw):
@@ -65,12 +66,34 @@ def test_the_things_around_the_body_are_told_with_their_distance_and_side():
     assert "left" in shelf["side"] and 0.0 <= shelf["gap_m"] < shelf["centre_m"] < 0.2
     robot = next(t for t in things if t["what"] == "robot pode2")
     assert "back" in robot["side"] and math.dist(A[:2], B[:2]) - 2 * local_map.BODY_REACH_M <= robot["gap_m"] + 0.01 < 0.35
-    for t in things:  # 검사와 같은 문턱: 3 cm보다 먼 것은 3 cm까지, 가까운 것은 2 mm까지
+    for t in (t for t in things if t is not robot):  # 검사와 같은 문턱: 3 cm보다 먼 것은 3 cm까지, 가까운 것은 2 mm까지
         assert t["may_close_m"] == pytest.approx(max(local_map.NEARER_M, t["gap_m"] - local_map.TOUCH_M), abs=0.0011)
     snap = snapshot(f)
     assert snap["near_things"] == things and "near_things" in snap["others"][0]
     assert (snap["turn_in_place"]["short_m"] == 0.0) is view.can_turn(f)
     assert facts.near_things(replace(f, near=None)) is None  # 둘레를 모르면 모른다고 한다
+
+
+@pytest.mark.parametrize("apart", [0.30, 0.20, 0.186, 0.17, 0.15])
+def test_how_near_another_robot_may_come_is_never_more_than_the_check_of_the_circles_allows(apart):
+    """로봇끼리는 몸 모양과 함께 중심 사이도 본다. 더 엄한 쪽을 알려 준다: 그만큼 다가가면 통과하고, 원 검사가 막는 것보다 후하지 않다."""
+    f = told(b=(A[0] - apart, A[1], 0.0))
+    t = next(t for t in facts.near_things(f) if t["what"] == "robot pode2")
+    path = [(f.pose[0] - k * t["may_close_m"] / 5, f.pose[1]) for k in range(6)]
+    assert f.scene._disc_gap(path[-1]) >= max(min(f.scene._disc_gap(path[0]), 0.02) - 0.005, min(f.scene._disc_gap(path[0]), 0.0)) - 1e-9
+
+
+def test_a_rejection_because_of_a_person_says_so():
+    f = scene(facts=True)
+    f = replace(f, scene=type(f.scene)(f.site, f.scene.body_m, [(0.80, 0.709, 0.2)]), near=None)
+    said = facts.explain(f, drive.road(drive.parse("back 0.15")[0]))
+    assert "of the one of a person" in said and "cm needed" in said, said
+
+
+def test_a_thing_that_is_only_seen_far_away_does_not_stop_the_question():
+    """긴 면이 모두 END_M 밖이어도(큰 진열대) 상태를 만든다."""
+    far = facts._told({"name": facts.SHELF, "key": 4, "cells": np.array([(0.2, 1.0), (0.2, -1.0)]), "gap": 0.1, "centre": 0.2, "at": np.array((0.2, 0.0))})
+    assert far["centre_m"] == 0.2 and len(far["from"]) == 2
 
 
 def test_where_the_goal_lies_is_told_from_the_robot():
@@ -112,6 +135,17 @@ def test_testing_a_move_gives_the_answer_of_the_real_tools_and_chooses_nothing()
     assert said[3].startswith("4. fails: cannot read 'jump'")
     assert gate.chosen is None and gate.calls == [] and gate.least_short() is None
     assert gate.make_way("pode1", "pode2", C.STEPS, AWAY, OUT).ok  # 계산해 본 뒤에 고른다
+
+
+def test_a_candidate_may_leave_the_stuck_robot_where_it_is():
+    """make_way가 받는 것은 계산도 받는다: 다른 로봇만 움직이는 답."""
+    f = told()
+    for steps in (AWAY, "back 0.12 right 40; back 0.12 right 40"):
+        got = FrozenGateway(f).make_way("pode1", "pode2", C.STEPS, steps)
+        for one in ({"other_robot": "pode2", "steps": steps}, {"other_robot": "pode2", "steps": steps, "stuck_steps": ""}):
+            said = FrozenGateway(f).test_moves("pode1", [one])
+            assert said.startswith("1. passes") is got.ok and (got.ok or got.detail in said), said
+    assert "fails: give 1 to" in FrozenGateway(f).test_moves("pode1", [{}])
 
 
 def test_testing_is_only_for_the_stuck_robot_of_an_open_question():
@@ -168,6 +202,40 @@ def test_the_number_of_tests_is_bounded(monkeypatch):
     heard = [t["text"] for t in d.talk if t["by"] == "tool"]
     assert d.handoff == "" and ["passes" in t for t in heard[:C.TESTS_MAX + 1]] == [True] * C.TESTS_MAX + [False]
     assert "choose a tool now" in heard[C.TESTS_MAX]
+
+
+def test_the_fleet_the_model_and_the_test_tool_are_really_connected(monkeypatch):
+    """관제 → 일꾼 → advisor → MCP 도구 → 관제 창구까지 진짜 배선으로: 계산해 보고, 통과한 것을 골라, 두 로봇이 움직인다."""
+    pytest.importorskip("strands")
+    from fleet_core.agent_recovery import advisor
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    left, heard, sent = [TEST, GOOD], [], []
+
+    class Planned(advisor.FakeModel):
+        async def stream(self, messages, tool_specs=None, system_prompt=None, **kwargs):
+            sent.append((system_prompt, [s["name"] for s in tool_specs], messages[0]["content"]))
+            heard.extend(b["toolResult"]["content"][0]["text"] for b in messages[-1]["content"] if "toolResult" in b)
+            tool, args = left.pop(0)
+            yield {"messageStart": {"role": "assistant"}}
+            yield {"contentBlockStart": {"start": {"toolUse": {"name": tool, "toolUseId": f"t{len(left)}"}}}}
+            yield {"contentBlockDelta": {"delta": {"toolUse": {"input": json.dumps(args)}}}}
+            yield {"contentBlockStop": {}}
+            yield {"messageStop": {"stopReason": "tool_use"}}
+            yield {"metadata": {"usage": {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}, "metrics": {"latencyMs": 0}}}
+    monkeypatch.setattr(advisor, "FakeModel", Planned)
+    world = World(starts={"pode1": "P-3", "pode2": "P-2"}, layout="v7", poses={"pode1": A, "pode2": B}, things=[S.Thing(1.075, 0.509, 0.05), S.Thing(1.280, 0.649, 0.055)],
+                  params=on(agent_pair=True, agent_touch=True, agent_facts=True, agent_fake=True, agent_sync=True, agent_max_tries=1, agent_timeout_s=25.0))
+    world.traffic.set_basket_check("pode2", True)
+    world.report()
+    world.call("WORK", "pode1")
+    try:
+        assert world.run_until(lambda: backs(world, "pode2") and backs(world, "pode1"), 60.0), (heard, world.log[-20:])
+    finally:
+        world.traffic._agent_book().runner.close()
+    assert len(heard) == 1 and heard[0].startswith("1. passes; at the end"), heard
+    prompt, tools, first = sent[0]
+    assert prompt == prompts.system_prompt(True, True) and C.TEST_MOVES in tools and "near_things" in json.dumps(first)
+    assert codes(world).count(C.EV_DECISION) == 1 and C.EV_REFUSED not in codes(world)
 
 
 # ---- 답을 알려 주지 않는다 · 적은 숫자가 검사와 같다 ----

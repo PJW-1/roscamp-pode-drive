@@ -62,6 +62,11 @@ class Dispatch:
     def detour(self, robot):
         return self._call(robot, "detour")
 
+    def test_moves(self, robot, candidates) -> str:
+        """후보를 계산만 해 본다(agent_facts): 도구의 결과가 아니라 글을 돌려준다."""
+        gate = self._gate(robot)
+        return f"no open decision for {robot}" if gate is None else gate.test_moves(robot, candidates)
+
 
 class Runner:
     """advisor_factory(dispatch) -> decide(snapshot)와 close()가 있는 것.

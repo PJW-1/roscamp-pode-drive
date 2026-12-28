@@ -550,7 +550,7 @@ def _tested(f: Frame, one: dict) -> str:
     """후보 하나를 진짜 도구와 같은 검사로 본 결과. 통과하면 다 움직인 뒤 막힌 로봇이 제자리에서 돌 때 남는 거리까지."""
     other, steps, mine = (str(one.get(n) or "") for n in ("other_robot", "steps", "stuck_steps"))
     try:
-        legs = drive.parse(mine)
+        legs = drive.parse(mine) if mine or not steps else ()  # 다른 로봇만 움직이는 답도 된다(_check_make_way와 같다)
         if not steps:
             why = drive.check(f, legs, inside_held)
         elif not f.pair:
@@ -563,7 +563,7 @@ def _tested(f: Frame, one: dict) -> str:
     if why:
         return f"fails: {why}"
     around = pair.stands_at(f, other, pair.end(f.asides[other].pose, drive.parse(steps))) if steps else f
-    ends = [drive.standing(around, q) for q in drive.stops(f.pose, legs)]
+    ends = [drive.standing(around, q) for q in (drive.stops(f.pose, legs) if legs else [f.pose])]
     rooms = [turn_room(e.site, e.near) for e in ends]
     if None in rooms:
         return "passes; the room to turn at the end is unknown"

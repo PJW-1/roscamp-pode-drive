@@ -85,7 +85,9 @@ sed -i "s|^agent_log_path: \"\" |agent_log_path: \"$OUT/agent_log.jsonl\" |" fle
 # 칸의 스위치는 칸마다 여기서 적는다(빌드의 yaml 값에 기대지 않는다)
 if [ -n "${PICK:-}${SCENE:-}" ]; then
   declare -A sw=([plan_fail_backup_m]=0 [agent_by_rule]=false [agent_back_first_m]=0 [agent_rl_only]=false [agent_rl_policy]='""' [agent_touch]=false [agent_pair]=false [agent_more_s]=0)
-  [ -z "${FACTS:-}" ] || sw[agent_facts]=true  # 모델에 지금 상황을 숫자로 알려 준다(results/2026-12-28/agent_facts). 안 주면 빌드의 값(끔)
+  # 모델에 지금 상황을 숫자로 알려 준다(results/2026-12-28/agent_facts). FACTS를 안 주면 끈다. 이 값이 없는 옛 빌드는 그대로 둔다
+  ! grep -q "^agent_facts:" fleet_params.yaml || sw[agent_facts]=false
+  [ -z "${FACTS:-}" ] || sw[agent_facts]=true
   case $ARM in back) sw[plan_fail_backup_m]=0.10 ;; moves) sw[agent_by_rule]=true ;; rl) sw[agent_rl_only]=true sw[agent_rl_policy]=store_arena_escape_E1 ;;
     hand) sw[agent_touch]=true ;; choose) sw[agent_back_first_m]=0.10 sw[agent_rl_policy]=store_arena_escape_E1 sw[agent_touch]=true ;; esac
   [ "${SCENE:-}" != pair ] || [ "$ARM" = rule ] || { sw[agent_pair]=true sw[agent_timeout_s]=25.0 sw[agent_more_s]=15.0; }

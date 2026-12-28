@@ -20,6 +20,7 @@ setsid bash "$ARMS/guard.sh" $$ >> "$GZ_OUT/guard.log" 2>&1 < /dev/null &
 /mnt/c/Windows/System32/wsl.exe -u root -e sh "$ARMS/drop_cache.sh" $$ >> "$GZ_OUT/drop_cache.log" 2>&1 < /dev/null &
 dead=0; broke=
 for run; do
+  export FACTS=  # 판마다 다시 정한다: F 뒤의 P에 켠 채로 넘어가지 않게
   case ${run:0:1} in R) arm=rule scene=two ;; C) arm=choose scene=two ;; Z) arm=choose scene=one ;; H) arm=hand scene=two ;; P) arm=choose scene=pair ;; F) arm=choose scene=pair; export FACTS=1 ;; J) arm=hand scene=pair ;; esac
   [ $arm != choose ] || [ -z "$broke" ] || { echo "== $run skipped: $broke"; continue; }
   ok=

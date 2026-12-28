@@ -30,7 +30,7 @@ def _call(what: str, fn: Callable[[], c.ActionResult]) -> str:
 
 
 class Candidate(TypedDict):
-    stuck_steps: str
+    stuck_steps: NotRequired[str]
     other_robot: NotRequired[str]
     steps: NotRequired[str]
 
@@ -145,7 +145,7 @@ def build_server(gateway: c.Gateway, current_robot: Callable[[], str], pair: boo
             description=(
                 f"Work out 1 to {c.CANDIDATES_MAX} candidate moves without moving anything. stuck_steps is the {c.DRIVE} text for the stuck "
                 "robot; other_robot and steps are added when another robot moves too"
-                + (f" (as in {c.MAKE_WAY} with to='steps')" if pair else "") + ". For each candidate the fleet says whether it "
+                + (f" (as in {c.MAKE_WAY} with to='steps')" if pair else "") + "; leave stuck_steps out to keep the stuck robot where it is. For each candidate the fleet says whether it "
                 "passes the same checks as the real tools, else which step fails, where and by how much, and how many cm to spare "
                 "the stuck robot would have for a turn on the spot at the end. It chooses nothing: afterwards call the tool "
                 "that does the move you want."
