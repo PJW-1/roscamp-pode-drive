@@ -94,8 +94,11 @@ class Goals:
             if self._retreat_held_up(m):
                 return None
             back = self._back_edge(m)
-            rest = self._path(m, m.avoid.retreat_to, goal, cost)
-            return None if rest is None or back is None else [back, *rest]
+            if back is None:
+                return None
+            at = self._walk(NOW, back, back.price_m / speed(self.params, back.mode))
+            rest = self._path(m, m.avoid.retreat_to, goal, cost, at=at)
+            return None if rest is None else [back, *rest]
         # 중간 지점 전용 노드(via)의 지도 이음은 나눈 goal의 둘째 조각뿐이라 선 자리에서 다시 짠다
         if self._on_node(m) and not site.nodes[m.node].via:
             return self._path(m, m.node, goal, cost)
@@ -246,7 +249,7 @@ class Goals:
                 continue
             route = Route(goal, edges)
             if queued and self.params.use_order_model:
-                route = self._through(m, route)
+                route = self._through(m, route, after)
             if after:
                 route.done, route.granted = m.route.done, after
             want = self._take(m, route)

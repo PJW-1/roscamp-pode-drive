@@ -338,3 +338,49 @@ def test_off_the_way_ahead_changes_as_before():
     express, middle = two_ways(world)
     cost, at = ways_cost(world, "pode1")
     assert not world.traffic._keeps_way(cost, middle, express, at)
+
+
+# ---- 시계가 시작하는 자리: 후진한 뒤, 달리는 길 뒤에 도크까지 이을 때 ----
+def clocks_of(world, call):
+    """call 동안 길 찾기(_path)가 받은 시각들."""
+    t, seen = world.traffic, []
+    path = t._path
+
+    def spy(*args, at=(0.0, 0.0), **kw):
+        seen.append(at)
+        return path(*args, at=at, **kw)
+    t._path = spy
+    call()
+    del t._path
+    return seen
+
+
+def test_the_way_after_backing_off_starts_when_the_robot_is_back():
+    world = world_with(pode1="O_IN", pode2="P-2", pode3="P-3")
+    m = going(world, "pode1", "OUTBOUND")
+    m.avoid.retreat_to = "O_OUT"
+    back = world.traffic._back_edge(m)
+    (at,) = clocks_of(world, lambda: world.traffic._way(m, "O"))
+    assert at[0] == pytest.approx(back.length / world.params.retreat_speed_mps) and at[0] > 0.0
+
+
+def test_the_way_to_the_dock_past_a_waiting_spot_counts_only_what_is_left_to_drive():
+    world = world_with(pode1="E-3", pode2="P-2", pode3="P-1")
+    t, m = world.traffic, going(world, "pode1", "WORK")
+    drive(world, "pode1", [world.site.edge("E-3", "Q2")])
+    m.phase, m.dest = TO_WORK, "WORK"
+    q2 = world.site.nodes["Q2"]
+    m.x, m.y = q2.x - 0.12, q2.y  # Q2까지 1초쯤 남았다
+    route = Route("Q1", [*m.route.edges, world.site.edge("Q2", "Q1")], granted=1)
+    left = t._end_of(m, m.route, 1)[0]
+    (at,) = clocks_of(world, lambda: t._through(m, route, 1))
+    assert left < 3.0
+    assert at[0] == pytest.approx(left + world.site.edge("Q2", "Q1").length / eta_speed(world.params, "follow_path"))
+
+
+def test_the_way_to_the_dock_of_a_robot_that_starts_now_counts_all_of_it():
+    world = world_with(pode1="E-3", pode2="P-2", pode3="P-1")
+    m = going(world, "pode1", "WORK")
+    route = Route("Q1", [world.site.edge("E-3", "Q2"), world.site.edge("Q2", "Q1")])
+    (at,) = clocks_of(world, lambda: world.traffic._through(m, route))
+    assert at[0] == pytest.approx(sum(e.length / eta_speed(world.params, e.mode) for e in route.edges))

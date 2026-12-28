@@ -6,7 +6,7 @@ from fleet_core.fleet_map import DOCK_IN, FOLLOW_PATH, NAV_GOAL, RETREAT, SHARED
 from fleet_core.traffic.mission import MOVE, TO_PARK
 
 from .robots import ORDER, Goal, MoveOrder
-from .routes import Route, move_command, next_edge, retreat_command, segment_end, stretch_end
+from .routes import NOW, Route, move_command, next_edge, retreat_command, segment_end, stretch_end
 
 HORIZON_HOLD_S = 5.0
 UPDATE_ANSWER_S = 2.0
@@ -53,9 +53,11 @@ class MoveOrders:
         mo = m.move_order
         return tuple(self._segment(m, route, cut, False) for cut in mo.cuts[mo.given:])
 
-    def _through(self, m, route):
+    def _through(self, m, route, after: int = 0):
+        """route를 도크까지 잇는다. after: 달리는 로봇이 이미 허락받은 구간 수(시계는 그 끝부터 잰다)."""
         dock, cost = self.site.stations[m.dest].dock, self._cost(m)
-        rest = self._path(m, route.goal, dock, cost, at=self._walked(cost, route.edges))
+        at = self._end_of(m, m.route, after) if after else NOW
+        rest = self._path(m, route.goal, dock, cost, at=self._walked(cost, route.edges[after:], at))
         return Route(dock, [*route.edges, *rest]) if rest else route
 
     # ---- 첫 주문 보내기와 갱신 보내기 ----
