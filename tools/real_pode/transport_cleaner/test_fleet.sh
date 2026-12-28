@@ -645,8 +645,8 @@ if PYTHONPATH="$repo0/pc/fleet_core" python3 -c 'from fleet_core.common.params i
   check "진짜 load_params: clean_avoid 없이 CLEAN_AVOID_REMEMBER=true는 거절" "$(refused real && echo 0 || echo 1)"
   PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=true CLEAN_AVOID_REMEMBER=true
   check "진짜 load_params: CLEAN_AVOID와 함께면 CLEAN_AVOID_REMEMBER를 받는다(rc $rc)" "$(started && [ "$(key clean_avoid_remember)" = true ] && echo 0 || echo 1)"
-  PYP="$repo0/pc/fleet_core" go real AGENT_RECOVERY=1 AGENT_TOUCH=1 AGENT_PAIR=1 AGENT_TIMEOUT_S=25.0 AGENT_MORE_S=15.0 AGENT_FAKE=1 AGENT_MEMORY=/tmp/agz/mem.jsonl AGENT_LOG=/tmp/agz/log.jsonl AGENT_RUN_ID=A1
-  check "진짜 load_params: 에이전트 스위치와 경로를 모두 받는다(rc $rc)" "$(started && [ "$(key agent_touch)" = true ] && [ "$(key agent_pair)" = true ] && [ "$(key agent_more_s)" = 15.0 ] && echo 0 || echo 1)"
+  PYP="$repo0/pc/fleet_core" go real AGENT_RECOVERY=1 AGENT_TOUCH=1 AGENT_PAIR=1 AGENT_FACTS=1 AGENT_TIMEOUT_S=25.0 AGENT_MORE_S=15.0 AGENT_FAKE=1 AGENT_MEMORY=/tmp/agz/mem.jsonl AGENT_LOG=/tmp/agz/log.jsonl AGENT_RUN_ID=A1
+  check "진짜 load_params: 에이전트 스위치와 경로를 모두 받는다(rc $rc)" "$(started && [ "$(key agent_touch)" = true ] && [ "$(key agent_pair)" = true ] && [ "$(key agent_facts)" = true ] && [ "$(key agent_more_s)" = 15.0 ] && echo 0 || echo 1)"
   for E in CLEAN_AVOID_NEAR_SHELF CLEAN_AVOID_EDGE CLEAN_AVOID_HOLD CLEAN_AVOID_SWEEP; do
     PYP="$repo0/pc/fleet_core" go real CLEAN_AVOID=false $E=true
     check "진짜 load_params: clean_avoid 없이 $E=true는 거절" "$(refused real && echo 0 || echo 1)"

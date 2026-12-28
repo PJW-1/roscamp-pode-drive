@@ -15,10 +15,10 @@ unset PARALLEL IDLE_TIMEOUT $({ sed -n '/for _v in /,/; do$/p' "$K/conf.sh"; gre
 [ "$1" != stop ] || { echo "정지 창: $K/robots.sh stop"; unset _t; return 0; }
 export TAG=$2
 if [ "$1" = llm ]; then
-  export AGENT_RECOVERY=1 AGENT_TOUCH=1 AGENT_PAIR=1 AGENT_TIMEOUT_S=25.0 AGENT_MORE_S=15.0 AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent}
+  export AGENT_RECOVERY=1 AGENT_TOUCH=1 AGENT_PAIR=1 AGENT_FACTS=1 AGENT_TIMEOUT_S=25.0 AGENT_MORE_S=15.0 AGENT_ENV_DIR=${AGENT_ENV_DIR:-$HOME/.config/pode_agent}
   export AGENT_MEMORY=$OUT/memory_$TAG.jsonl AGENT_LOG=$OUT/agent_$TAG.jsonl AGENT_RUN_ID=$TAG   # 기억은 판마다 새로(시뮬과 같다)
 else
-  export AGENT_RECOVERY=0 AGENT_TOUCH=0 AGENT_PAIR=0; unset AGENT_TIMEOUT_S AGENT_MORE_S AGENT_MEMORY AGENT_LOG AGENT_RUN_ID
+  export AGENT_RECOVERY=0 AGENT_TOUCH=0 AGENT_PAIR=0 AGENT_FACTS=0; unset AGENT_TIMEOUT_S AGENT_MORE_S AGENT_MEMORY AGENT_LOG AGENT_RUN_ID
 fi
 unset _t
 echo "$TAG: $1, 기록 $OUT"

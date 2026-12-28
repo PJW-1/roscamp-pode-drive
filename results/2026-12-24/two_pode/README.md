@@ -2,7 +2,7 @@
 
 앞 로봇 pode1이 엇갈린 상자 둘에 막히고, 20 cm 뒤의 pode2가 비켜 주어 pode1이 빠져나오는 장면이다. 어떻게 비킬지는 LLM(`claude-opus-5-6`)이 고른다.
 
-**시뮬 결과: 촬영 가능(12-28 00:46). LLM 6판 가운데 푼 판 6, 접촉 0**(기준: 접촉 0, 3판 이상). 뒤 로봇이 후진하며 오른쪽으로 비키고 앞 로봇이 함께 빠져나온 판은 2(P1 · P5)다(9.5절). **실물에는 아직 올리지도, 움직이지도 않았다.** 아래는 사용자가 올리라고 한 뒤에 쓸 순서다.
+**시뮬 결과: 촬영 가능(12-28 14:42). LLM 6판 가운데 푼 판 6, 접촉 0**(기준: 접촉 0, 3판 이상). AI에게 지금 상황을 숫자로 알려 주는 스위치(`AGENT_FACTS`)를 켠 판이고, `real_env.sh llm`이 이 스위치를 켠다. 답을 기다린 시간은 8 ~ 22초이고 모두 물음 한 번에 끝났다([결과](../../2026-12-28/agent_facts/README.md) 7.3절). 여섯 판 모두 뒤 로봇은 곧게 후진했다. 이 스위치가 없던 앞 묶음(9.5절)에서는 뒤 로봇이 오른쪽으로도 비킨 판이 2(P1 · P5)였다. **실물에는 아직 올리지도, 움직이지도 않았다.** 아래는 사용자가 올리라고 한 뒤에 쓸 순서다.
 
 ## 학원에서 칠 것 (순서대로)
 
@@ -14,10 +14,10 @@
 REPO=~/ros2camp/wt/rl-video-1224   # 이 저장소(roscamp-pode-drive)를 받아 둔 작업 폴더. 다르면 이 값만 바꾼다
 git -C $REPO fetch origin &&
   { [ -d ~/ros2camp/wt/two-pode ] || git -C $REPO worktree add -b two-pode-film ~/ros2camp/wt/two-pode origin/exp/tight-spots-2026-12-23; } &&
-  cd ~/ros2camp/wt/two-pode && git pull --ff-only origin exp/tight-spots-2026-12-23 && git log --oneline -1 && git remote get-url origin
+  cd ~/ros2camp/wt/two-pode && git pull --ff-only origin exp/tight-spots-2026-12-23 && git log --oneline -1 && git remote get-url origin && grep -c AGENT_FACTS=1 results/2026-12-24/two_pode/real_env.sh
 ```
 
-마지막 두 줄이 9절에 적힌 커밋 `903d5d881`(또는 그 뒤의 것)과 `roscamp-pode-drive`여야 한다. 오류가 나오면 여기서 멈춘다.
+마지막 세 줄이 커밋 한 줄, `roscamp-pode-drive`로 끝나는 주소, `1`이어야 한다. `1`은 AI에게 상황을 알려 주는 스위치가 든 새 판이라는 뜻이다. 오류가 나오거나 `0`이면 여기서 멈춘다. **12-28 14시보다 먼저 받아 빌드해 둔 것이 있으면 2(빌드)도 다시 한다.**
 
 **2. 학원 PC 빌드** (ROS를 읽지 않은 새 창에서)
 
@@ -78,7 +78,7 @@ source real_env.sh llm 1226_llm1
 $K/fleet.sh
 ```
 ```bash
-# ③ 로봇 창에서 출발. 이 한 줄을 치면 pode1이 주문을 받고 막힌다. 15 ~ 40초쯤 서 있다가 LLM이 고른 대로 두 로봇이 움직인다(서 있는 동안 건드리지 않는다)
+# ③ 로봇 창에서 출발. 이 한 줄을 치면 pode1이 주문을 받고 막힌다. 10 ~ 25초쯤 서 있다가 LLM이 고른 대로 두 로봇이 움직인다(서 있는 동안 건드리지 않는다)
 ros2 service call /fleet/reinstate fleet_interfaces/srv/Reinstate "{robot_id: pode1, basket: EMPTY, request_id: $TAG-pode1}"
 ```
 
