@@ -17,7 +17,7 @@ git -C $REPO fetch origin &&
   cd ~/ros2camp/wt/two-pode && git pull --ff-only origin exp/tight-spots-2026-12-23 && git log --oneline -1 && git remote get-url origin && grep -c AGENT_FACTS=1 results/2026-12-24/two_pode/real_env.sh
 ```
 
-마지막 세 줄이 커밋 한 줄, `roscamp-pode-drive`로 끝나는 주소, `1`이어야 한다. `1`은 AI에게 상황을 알려 주는 스위치가 든 새 판이라는 뜻이다. 오류가 나오거나 `0`이면 여기서 멈춘다. **12-28 14시보다 먼저 받아 빌드해 둔 것이 있으면 2(빌드)도 다시 한다.**
+마지막 세 줄이 커밋 한 줄, `roscamp-pode-drive`가 든 주소, `1`이어야 한다. `1`은 AI에게 상황을 알려 주는 스위치가 든 새 판이라는 뜻이다. 오류가 나오거나 `0`이면 여기서 멈춘다. **전에 빌드하거나 배포해 둔 것이 있어도, 새로 받았으면 2(빌드)와 3(배포)을 다시 한다.** 코드만 받으면 관제는 옛 빌드로 돈다.
 
 **2. 학원 PC 빌드** (ROS를 읽지 않은 새 창에서)
 
