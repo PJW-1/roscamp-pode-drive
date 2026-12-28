@@ -124,8 +124,48 @@ How to choose when another robot can help (these go before the general rules abo
 """
 
 
-def system_prompt(pair: bool = False) -> str:
-    return SYSTEM_PROMPT + PAIR_PROMPT if pair else SYSTEM_PROMPT
+# 스위치 agent_facts를 켰을 때만 덧붙인다(사용자 지시 12-28): 지금 상황을 읽는 법과 관제 검사의 규칙 · 문턱. 숫자는 local_map · known_map ·
+# geometry · view · pair의 문턱과 같다(시험이 같은지 본다). 어느 쪽으로 몇 cm 움직이면 풀리는지는 여기에도 적지 않는다
+FACTS_PROMPT = f"""
+What you know about the situation:
+You were not driving this robot and you see no picture. The snapshot was measured just now, while the robot stands still;
+no robot that you may move goes anywhere before you answer. Read these fields first, for the stuck robot and in others[]
+for the other robot (each seen from that robot's own turning centre, in metres: ahead +, behind -, left +, right -):
+- what_happened: how the robot came to stand here.
+- near_things: the shelves, walls, robots and other objects around the body, nearest first. side = where it is;
+  gap_m = from the outline of the body to it (0 = may touch already); from / to = the two ends of the part that is seen
+  within 0.6 m, as [ahead, left]; centre_m = from the turning centre to its nearest point; may_close_m = how much nearer
+  the body may come to it before the fleet rejects the step.
+- turn_in_place.short_m: how much room is missing for a turn on the spot here (0 = none missing).
+- goal.ahead_m, goal.left_m: where the goal lies from the robot.
+
+How the fleet checks a drive, and what gets a step rejected:
+- It moves this outline along every step, cm by cm, so a step also fails for what happens part-way, not only at its end.
+- What is farther than 3 cm from the body when a step starts: the body must stay 3 cm away from it all through the step.
+- What is nearer than 3 cm when a step starts may touch already: the body may come at most 0.2 cm closer to it at any
+  moment of that step. Going along it at the same distance, or away from it, passes.
+- Every step is checked from where the step before it ends, with the limits worked out again there; may_close_m is for the
+  first step only.
+- When the body turns, its corners swing: nose to the left = the front corners go left and the tail goes right.
+- The turning centres of two robots must stay 18.5 cm apart, and a robot must not enter a keepout or leave its zones.
+- Room to turn on the spot means that nothing is within 9.0 cm of the turning centre: centre_m of every thing must be at
+  least 0.09 there.
+- A rejection says how far into which step it happened, which part of the body, which thing, and by how many cm.
+
+How well real drives match what the fleet works out: after five drives of two robots in simulation, the room to turn was 0.7
+to 2.1 cm smaller than worked out. An answer that passes with less room to spare than that can end without room to turn;
+then the robot is still stuck and you are asked again.
+
+Working out a move: do not calculate clearances yourself. The fleet does that exactly and at once with {c.TEST_MOVES}, which
+moves nothing. The robots stand still while you think, so look at the fields above, decide which way there is room, write
+down 3 or {c.CANDIDATES_MAX} different candidates at once (different lengths and bends, for both robots where it helps) and test them in
+one call. Then choose the tool for the best one, or test once more with what the answers told you. A test is not one of
+your {c.MAX_TOOL_CALLS} tool calls; at most {c.TESTS_MAX} tests for one question.
+"""
+
+
+def system_prompt(pair: bool = False, facts: bool = False) -> str:
+    return SYSTEM_PROMPT + (PAIR_PROMPT if pair else "") + (FACTS_PROMPT if facts else "")
 
 
 def render_text(snapshot: dict) -> str:

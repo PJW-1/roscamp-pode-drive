@@ -5,9 +5,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Literal
+from typing import Literal, NotRequired
 
 from mcp.server.mcpserver import MCPServer
+from typing_extensions import TypedDict
 
 from . import contract as c
 
@@ -28,8 +29,15 @@ def _call(what: str, fn: Callable[[], c.ActionResult]) -> str:
         return f"{c.REJECTED}: error {type(exc).__name__}: {exc}"[:300]
 
 
-def build_server(gateway: c.Gateway, current_robot: Callable[[], str], pair: bool = False) -> MCPServer:
-    """contract.TOOLS만 가진 MCP 서버를 만든다. pair면 make_way가 두 로봇의 단계도 받는다(끄면 도구의 모양까지 전과 같다)."""
+class Candidate(TypedDict):
+    stuck_steps: str
+    other_robot: NotRequired[str]
+    steps: NotRequired[str]
+
+
+def build_server(gateway: c.Gateway, current_robot: Callable[[], str], pair: bool = False, facts: bool = False) -> MCPServer:
+    """contract.TOOLS만 가진 MCP 서버를 만든다. pair면 make_way가 두 로봇의 단계도 받는다. facts면 후보를 계산만 해 보는 도구(TEST_MOVES)가
+    더 있다(끄면 도구의 모양까지 전과 같다)."""
     server = MCPServer(name="pode-agent-recovery")
 
     @server.tool(
@@ -130,5 +138,23 @@ def build_server(gateway: c.Gateway, current_robot: Callable[[], str], pair: boo
     )
     def detour() -> str:
         return _call("detour", lambda: gateway.detour(current_robot()))
+
+    if facts:
+        @server.tool(
+            name=c.TEST_MOVES,
+            description=(
+                f"Work out 1 to {c.CANDIDATES_MAX} candidate moves without moving anything. stuck_steps is the {c.DRIVE} text for the stuck "
+                "robot; other_robot and steps are added when another robot moves too"
+                + (f" (as in {c.MAKE_WAY} with to='steps')" if pair else "") + ". For each candidate the fleet says whether it "
+                "passes the same checks as the real tools, else which step fails, where and by how much, and how many cm to spare "
+                "the stuck robot would have for a turn on the spot at the end. It chooses nothing: afterwards call the tool "
+                "that does the move you want."
+            ),
+        )
+        def test_moves(candidates: list[Candidate]) -> str:
+            try:
+                return gateway.test_moves(current_robot(), [dict(one) for one in candidates])
+            except Exception as exc:
+                return f"error {type(exc).__name__}: {exc}"[:300]
 
     return server

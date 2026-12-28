@@ -85,6 +85,7 @@ sed -i "s|^agent_log_path: \"\" |agent_log_path: \"$OUT/agent_log.jsonl\" |" fle
 # 칸의 스위치는 칸마다 여기서 적는다(빌드의 yaml 값에 기대지 않는다)
 if [ -n "${PICK:-}${SCENE:-}" ]; then
   declare -A sw=([plan_fail_backup_m]=0 [agent_by_rule]=false [agent_back_first_m]=0 [agent_rl_only]=false [agent_rl_policy]='""' [agent_touch]=false [agent_pair]=false [agent_more_s]=0)
+  [ -z "${FACTS:-}" ] || sw[agent_facts]=true  # 모델에 지금 상황을 숫자로 알려 준다(results/2026-12-28/agent_facts). 안 주면 빌드의 값(끔)
   case $ARM in back) sw[plan_fail_backup_m]=0.10 ;; moves) sw[agent_by_rule]=true ;; rl) sw[agent_rl_only]=true sw[agent_rl_policy]=store_arena_escape_E1 ;;
     hand) sw[agent_touch]=true ;; choose) sw[agent_back_first_m]=0.10 sw[agent_rl_policy]=store_arena_escape_E1 sw[agent_touch]=true ;; esac
   [ "${SCENE:-}" != pair ] || [ "$ARM" = rule ] || { sw[agent_pair]=true sw[agent_timeout_s]=25.0 sw[agent_more_s]=15.0; }
@@ -144,7 +145,7 @@ echo "end: $end $(date -Is)" | tee -a meta.txt "$ROOT/runs.txt"
 # 일찍 끝난 판도 값을 다 적은 뒤에 끈다: 로봇이 바로 격리돼 짧게 끝난 판만 무효가 되면 못 푼 판을 골라 버리게 된다
 [ -z "$live" ] || wait "$live"
 # 실제로 뜬 거르개 노드의 수(실물에는 없다. 0이어야 한다)와 관제가 읽은 시한
-{ echo "scan_filter_nodes $(grep -cE 'scan_filter[^ ]*: process started' launch.log)"; grep -E "^agent_(timeout_s|more_s|recovery|log_path|touch|pair|model):" fleet_params.yaml | sed 's/ *#.*//'; } > applied.txt
+{ echo "scan_filter_nodes $(grep -cE 'scan_filter[^ ]*: process started' launch.log)"; grep -E "^agent_(timeout_s|more_s|recovery|log_path|touch|pair|facts|model):" fleet_params.yaml | sed 's/ *#.*//'; } > applied.txt
 stop_group "$inj"; for v in $vis; do stop_group $v; done; stop_group "$mon"; stop_group $lau
 stop_bag; stop_group $gate; sleep 5
 pgrep -af "gz sim|parameter_bridge|ros2 bag" | cut -c1-140

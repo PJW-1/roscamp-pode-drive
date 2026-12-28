@@ -10,12 +10,13 @@ from dataclasses import dataclass, field
 from fleet_core.fleet_map.keepout import in_keepout
 from fleet_core.fleet_map.model import SHARED
 
-from . import aside, drive, known_map, pair
+from . import aside, drive, facts, known_map, pair
 from .contract import (
     ACCEPTED,
     BACK_UP,
     BACK_UP_MAX_M,
     BACK_UP_MIN_M,
+    CANDIDATES_MAX,
     DETOUR,
     DRIVE,
     MAKE_WAY,
@@ -36,7 +37,7 @@ from .contract import (
     ActionResult,
 )
 from .geometry import Scene, clearance, free_points, keepout_exit
-from .local_map import NEARER_M, TOUCH_M
+from .local_map import BODY_REACH_M, NEARER_M, TOUCH_M
 
 INSIDE_TOL_M = 0.01  # 쥔 구역 밖 허용(머리 없는 세계의 불변식과 같다)
 SAMPLE_M = 0.02
@@ -103,6 +104,7 @@ class Frame:
     asides: dict = field(default_factory=dict)  # 비켜 줄 수 있는 로봇의 이름 -> 그 로봇의 Frame
     asides_left: int = ASIDES_MAX
     pair: bool = False  # make_way가 두 로봇의 단계도 받는다(agent_pair)
+    facts: bool = False  # 곁의 물체 · 검사가 봐주는 거리 · 거절된 까닭을 숫자로 알려 준다(agent_facts)
 
     @property
     def xy(self) -> tuple:
@@ -139,6 +141,14 @@ def snapshot(f: Frame) -> dict:
             name = told["robot"]
             ready = f.asides_left > 0 and _may_ask(f, name) is None and not f.asides[name].lost
             told["moves"] = drive.suggest(f.asides[name], inside_held, can_turn) if ready else []
+    if f.facts:  # 끄면 상태가 전과 같다
+        snap["what_happened"], snap["near_things"] = facts.what_happened(f), facts.near_things(f)
+        snap["turn_in_place"]["short_m"] = _short_m(f)
+        if f.goal and "x" in f.goal:
+            snap["goal"] = {**f.goal, **facts.from_body(f.pose, f.goal["x"], f.goal["y"])}
+        for told in snap["others"]:
+            if told["robot"] in f.asides:
+                told["near_things"] = facts.near_things(f.asides[told["robot"]])
     if f.rl_policy:  # 끄면 상태가 지금과 같다
         bad = _check_escape(f)
         snap["rl_escape"] = {"fits_now": bad is None, "why_not": bad.detail if bad else None, "facts": ESCAPE_FACTS}
@@ -175,6 +185,12 @@ def turn_in_place(f: Frame) -> dict:
 def can_turn(f: Frame) -> bool | None:
     room = turn_room(f.site, f.near)
     return None if room is None else room >= TURN_ROOM_M
+
+
+def _short_m(f: Frame) -> float | None:
+    """지금 자리에서 한 바퀴 돌기에 모자란 거리(되면 0). 둘레를 모르면 None."""
+    room = turn_room(f.site, f.near)
+    return None if room is None else math.ceil(max(0.0, TURN_ROOM_M - room) * 1000) / 1000
 
 
 def turn_room(site, near) -> float | None:
@@ -353,9 +369,18 @@ class FrozenGateway:
         if bad is None and to == STEPS:  # 고쳐 적은 글로 남긴다(drive와 같다)
             args.update({n: drive.write(drive.parse(args[n])) for n in ("steps", "stuck_steps") if n in args})
             if (short := _turn_short(self.frame, args)) > 0.0:
-                bad = ActionResult(REJECTED, f"nothing moved: after these steps {robot} would have no room to turn on the spot ({math.ceil(short * 1000) / 10:.1f} cm short)")
+                bad = ActionResult(REJECTED, f"nothing moved: after these steps {robot} would have no room to turn on the spot ({math.ceil(short * 1000) / 10:.1f} cm short){_why_short(self.frame, args)}")
                 return self._answer(MAKE_WAY, args, bad, short)
         return self._answer(MAKE_WAY, args, bad or ActionResult(ACCEPTED, _way_made(self.frame, args)))
+
+    # ---- 후보를 계산만 해 본다(agent_facts). 고르지 않으므로 chosen · calls에 남기지 않는다 ----
+    def test_moves(self, robot: str, candidates: list) -> str:
+        with self._lock:
+            if not self._open:
+                return "this decision is closed"
+        if self._mine(robot) is not None or not 1 <= len(candidates) <= CANDIDATES_MAX:
+            return f"give 1 to {CANDIDATES_MAX} candidates for {self.frame.robot}"
+        return "\n".join(f"{n}. {_tested(self.frame, one)}" for n, one in enumerate(candidates, start=1))
 
     def relocalize(self, robot: str) -> ActionResult:
         bad = self._mine(robot)
@@ -510,6 +535,43 @@ def _turn_short(f: Frame, args: dict) -> float:
         return 0.0
     room = pair.room_after(f, args["other_robot"], drive.parse(args["steps"]), drive.parse(args["stuck_steps"]), turn_room)
     return 0.0 if room is None else max(0.0, TURN_ROOM_M - room)
+
+
+def _why_short(f: Frame, args: dict) -> str:
+    """끝 자리에서 무엇이 돌 자리를 막는가(agent_facts를 켰을 때만)."""
+    if not f.facts:
+        return ""
+    there = pair.stands_at(f, args["other_robot"], pair.end(f.asides[args["other_robot"]].pose, drive.parse(args["steps"])))
+    ends = [drive.standing(there, q) for q in drive.stops(f.pose, drive.parse(args["stuck_steps"]))]
+    return facts.lacks_room(min(ends, key=lambda e: turn_room(e.site, e.near)), BODY_REACH_M + TURN_ROOM_M)
+
+
+def _tested(f: Frame, one: dict) -> str:
+    """후보 하나를 진짜 도구와 같은 검사로 본 결과. 통과하면 다 움직인 뒤 막힌 로봇이 제자리에서 돌 때 남는 거리까지."""
+    other, steps, mine = (str(one.get(n) or "") for n in ("other_robot", "steps", "stuck_steps"))
+    try:
+        legs = drive.parse(mine)
+        if not steps:
+            why = drive.check(f, legs, inside_held)
+        elif not f.pair:
+            why = "only the stuck robot can be given steps"
+        else:
+            bad = _check_make_way(f, other, STEPS, steps, mine)
+            why = bad.detail if bad else ""
+    except ValueError as exc:
+        why = str(exc)
+    if why:
+        return f"fails: {why}"
+    around = pair.stands_at(f, other, pair.end(f.asides[other].pose, drive.parse(steps))) if steps else f
+    ends = [drive.standing(around, q) for q in drive.stops(f.pose, legs)]
+    rooms = [turn_room(e.site, e.near) for e in ends]
+    if None in rooms:
+        return "passes; the room to turn at the end is unknown"
+    spare = min(rooms) - TURN_ROOM_M
+    told = facts.lacks_room(ends[rooms.index(min(rooms))], BODY_REACH_M + TURN_ROOM_M)
+    if spare >= 0.0:
+        return f"passes; at the end {math.floor(spare * 1000) / 10:.1f} cm to spare for a turn on the spot{told}"
+    return f"passes the checks on the way, but at the end it is {math.ceil(-spare * 1000) / 10:.1f} cm short of room to turn on the spot{told}"
 
 
 def _may_ask(f: Frame, other: str) -> ActionResult | None:

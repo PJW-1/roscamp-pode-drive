@@ -96,6 +96,7 @@ grep -vE '^dock_exit_replan:' "$root/plain.yaml" > "$root/nokey.yaml"
 grep -vE '^agent_recovery:' "$root/plain.yaml" > "$root/nokey2.yaml"
 grep -vE '^agent_touch:' "$root/plain.yaml" > "$root/notouch.yaml"
 grep -vE '^agent_pair:' "$root/plain.yaml" > "$root/nopair.yaml"
+grep -vE '^agent_facts:' "$root/plain.yaml" > "$root/nofacts.yaml"
 grep -vE '^agent_more_s:' "$root/plain.yaml" > "$root/nomore.yaml"
 grep -vE '^clean_avoid:' "$root/plain.yaml" > "$root/noca.yaml"
 grep -vE '^clean_home_dock:' "$root/dock.yaml" > "$root/nochd.yaml"
@@ -112,7 +113,7 @@ mkrepo() {  # 이름 원본yaml 키트폴더
   printf 'export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}\n' > "$r/tools/real_pode/pc_env.sh"
   git -C "$r" init -q && git -C "$r" add -A && git -C "$r" -c user.name=t -c user.email=t@t commit -qm t
 }
-for y in plain dock full edge1 badspace nokey nokey2 notouch nopair nomore noca caon nochd nonew noedgekey; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
+for y in plain dock full edge1 badspace nokey nokey2 notouch nopair nofacts nomore noca caon nochd nonew noedgekey; do mkrepo "$y" "$root/$y.yaml" "$root/newkit"; done
 [ $have_old = 1 ] && mkrepo old_plain "$root/plain.yaml" "$root/oldkit"
 mkrepo real "$real_yaml" "$root/newkit"
 
@@ -345,6 +346,18 @@ go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_PAIR=yes
 check "AGENT_PAIR='yes' 거절" "$(refused plain && grep -q 'bad AGENT_PAIR' <<< "$O" && echo 0 || echo 1)"
 go nopair AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_PAIR=1
 check "원본에 agent_pair 키가 없으면 AGENT_PAIR=1 거절" "$(refused nopair && grep -q 'agent_pair 키가 없다' <<< "$O" && echo 0 || echo 1)"
+
+# 3b-1c-2. AGENT_FACTS(모델에 지금 상황을 숫자로 알려 줌, 관제만): 1은 AGENT_RECOVERY=1과 함께만
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1
+check "AGENT_FACTS가 비면 agent_facts는 그대로고 PARAM_KEYS에 없다(rc $rc)" "$(started && [ "$(key agent_facts)" = false ] && ! grep -q 'agent_facts' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_FACTS=1
+check "AGENT_FACTS=1은 agent_facts: true를 쓴다(rc $rc)" "$(started && [ "$(key agent_facts)" = true ] && [ "$(key agent_pair)" = false ] && grep -q 'agent_facts=true' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_FACTS=1
+check "AGENT_RECOVERY 없이 AGENT_FACTS=1이면 거절" "$(refused plain && grep -q 'AGENT_FACTS=1 거절' <<< "$O" && echo 0 || echo 1)"
+go plain AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_FACTS=yes
+check "AGENT_FACTS='yes' 거절" "$(refused plain && grep -q 'bad AGENT_FACTS' <<< "$O" && echo 0 || echo 1)"
+go nofacts AGENT_RECOVERY=1 AGENT_FAKE=1 AGENT_FACTS=1
+check "원본에 agent_facts 키가 없으면 AGENT_FACTS=1 거절" "$(refused nofacts && grep -q 'agent_facts 키가 없다' <<< "$O" && echo 0 || echo 1)"
 
 # 3b-1d. AGENT_TIMEOUT_S · AGENT_MORE_S(판단 시한, 관제만): AGENT_RECOVERY=1과 함께만
 go plain AGENT_RECOVERY=1 AGENT_FAKE=1

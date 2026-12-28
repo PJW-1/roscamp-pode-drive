@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 
 from fleet_core.fleet_map.keepout import in_keepout
 
-from . import known_map
+from . import facts, known_map
 from .contract import BACK_UP_MAX_M, BACK_UP_MIN_M, UNKNOWN_NEAR
 from .local_map import NEARER_M, TOUCH_M
 
@@ -175,7 +175,7 @@ def check(f, legs, inside_held) -> str:
         path = [place(f.pose, q) for q in rel]
         why = _leg_trouble(f, path, inside_held) or (UNKNOWN_NEAR if f.near is None else f.near.sweep(rel))
         if why:
-            return f"'{leg}': {why}"
+            return f"'{leg}': {why}{facts.explain(f, rel) if f.facts and 'the body' in why else ''}"
         f = standing(f, path[-1])
     return ""
 
@@ -199,6 +199,7 @@ def suggest(f, inside_held, can_turn) -> list:
     조금 휘는 전진(양쪽) · 돌아서 가기. 끝 자세와 거기서 한 바퀴 돌 수 있는지를 함께 준다(앞으로 끝나는 것은 5 cm 덜 가서 서도 되는지까지)."""
     if f.near is None:
         return []
+    f = replace(f, facts=False)  # 되는지만 본다: 안 되는 까닭은 쓰지 않는다
 
     def tried(text):
         legs = parse(text)

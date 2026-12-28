@@ -38,6 +38,7 @@
 #   AGENT_RECOVERY  비면 그대로. 0 또는 1을 agent_recovery(false · true)에 쓴다(키가 없으면 거절, LLM 에이전트 복구, 기본 끔)
 #   AGENT_TOUCH     비면 그대로. 0 또는 1을 agent_touch에 쓴다(키가 없으면 거절). 1은 AGENT_RECOVERY=1과 함께만. robots.sh가 같은 변수로 로봇도 켠다
 #   AGENT_PAIR      비면 그대로. 0 또는 1을 agent_pair에 쓴다(키가 없으면 거절, 답 한 번에 두 로봇을 함께 움직이기). 1은 AGENT_RECOVERY=1과 함께만. 관제에만 있다
+#   AGENT_FACTS     비면 그대로. 0 또는 1을 agent_facts에 쓴다(키가 없으면 거절, 모델에 지금 상황을 숫자로 알려 주고 후보를 계산만 해 보게 하기). 1은 AGENT_RECOVERY=1과 함께만. 관제에만 있다
 #   AGENT_TIMEOUT_S 비면 그대로. 0보다 큰 실수(초)를 agent_timeout_s에 쓴다(판단 하나의 첫 답 시한)
 #   AGENT_MORE_S    비면 그대로. 0 이상의 실수(초)를 agent_more_s에 쓴다(거절되어 다시 고를 때마다 더 주는 시간. 키가 없으면 거절). 둘 다 AGENT_RECOVERY=1과 함께만
 #   AGENT_FAKE      비면 그대로. 0 또는 1을 agent_fake에 쓴다(1이면 키가 있어도 가짜 응답. 가짜 판은 결과로 세지 않는다)
@@ -131,7 +132,10 @@ make_params() {
   if [ "${AGENT_PAIR:-}" = 1 ] && [ "${AGENT_RECOVERY:-}" != 1 ]; then
     echo "AGENT_PAIR=1 거절: 에이전트가 고르는 도구의 스위치라 AGENT_RECOVERY=1과 함께 준다" >&2; return 2
   fi
-  for sw in AGENT_RECOVERY:agent_recovery AGENT_TOUCH:agent_touch AGENT_PAIR:agent_pair AGENT_FAKE:agent_fake; do
+  if [ "${AGENT_FACTS:-}" = 1 ] && [ "${AGENT_RECOVERY:-}" != 1 ]; then
+    echo "AGENT_FACTS=1 거절: 에이전트에게 알려 주는 내용의 스위치라 AGENT_RECOVERY=1과 함께 준다" >&2; return 2
+  fi
+  for sw in AGENT_RECOVERY:agent_recovery AGENT_TOUCH:agent_touch AGENT_PAIR:agent_pair AGENT_FACTS:agent_facts AGENT_FAKE:agent_fake; do
     sn=${sw%%:*}; sk=${sw#*:}; sv=${!sn:-}
     [ -n "$sv" ] || continue
     case $sv in 0) sv=false ;; 1) sv=true ;; *) echo "bad $sn: $sv (0 또는 1)" >&2; return 2 ;; esac

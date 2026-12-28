@@ -18,7 +18,7 @@ AGENT_KEYS = ("agent_recovery", "agent_still_s", "agent_still_m", "agent_timeout
               "agent_verify_s", "agent_solved_m", "agent_max_tries", "agent_rest_s", "agent_map_age_s", "agent_pose_fit",
               "agent_model", "agent_effort", "agent_fake", "agent_sync", "agent_memory_path", "agent_log_path",
               "agent_run_id", "agent_env_dir", "agent_rl_policy", "agent_relocalize", "agent_on_robot", "agent_by_rule",
-              "agent_back_first_m", "agent_rl_only", "agent_touch", "agent_pair")
+              "agent_back_first_m", "agent_rl_only", "agent_touch", "agent_pair", "agent_facts")
 # yaml에 없어도 되는 키(zone_clear_m 0이면 footprint_radius_m + release_margin_m)
 OPTIONAL = frozenset({"zone_clear_m", "clean_edge_every", "clean_max_laps",
                        "clean_wait_run_mode", "clean_wait_first_order",
@@ -371,6 +371,9 @@ class FleetParams:
     # 막힌 로봇 하나의 답으로 두 로봇을 함께 움직인다(사용자 지시 12-26): make_way에 다른 로봇의 단계(steps)와 막힌 로봇의 단계(stuck_steps)를
     # 직접 짜 넣고, 상태에 다른 로봇의 움직임 보기를 더한다(traffic/zone/agent_pair.py). 끄면 지시문 · 도구 · 상태가 전과 같다
     agent_pair: bool = False
+    # 모델에 지금 상황을 숫자로 알려 준다(사용자 지시 12-28): 곁의 물체 · 관제 검사가 봐주는 거리 · 거절된 까닭 · 계산과 실제의 차이, 그리고
+    # 후보를 움직이지 않고 계산만 해 보는 도구(agent_recovery/facts.py). 어느 쪽으로 움직이라는 답은 없다. 검사는 그대로다. 끄면 지시문 · 도구 · 상태가 전과 같다
+    agent_facts: bool = False
 
     @property
     def watches_pose(self) -> bool:
@@ -436,6 +439,9 @@ class FleetParams:
         if self.agent_pair is True and (not self.agent_recovery or self.agent_by_rule or self.agent_rl_only or self.agent_on_robot):
             raise ValueError("agent_pair needs agent_recovery, and not agent_by_rule, agent_rl_only or agent_on_robot: "
                              "the model that the fleet PC asks composes the moves")
+        if self.agent_facts is True and (not self.agent_recovery or self.agent_by_rule or self.agent_rl_only or self.agent_on_robot):
+            raise ValueError("agent_facts needs agent_recovery, and not agent_by_rule, agent_rl_only or agent_on_robot: "
+                             "it tells the model that the fleet PC asks")
         late = self.clean_yield_eta_s
         if (isinstance(late, bool) or not isinstance(late, (int, float)) or not _finite(late)
                 or late < 0):

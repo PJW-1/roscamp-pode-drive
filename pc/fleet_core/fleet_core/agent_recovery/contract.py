@@ -25,6 +25,10 @@ PARKING, LEFT, RIGHT = "parking", "left", "right"  # make_way의 to. left · rig
 MAKE_WAY_TO = (PARKING, LEFT, RIGHT)
 STEPS = "steps"  # to의 넷째 값(스위치 agent_pair): 그 로봇의 움직임을 직접 짠다. 단계 글은 steps, 막힌 로봇의 것은 stuck_steps에
 OPTIONAL_ARGS = {MAKE_WAY: ("steps", "stuck_steps")}  # to=steps일 때만, 빈 글이 아닌 것만 인자로 센다
+# 스위치 agent_facts를 켰을 때만 있는 도구: 후보 움직임을 움직이지 않고 계산만 해 본다. 고른 것이 아니므로 MAX_TOOL_CALLS에 세지 않는다
+TEST_MOVES = "test_moves"
+TESTS_MAX = 3  # 판단 하나에서 부를 수 있는 수
+CANDIDATES_MAX = 4  # 한 번에 물을 수 있는 후보 수
 MAX_TOOL_CALLS = 3  # 판단 하나에서 부를 수 있는 도구 수(거절 뒤 두 번 더. 사용자 지시 12-24: 두 번이면 거절 두 번으로 끝나 못 풀었다)
 
 # ---- 도구 값의 범위(관제가 다시 검사한다. 넘으면 거절) ----

@@ -214,7 +214,7 @@ class AgentWatch:
             from fleet_core.agent_recovery.advisor import Advisor, AdvisorConfig
             config = AdvisorConfig(model_id=p.agent_model, effort=p.agent_effort,
                                    timeout_s=p.agent_timeout_s, more_s=p.agent_more_s, call_cap=p.agent_call_cap,
-                                   fake=True if p.agent_fake else None, pair=p.agent_pair)
+                                   fake=True if p.agent_fake else None, pair=p.agent_pair, facts=p.agent_facts)
             return Advisor(config, dispatch, p.agent_env_dir or os.getcwd())
 
         def route(dispatch):
@@ -535,7 +535,7 @@ class AgentWatch:
                      None, p.agent_rl_policy, p.agent_relocalize, people, self._agent_near(m, now, steady),
                      self._agent_ahead(m) if p.agent_rl_policy else (),
                      tracks_fresh(book.tracks.get(m.name), now), ep.lost,
-                     self._agent_asides(m, now, steady) if asides else {}, max(0, ASIDES_MAX - ep.asides), p.agent_pair)
+                     self._agent_asides(m, now, steady) if asides else {}, max(0, ASIDES_MAX - ep.asides), p.agent_pair, p.agent_facts)
 
     def _agent_asides(self, m, now: float, steady: bool = False) -> dict:
         """m을 위해 비켜 설 수 있는 로봇마다 그 로봇의 둘레. 할 일이 있거나 움직이면 안 되는 로봇은 없다."""
@@ -553,7 +553,7 @@ class AgentWatch:
         return Frame(o.name, "transport", (o.x, o.y, o.yaw), self.site.zone_at(o.x, o.y) or "",
                      tuple(self.grants.held_by(o.name)), self.site, Scene(self.site, BODY_RADIUS_M, discs), others, "",
                      people=people, near=self._agent_near(o, now, steady),
-                     lost=fit is not None and fit < self.params.agent_pose_fit)
+                     lost=fit is not None and fit < self.params.agent_pose_fit, facts=self.params.agent_facts)
 
     def _agent_can_move(self, o) -> bool:
         """막히지 않은 로봇에 에이전트가 움직임을 보내도 되는가."""

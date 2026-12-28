@@ -88,6 +88,7 @@ class AdvisorConfig:
     fake: bool | None = None  # None = 키가 없을 때 가짜
     fake_delay_s: float = 0.0  # 가짜 모델의 인공 지연(시한 시험용)
     pair: bool = False  # make_way가 두 로봇의 단계도 받는다(agent_pair)
+    facts: bool = False  # 지금 상황을 읽는 법과 관제 검사의 규칙을 지시문에 더하고, 후보를 계산만 해 보는 도구를 더한다(agent_facts)
     base_url: str = ""  # 모델 요청을 보낼 곳(relay.py). 빈 글이면 SDK 기본. 로봇에는 진짜 키를 두지 않는다
 
 
@@ -267,6 +268,9 @@ class _Slot:
     open: bool = True
     permits: list[str] = dc_field(default_factory=list)
     tool_calls: int = 0
+    tests: int = 0  # 후보를 계산만 해 본 수(고른 것이 아니다)
+    seen: int = 0  # 시한을 마지막으로 늘려 줄 때까지 부른 도구 · 계산의 수
+    more: int = 0  # 시한을 늘려 준 수
     action: c.Action | None = None
     result: c.ActionResult | None = None
     last_result: c.ActionResult | None = None
@@ -333,6 +337,15 @@ class _GuardedGateway:
         gw = self._adv.gateway
         return self._act(robot, c.RL_ESCAPE, {}, lambda: gw.rl_escape(robot))
 
+    def test_moves(self, robot: str, candidates: list) -> str:
+        """후보를 계산만 해 본다: 고르는 것이 아니라 허가 · 결과를 남기지 않는다."""
+        adv = self._adv
+        with adv._lock:
+            slot = adv._slot
+            if slot is None or not slot.open or robot != slot.robot:
+                return "no open decision"
+        return adv.gateway.test_moves(robot, candidates)
+
     def detour(self, robot: str) -> c.ActionResult:
         gw = self._adv.gateway
         return self._act(robot, c.DETOUR, {}, lambda: gw.detour(robot))
@@ -380,7 +393,7 @@ class Advisor:
         self._lock = threading.Lock()
         self._decide_lock = threading.Lock()
         self._slot: _Slot | None = None
-        self._server = build_server(_GuardedGateway(self), self._current_robot, config.pair)
+        self._server = build_server(_GuardedGateway(self), self._current_robot, config.pair, config.facts)
         # MCP 연결은 Advisor가 사는 동안 하나만 연다(여는 값이 공짜가 아니다)
         self._client = MCPClient(lambda: InMemoryTransport(self._server), startup_timeout=10)
         self._client.start()
@@ -437,6 +450,10 @@ class Advisor:
             with self._lock:
                 if not is_live():
                     event.cancel_tool = "decision closed"
+                elif name == c.TEST_MOVES and slot.action is None:
+                    if slot.tests >= c.TESTS_MAX:
+                        event.cancel_tool = f"at most {c.TESTS_MAX} tests for one question: choose a tool now"
+                    slot.tests += 1
                 elif slot.action is not None or slot.tool_calls >= cfg.max_tool_calls:
                     event.cancel_tool = "tool limit for this decision reached"
                 else:
@@ -446,15 +463,17 @@ class Advisor:
         def after_tools(event: AfterToolsEvent) -> None:
             with self._lock:
                 done = not is_live() or slot.action is not None or slot.tool_calls >= cfg.max_tool_calls
-                if not done:  # 고른 것이 거절되어 모델이 다시 고른다
+                # 고른 것이 거절됐거나 후보를 계산해 보아 모델이 다시 답한다. 늘려 주는 수는 전과 같아 판단 하나의 가장 긴 시간도 전과 같다
+                if not done and slot.tool_calls + slot.tests > slot.seen and slot.more < cfg.max_tool_calls - 1:
                     slot.deadline += cfg.more_s
+                    slot.seen, slot.more = slot.tool_calls + slot.tests, slot.more + 1
             if done:
                 event.end_turn = _END_TEXT
 
         agent = Agent(
             model=self._model,
             tools=list(self._tools),
-            system_prompt=prompts.system_prompt(cfg.pair),
+            system_prompt=prompts.system_prompt(cfg.pair, cfg.facts),
             callback_handler=on_event,
             tool_executor=SequentialToolExecutor(),
         )

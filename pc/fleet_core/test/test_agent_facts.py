@@ -1,0 +1,190 @@
+"""모델에 지금 상황을 숫자로 알려 주고, 후보 움직임을 움직이지 않고 계산만 해 보게 한다(스위치 agent_facts 기본 끔. 사용자 지시 12-28).
+알려 주는 것은 곁에 무엇이 얼마나 가까운가 · 검사가 얼마까지 봐주는가 · 왜 거절됐는가다. 어느 쪽으로 몇 cm 움직이라는 답은 없다. 검사는 그대로다."""
+import json
+import math
+import re
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from fleet_core.agent_recovery import contract as C
+from fleet_core.agent_recovery import drive, facts, local_map, pair, prompts, view
+from fleet_core.agent_recovery.view import FrozenGateway, inside_held, snapshot
+from fleet_core.common.params import load_params
+from test_agent_pair import AWAY, OUT, SHORT, A, B, scene
+
+
+def told(**kw):
+    return scene(facts=True, **kw)
+
+
+# ---- 끄면 전과 같다 ----
+def test_switched_off_the_prompt_the_tools_and_the_snapshot_are_as_before():
+    pytest.importorskip("mcp")
+    import asyncio
+
+    from fleet_core.agent_recovery.mcp_tools import build_server
+
+    def tools(**kw):
+        return [t.model_dump() for t in asyncio.run(build_server(None, lambda: "pode1", True, **kw).list_tools())]
+    assert load_params().agent_facts is False
+    assert prompts.system_prompt(True) == prompts.SYSTEM_PROMPT + prompts.PAIR_PROMPT and prompts.system_prompt() == prompts.SYSTEM_PROMPT
+    assert tools() == tools(facts=False) == tools(facts=True)[:-1] and tools(facts=True)[-1]["name"] == C.TEST_MOVES not in C.TOOLS
+    off, on_ = snapshot(scene()), snapshot(told())
+    assert "near_things" not in json.dumps(off) and "what_happened" not in off and "short_m" not in off["turn_in_place"]
+    for key in off:  # 켜면 더해질 뿐, 있던 것은 그대로다
+        if key == "others":
+            assert [{k: v for k, v in o.items() if k != "near_things"} for o in on_[key]] == off[key]
+        elif isinstance(off[key], dict):
+            assert {k: on_[key][k] for k in off[key]} == off[key]
+        else:
+            assert on_[key] == off[key]
+
+
+def test_switched_off_a_rejection_says_what_it_said_before():
+    for steps, stuck in ((SHORT[0][:2]), ("back 0.05", OUT)):
+        plain, more = (FrozenGateway(f).make_way("pode1", "pode2", C.STEPS, steps, stuck) for f in (scene(), told()))
+        assert plain.status == more.status == C.REJECTED and more.detail != plain.detail
+        assert more.detail.startswith(plain.detail.split(" (with")[0]) and " cm" in more.detail[len(plain.detail.split(" (with")[0]):]
+
+
+@pytest.mark.parametrize("bad", [{"agent_recovery": False}, {"agent_by_rule": True}, {"agent_rl_only": True}, {"agent_on_robot": True}])
+def test_the_switch_is_only_for_the_model_on_the_fleet_pc(bad):
+    p = load_params()
+    replace(p, agent_recovery=True, agent_facts=True)
+    with pytest.raises(ValueError, match="agent_facts"):
+        replace(p, **{"agent_recovery": True, "agent_facts": True, "agent_rl_policy": "store_arena_escape_E1", **bad})
+
+
+# ---- 알려 주는 것 ----
+def test_the_things_around_the_body_are_told_with_their_distance_and_side():
+    f = told()
+    things = facts.near_things(f)
+    assert [t["gap_m"] for t in things] == sorted(t["gap_m"] for t in things)
+    shelf = next(t for t in things if t["what"] == facts.SHELF)
+    assert "left" in shelf["side"] and 0.0 <= shelf["gap_m"] < shelf["centre_m"] < 0.2
+    robot = next(t for t in things if t["what"] == "robot pode2")
+    assert "back" in robot["side"] and math.dist(A[:2], B[:2]) - 2 * local_map.BODY_REACH_M <= robot["gap_m"] + 0.01 < 0.35
+    for t in things:  # 검사와 같은 문턱: 3 cm보다 먼 것은 3 cm까지, 가까운 것은 2 mm까지
+        assert t["may_close_m"] == pytest.approx(max(local_map.NEARER_M, t["gap_m"] - local_map.TOUCH_M), abs=0.0011)
+    snap = snapshot(f)
+    assert snap["near_things"] == things and "near_things" in snap["others"][0]
+    assert (snap["turn_in_place"]["short_m"] == 0.0) is view.can_turn(f)
+    assert facts.near_things(replace(f, near=None)) is None  # 둘레를 모르면 모른다고 한다
+
+
+def test_where_the_goal_lies_is_told_from_the_robot():
+    assert facts.from_body((1.0, 1.0, math.pi / 2), 1.0, 1.5) == {"ahead_m": 0.5, "left_m": 0.0}
+    assert facts.from_body((1.0, 1.0, math.pi / 2), 0.5, 1.0) == {"ahead_m": 0.0, "left_m": 0.5}
+
+
+def test_a_rejection_for_touching_always_says_what_where_and_by_how_much():
+    """까닭은 검사와 같은 자세 · 같은 문턱에서 나온다: 검사가 물체 때문에 거절하면 늘 있고, 통과하면 없다."""
+    rng, f, touched, passed = np.random.default_rng(4), told(), 0, 0
+    for _ in range(150):
+        way = rng.choice(("forward", "back"))
+        m = round(float(rng.uniform(0.05, 0.15)) + (0.05 if way == "forward" else 0.0), 2)
+        text = f"{way} {m:.2f} {rng.choice(('left', 'right'))} {rng.integers(5, max(6, int(math.degrees(m / drive.BEND_R_M))))}"
+        rel = drive.road(drive.parse(text)[0])
+        why = drive.check(f, drive.parse(text), inside_held)
+        if why == "":
+            passed += 1
+            assert facts.explain(f, rel) == ""
+        elif "the body" in why:
+            touched += 1
+            assert re.search(r"; (at the start of|\d+ cm into) this step .*(\d cm of |cm closer to )", why), why
+            assert drive.check(scene(), drive.parse(text), inside_held) == why.split("; ")[0]
+    assert touched > 20 and passed > 5
+
+
+# ---- 후보를 계산만 해 본다 ----
+def test_testing_a_move_gives_the_answer_of_the_real_tools_and_chooses_nothing():
+    f = told()
+    gate = FrozenGateway(f)
+    asked = [{"stuck_steps": OUT, "other_robot": "pode2", "steps": AWAY}, {"stuck_steps": OUT},
+             {"stuck_steps": SHORT[0][1], "other_robot": "pode2", "steps": SHORT[0][0]}, {"stuck_steps": "jump"}]
+    said = gate.test_moves("pode1", asked).split("\n")
+    assert [s[:3] for s in said] == ["1. ", "2. ", "3. ", "4. "]
+    room = pair.room_after(f, "pode2", drive.parse(AWAY), drive.parse(OUT), view.turn_room) - view.TURN_ROOM_M
+    assert said[0].startswith(f"1. passes; at the end {math.floor(room * 1000) / 10:.1f} cm to spare")
+    assert said[1] == f"2. fails: {FrozenGateway(f).drive('pode1', OUT).detail}"
+    assert said[2].startswith("3. passes the checks on the way, but") and f"{SHORT[0][2]:.1f} cm short" in said[2]
+    assert said[3].startswith("4. fails: cannot read 'jump'")
+    assert gate.chosen is None and gate.calls == [] and gate.least_short() is None
+    assert gate.make_way("pode1", "pode2", C.STEPS, AWAY, OUT).ok  # 계산해 본 뒤에 고른다
+
+
+def test_testing_is_only_for_the_stuck_robot_of_an_open_question():
+    gate = FrozenGateway(told())
+    one = {"stuck_steps": OUT}
+    assert "1 to 4 candidates" in gate.test_moves("pode2", [one]) and "1 to 4 candidates" in gate.test_moves("pode1", [one] * 5) == gate.test_moves("pode1", [])
+    gate.close()
+    assert gate.test_moves("pode1", [one]) == "this decision is closed"
+    assert "only the stuck robot" in FrozenGateway(told(on_=False)).test_moves("pode1", [{"stuck_steps": OUT, "other_robot": "pode2", "steps": AWAY}])
+
+
+def advised(plan, monkeypatch, **cfg):
+    """plan의 (도구, 인자)를 차례로 부르는 모델로 판단 하나."""
+    pytest.importorskip("strands")
+    from fleet_core.agent_recovery.advisor import Advisor, AdvisorConfig, FakeModel
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    left, limits = list(plan), []
+
+    class Planned(FakeModel):
+        async def stream(self, messages, tool_specs=None, system_prompt=None, **kwargs):
+            limits.append(round(adv._slot.deadline - start, 1))
+            tool, args = left.pop(0)
+            yield {"messageStart": {"role": "assistant"}}
+            yield {"contentBlockStart": {"start": {"toolUse": {"name": tool, "toolUseId": f"t{len(left)}"}}}}
+            yield {"contentBlockDelta": {"delta": {"toolUse": {"input": json.dumps(args)}}}}
+            yield {"contentBlockStop": {}}
+            yield {"messageStop": {"stopReason": "tool_use"}}
+            yield {"metadata": {"usage": {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}, "metrics": {"latencyMs": 0}}}
+    import time
+    f = told()
+    gate = FrozenGateway(f)
+    adv = Advisor(AdvisorConfig(pair=True, facts=True, timeout_s=25.0, more_s=15.0, **cfg), gate, None, model=Planned())
+    try:
+        start = time.monotonic()
+        return adv.decide(snapshot(f)), gate, limits
+    finally:
+        adv.close()
+
+
+TEST = (C.TEST_MOVES, {"candidates": [{"stuck_steps": OUT, "other_robot": "pode2", "steps": AWAY}]})
+BAD, GOOD = ((C.MAKE_WAY, {"other_robot": "pode2", "to": "steps", "steps": s, "stuck_steps": OUT}) for s in ("back 0.05", AWAY))
+
+
+def test_a_test_does_not_use_up_the_tool_calls_and_the_longest_wait_stays_the_same(monkeypatch):
+    d, gate, limits = advised([TEST, TEST, BAD, TEST, BAD, GOOD], monkeypatch)
+    assert d.handoff == "" and gate.chosen.args == GOOD[1]
+    assert [c[0] for c in gate.calls] == [C.MAKE_WAY] * 3
+    # 시한은 전과 같이 두 번까지만 늘어난다: 관제가 기다리는 상한(agent_timeout_s + agent_more_s × 2)을 넘지 않는다
+    assert [t - limits[0] for t in limits] == pytest.approx([0.0, 15.0, 30.0, 30.0, 30.0, 30.0], abs=0.2) and limits[0] < 30.0
+
+
+def test_the_number_of_tests_is_bounded(monkeypatch):
+    d, gate, _ = advised([TEST] * (C.TESTS_MAX + 1) + [GOOD], monkeypatch)
+    heard = [t["text"] for t in d.talk if t["by"] == "tool"]
+    assert d.handoff == "" and ["passes" in t for t in heard[:C.TESTS_MAX + 1]] == [True] * C.TESTS_MAX + [False]
+    assert "choose a tool now" in heard[C.TESTS_MAX]
+
+
+# ---- 답을 알려 주지 않는다 · 적은 숫자가 검사와 같다 ----
+def test_what_is_told_is_the_situation_and_the_rules_and_not_which_way_to_go():
+    """사용자 지시 12-26 · 12-28: 상황과 검사의 규칙은 적되, 어느 쪽으로 · 몇 cm · 몇 도 움직이면 풀리는지는 적지 않는다."""
+    said = prompts.FACTS_PROMPT.lower()
+    for steps in (r"(back|forward) 0\.\d", r"(back|forward|turn) (left|right)", r"\d+ deg", r"first (back|go|drive|move)", r"(should|must|better) (back|turn|bend|go)"):
+        assert not re.search(steps, said), steps
+    more = {k: v for k, v in snapshot(told()).items() if k in ("what_happened", "near_things")}
+    assert not re.search(r"(back|forward) 0\.\d|(turn|bend|back|go) (left|right)", json.dumps(more))
+
+
+def test_the_numbers_in_the_text_are_the_ones_of_the_checks():
+    said = " ".join(prompts.FACTS_PROMPT.split())
+    turn = 100 * (local_map.BODY_REACH_M + view.TURN_ROOM_M)
+    f = told()
+    apart = 100 * (f.scene.body_m + f.others[0].body_m + facts.CIRCLE_KEEP_M)
+    for text in (f"farther than {100 * local_map.TOUCH_M:.0f} cm", f"at most {100 * local_map.NEARER_M:.1f} cm closer", f"stay {apart:.1f} cm apart",
+                 f"within {turn:.1f} cm of the turning centre", f"at least {turn / 100:.2f} there", f"at most {C.TESTS_MAX} tests", f"your {C.MAX_TOOL_CALLS} tool calls"):
+        assert text in said, text
