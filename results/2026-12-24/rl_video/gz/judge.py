@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""판정표. judge.py <판 묶음 폴더> [판 수]   기준은 README의 'Gazebo 확인'. 끝 코드 0 합격, 1 불합격, 3 판이 모자람
+"""판정표. judge.py <판 묶음 폴더> [판 수] [장면 yaml]   기준은 README의 'Gazebo 확인'. 끝 코드 0 합격, 1 불합격, 3 판이 모자람
 도착 = Nav2 SUCCEEDED이고 참 위치가 목표에서 arrive_m 안. 접촉 = 몸 발자국이 벽 · 진열대 · 상자에서 collision_m 안에 든 수(tools/nav_bench/metrics.py)"""
 import json
 import math
@@ -12,7 +12,7 @@ import metrics as mt  # noqa: E402
 import movers as mv  # noqa: E402
 
 d, need = Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 5
-cfg, body, statics = mv.load(HERE / "scene.yaml"), mt.footprint(), mt.arena_rects()
+cfg, body, statics = mv.load(sys.argv[3] if len(sys.argv) > 3 else HERE / "scene.yaml"), mt.footprint(), mt.arena_rects()
 names = ["남쪽 벽", "북쪽 벽", "서쪽 벽", "동쪽 벽", "북쪽 진열대", "남쪽 진열대(서)", "남쪽 진열대(동)", "기둥 1", "기둥 2"]
 assert len(names) == len(statics), len(statics)
 rows, good = [], 0

@@ -1,0 +1,20 @@
+[INFO] [1798461121.723121075] [nav_bench]: controller_server pid 429309
+[INFO] [1798461123.425837569] [nav_bench]: spawn box_1_mppi: True
+[INFO] [1798461123.426389056] [nav_bench]: spawn box_2_mppi: True
+[INFO] [1798461123.426855891] [nav_bench]: spawn box_3_mppi: True
+[INFO] [1798461123.427446905] [nav_bench]: spawn box_4_mppi: True
+[WARN] [1798461126.495787670] [nav_bench]: teleported to the start (reset 1)
+[INFO] [1798461155.520914552] [nav_bench]: leg mppi_FollowPathMPPI_G_settle_A3_e_f_g_0.json: SUCCEEDED 26.3 s
+[WARN] [1798461158.533256019] [nav_bench]: teleported to the start (reset 2)
+[WARN] [1798461161.538036576] [nav_bench]: teleported to the start (reset 3)
+[INFO] [1798461187.610309764] [nav_bench]: leg mppi_FollowPathMPPI_G_settle_A3_e_f_g_1.json: SUCCEEDED 23.4 s
+[WARN] [1798461190.618583224] [nav_bench]: teleported to the start (reset 4)
+[WARN] [1798461193.630526517] [nav_bench]: teleported to the start (reset 5)
+[INFO] [1798461221.917321406] [nav_bench]: leg mppi_FollowPathMPPI_G_settle_A3_e_f_g_2.json: SUCCEEDED 25.7 s
+[WARN] [1798461224.905144402] [nav_bench]: teleported to the start (reset 6)
+[WARN] [1798461227.927410359] [nav_bench]: teleported to the start (reset 7)
+[INFO] [1798461256.156826450] [nav_bench]: leg mppi_FollowPathMPPI_G_settle_A3_e_f_g_3.json: SUCCEEDED 25.7 s
+[WARN] [1798461259.150115253] [nav_bench]: teleported to the start (reset 8)
+[WARN] [1798461262.166206650] [nav_bench]: teleported to the start (reset 9)
+[INFO] [1798461289.259527856] [nav_bench]: leg mppi_FollowPathMPPI_G_settle_A3_e_f_g_4.json: SUCCEEDED 24.5 s
+bench mppi: 5/5 repeats, 9 resets

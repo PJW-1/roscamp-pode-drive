@@ -16,6 +16,7 @@ class Mover:
     once: bool = False
     yield_m: float = 0.0
     start_x: float | None = None  # 로봇의 x가 이 값을 넘어야 출발한다. None이면 처음부터 간다
+    yaw: float = 0.0  # rad. 서 있는 물체(path가 한 점)의 방향. 설정에는 yaw_deg로 적는다
 
 
 def load(path) -> dict:
@@ -26,13 +27,16 @@ def load(path) -> dict:
             raise ValueError(f"mover {name}: shape must be box or cylinder")
         if len(m["path"]) > 1 and float(m["speed"]) <= 0.0:
             raise ValueError(f"mover {name}: a path of two or more points needs a speed above 0")
+        if len(m["path"]) > 1 and m.get("yaw_deg"):
+            raise ValueError(f"mover {name}: yaw_deg is only for a path of one point")
         # 양보로 서 있는 동안에는 출발했다는 것이 남지 않는다. 그래서 둘을 같이 쓰지 못하게 한다
         if m.get("start_x") is not None and float(m.get("yield_m", 0.0)) > 0.0:
             raise ValueError(f"mover {name}: start_x cannot be combined with yield_m")
         movers[name] = Mover(name, m["shape"], tuple(m["size"]),
                              tuple(tuple(p) for p in m["path"]), float(m["speed"]),
                              bool(m.get("once", False)), float(m.get("yield_m", 0.0)),
-                             None if m.get("start_x") is None else float(m["start_x"]))
+                             None if m.get("start_x") is None else float(m["start_x"]),
+                             math.radians(float(m.get("yaw_deg", 0.0))))
     for scenario, names in data["scenarios"].items():
         unknown = set(names) - set(movers)
         if unknown:
@@ -60,7 +64,7 @@ def point_at(path, s: float) -> tuple:
 
 def pose_at(mover: Mover, travelled: float) -> tuple:
     if len(mover.path) == 1:
-        return (mover.path[0][0], mover.path[0][1], 0.0)
+        return (mover.path[0][0], mover.path[0][1], mover.yaw)
     length = path_length(mover.path)
     if mover.once:
         return point_at(mover.path, min(travelled, length))

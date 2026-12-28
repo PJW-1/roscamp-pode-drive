@@ -1,0 +1,39 @@
+# 12-28 실물 pode2의 두 주행(RL, MPPI)에서 라이다로 본 상자 네 개. 상자 자리의 근거와 고친 곳은 README
+# 판정 값은 results/2026-12-24/rl_video/gz/scene.yaml과 같다. 좌표는 map 틀(m), yaw_deg는 반시계
+world: arena
+robot: pode1
+controllers: [FollowPathRL]  # run.sh가 --controllers로 장면마다 준다
+repeats: 5
+leg_timeout_s: 90.0
+flake_s: 3.0
+settle_s: 2.0
+start: {x: 0.25, y: 0.575, yaw_deg: 0}
+goal: {x: 1.645, y: 0.55, yaw_deg: 0}
+park: {x: 5.0, y: 5.0}  # 쓰지 않는다
+
+blocked_window_s: 10.0
+blocked_move_m: 0.05
+arrive_m: 0.10
+collision_m: 0.005
+doridori_deadband: 0.02
+corridor_band: [0.404, 0.754]
+turn_wz: 0.3
+start_tol_m: 0.03
+start_tol_deg: 5.0
+
+movers:  # 9 x 14 x 20 cm. path는 중심
+  box_1_rl: {shape: box, size: [0.09, 0.14, 0.20], path: [[0.782, 0.712]], yaw_deg: 61, speed: 0.0}
+  box_2_rl: {shape: box, size: [0.09, 0.14, 0.20], path: [[1.088, 0.441]], yaw_deg: -2, speed: 0.0}
+  box_3_rl: {shape: box, size: [0.09, 0.14, 0.20], path: [[1.326, 0.692]], yaw_deg: 4, speed: 0.0}
+  box_4_rl: {shape: box, size: [0.09, 0.14, 0.20], path: [[1.525, 0.421]], yaw_deg: -10, speed: 0.0}  # 맞춘 값에서 서쪽 2 cm
+  box_1_mppi: {shape: box, size: [0.09, 0.14, 0.20], path: [[0.778, 0.666]], yaw_deg: 55, speed: 0.0}  # 맞춘 값에서 동쪽 1 cm, 남쪽 0.5 cm
+  box_2_mppi: {shape: box, size: [0.09, 0.14, 0.20], path: [[1.082, 0.435]], yaw_deg: 0, speed: 0.0}
+  box_3_mppi: {shape: box, size: [0.09, 0.14, 0.20], path: [[1.327, 0.693]], yaw_deg: 3, speed: 0.0}
+  box_4_mppi: {shape: box, size: [0.09, 0.14, 0.20], path: [[1.521, 0.421]], yaw_deg: -8, speed: 0.0}
+  box_5: {shape: box, size: [0.34, 0.04, 0.20], path: [[0.588, 0.236]], yaw_deg: 56, speed: 0.0}  # 남쪽 통로 입구를 막은 물체(실물 두 주행 모두)
+
+scenarios:
+  rl: [box_1_rl, box_2_rl, box_3_rl, box_4_rl]
+  mppi: [box_1_mppi, box_2_mppi, box_3_mppi, box_4_mppi]
+  rl_block: [box_1_rl, box_2_rl, box_3_rl, box_4_rl, box_5]
+  mppi_block: [box_1_mppi, box_2_mppi, box_3_mppi, box_4_mppi, box_5]

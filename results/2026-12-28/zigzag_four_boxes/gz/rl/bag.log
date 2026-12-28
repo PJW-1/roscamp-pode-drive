@@ -1,0 +1,22 @@
+[WARN] [ros2bag]: Positional "topics" argument deprecated. Please use optional "--topics" argument instead.
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1798460978.683250956] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1798460978.683259536] [rosbag2_recorder]: Event publisher thread: Started
+[INFO] [1798460978.689722851] [rosbag2_recorder]: Starting recording to 'bag'
+[INFO] [1798460978.691169585] [rosbag2_recorder]: Listening for topics...
+[INFO] [1798460978.691199515] [rosbag2_recorder]: Recording...
+[INFO] [1798460978.691206040] [rosbag2_recorder]: Topics discovery started.
+[INFO] [1798460978.691238232] [rosbag2_recorder]: use_sim_time set, waiting for /clock before starting recording...
+[INFO] [1798460978.785565500] [rosbag2_recorder]: Sim time /clock found, starting recording.
+[INFO] [1798460978.793372829] [rosbag2_recorder]: Subscribed to topic '/pode1/amcl_pose'
+[INFO] [1798460978.797293584] [rosbag2_recorder]: Subscribed to topic '/pode1/odom'
+[INFO] [1798460978.799614599] [rosbag2_recorder]: Subscribed to topic '/pode1/scan'
+[INFO] [1798460978.800633337] [rosbag2_recorder]: Subscribed to topic '/pode1/sim/truth'
+[INFO] [1798460978.804431004] [rosbag2_recorder]: Subscribed to topic '/pode1/tf'
+[INFO] [1798460978.807320721] [rosbag2_recorder]: Subscribed to topic '/pode1/cmd_vel'
+[INFO] [1798460978.809128205] [rosbag2_recorder]: Subscribed to topic '/pode1/plan'
+[INFO] [1798460978.809158375] [rosbag2_recorder]: All requested topics are subscribed. Stopping discovery...
+[INFO] [1798460978.809164740] [rosbag2_recorder]: Topics discovery stopped.
+[INFO] [1798461091.118266003] [rosbag2_recorder]: Pausing recording.
+[INFO] [1798461091.118366730] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798461091.122424135] [rosbag2_recorder]: Recording stopped
+[INFO] [1798461091.125969164] [rosbag2_recorder]: Event publisher thread: Exited
